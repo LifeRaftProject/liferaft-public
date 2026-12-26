@@ -1,0 +1,5 @@
+schema_version: 1
+product: liferaft-mini
+hardware: esp32-classic-4mb
+channel: stable
+firmware_source: signed-index

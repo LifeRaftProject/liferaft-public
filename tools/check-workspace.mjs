@@ -1,0 +1,15 @@
+import {execFileSync} from 'node:child_process'
+import {mkdtempSync,rmSync} from 'node:fs'
+import {tmpdir} from 'node:os'
+import {join} from 'node:path'
+import {fileURLToPath} from 'node:url'
+const cwd=fileURLToPath(new URL('../',import.meta.url))
+const temp=mkdtempSync(join(tmpdir(),'life-raft-check-'))
+const run=(...args)=>execFileSync(process.execPath,args,{cwd,stdio:'inherit'})
+try {
+  for(const name of ['schemas','setup-config','lrpack','selection']) run('liferaft-shared/tests/test-'+name+'.js')
+  run('--test','liferaft-depot/catalog.test.js','liferaft-depot/transfer.test.js','liferaft-installer/remote-release.test.js','liferaft-intelligence/search.test.js','liferaft-integrations/registry.test.js')
+  const out=join(temp,'web')
+  run('liferaft-mini/frontend/tools/build.js','--out',out)
+  for(const name of ['test-texts','verify-build','test-contract']) run('liferaft-mini/frontend/tests/'+name+'.js',...(name==='test-texts'?[]:[out]))
+} finally { rmSync(temp,{recursive:true,force:true}) }

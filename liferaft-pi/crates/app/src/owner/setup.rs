@@ -1,0 +1,307 @@
+//! The first questions to a new owner: where the hub is, and how people there
+//! read the time, measure things and call for help. Nothing is guessed from
+//! anything but the owner's own answers, and all of it can be changed later.
+
+use super::{App, Fields, Owner, Posted, Who, field, genuine};
+use crate::web;
+use axum::Router;
+use axum::extract::{Form, Query, State};
+use axum::http::{HeaderMap, header};
+use axum::response::Response;
+use axum::routing::{get, post};
+use liferaft_core::access::SignedIn;
+use liferaft_core::bands::{BANDS, Band};
+use liferaft_core::catalog::Kind;
+use liferaft_core::control::{Answer, Ask, Status};
+use liferaft_core::lang::Lang;
+use liferaft_core::locale::{Country, Locale, Numbers, Units, dial};
+use liferaft_core::mode::{Choice, Mode};
+use liferaft_core::net::MINUTES;
+use liferaft_core::shelf::Selection;
+use minijinja::{Value, context};
+use std::collections::BTreeSet;
+use std::sync::Arc;
+
+pub fn routes() -> Router<Arc<Owner>> {
+    Router::new()
+        .route("/setup", get(first).post(second))
+        .route("/setup/save", post(save))
+        .route("/setup/later", post(later))
+}
+
+/// The five numbers, by the names of their fields.
+const NUMBERS: [(&str, &str); 5] = [
+    ("emergency", "All emergencies"),
+    ("ambulance", "Ambulance"),
+    ("fire", "Fire"),
+    ("police", "Police"),
+    ("poison", "Poison center"),
+];
+/// The longest that the owner's own words for the place can be.
+const WORDS: usize = 80;
+
+/// What the owner has answered, or is offered to answer.
+struct Said {
+    language: Lang,
+    country: Country,
+    /// Where it is, in the owner's words.
+    words: String,
+    zone: String,
+    twelve_hours: bool,
+    units: Units,
+    /// As typed, in the order of [`NUMBERS`].
+    numbers: [String; 5],
+    packs: Vec<String>,
+    /// What guests see. Only the maps among it count here.
+    maps: Selection,
+    band: String,
+    open: bool,
+    minutes: u32,
+    welcome: bool,
+}
+
+/// Only a hub whose texts aren't about one place asks.
+fn asks(owner: &Owner) -> bool {
+    owner.hub.site().content.region.usual.is_none()
+}
+
+async fn status(owner: &Owner) -> Option<Status> {
+    match owner.hub.line.ask_from_page(Ask::Status).await {
+        Answer::Status(status) => Some(*status),
+        _ => None,
+    }
+}
+
+fn words_of(fields: &[(String, String)]) -> String {
+    field(fields, "words").trim().chars().take(WORDS).collect()
+}
+
+/// The first page: language, country and the owner's words for the place.
+async fn first(State(owner): App, axum::Extension(who): Who, headers: HeaderMap, Query(q): Query<Fields>) -> Response {
+    if !asks(&owner) {
+        return web::redirect("/settings");
+    }
+    let (locale, words) = {
+        let saved = &owner.hub.lock().saved;
+        (saved.locale.clone(), saved.region.clone())
+    };
+    let phone = headers.get(header::ACCEPT_LANGUAGE).and_then(|v| v.to_str().ok()).unwrap_or("");
+    let language = locale.as_ref().map_or_else(|| Lang::negotiate(phone, Lang::En), |l| l.language);
+    let countries: Vec<Value> = Country::all().map(|c| context! { code => c.code, name => c.name }).collect();
+    let more = context! {
+        step => 1,
+        countries,
+        words,
+        language => language.code(),
+        country => locale.map(|l| l.country),
+    };
+    owner.page(Some(&who), "settings", "owner/setup.html", Some(&q), more)
+}
+
+/// The second page, with what is usual in the chosen country to look over.
+async fn second(State(owner): App, axum::Extension(who): Who, Form(fields): Posted) -> Response {
+    if !genuine(&who, &fields) {
+        return web::redirect("/setup?problem=form");
+    }
+    if !asks(&owner) {
+        return web::redirect("/settings");
+    }
+    let Some(country) = Country::get(field(&fields, "country")) else {
+        return web::redirect("/setup?problem=country");
+    };
+    let status = status(&owner).await;
+    let (locale, maps, open) = {
+        let saved = &owner.hub.lock().saved;
+        (saved.locale.clone(), saved.selection.clone(), saved.open_guests)
+    };
+    // Going over it again keeps what was said. A new country brings its own.
+    let l = locale.filter(|l| l.country == country.code).unwrap_or_else(|| Locale::usual(&country));
+    let status = status.as_ref();
+    let said = Said {
+        language: Lang::from_code(field(&fields, "language")).unwrap_or_default(),
+        country,
+        words: words_of(&fields),
+        zone: l.zone,
+        twelve_hours: l.twelve_hours,
+        units: l.units,
+        numbers: l.numbers.all().map(|(_, number)| number.to_string()),
+        packs: l.packs,
+        maps,
+        band: l.band,
+        open,
+        minutes: status.map_or_else(|| Mode::Normal.usual(), |s| s.modes.choice(Mode::Normal)).minutes,
+        welcome: status.is_some_and(|s| s.welcome),
+    };
+    details(&owner, &who, &said, vec![])
+}
+
+fn details(owner: &Owner, who: &SignedIn, said: &Said, problems: Vec<String>) -> Response {
+    let site = owner.hub.site();
+    let zone = |z: &str| context! { code => z, name => z.replace('_', " ") };
+    let near: Vec<Value> = said.country.zones().map(zone).collect();
+    let elsewhere: BTreeSet<&str> = Country::all()
+        .flat_map(|c| c.zones().collect::<Vec<_>>())
+        .filter(|z| said.country.zones().all(|near| near != *z))
+        .collect();
+    let elsewhere: Vec<Value> = elsewhere.into_iter().map(zone).collect();
+    let usual: Vec<&Band> = Band::usual(said.country.code).collect();
+    let band = |b: &Band| context! { name => b.name, title => b.title };
+    let other_bands: Vec<Value> = BANDS.iter().filter(|b| !usual.contains(b)).map(band).collect();
+    let usual_bands: Vec<Value> = usual.into_iter().map(band).collect();
+    let packs: Vec<Value> = site
+        .content
+        .packs
+        .iter()
+        .filter_map(|code| Country::get(code))
+        .map(|c| context! { code => c.code, name => c.name, on => said.packs.iter().any(|p| p == c.code) })
+        .collect();
+    let library = owner.hub.library();
+    let maps: Vec<Value> = library
+        .catalog
+        .iter()
+        .filter(|i| i.kind == Kind::Map)
+        .map(|i| {
+            let (title, size) = (i.title.get(Lang::En), web::size(i.bytes));
+            context! { key => i.key.as_str(), title, size, on => said.maps.contains(&i.key) }
+        })
+        .collect();
+    let numbers: Vec<Value> = NUMBERS
+        .iter()
+        .zip(&said.numbers)
+        .map(|((name, label), typed)| context! { name => *name, label => *label, typed => typed.as_str() })
+        .collect();
+    let more = context! {
+        step => 2,
+        language => said.language.code(),
+        country => said.country.code,
+        country_name => said.country.name,
+        words => said.words.as_str(),
+        zone => said.zone.as_str(),
+        near,
+        elsewhere,
+        twelve_hours => said.twelve_hours,
+        us_units => said.units == Units::Us,
+        numbers,
+        packs,
+        maps,
+        chosen_band => said.band.as_str(),
+        usual_bands,
+        other_bands,
+        open => said.open,
+        times => MINUTES,
+        chosen => said.minutes,
+        welcome => said.welcome,
+        problems,
+    };
+    owner.page(Some(who), "settings", "owner/setup.html", None, more)
+}
+
+/// The answers as the second page sends them.
+fn typed(country: Country, fields: &[(String, String)]) -> Said {
+    let all = |name: &'static str| fields.iter().filter(move |(k, _)| k == name).map(|(_, v)| v.clone());
+    Said {
+        language: Lang::from_code(field(fields, "language")).unwrap_or_default(),
+        country,
+        words: words_of(fields),
+        zone: field(fields, "zone").to_string(),
+        twelve_hours: field(fields, "clock") == "12",
+        units: if field(fields, "units") == "us" { Units::Us } else { Units::Metric },
+        numbers: NUMBERS.map(|(name, _)| field(fields, name).trim().to_string()),
+        packs: all("pack").collect(),
+        maps: all("map").collect(),
+        band: field(fields, "band").to_string(),
+        open: field(fields, "mode") == "open",
+        minutes: field(fields, "minutes").parse().unwrap_or(0),
+        welcome: field(fields, "welcome") == "1",
+    }
+}
+
+/// What the hub keeps of it, or what is wrong with it.
+fn locale(said: &Said) -> Result<Locale, Vec<String>> {
+    let mut wrong = Vec::new();
+    let mut good = <[String; 5]>::default();
+    for ((number, typed), (_, label)) in good.iter_mut().zip(&said.numbers).zip(NUMBERS) {
+        match dial(typed) {
+            Some(dialed) => *number = dialed,
+            None if typed.is_empty() => {}
+            None => wrong.push(format!(
+                "{label}: \u{201c}{typed}\u{201d} isn't a phone number. Use digits, with spaces or hyphens."
+            )),
+        }
+    }
+    if !wrong.is_empty() {
+        return Err(wrong);
+    }
+    let [emergency, ambulance, fire, police, poison] = good;
+    let locale = Locale {
+        language: said.language,
+        country: said.country.code.into(),
+        zone: said.zone.clone(),
+        twelve_hours: said.twelve_hours,
+        units: said.units,
+        numbers: Numbers { emergency, ambulance, fire, police, poison },
+        packs: said.packs.clone(),
+        band: said.band.clone(),
+    };
+    Ok(locale.checked())
+}
+
+async fn save(State(owner): App, axum::Extension(who): Who, Form(fields): Posted) -> Response {
+    if !genuine(&who, &fields) {
+        return web::redirect("/setup?problem=form");
+    }
+    if !asks(&owner) {
+        return web::redirect("/settings");
+    }
+    let Some(country) = Country::get(field(&fields, "country")) else {
+        return web::redirect("/setup?problem=country");
+    };
+    let said = typed(country, &fields);
+    let locale = match locale(&said) {
+        Ok(locale) => locale,
+        Err(wrong) => return details(&owner, &who, &said, wrong),
+    };
+    let first = owner.hub.is_new_here();
+    let library = owner.hub.library();
+    let maps: Vec<String> = library.catalog.iter().filter(|i| i.kind == Kind::Map).map(|i| i.key.clone()).collect();
+    let hub = Arc::clone(&owner.hub);
+    let (words, open, chosen) = (said.words, said.open, said.maps);
+    let kept = tokio::task::spawn_blocking(move || {
+        let before = hub.change_access(|saved| {
+            saved.locale = Some(locale);
+            saved.region = words;
+            saved.later = false;
+            saved.open_guests = open;
+            saved.selection.clone()
+        })?;
+        let mut selection = before.clone();
+        selection.retain(|key| !maps.contains(key));
+        selection.extend(maps.into_iter().filter(|key| chosen.contains(key)));
+        Some(selection == before || hub.publish(selection).inspect_err(|e| eprintln!("could not share: {e}")).is_ok())
+    });
+    let Ok(Some(shared)) = kept.await else { return web::redirect("/setup?problem=save") };
+    let media = status(&owner).await.is_some_and(|s| s.modes.choice(Mode::Normal).media);
+    let choice = Choice { minutes: said.minutes, media };
+    let mut refused = None;
+    for ask in [Ask::TuneMode { mode: Mode::Normal, choice }, Ask::Welcome { on: said.welcome }] {
+        if let Answer::No { why } = owner.hub.line.ask_from_page(ask).await {
+            refused = Some(why.code());
+        }
+    }
+    let hub = Arc::clone(&owner.hub);
+    let _ = tokio::task::spawn_blocking(move || hub.tick()).await;
+    match (refused, shared) {
+        (Some(why), _) => web::redirect(&format!("/settings?problem={why}")),
+        (None, false) => web::redirect("/settings?problem=share"),
+        (None, true) => web::redirect(if first { "/?done=setup" } else { "/settings?done=setup" }),
+    }
+}
+
+/// The questions can wait. The page about the hub keeps asking.
+async fn later(State(owner): App, axum::Extension(who): Who, Form(fields): Posted) -> Response {
+    if !genuine(&who, &fields) {
+        return web::redirect("/setup?problem=form");
+    }
+    let _ = owner.hub.change_access(|saved| saved.later = true);
+    web::redirect("/")
+}

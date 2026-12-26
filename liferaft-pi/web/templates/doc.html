@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}{{ d.title }}{% endblock %}
+{% block main %}
+<h1>{{ d.title }}</h1>
+<p class="fine">{% if d.native %}<bdi lang="{{ d.language }}">{{ d.native }}</bdi>, {% endif %}{{ d.kind }}, {{ d.size }}.{% if d.publisher %} {{ t.doc_publisher }} {{ d.publisher }}.{% endif %}{% if d.added %} {{ t.added_doc }}{% else %} {{ t.doc_collected }} {{ collected }}.{% endif %}</p>
+<p class="buttons">{% if d.readable %}<a class="button" href="/{{ lang }}/read/{{ d.key }}/1">{{ t.doc_read }}</a> {% endif %}<a class="button{% if d.readable %} quiet{% endif %}" href="/file/{{ d.key }}">{{ t.doc_open }} ({{ d.size }})</a></p>
+{% if d.picture %}<p>{{ t.doc_picture }}</p>{% endif %}
+<p>{{ t.doc_popup }} <b>{{ address }}</b>.</p>
+{% if editions %}
+<h2>{{ t.doc_languages }}</h2>
+<ul class="chips">{% for e in editions %}<li><a href="/{{ lang }}/doc/{{ e.key }}" lang="{{ e.language }}"><bdi>{{ e.native }}</bdi></a></li>{% endfor %}</ul>
+{% endif %}
+{% endblock %}

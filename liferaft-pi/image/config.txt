@@ -1,0 +1,33 @@
+# Settings that the Raspberry Pi reads before anything else.
+# https://www.raspberrypi.com/documentation/computers/config_txt.html
+
+arm_64bit=1
+kernel=kernel8.img
+initramfs liferaft.img followkernel
+auto_initramfs=0
+disable_splash=1
+
+# A screen on the HDMI port, connected now or later.
+dtoverlay=vc4-kms-v3d
+max_framebuffers=2
+disable_fw_kms_setup=1
+disable_overscan=1
+display_auto_detect=1
+
+# Off, to save power: sound and Bluetooth.
+dtparam=audio=off
+dtoverlay=disable-bt
+
+# The Pi restarts by itself if the system hangs.
+dtparam=watchdog=on
+
+# A battery-backed clock (DS3231) and a battery gauge (MAX17040) on the pins.
+# Without them, nothing happens.
+dtparam=i2c_arm=on
+dtoverlay=i2c-rtc,ds3231
+dtoverlay=i2c-sensor,max17040
+
+[cm4]
+otg_mode=1
+
+[all]

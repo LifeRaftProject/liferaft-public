@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "liferaft:setup-result/1",
+  "title": "The answer after the device stored everything and read it back",
+  "type": "object",
+  "required": ["schema", "provisioned", "recovery_code", "owner_network", "guest_network", "token"],
+  "properties": {
+    "schema": { "const": "liferaft.setup-result/1" },
+    "provisioned": { "const": true },
+    "recovery_code": { "type": "string", "pattern": "^([0-9A-HJKMNP-TV-Z]{4}-){5}[0-9A-HJKMNP-TV-Z]{4}$" },
+    "owner_network": {
+      "type": "object",
+      "required": ["ssid", "password"],
+      "properties": {
+        "ssid": { "$ref": "common.json#/$defs/wifiName" },
+        "password": { "$ref": "common.json#/$defs/wifiPassword" }
+      }
+    },
+    "guest_network": {
+      "type": "object",
+      "required": ["ssid", "access", "password"],
+      "properties": {
+        "ssid": { "$ref": "common.json#/$defs/wifiName" },
+        "access": { "enum": ["password", "open"] },
+        "password": { "type": ["string", "null"], "minLength": 8, "maxLength": 63 }
+      }
+    },
+    "token": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+  }
+}

@@ -1,0 +1,33 @@
+{% extends "owner/base.html" %}
+{% from "owner/again_link.html" import again %}
+{% block title %}Recovery codes{% endblock %}
+{% block main %}
+<p class="back-bar"><a class="back-pill" href="/settings">{{ icon("back") }} Settings</a></p>
+{% if codes %}
+<p class="flash" role="status"><b>Print this page or write the codes down now.</b> The hub shows them only this once, and any older codes no longer work.</p>
+<section class="paper codes">
+  <h1>Life Raft recovery codes</h1>
+  <p>Made on {{ made }}. For the day when the dashboard password is forgotten.</p>
+  <ol>{% for code in codes %}<li><code>{{ code }}</code></li>{% endfor %}</ol>
+  <p>Join the private Wi-Fi, open <b>{{ address }}</b> and type one of these codes instead of the password. Then choose a new password. Each code works once, so cross it out.</p>
+  <p>Keep this page where only you find it, and not next to the hub. Whoever has it can open the dashboard.</p>
+</section>
+<p class="buttons"><button type="button" data-print>Print this page</button> <a class="button quiet" href="/settings">I have them on paper</a></p>
+{% else %}
+<h1 class="plate">{{ icon("vault") }}Recovery codes</h1>
+<p class="lead">{% if left %}{% if left == 1 %}<b>1 code</b>{% else %}<b>{{ left }} codes</b>{% endif %} from {{ made }} still work{% if left == 1 %}s{% endif %}.{% elif made %}All codes from {{ made }} are used.{% else %}You have no recovery codes yet.{% endif %}</p>
+<section class="card narrow">
+  <h2>{% if made %}Make new ones{% else %}Get {{ many }} codes on paper{% endif %}</h2>
+  <p>If you forget the dashboard password, one of these codes signs you in once, and you choose a new password. {% if helper %}Without them only the computer that made this hub's card can help.{% else %}Without the password and without codes nobody can open this hub, also not the person who made its card. Then only writing the card again helps, and everything that was saved on it is lost.{% endif %}</p>
+  <p class="fine">They open the dashboard, not your vault and not your Incident Desk notebook. Those have passphrases of their own, and nobody can bring those back.</p>
+  {% if fresh %}
+  <form method="post" action="/settings/codes">
+    <input type="hidden" name="key" value="{{ key }}"><input type="hidden" name="set" value="{{ set }}">
+    <button>Make {{ many }} {% if made %}new {% endif %}codes</button>
+    {% if left %}<p class="fine">The ones you have stop working then.</p>{% endif %}
+  </form>
+  {% else %}{{ again("/settings/codes", "make codes") }}{% endif %}
+</section>
+{% endif %}
+<script src="{{ static }}/owner.js" defer></script>
+{% endblock %}

@@ -1,0 +1,14 @@
+menu "Life Raft Mini"
+    config LR_EMULATOR
+        bool "Build for the emulator, never for a real Mini"
+        default n
+        help
+            Uses a pretend network cable instead of Wi-Fi, a part of the flash memory instead of a memory card, serves the owner's
+            pages on port 81 and accepts test commands. The build script refuses to release such a file.
+    config LR_EMULATOR_HOLD_BACK_KB
+        int "Memory held back in the emulator, in KB"
+        default 0
+        depends on LR_EMULATOR
+        help
+            Stands for the memory that Wi-Fi takes on a real board.
+endmenu

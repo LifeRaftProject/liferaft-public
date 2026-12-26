@@ -1,0 +1,11 @@
+# Life Raft Mini for the ESP32-S3. Built by tools/build.sh, see README.md.
+cmake_minimum_required(VERSION 3.16)
+if(NOT DEFINED LR_GENERATED)
+  message(FATAL_ERROR "LR_GENERATED is missing. Use tools/build.sh.")
+endif()
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${LR_GENERATED}/lr_board.h")
+file(STRINGS "${LR_GENERATED}/lr_board.h" LR_LINE REGEX "LR_VERSION")
+string(REGEX REPLACE ".*\"(.*)\".*" "\\1" PROJECT_VER "${LR_LINE}")
+set(COMPONENTS main)
+include($ENV{IDF_PATH}/tools/cmake/project.cmake)
+project(liferaft-mini)

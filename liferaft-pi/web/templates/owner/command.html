@@ -1,0 +1,54 @@
+{% extends "owner/base.html" %}
+{% from "owner/again_link.html" import again %}
+{% block title %}Life Raft Command{% endblock %}
+{% block main %}
+<p class="back-bar"><a class="back-pill" href="/hub">{{ icon("back") }} Back to Hub</a></p>
+<h1>Life Raft Command</h1>
+<p class="lead">Command is a server of your own that keeps an eye on several Life Rafts. This hub works just the same without it.</p>
+{% if not there %}
+<section class="card"><p>The part of the hub that does this isn't answering. <a href="/hub/command">Try again</a> in a minute.</p></section>
+{% elif stage == "off" %}
+<section class="card"><p><span class="status-pill good">Off</span> This hub doesn't tell anything to any server.</p></section>
+<form class="card narrow" method="post" action="/hub/command">
+<h2>Add this hub to your Command</h2>
+<input type="hidden" name="key" value="{{ key }}"><input type="hidden" name="do" value="join">
+{% if not fresh %}{{ again("/hub/command", "add it") }}{% else %}
+<label>Address of Command in your home network<input name="address" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="192.168.1.20:4318" required></label>
+<label>Pairing code, all of the text that Command shows for a Life Raft Pi<textarea name="code" rows="4" autocomplete="off" autocapitalize="off" spellcheck="false" required></textarea></label>
+<button>Add this hub</button>
+<p class="fine">The code works once, for ten minutes. The hub has to be connected to your home network by cable.</p>
+{% endif %}
+</form>
+{% elif stage == "joined" %}
+<section class="card">
+<p>{% if trouble %}<span class="status-pill look">No contact</span> {{ trouble }}{% else %}<span class="status-pill good">Connected</span>{% endif %}</p>
+<p>Command at <b>{{ address }}</b> {% if heard %}last answered {{ heard }}.{% else %}hasn't answered since the hub started.{% endif %} The hub checks in every five minutes.</p>
+<form method="post" action="/hub/command"><input type="hidden" name="key" value="{{ key }}"><input type="hidden" name="do" value="now"><button class="quiet">Check in now</button></form>
+</section>
+<form class="card narrow" method="post" action="/hub/command">
+<h2>What Command may do</h2>
+<input type="hidden" name="key" value="{{ key }}"><input type="hidden" name="do" value="restarts">
+<p>It may always ask how the hub is.</p>
+{% if may_restart %}<p>It may also restart the hub.</p><button class="quiet">Don't let it restart the hub</button>
+{% elif not fresh %}<p>It may not restart the hub.</p>{{ again("/hub/command", "allow that") }}
+{% else %}<p>It may not restart the hub.</p><input type="hidden" name="on" value="1"><button class="quiet">Let it restart the hub</button>{% endif %}
+</form>
+{% else %}
+<section class="card" data-again="5">
+{% if stage == "new" %}<h2>Looking for Command at {{ address }}</h2>
+{% else %}<h2>Compare this number in Command</h2>
+<p>Command shows the number of the device that used the code. Add it there only if every group is the same.</p>
+<p class="whole"><code>{{ number }}</code></p>{% endif %}
+{% if trouble %}<p class="flash bad">{{ trouble }}</p>{% endif %}
+<noscript><p><a class="button quiet" href="/hub/command">Look again</a></p></noscript>
+</section>
+{% endif %}
+{% if there and stage != "off" %}
+<form method="post" action="/hub/command"><input type="hidden" name="key" value="{{ key }}"><input type="hidden" name="do" value="leave"><button class="quiet">{% if stage == "joined" %}Stop checking in, and forget Command{% else %}Cancel{% endif %}</button></form>
+{% endif %}
+<details class="about"><summary>What Command gets to know</summary>
+<p>The version of the hub, its power and battery, how much room is left on the memory card, whether the clock is right, and whether an update failed. It doesn't get names, messages, notices, places, passwords, what is in your vault or notebook, or how many guests there are.</p>
+<p>The hub always calls Command. Command can't call the hub, and nobody can work on the hub through it. Both sign everything they say, so another computer can't pose as either of them. The messages aren't encrypted inside your home network.</p>
+</details>
+<script src="{{ static }}/owner.js" defer></script>
+{% endblock %}

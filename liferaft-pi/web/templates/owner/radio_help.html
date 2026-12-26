@@ -1,0 +1,38 @@
+{% extends "owner/base.html" %}
+{% from "owner/snag.html" import acts %}
+{% block title %}{% if r %}{{ r.name }}{% else %}A radio{% endif %}, step by step{% endblock %}
+{% block main %}
+<p class="back-bar"><a class="back-pill" href="{% if r %}/radios/at/{{ r.at }}{% else %}/radios{% endif %}">{{ icon("back") }} {% if r %}{{ r.name }}{% else %}All radios{% endif %}</a></p>
+<h1 class="plate">{{ icon("radio") }}Is this radio ready?</h1>
+<div data-again="4">
+{% if not r %}
+<section class="card" role="status">
+<h2>The radio is unplugged</h2>
+<p>Plug it in again. This page goes on by itself as soon as the hub sees it in the same socket.</p>
+<p class="buttons"><a class="button quiet" href="/radios/find">It doesn't come back</a></p>
+</section>
+{% else %}
+{% if r.snag %}<section class="card snag" role="status">
+<p class="kicker">{% if r.snag.next %}What comes next{% else %}Look here{% endif %}: step {{ r.snag.step }}, {{ r.snag.about|lower }}</p>
+<h2>{{ r.snag.title }}</h2>
+<p><b>What the hub knows.</b> {{ r.snag.knows }}</p>
+{% if r.snag.maybe %}<h3>What may be behind it</h3>
+<ul>{% for m in r.snag.maybe %}<li>{{ m }}</li>{% endfor %}</ul>
+<p class="fine">These are guesses. The hub can't see which one it is.{% if r.snag.compare %} {{ r.snag.compare }}{% endif %}</p>{% endif %}
+<h3>{% if r.snag.tries|length > 1 %}Try this, one after the other{% else %}What to do{% endif %}</h3>
+{% if r.snag.tries|length > 1 %}<ol class="numbered">{% for t in r.snag.tries %}<li>{{ t }}</li>{% endfor %}</ol>{% else %}<p>{{ r.snag.tries[0] }}</p>{% endif %}
+{{ acts(r.snag, key) }}
+</section>
+{% elif r.good == 10 %}<p class="flash" role="status">Everything works, up to the last text.</p>
+{% elif r.state in ["asking", "busy"] %}<p class="flash" role="status">The hub is busy with this radio. This page goes on by itself.</p>
+{% else %}<p class="flash" role="status">Nothing keeps this radio from its work right now.</p>{% endif %}
+<section class="card">
+<h2>All ten steps</h2>
+<p class="fine">Each step needs the one before it. The hub looks again every few seconds, and it sends nothing by itself to find out.</p>
+{% include "owner/ladder.html" %}
+</section>
+{% endif %}
+</div>
+{% include "owner/apart.html" %}
+<script src="{{ static }}/owner.js" defer></script>
+{% endblock %}

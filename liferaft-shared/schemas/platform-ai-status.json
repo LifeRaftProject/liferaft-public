@@ -1,0 +1,59 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "liferaft:platform-ai-status/1",
+  "title": "Optional inference availability",
+  "type": "object",
+  "properties": {
+    "provider": {
+      "enum": [
+        "none",
+        "ollama",
+        "llama-cpp",
+        "compatible"
+      ]
+    },
+    "available": {
+      "type": "boolean"
+    },
+    "enabled": {
+      "type": "boolean"
+    },
+    "scope": {
+      "enum": [
+        "none",
+        "public",
+        "owner"
+      ]
+    },
+    "power": {
+      "enum": [
+        "normal",
+        "conservation",
+        "emergency",
+        "unknown"
+      ]
+    },
+    "reason": {
+      "enum": [
+        "none",
+        "disabled",
+        "unavailable",
+        "power",
+        "unconfigured"
+      ]
+    },
+    "schema": {
+      "const": "liferaft.platform-ai-status/1"
+    }
+  },
+  "required": [
+    "provider",
+    "available",
+    "enabled",
+    "scope",
+    "power",
+    "reason",
+    "schema"
+  ],
+  "additionalProperties": false
+}

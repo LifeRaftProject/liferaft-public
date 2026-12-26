@@ -1,0 +1,25 @@
+{%- from "icons.html" import icon -%}
+{#- A button that changes over. -#}
+{%- macro over(key, code, label, quiet) -%}
+<form method="post" action="/mode"><input type="hidden" name="key" value="{{ key }}"><input type="hidden" name="mode" value="{{ code }}"><button{% if quiet %} class="quiet"{% endif %}>{{ label }}</button></form>
+{%- endmacro -%}
+
+{%- macro hint(key, mode) -%}
+{% if mode.hint %}<div class="flash"><p>{% if mode.hint.code == "outage" %}The hub runs on its battery. Is the power out?{% else %}The battery is charging again. Is it over?{% endif %} The hub never changes its mode by itself.</p>
+<div class="buttons">{{ over(key, mode.hint.code, "Change to " ~ mode.hint.name, true) }}</div></div>{% endif %}
+{%- endmacro -%}
+
+{#- What fits the present mode, and how to leave it. -#}
+{%- macro steps(key, mode) -%}
+{% if mode.ways %}<ul class="rows">{% for w in mode.ways %}<li><a class="row" href="{{ w.href }}">{{ icon(w.icon) }}<span><b>{{ w.title }}</b><small>{{ w.note }}</small></span></a></li>
+{% endfor %}</ul>{% endif %}
+{% if mode.left %}<p>{% if mode.open %}The hub sees {{ mode.open }} thing{% if mode.open != 1 %}s{% endif %} that {% if mode.open == 1 %}is{% else %}are{% endif %} still different from every day. Take your time with {% if mode.open == 1 %}it{% else %}them{% endif %}.{% else %}Whatever the hub can see is as usual again. The last points only you can know.{% endif %}</p>
+<ul class="rows left">{% for l in mode.left %}<li><a class="row" href="{{ l.href }}"><span class="status-pill{% if l.good is true %} good{% elif l.good is false %} look{% endif %}">{% if l.good is true %}✓ Done{% elif l.good is false %}▲ Open{% else %}? Look{% endif %}</span><span><b>{{ l.what }}</b><small>{{ l.text }}</small></span></a></li>
+{% endfor %}</ul>{% endif %}
+{%- endmacro -%}
+
+{%- macro leave(key, mode) -%}
+{% if mode.code in ["outage", "emergency"] %}{{ over(key, "recovery", "It's over", false) }}
+{% elif mode.code == "travel" %}{{ over(key, "normal", "We are home again", false) }}
+{% elif mode.code != "normal" %}{{ over(key, "normal", "Back to normal", false) }}{% endif %}
+{%- endmacro -%}

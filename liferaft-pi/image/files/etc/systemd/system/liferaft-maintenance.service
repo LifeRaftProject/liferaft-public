@@ -1,0 +1,14 @@
+[Unit]
+Description=Life Raft: the maintenance door for the owner's key
+After=network.target
+
+[Service]
+# It says so itself when it listens, so "open" on the dashboard means open.
+Type=notify
+ExecStartPre=/bin/sh -c 'mkdir -p -m 700 /var/lib/liferaft/device/maintenance && cd /var/lib/liferaft/device/maintenance && { [ -s host_key ] || ssh-keygen -q -t ed25519 -N "" -C liferaft -f host_key; }'
+ExecStart=/usr/sbin/sshd -D -e -f /etc/ssh/liferaft.conf
+RuntimeDirectory=sshd
+RuntimeDirectoryMode=0755
+KillMode=process
+Restart=on-failure
+RestartSec=5

@@ -1,0 +1,14 @@
+Life Raft: what happened
+
+Nothing yet. The hub hasn't started from this card, or not completely.
+
+If the Raspberry Pi had power with this card in it, try these in this order:
+
+1. Push the card in until it stops, then take the power away and plug it in
+   again. The first start takes about a minute.
+2. Look at the red light on the board. It's off or flickers when there isn't
+   enough power. Use the power supply for the Raspberry Pi 4 (USB-C, 3 amps).
+3. Look at the green light. It flashes while the Pi reads the card. If it
+   never does, the card may be damaged. Write it again, or use another one.
+4. Plug a screen into the small HDMI socket marked HDMI0. It shows what is
+   wrong.

@@ -1,0 +1,92 @@
+{% extends "owner/base.html" %}
+{% from "owner/restore.html" import restore %}
+{% from "owner/again_link.html" import again %}
+{% block title %}Settings{% endblock %}
+{% block main %}
+<h1 class="plate">{{ icon("settings") }}{% if must_change %}Choose your dashboard password{% else %}Security &amp; Access Settings{% endif %}</h1>
+{% if must_change %}<p class="lead">You signed in with a code. Choose a dashboard password to go on. The code isn't enough for anything else.</p>{% endif %}
+
+<form class="card narrow" method="post" action="/settings/password">
+{% if not must_change %}<h2>Dashboard sign-in password</h2>{% endif %}
+<input type="hidden" name="key" value="{{ key }}">
+{% if not must_change %}<label>Current password<input type="password" name="current" autocomplete="current-password" required></label>{% endif %}
+<label>New password (at least 15 characters)<input type="password" name="new" autocomplete="new-password" minlength="15" maxlength="256" required></label>
+<label>Repeat new password<input type="password" name="again" autocomplete="new-password" minlength="15" maxlength="256" required></label>
+<button>Update dashboard password</button>
+<p class="fine">Four or five random words are easy to type on a phone and strong against guessing. Active sessions will be signed out.</p>
+</form>
+
+{% if must_change %}
+<p>Or restore the passwords, <span class="keep">Wi-Fi</span>, and settings from an earlier hub backup:</p>
+{{ restore(key) }}
+{% else %}
+{% if asks %}<section class="card narrow" id="place">
+<h2>Where this hub is</h2>
+{% if place %}<p><b>{{ place.country or "No country" }}</b>{% if place.words %}, {{ place.words }}{% endif %}. Times as in {{ place.zone or "UTC" }}, like {{ place.clock }}. {{ place.units }}. Emergency number: <b>{{ place.emergency or "not given" }}</b>. LoRa radios: {{ place.band or "no region chosen" }}.</p>
+<p class="buttons"><a class="button quiet" href="/setup">Change</a></p>
+{% else %}<p>You haven't said yet. Until you do, times are in UTC and the pages say “the emergency number”.</p>
+<p class="buttons"><a class="button" href="/setup">Set it up</a></p>{% endif %}
+</section>{% endif %}
+
+<section class="card narrow">
+<h2>If you forget the password</h2>
+<p>{% if codes %}You have <b>{{ codes }}</b> recovery code{% if codes != 1 %}s{% endif %} on paper. Each signs you in once.{% else %}<b>You have no recovery codes.</b> Print some now, while you know the password.{% endif %}</p>
+<p class="buttons"><a class="button{% if codes > 2 %} quiet{% endif %}" href="/settings/codes">{% if codes %}Recovery codes{% else %}Print recovery codes{% endif %}</a></p>
+</section>
+
+<section class="card narrow">
+<h2>Signing out by itself</h2>
+<form class="stack" method="post" action="/settings/idle">
+<input type="hidden" name="key" value="{{ key }}">
+<fieldset><legend>When nobody touches the dashboard for</legend>
+<div class="choices">{% for m in idles %}<label class="pick"><input type="radio" name="idle" value="{{ m }}"{% if m == idle %} checked{% endif %}>{% if m < 60 %}{{ m }} minutes{% else %}{{ m // 60 }} hour{% if m > 60 %}s{% endif %}{% endif %}</label>{% endfor %}</div></fieldset>
+<div class="buttons"><button class="quiet">Save</button></div>
+<p class="fine">A page that beeps for new messages keeps you signed in. After 12 hours everybody signs in again.</p>
+</form>
+{% if others %}<form class="stack" method="post" action="/settings/others">
+<input type="hidden" name="key" value="{{ key }}">
+<p>{% if others == 1 %}<b>1 other browser</b> is{% else %}<b>{{ others }} other browsers</b> are{% endif %} signed in right now.</p>
+<div class="buttons"><button class="quiet">Sign {% if others == 1 %}it{% else %}them{% endif %} out</button></div>
+</form>{% endif %}
+</section>
+
+<section class="card narrow">
+<h2>Private owner Wi-Fi password</h2>
+{% if fresh %}<form class="stack" method="post" action="/settings/wifi">
+<input type="hidden" name="key" value="{{ key }}">
+<label>New password for {{ private_ssid }}<input name="wifi" minlength="12" maxlength="63" autocomplete="off" spellcheck="false" autocapitalize="off" required></label>
+<div class="buttons"><button class="quiet">Update private Wi-Fi password</button></div>
+<p class="fine">Warning: All your connected phones and laptops will disconnect immediately and must rejoin <b>{{ private_ssid }}</b> with the new password.</p>
+</form>{% else %}<p>Your phones and laptops join <b>{{ private_ssid }}</b> with it.</p>{{ again("/settings", "change it") }}{% endif %}
+</section>
+
+<form class="card narrow" method="post" action="/settings/welcome">
+<h2>Welcome page for guests</h2>
+<input type="hidden" name="key" value="{{ key }}">
+<label class="pick"><input type="checkbox" name="welcome" value="1"{% if welcome %} checked{% endif %}>Let phones open the guest page by themselves when they join Guest Wi-Fi</label>
+<button class="quiet">Save preference</button>
+<p class="fine">Takes effect the next time Guest Wi-Fi is turned on. Most phones then show a window or a message such as "Sign in to network". Some don't: a private DNS or VPN on the phone, or an older visit, can keep it away. The page always opens at <b>{{ short }}</b> or <b>http://{{ guest_address }}</b>, also without this choice.</p>
+</form>
+
+<form class="card narrow" method="post" action="/settings/screen-messages" id="screen">
+<h2>Messages on the hub's own screen</h2>
+<input type="hidden" name="key" value="{{ key }}">
+<label class="pick"><input type="checkbox" name="screen_messages" value="1"{% if screen_messages %} checked{% endif %}>With a keyboard and a screen on the hub, key M opens the radio messages after the dashboard password</label>
+<button class="quiet">Save</button>
+<p class="fine">For when every phone is down. They close again after 5 minutes without a key. Without the password, that screen only says how many messages wait, and never from whom.</p>
+</form>
+
+{% if encrypted %}
+<section class="card narrow">
+  <h2>HTTPS certificate trust</h2>
+  <p>Install this hub's local certificate once on each of your own devices to remove browser self-signed warnings while keeping traffic encrypted.</p>
+  <p class="buttons"><a class="button quiet" href="/certificate">Certificate &amp; install steps</a></p>
+</section>
+{% endif %}
+
+<section class="card narrow">
+  <h2>About this hub</h2>
+  <p class="fine">Life Raft <b>{{ version }}</b> · Guides and phone numbers <b>{{ content }}</b> · Offline emergency library collected on <b>{{ collected }}</b>.<br>Created by Robel</p>
+</section>
+{% endif %}
+{% endblock %}

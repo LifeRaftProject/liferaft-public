@@ -1,0 +1,4 @@
+{% macro acts(snag, key) %}<div class="buttons">
+{% for a in snag.acts %}{% if a.form %}<form method="post" action="{{ a.to }}"><input type="hidden" name="key" value="{{ key }}">{% if a.on %}<input type="hidden" name="on" value="1">{% endif %}<button{% if not loop.first %} class="quiet"{% endif %}>{{ a.words }}</button></form>
+{% else %}<a class="button{% if not loop.first %} quiet{% endif %}" href="{{ a.to }}">{{ a.words }}</a>
+{% endif %}{% endfor %}</div>{% endmacro %}

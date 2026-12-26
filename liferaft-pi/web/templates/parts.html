@@ -1,0 +1,21 @@
+{%- macro doc_row(d, lang) -%}
+<li><a class="row" href="/{{ lang }}/doc/{{ d.key }}"><span><b lang="{{ d.title_lang }}">{{ d.title }}</b><small>{% if d.native %}<bdi lang="{{ d.language }}">{{ d.native }}</bdi>, {% endif %}{{ d.kind }}, {{ d.size }}</small></span></a></li>
+{%- endmacro -%}
+{%- macro sources(list, t) -%}
+<p class="source">{{ t.source }}: {% for s in list -%}
+{%- if s.url -%}<a href="{{ s.url }}">{{ s.title }}</a> ({% if s.foreign %}{{ t.english_only }}, {% endif %}{{ t.needs_internet }})
+{%- else -%}
+{%- if s.pages | length == 1 -%}
+{%- set p = s.pages[0] -%}
+{%- if p.href -%}<a href="{{ p.href }}">{{ s.title }}, {{ t.page }} {{ p.page }}</a>{%- else -%}{{ s.title }}, {{ t.page }} {{ p.page }}{%- endif -%}
+{%- else -%}
+{{ s.title }}, {{ t.pages }} {% for p in s.pages %}{% if p.href %}<a href="{{ p.href }}">{{ p.page }}</a>{% else %}{{ p.page }}{% endif %}{% if not loop.last %}, {% endif %}{% endfor -%}
+{%- endif -%}
+{%- if s.foreign %} ({{ t.english_only }}){% endif -%}
+{%- endif -%}
+{%- if not loop.last %}; {% endif -%}
+{%- endfor %}</p>
+{%- endmacro -%}
+{%- macro number(c, t) -%}
+<li class="call"><span>{{ c.label }}{% if c.note %}<small>{{ c.note }}</small>{% endif %}</span><a href="tel:{{ c.number }}">{{ c.number }}</a></li>
+{%- endmacro -%}

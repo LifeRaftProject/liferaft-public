@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% from "parts.html" import sources %}
+{% block title %}{{ t.tools_title }}{% endblock %}
+{% block main %}
+<h1 class="plate">{{ icon("tools") }}{{ t.tools_title }}</h1>
+<section class="steps" id="bleach">
+<h2>{{ t.bleach_title }}</h2>
+<p>{{ t.bleach_only }}</p>
+<form action="#bleach">
+<div class="fields"><label>{{ t.bleach_amount }}<input name="water" inputmode="decimal" value="{{ f.water }}" required></label>
+<span class="picks">{% for unit, name in ([("l", t.bleach_liters), ("gal", t.bleach_gallons)] if metric else [("gal", t.bleach_gallons), ("l", t.bleach_liters)]) %}<label class="pick"><input type="radio" name="unit" value="{{ unit }}"{% if f.unit == unit %} checked{% endif %}>{{ name }}</label>
+{% endfor %}</span></div>
+<label class="pick"><input type="checkbox" name="cloudy" value="1"{% if f.cloudy %} checked{% endif %}>{{ t.bleach_cloudy }}</label>
+<button>{{ t.tools_show }}</button>
+</form>
+{% if bleach %}<p class="answer"><b>{{ bleach.drops }} {{ t.bleach_drops }}</b>{% if bleach.spoons %}, {{ t.bleach_or }} {{ bleach.spoons }}{% endif %}. {{ t.bleach_wait }}</p>{% elif f.water %}<p class="answer">{{ t.tools_bad }}</p>{% endif %}
+{{ sources(bleach_sources, t) }}
+</section>
+<section class="steps" id="food">
+<h2>{{ t.food_title }}</h2>
+<form action="#food"><div class="fields"><label>{{ t.food_hours }}<input name="hours" inputmode="decimal" value="{{ f.hours }}" required></label><button>{{ t.tools_show }}</button></div></form>
+{% if food %}<dl class="answer long">{% for name, state in [(t.food_fridge, food.refrigerator), (t.food_half, food.freezer_half), (t.food_full, food.freezer_full)] %}<dt>{{ name }}</dt><dd>{{ t["food_" ~ state] }}</dd>{% endfor %}</dl>{% elif f.hours %}<p class="answer">{{ t.tools_bad }}</p>{% endif %}
+{{ sources(food_sources, t) }}
+</section>
+<section class="steps" id="battery">
+<h2>{{ t.battery_title }}</h2>
+<form action="#battery"><div class="fields"><label>{{ t.battery_wh }}<input name="wh" inputmode="decimal" value="{{ f.wh }}" required></label><label>{{ t.battery_watts }}<input name="w" inputmode="decimal" value="{{ f.w }}" required></label><button>{{ t.tools_show }}</button></div></form>
+{% if battery %}<p class="answer"><b>{{ t.battery_result }} {{ battery }} {{ t.hours }}</b></p>{% elif f.wh %}<p class="answer">{{ t.tools_bad }}</p>{% endif %}
+<p class="fine">{{ t.battery_note }}</p>
+</section>
+<section class="steps" id="feels">
+<h2>{{ t.feels_title }}</h2>
+<p>{{ t.feels_note }}</p>
+<form action="#feels">
+<div class="fields"><label>{{ t.feels_temp }}<input name="temp" value="{{ f.temp }}" autocomplete="off" required></label>
+<span class="picks">{% for deg, name in ([("c", "°C"), ("f", "°F")] if metric else [("f", "°F"), ("c", "°C")]) %}<label class="pick"><input type="radio" name="deg" value="{{ deg }}"{% if f.deg == deg %} checked{% endif %}>{{ name }}</label>
+{% endfor %}</span></div>
+<label>{{ t.feels_wind }}<select name="wind">{% for mph, text in winds %}<option value="{{ mph }}"{% if f.wind == mph %} selected{% endif %}>{{ text }}</option>{% endfor %}</select></label>
+<div class="fields"><label>{{ t.feels_humidity }}<input name="humidity" inputmode="decimal" value="{{ f.humidity }}" autocomplete="off"></label><button>{{ t.tools_show }}</button></div>
+</form>
+{% if feels %}<p class="answer">{% if feels.like %}<b>{{ feels.like }}</b> {% endif %}{{ feels.text }}</p>
+{% if feels.guide %}<p><a class="button" href="{{ feels.guide.href }}">{{ feels.guide.title }}</a></p>{% endif %}
+{% elif f.temp %}<p class="answer">{{ t.tools_bad }}</p>{% endif %}
+{{ sources(feels_sources, t) }}
+</section>
+{% if sun %}
+<section class="steps" id="sun">
+<h2>{{ t.sun_title }}</h2>
+<dl class="answer"><dt>{{ t.sun_rise }}</dt><dd>{{ sunrise }}</dd><dt>{{ t.sun_set }}</dt><dd>{{ sunset }}</dd></dl>
+{% if not clock_checked %}<p class="fine">{{ t.notice_clock }}</p>{% endif %}
+</section>
+{% endif %}
+{% endblock %}

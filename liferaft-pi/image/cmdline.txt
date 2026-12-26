@@ -1,0 +1,1 @@
+console=tty1 quiet loglevel=3 logo.nologo vt.global_cursor_default=0 consoleblank=600 panic=10 liferaft.card=CARD systemd.ssh_auto=no

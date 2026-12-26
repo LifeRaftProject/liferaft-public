@@ -1,0 +1,39 @@
+{% extends "owner/base.html" %}
+{% block title %}{{ title }}{% endblock %}
+{% block main %}
+<p class="back-bar"><a class="back-pill" href="/checklists">{{ icon("back") }} All checklists</a></p>
+<h1 class="plate">{{ icon(icon_name) }}{{ title }}</h1>
+<p class="lead">{{ lead }}</p>
+<div class="buttons"><a class="button" href="/incident#lists/{{ id }}">{{ icon("incident") }} Do it together</a><button type="button" class="quiet" data-print hidden>{{ icon("save") }} Print this list</button></div>
+<p class="fine gap-t3">"Do it together" opens this list in the Incident Desk. Everybody with its passphrase sees there what is done, who does what, and your own notes.</p>
+
+<div class="checks" data-list="{{ id }}">
+<p class="tally" id="count" role="status" hidden></p>
+{% for part in parts %}
+<section class="card check-part" data-part="{{ part.code }}">
+<h2>{{ part.name }}</h2>
+<ol>{% for s in part.steps %}
+<li><label class="tick"><input type="checkbox" value="{{ s.id }}" autocomplete="off"><span>{{ s.text }}{% if s.within %} <small>within {{ s.within }}</small>{% elif s.after %} <small>after {{ s.after }}</small>{% endif %}</span></label>{% if s.href %}<a class="more" href="{{ s.href }}">{{ s.place }}</a>{% endif %}</li>
+{% endfor %}</ol>
+</section>
+{% endfor %}
+<p class="fine">Ticks on this page stay in this tab of this browser, and nobody else sees them. <button type="button" class="plain" id="again" hidden>Start over</button></p>
+</div>
+
+<details id="sources"><summary><b>Where these steps come from</b> <span>{{ sources | length }} source{% if sources | length != 1 %}s{% endif %}</span></summary>
+<ul class="points">{% for s in sources %}<li>{% if s.href %}<a href="{{ s.href }}">{{ s.title }}</a>{% else %}{{ s.title }}{% endif %}: step{% if s.steps | length > 1 %}s{% endif %} {{ s.steps | join(", ") }}</li>
+{% endfor %}</ul>
+<p class="fine">Compared with these sources on {{ checked }}. Steps without a source give no advice about safety. They only say what your hub and your household can do. Pages without a link are online, so they don't open without internet.</p></details>
+
+<section class="paper only-paper list-paper">
+<h1>{{ title }}</h1>
+<p>{{ lead }}</p>
+{% for part in parts %}<h2>{{ part.name }}</h2>
+<table><tr><th></th><th></th><th>Step</th><th>Who</th><th>Done at</th></tr>
+{% for s in part.steps %}<tr><td class="tick"></td><td>{{ s.number }}</td><td>{{ s.text }}{% if s.within %} <b>Within {{ s.within }}.</b>{% elif s.after %} <b>After {{ s.after }}.</b>{% endif %}</td><td></td><td></td></tr>
+{% endfor %}</table>
+{% endfor %}
+<p class="fine">Sources, compared on {{ checked }}: {% for s in sources %}{{ s.title }} ({{ s.steps | join(", ") }}){% if not loop.last %}; {% endif %}{% endfor %}. What officials tell you at the moment always comes first. Printed {{ printed }} from Life Raft.</p>
+</section>
+<script src="{{ static }}/checklist.js" type="module"></script>
+{% endblock %}

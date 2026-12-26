@@ -1,0 +1,11 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "liferaft:recovery-code/1",
+  "title": "A new recovery code, shown once",
+  "type": "object",
+  "required": ["schema", "recovery_code"],
+  "properties": {
+    "schema": { "const": "liferaft.recovery-code/1" },
+    "recovery_code": { "type": "string", "pattern": "^([0-9A-HJKMNP-TV-Z]{4}-){5}[0-9A-HJKMNP-TV-Z]{4}$" }
+  }
+}

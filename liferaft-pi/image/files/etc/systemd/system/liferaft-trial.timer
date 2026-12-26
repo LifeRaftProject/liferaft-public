@@ -1,0 +1,9 @@
+[Unit]
+Description=Life Raft: asks whether an update got well
+
+[Timer]
+# Later than the device part itself needs to give up on an update.
+OnBootSec=11min
+
+[Install]
+WantedBy=timers.target

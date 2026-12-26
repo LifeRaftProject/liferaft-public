@@ -1,0 +1,45 @@
+[Unit]
+Description=Life Raft: checks in with Life Raft Command, if the owner wants that
+After=liferaft-control.service systemd-tmpfiles-setup.service nftables.service
+StartLimitIntervalSec=0
+
+[Service]
+Type=notify
+User=liferaft-link
+Group=liferaft-link
+SupplementaryGroups=liferaft
+ExecStart=/usr/bin/liferaft link
+WatchdogSec=180
+Restart=always
+RestartSec=5
+UMask=0077
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+ProtectHome=yes
+ProtectSystem=strict
+ReadWritePaths=/var/lib/liferaft/link /run/liferaft/link
+InaccessiblePaths=/var/lib/liferaft/device /var/lib/liferaft/library /var/lib/liferaft/state /var/lib/liferaft/system /var/lib/liferaft/radio
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectKernelLogs=yes
+ProtectKernelModules=yes
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+ProtectProc=invisible
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+RestrictNamespaces=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources
+SystemCallErrorNumber=EPERM
+# Where it may go to is in nftables.conf.
+RestrictAddressFamilies=AF_UNIX AF_INET
+MemoryMax=60M
+
+[Install]
+WantedBy=multi-user.target

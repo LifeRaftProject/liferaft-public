@@ -1,0 +1,127 @@
+/* Life Raft Command — Design Tokens (tokens.css)
+   Created by Robel.
+   Calm, high-clarity maritime & emergency operations palette.
+   Zero external fonts or CDN dependencies. */
+
+:root {
+  color-scheme: light dark;
+
+  /* Official Brand Palette */
+  --brand-maritime: #083F42;
+  --brand-rescue: #FF662F;
+  --brand-ivory: #FFF7E6;
+  --brand-teal: #0E5F5A;
+  --brand-ink: #16222C;
+  --brand-ground: #F6F4EE;
+
+  /* Light Mode Surfaces & Ink */
+  --ground: #F6F4EE;
+  --ground-subtle: #EFECE3;
+  --surface: #FFFFFF;
+  --surface-2: #F2EFE7;
+  --surface-ivory: #FFF7E6;
+  --rail-bg: #083F42;
+  --rail-ink: #FFF7E6;
+  --rail-muted: #B9D8D6;
+  --rail-hover: #0E5F5A;
+  --rail-active: #FF662F;
+
+  --ink: #16222C;
+  --ink-soft: #435464;
+  --ink-muted: #5C6E7E;
+
+  --border: #D5CFC2;
+  --border-strong: #B4AEA0;
+  --hairline: #E5E0D5;
+  --field-bg: #FFFFFF;
+
+  /* Semantic Accents (WCAG AA/AAA Contrast Verified) */
+  --primary: #083F42;
+  --primary-mid: #0E5F5A;
+  --primary-ink: #FFFFFF;
+  --primary-tint: #E0F0EE;
+
+  --rescue: #FF662F;
+  --rescue-strong: #B83A0B;
+  --rescue-ink: #16222C;
+  --rescue-tint: #FFF0E8;
+
+  --ok: #14633A;
+  --ok-tint: #E1F4EA;
+  --warn: #834700;
+  --warn-tint: #FEF1DC;
+  --crit: #A61C24;
+  --crit-tint: #FDE8EA;
+  --info: #0B4F6C;
+  --info-tint: #E2F1F8;
+  --sleep: #3D4E63;
+  --sleep-tint: #E7ECF2;
+
+  --focus-ring: #FF662F;
+  --shadow-sm: 0 1px 4px rgba(22, 34, 44, 0.06);
+  --shadow-md: 0 6px 20px rgba(22, 34, 44, 0.1);
+  --shadow-lg: 0 16px 40px rgba(10, 20, 28, 0.24);
+
+  /* Sizing & Radii */
+  --r-xl: 18px;
+  --r-lg: 14px;
+  --r-md: 10px;
+  --r-sm: 7px;
+  --touch-min: 44px;
+  --sidebar-w: 256px;
+  --sidebar-collapsed-w: 72px;
+  --topbar-h: 62px;
+
+  /* System Typography */
+  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: ui-monospace, "Cascadia Mono", "SF Mono", Consolas, monospace;
+}
+
+html[data-theme="dark"] {
+  color-scheme: dark;
+  --ground: #0B1217;
+  --ground-subtle: #0F1920;
+  --surface: #142029;
+  --surface-2: #1C2B37;
+  --surface-ivory: #1F2620;
+  --rail-bg: #07191C;
+  --rail-ink: #EFF5F8;
+  --rail-muted: #9DC0BE;
+  --rail-hover: #0D3538;
+  --rail-active: #FF7847;
+
+  --ink: #EEF3F7;
+  --ink-soft: #A9BCCB;
+  --ink-muted: #8CA1B3;
+
+  --border: #283A49;
+  --border-strong: #3C5366;
+  --hairline: #1F2F3C;
+  --field-bg: #0E171E;
+
+  --primary: #4ED2C8;
+  --primary-mid: #38B5AC;
+  --primary-ink: #041D1F;
+  --primary-tint: #113032;
+
+  --rescue: #FF7B4D;
+  --rescue-strong: #FF9873;
+  --rescue-ink: #190600;
+  --rescue-tint: #341A11;
+
+  --ok: #64DE9C;
+  --ok-tint: #112E21;
+  --warn: #FAC370;
+  --warn-tint: #33240F;
+  --crit: #FF8E94;
+  --crit-tint: #3B161B;
+  --info: #73C7EC;
+  --info-tint: #122A38;
+  --sleep: #B2C3D6;
+  --sleep-tint: #1E2A38;
+
+  --focus-ring: #FF7B4D;
+  --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.32);
+  --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.44);
+  --shadow-lg: 0 20px 48px rgba(0, 0, 0, 0.65);
+}

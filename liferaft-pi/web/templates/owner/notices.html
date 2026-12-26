@@ -1,0 +1,51 @@
+{% extends "owner/base.html" %}
+{% block title %}Local Notices{% endblock %}
+{% block main %}
+<h1 class="plate">{{ icon("notice") }}Local notices</h1>
+<p class="lead">A notice appears at the top of the guest page in both English and Spanish, and expires automatically when its time is up.</p>
+{% for n in showing %}
+<article class="notice{% if n.urgent %} urgent{% endif %}">
+<h2>{% if n.urgent %}{{ icon("alert") }} Urgent: {% else %}{{ icon("notice") }} {% endif %}{{ n.area }}</h2>
+<p>{{ n.en }}</p><p lang="es">{{ n.es }}</p>
+<p class="fine">{{ n.source }}. Seen {{ n.observed }}. Shown until {{ n.expires }}.</p>
+<div class="gap-b3 buttons">
+{% if by_radio %}<a class="button quiet" href="/messages/announce?notice={{ n.id }}">{{ icon("radio") }} Send it by radio</a>{% endif %}
+<form class="flat" method="post" action="/notices/remove"><input type="hidden" name="key" value="{{ key }}"><input type="hidden" name="id" value="{{ n.id }}"><button class="quiet">Take it down</button></form>
+</div>
+</article>
+{% else %}<p class="notice">No local notice is currently posted.</p>{% endfor %}
+
+<form class="card" method="get" action="/notices#post">
+<h2>Start with a ready-made notice</h2>
+<p class="fine">Pre-translated in English and Spanish to reduce typing errors under stress. Pick one to pre-fill the form below, where you can still edit every word.</p>
+<label>Template<select name="ready">{% for name, list in [("What people can find", here), ("Warnings and news", news)] %}<optgroup label="{{ name }}">{% for n in list %}<option value="{{ n.id }}"{% if n.id == picked %} selected{% endif %}>{{ n.name }}</option>{% endfor %}</optgroup>{% endfor %}</select></label>
+<div class="pair few">
+<label>Day<select name="day"><option value="">Don't say</option>{% for d in days %}<option value="{{ d.value }}"{% if day == d.value ~ "" %} selected{% endif %}>{{ d.name }}</option>{% endfor %}<option value="every"{% if day == "every" %} selected{% endif %}>Every day</option></select></label>
+<label>From<input type="time" name="from" value="{{ from }}"></label>
+<label>Until<input type="time" name="until" value="{{ until }}"></label>
+</div>
+<button class="quiet">Fill the form below</button>
+</form>
+
+<form class="card" method="post" action="/notices" id="post">
+<h2>Post a notice</h2>
+<input type="hidden" name="key" value="{{ key }}">
+<p class="fine">Everybody on the guest Wi-Fi can read it, so leave out who lives here and what you have at home.</p>
+{% if advice %}<p class="fine">The advice in it comes from {% for a in advice %}{% if a.href %}<a href="{{ a.href }}">{{ a.title }}</a>{% else %}{{ a.title }}{% endif %}{% if not loop.last %} and {% endif %}{% endfor %}.</p>{% endif %}
+<div class="pair">
+<label>What is happening, in English<textarea name="message_en" rows="{{ [4, f.message_en|length // 30 + 2]|max }}" maxlength="600" required>{{ f.message_en }}</textarea></label>
+<label>The same in Spanish<textarea name="message_es" rows="{{ [4, f.message_es|length // 30 + 2]|max }}" maxlength="600" lang="es" required>{{ f.message_es }}</textarea></label>
+</div>
+<div class="pair">
+<label>Affected area<input name="area_en" value="{{ f.area_en }}" maxlength="100" placeholder="{{ region.example }}" required></label>
+<label>Area in Spanish (if different)<input name="area_es" value="{{ f.area_es }}" maxlength="100" lang="es"></label>
+</div>
+<label>Source and how you heard it<input name="source" value="{{ f.source }}" maxlength="200" placeholder="{{ region.source }}" required></label>
+<div class="pair">
+<label>When you heard it<select name="age_minutes">{% for m, name in [(0, "Just now"), (15, "15 minutes ago"), (60, "An hour ago"), (180, "3 hours ago"), (720, "12 hours ago"), (1440, "Yesterday")] %}<option value="{{ m }}"{% if f.age_minutes == m %} selected{% endif %}>{{ name }}</option>{% endfor %}</select></label>
+<label>Show it for<select name="hours">{% for h, name in [(1, "1 hour"), (3, "3 hours"), (6, "6 hours"), (12, "12 hours"), (24, "A day"), (72, "3 days"), (168, "A week")] %}<option value="{{ h }}"{% if f.hours == h %} selected{% endif %}>{{ name }}</option>{% endfor %}</select></label>
+</div>
+<label class="pick"><input type="checkbox" name="urgent" value="1"{% if f.urgent %} checked{% endif %}>Urgent: people may need to act immediately</label>
+<button>Post the notice</button>
+</form>
+{% endblock %}

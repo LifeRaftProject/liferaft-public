@@ -1,0 +1,20 @@
+{% extends "owner/base.html" %}
+{% block title %}Label for the case{% endblock %}
+{% block main %}
+<h1 class="plate">{{ icon("hub") }}Label for the case</h1>
+<p class="lead">90 by 40 millimeters, for the box or the shelf of this hub.</p>
+<section class="paper">
+<svg class="device-label" viewBox="0 0 1080 480" role="img" aria-label="The label as it will be printed">
+{{ drawing("brand/label-black.svg" if black else "brand/label-color.svg") }}
+<text x="46" y="336" fill="{% if black %}#000{% else %}#16222C{% endif %}" data-label></text>
+</svg>
+</section>
+<form class="card narrow" data-label-form>
+<label>Name on the label<input name="called" maxlength="24" autocomplete="off" placeholder="Hub in the hallway"></label>
+<p class="fine">Anybody who sees the label can read it. Leave out passwords, codes, your address and what you keep at home. The name stays on this page: it isn't sent or kept anywhere. Empty is fine too, then you can write on the line by hand.</p>
+</form>
+<nav class="chips" aria-label="Ink"><a href="/label"{% if not black %} aria-current="true"{% endif %}>In color</a><a href="/label?ink=black"{% if black %} aria-current="true"{% endif %}>Black ink only</a></nav>
+<p class="buttons"><button type="button" data-print>{{ icon("save") }} Print the label</button> <a class="button quiet" href="/hub">Back to the hub</a></p>
+<p class="fine">In the print window choose the size 100% or "Actual size". The codes for guests are on another card, on the <a href="/">home page</a> while guest Wi-Fi is on.</p>
+<script src="{{ static }}/owner.js" defer></script>
+{% endblock %}

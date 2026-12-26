@@ -1,0 +1,11 @@
+#!/bin/sh
+# mount(8) calls this for run-media.mount: DRIVE FOLDER -o OPTIONS. Each kind
+# of drive takes different ones.
+drive=$1 folder=$2
+shift 2
+case $(blkid -p -s TYPE -o value "$drive") in
+# Without this, a song with a letter such as "ñ" in its name can't be opened.
+vfat) exec mount -i -t vfat "$@" -o utf8 "$drive" "$folder" ;;
+ntfs) exec mount -i -t ntfs3 "$@" "$drive" "$folder" ;;
+*) exec mount -i "$@" "$drive" "$folder" ;;
+esac

@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% from "parts.html" import sources, number %}
+{% block title %}{{ p.title }}{% endblock %}
+{% block main %}
+<h1 class="plate">{{ icon(p.icon) }}{{ p.title }}</h1>
+<p class="lead">{{ p.lead }}</p>
+{% if contacts %}<ul class="calls">{% for c in contacts %}{{ number(c, t) }}{% endfor %}</ul>{% endif %}
+{% set long = sections | length > 8 %}
+{% if long %}<nav class="jump" aria-label="{{ t.on_this_page }}"><ul class="chips">{% for s in sections %}<li><a href="#s{{ loop.index }}"{% if s.warn %} class="now"{% endif %}>{{ s.heading }}</a></li>{% endfor %}</ul></nav>{% endif %}
+<div{% if long %} class="topics"{% endif %}>
+{% for s in sections %}
+<section class="steps{% if s.warn %} warn{% endif %}" id="s{{ loop.index }}">
+<h2>{% if s.warn %}{{ icon("alert") }}{% endif %}{{ s.heading }}</h2>
+<ul>{% for step in s.steps %}{% set n = loop.index %}<li>{{ step }}{% for d in s.pictures if d.step == n %}
+<figure class="drawing" data-play="{{ t.drawing_play }}" data-pause="{{ t.drawing_pause }}"><div role="img" aria-label="{{ d.alt }}">{{ drawing("pictures/" ~ d.name ~ ".svg") }}</div></figure>{% endfor %}</li>{% endfor %}</ul>
+{% if s.channels %}<h3>{{ t.channels }}</h3>
+<dl class="channels{% if s.channels[0][0] | length > 3 %} places{% endif %}">{% for name, mhz in s.channels %}<div><dt>{{ name }}</dt><dd>{{ mhz }}</dd></div>{% endfor %}</dl>{% endif %}
+{% if s.tool == "beat" %}<p class="beat" data-beat hidden><button type="button" data-stop="{{ t.beat_stop }}">{{ t.beat_start }}</button> <b aria-hidden="true">1</b> <span>{{ t.beat_note }}</span></p>
+{% elif s.tool %}<p><a class="button" href="/{{ lang }}/tools#{{ s.tool }}">{{ t[s.tool ~ "_title"] }}</a></p>{% endif %}
+{% if s.guide %}<p><a class="button" href="/{{ lang }}/guide/{{ s.guide.id }}">{{ s.guide.title }}</a></p>{% endif %}
+{% if s.sources %}{{ sources(s.sources, t) }}{% endif %}
+</section>
+{% endfor %}
+</div>
+{% if asks %}<ul class="rows"><li><a class="row" href="/{{ lang }}/ask">{{ icon("chat") }}<span><b>{{ t.ask }}</b><small>{{ t.ask_note }}</small></span></a></li></ul>{% endif %}
+{% if p.beat %}<script src="{{ static }}/beat.js" defer></script>{% endif %}
+{% if p.drawings %}<script src="{{ static }}/drawings.js" defer></script>{% endif %}
+{% endblock %}

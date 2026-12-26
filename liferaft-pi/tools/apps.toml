@@ -1,0 +1,19 @@
+# The phone apps that go into the library, and the one signature each may carry.
+# A new version of an app has the same signature as the last one. Another
+# signature means that somebody else made the file, so make_apps.py stops.
+
+# The fingerprint is also in F-Droid's record of this app, looked up 2026-12-23:
+# https://gitlab.com/fdroid/fdroiddata/-/blob/master/metadata/com.geeksville.mesh.yml
+[[app]]
+name = "Meshtastic"
+package = "com.geeksville.mesh"
+certificate = "a93b456568c175db0800a09f06777f892d812432adb8a3df73bc3e7f06c80c6d"
+page = "https://github.com/meshtastic/Meshtastic-Android/releases"
+
+# Signed by "Liam Cottle, MeshCore, Gisborne, NZ". The file comes from the
+# folder that https://meshcore.io links to under Downloads.
+[[app]]
+name = "MeshCore"
+package = "com.liamcottle.meshcore.android"
+certificate = "f936c93fdd6f57f1cdf2a71be6164a03f24e89621083f1740832ce509362b47b"
+page = "https://files.liamcottle.net/MeshCore/"

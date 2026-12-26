@@ -1,0 +1,88 @@
+{% extends "owner/base.html" %}
+{% block title %}Where this hub is{% endblock %}
+{% block main %}
+<h1 class="plate">{{ icon("settings") }}Where this hub is</h1>
+{% if step == 1 %}
+<p class="lead">The hub has guessed nothing. Say where it is, so that it shows the right time, units and emergency numbers. You can change all of it later in Settings.</p>
+<form class="card narrow" method="post" action="/setup">
+<input type="hidden" name="key" value="{{ key }}">
+<fieldset><legend>Language for phones that ask for neither, the hub's own screen and answers by radio</legend>
+<label class="pick"><input type="radio" name="language" value="en"{% if language == "en" %} checked{% endif %}>English</label>
+<label class="pick"><input type="radio" name="language" value="es"{% if language == "es" %} checked{% endif %}>Español</label>
+</fieldset>
+<label>Country<select name="country" required>
+<option value="">Choose a country</option>
+{% for c in countries %}<option value="{{ c.code }}"{% if c.code == country %} selected{% endif %}>{{ c.name }}</option>
+{% endfor %}</select></label>
+<label>Town, county or area (optional, only you see it)<input name="words" value="{{ words }}" maxlength="80" autocomplete="off"></label>
+<div class="buttons"><button>Next</button></div>
+<p class="fine">This dashboard stays in English. The pages for guests are in English and Spanish.</p>
+</form>
+<form class="card narrow" method="post" action="/setup/later">
+<input type="hidden" name="key" value="{{ key }}">
+<p>Until you say where it is, times are in UTC and the pages say “the emergency number”.</p>
+<div class="buttons"><button class="quiet">Do this later</button></div>
+</form>
+{% else %}
+<p class="lead">This is what is usual in {{ country_name }}. Look it over, change what isn't right, and save.</p>
+<form class="stack" method="post" action="/setup/save">
+<input type="hidden" name="key" value="{{ key }}">
+<input type="hidden" name="language" value="{{ language }}">
+<input type="hidden" name="country" value="{{ country }}">
+<input type="hidden" name="words" value="{{ words }}">
+
+<section class="card narrow">
+<h2>Time and units</h2>
+<label>Time zone<select name="zone">
+<optgroup label="{{ country_name }}">{% for z in near %}<option value="{{ z.code }}"{% if z.code == zone %} selected{% endif %}>{{ z.name }}</option>{% endfor %}</optgroup>
+<optgroup label="Elsewhere">{% for z in elsewhere %}<option value="{{ z.code }}"{% if z.code == zone %} selected{% endif %}>{{ z.name }}</option>{% endfor %}</optgroup>
+</select></label>
+<fieldset><legend>Clock</legend>
+<div class="choices"><label class="pick"><input type="radio" name="clock" value="24"{% if not twelve_hours %} checked{% endif %}>18:30</label>
+<label class="pick"><input type="radio" name="clock" value="12"{% if twelve_hours %} checked{% endif %}>6:30 PM</label></div>
+</fieldset>
+<fieldset><legend>Units</legend>
+<div class="choices"><label class="pick"><input type="radio" name="units" value="metric"{% if not us_units %} checked{% endif %}>°C, kilometers, liters</label>
+<label class="pick"><input type="radio" name="units" value="us"{% if us_units %} checked{% endif %}>°F, miles, gallons</label></div>
+</fieldset>
+</section>
+
+<section class="card narrow">
+<h2>Numbers to call in an emergency</h2>
+<p class="fine">Check each one. Leave empty what is the same as the first, or what you don't know.</p>
+{% for n in numbers %}<label>{{ n.label }}<input name="{{ n.name }}" value="{{ n.typed }}" inputmode="tel" maxlength="24" autocomplete="off"></label>
+{% endfor %}</section>
+
+<section class="card narrow">
+<h2>What fits this place</h2>
+{% if packs %}<fieldset><legend>Extra guides and phone numbers made for</legend>
+{% for p in packs %}<label class="pick"><input type="checkbox" name="pack" value="{{ p.code }}"{% if p.on %} checked{% endif %}>{{ p.name }}</label>
+{% endfor %}</fieldset>{% endif %}
+{% if maps %}<fieldset><legend>Maps that guests see</legend>
+{% for m in maps %}<label class="pick"><input type="checkbox" name="map" value="{{ m.key }}"{% if m.on %} checked{% endif %}>{{ m.title }} ({{ m.size }})</label>
+{% endfor %}</fieldset>{% endif %}
+<label>LoRa radio region<select name="band">
+<option value="">Decide later</option>
+{% if usual_bands %}<optgroup label="Usual in {{ country_name }}">{% for b in usual_bands %}<option value="{{ b.name }}"{% if b.name == chosen_band %} selected{% endif %}>{{ b.title }} ({{ b.name }})</option>{% endfor %}</optgroup>{% endif %}
+<optgroup label="Others">{% for b in other_bands %}<option value="{{ b.name }}"{% if b.name == chosen_band %} selected{% endif %}>{{ b.title }} ({{ b.name }})</option>{% endfor %}</optgroup>
+</select></label>
+<p class="fine">A radio set for another country can break the law there. Check the rules where you are. Without a region, the hub doesn't set up a new radio.</p>
+</section>
+
+<section class="card narrow">
+<h2>Guest Wi-Fi, when you turn it on</h2>
+<fieldset><legend>Who usually joins</legend>
+<label class="pick"><input type="radio" name="mode" value="password"{% if not open %} checked{% endif %}>People who have the password</label>
+<label class="pick"><input type="radio" name="mode" value="open"{% if open %} checked{% endif %}>Anyone nearby, without a password</label>
+</fieldset>
+<fieldset><legend>For how long, usually</legend>
+<div class="choices">{% for m in times %}<label class="pick"><input type="radio" name="minutes" value="{{ m }}"{% if m == chosen %} checked{% endif %}>{% if m < 60 %}{{ m }} minutes{% else %}{{ m // 60 }} hour{% if m > 60 %}s{% endif %}{% endif %}</label>{% endfor %}</div>
+</fieldset>
+<label class="pick"><input type="checkbox" name="welcome" value="1"{% if welcome %} checked{% endif %}>Let phones open the guest page by themselves when they join</label>
+<p class="fine">This turns nothing on. Guest Wi-Fi stays off until you turn it on.</p>
+</section>
+
+<div class="buttons"><button>Save</button><a class="button quiet" href="/setup">Back</a></div>
+</form>
+{% endif %}
+{% endblock %}

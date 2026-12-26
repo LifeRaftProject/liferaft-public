@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "liferaft:accepted/1",
+  "title": "The device is going to do something that ends this connection",
+  "type": "object",
+  "required": ["schema", "action", "in_seconds", "next_owner_network"],
+  "properties": {
+    "schema": { "const": "liferaft.accepted/1" },
+    "action": { "enum": ["restart", "guest_mode", "activate_update", "owner_wifi", "reset"] },
+    "in_seconds": { "type": "integer", "minimum": 0, "maximum": 60 },
+    "next_owner_network": {
+      "$comment": "After a reset, for the next owner, and when the owner asked for a new password for their own Wi-Fi.",
+      "type": ["object", "null"],
+      "required": ["ssid", "password"],
+      "properties": { "ssid": { "$ref": "common.json#/$defs/wifiName" }, "password": { "$ref": "common.json#/$defs/wifiPassword" } }
+    }
+  }
+}

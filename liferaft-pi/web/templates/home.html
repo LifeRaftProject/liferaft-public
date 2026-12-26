@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% block title %}{{ t.home_title }}{% endblock %}
+{% block back %}{% endblock %}
+{% block main %}
+{% if battery_low %}<article class="notice urgent">
+<h2>{{ icon("power") }} {{ t.battery_low }}</h2>
+<p>{{ t.battery_low_note }}</p>
+<p><a class="button coral" href="/{{ lang }}/save">{{ icon("save") }} {{ t.tile_save }}</a></p>
+</article>
+{% endif %}
+{% if crowded %}<article class="notice">
+<h2>{{ t.crowded }}</h2>
+<p>{{ t.crowded_note }}</p>
+</article>
+{% endif %}
+{% for n in notices if n.urgent %}{% include "posted.html" %}{% endfor %}
+<h1>{{ t.home_title }}</h1>
+<p class="fine return">{{ t.come_back }} <b>{{ short }}</b> {{ t.or }} <b>http://{{ address }}</b>. <a href="/{{ lang }}/about#back">{{ t.come_back_more }}</a></p>
+<form class="find" action="/{{ lang }}/search" role="search">
+<label for="q">{{ t.search_label }}</label>
+<div><input id="q" name="q" type="search" placeholder="{{ t.search_hint }}" autocomplete="off" enterkeyhint="search"><button>{{ icon("search") }} {{ t.search_button }}</button></div>
+</form>
+<div class="quick-topics" aria-label="{{ t.quick_try }}">
+<span>{{ t.quick_try }}</span>
+{% for kw in [t.q_water, t.q_bleach, t.q_shelter, t.q_food] %}<a href="/{{ lang }}/search?q={{ kw }}">{{ kw }}</a>{% endfor %}
+</div>
+{% set calm = notices | rejectattr("urgent") | list %}
+{% if calm %}<p class="pointer"><a class="back-pill" href="#notices">{{ icon("notice") }} {{ t.notices }} ({{ calm | length }})</a></p>
+{% endif %}
+<nav class="tiles" aria-label="{{ t.home }}">
+{% for p in tiles %}<a class="tile{% if p.first %} first{% elif p.id == 'save' %} takeaway{% endif %}" href="{{ p.href }}">{{ icon(p.icon) }}<b>{{ p.title }}</b><span>{{ p.note }}</span></a>
+{% endfor %}
+</nav>
+{% if calm %}<section id="notices">
+<h2>{{ t.notices }}</h2>
+{% for n in calm %}{% include "posted.html" %}{% endfor %}
+</section>
+{% endif %}
+<h2>{{ t.more_heading }}</h2>
+<ul class="rows">
+<li><a class="row" href="/{{ lang }}/tools">{{ icon("tools") }}<span><b>{{ t.tools }}</b><small>{{ t.tools_note }}</small></span></a></li>
+<li><a class="row" href="/{{ lang }}/guides">{{ icon("guides") }}<span><b>{{ t.all_guides }}</b><small>{{ t.all_guides_note }}</small></span></a></li>
+{% for p in further %}<li><a class="row" href="/{{ lang }}/guide/{{ p.id }}">{{ icon(p.icon) }}<span><b>{{ p.title }}</b><small>{{ p.note }}</small></span></a></li>
+{% endfor %}
+{% if languages %}<li><a class="row" href="/{{ lang }}/languages">{{ icon("languages") }}<span><b>{{ t.other_languages }}</b><small>{% for l in languages %}<bdi lang="{{ l.code }}">{{ l.native }}</bdi>{% if not loop.last %}, {% endif %}{% endfor %}</small></span></a></li>{% endif %}
+{% if has_books %}<li><a class="row" href="/{{ lang }}/books">{{ icon("books") }}<span><b>{{ t.books }}</b><small>{{ t.books_note }}</small></span></a></li>{% endif %}
+{% if has_media %}<li><a class="row" href="/{{ lang }}/media">{{ icon("media") }}<span><b>{{ t.media }}</b><small>{{ t.media_note }}</small></span></a></li>{% endif %}
+{% if asks %}<li><a class="row" href="/{{ lang }}/ask">{{ icon("chat") }}<span><b>{{ t.ask }}</b><small>{{ t.ask_note }}</small></span></a></li>{% endif %}
+{% if has_apps %}<li><a class="row" href="/{{ lang }}/apps">{{ icon("radio") }}<span><b>{{ t.apps }}</b><small>{{ t.apps_note }}</small></span></a></li>{% endif %}
+</ul>
+{% if not notices %}<section class="notice">
+<h2>{{ t.notices }}</h2>
+<p class="fine">{{ t.notices_none }}</p>
+</section>{% endif %}
+{% endblock %}

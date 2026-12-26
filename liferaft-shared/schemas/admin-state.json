@@ -1,0 +1,119 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "liferaft:admin-state/1",
+  "title": "Everything the administration page shows. Holds no password.",
+  "type": "object",
+  "required": ["schema", "device", "status", "owner_network", "hotspot", "region", "power", "content", "announcements", "board", "safety", "home", "update", "selftest"],
+  "properties": {
+    "schema": { "const": "liferaft.admin-state/1" },
+    "device": { "$ref": "device.json" },
+    "status": { "$ref": "device-status.json" },
+    "owner_network": {
+      "type": "object",
+      "required": ["ssid", "closes_in_seconds"],
+      "properties": {
+        "ssid": { "$ref": "common.json#/$defs/wifiName" },
+        "closes_in_seconds": { "type": "integer", "minimum": 0, "maximum": 86400 }
+      }
+    },
+    "hotspot": {
+      "type": "object",
+      "required": ["ssid", "access", "session_minutes", "max_guests", "channel"],
+      "properties": {
+        "ssid": { "$ref": "common.json#/$defs/wifiName" },
+        "access": { "enum": ["password", "open"] },
+        "session_minutes": { "type": "integer", "minimum": 0, "maximum": 1440 },
+        "max_guests": { "type": "integer", "minimum": 1, "maximum": 10 },
+        "channel": { "enum": [1, 6, 11] }
+      }
+    },
+    "region": {
+      "type": "object",
+      "required": ["country", "emergency_number"],
+      "properties": {
+        "country": { "type": ["string", "null"], "pattern": "^[A-Z]{2}$" },
+        "emergency_number": { "type": ["string", "null"], "pattern": "^[0-9]{2,6}$" }
+      }
+    },
+    "power": { "$ref": "power-profile.json" },
+    "content": {
+      "type": "object",
+      "required": ["core_version", "core_verified", "packages", "unreadable", "incoming"],
+      "properties": {
+        "core_version": { "$ref": "common.json#/$defs/version" },
+        "core_verified": { "$ref": "common.json#/$defs/date" },
+        "packages": {
+          "type": "array",
+          "maxItems": 32,
+          "items": {
+            "type": "object",
+            "required": ["id", "version", "title", "publisher", "created", "state", "signature", "manifest_sha256", "files", "size_bytes", "checked_files"],
+            "properties": {
+              "id": { "$ref": "common.json#/$defs/packageId" },
+              "version": { "$ref": "common.json#/$defs/version" },
+              "title": { "$ref": "common.json#/$defs/shortText" },
+              "state": { "enum": ["private", "checking", "public", "damaged", "changed", "incompatible", "private_only"] },
+              "signature": { "enum": ["valid", "none", "invalid"] },
+              "manifest_sha256": { "$ref": "common.json#/$defs/sha256" },
+              "files": { "type": "integer", "minimum": 1, "maximum": 256 },
+              "size_bytes": { "type": "integer", "minimum": 0 },
+              "checked_files": { "type": "integer", "minimum": 0, "maximum": 256 },
+              "publisher": { "type": "string", "minLength": 1, "maxLength": 80 },
+              "created": { "$ref": "common.json#/$defs/date" }
+            }
+          }
+        },
+        "incoming": {
+          "type": ["object", "null"],
+          "required": ["state", "id", "version", "title", "received", "total", "files", "checked_files"],
+          "additionalProperties": false,
+          "properties": {
+            "state": { "enum": ["partial", "checking", "damaged"] },
+            "id": { "$ref": "common.json#/$defs/packageId" },
+            "version": { "$ref": "common.json#/$defs/version" },
+            "title": { "$ref": "common.json#/$defs/shortText" },
+            "received": { "type": "integer", "minimum": 0 },
+            "total": { "type": "integer", "minimum": 16 },
+            "files": { "type": "integer", "minimum": 1, "maximum": 256 },
+            "checked_files": { "type": "integer", "minimum": 0, "maximum": 256 }
+          }
+        }
+      }
+    },
+    "announcements": { "type": "array", "maxItems": 8, "items": { "$ref": "announcement.json" } },
+    "home": { "$ref": "common.json#/$defs/homeSettings" },
+    "board": {
+      "type": "object",
+      "required": ["mode", "approve", "hours", "letters", "waiting", "reported"],
+      "properties": {
+        "mode": { "enum": ["off", "read_only", "on"] },
+        "approve": { "type": "boolean" },
+        "hours": { "type": "integer", "minimum": 1, "maximum": 720 },
+        "letters": { "type": "integer", "minimum": 80, "maximum": 400 },
+        "waiting": { "type": "integer", "minimum": 0, "maximum": 48 },
+        "reported": { "type": "integer", "minimum": 0, "maximum": 48 }
+      }
+    },
+    "safety": {
+      "type": "object",
+      "required": ["on", "ok", "help"],
+      "properties": { "on": { "type": "boolean" }, "ok": { "type": "integer", "minimum": 0, "maximum": 32 }, "help": { "type": "integer", "minimum": 0, "maximum": 32 } }
+    },
+    "update": {
+      "type": "object",
+      "required": ["state", "version"],
+      "properties": {
+        "state": { "enum": ["none", "receiving", "ready", "trial"] },
+        "version": { "type": ["string", "null"] }
+      }
+    },
+    "selftest": {
+      "type": ["object", "null"],
+      "required": ["passed", "at"],
+      "properties": {
+        "passed": { "type": "boolean" },
+        "at": { "$ref": "common.json#/$defs/unixTimeOrNull" }
+      }
+    }
+  }
+}

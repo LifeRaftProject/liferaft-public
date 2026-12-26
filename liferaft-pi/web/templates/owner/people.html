@@ -1,0 +1,38 @@
+{% extends "owner/base.html" %}
+{% block title %}People{% endblock %}
+{% macro one(p) %}
+<li>
+<div class="gap-b1 bar">
+  <b><bdi>{{ p.name }}</bdi>{% if p.favorite %} ★{% endif %}</b>
+  {% if p.battery %}<span class="status-pill">{{ p.battery }}</span>{% endif %}
+</div>
+<span class="fine">{% if p.heard %}Heard {{ p.heard }}{% if p.way %}, {{ p.way }}{% endif %}{% else %}Not heard yet{% endif %}.
+{%- if p.place %} {% if p.map %}<a href="{{ p.map }}">{{ p.place }}</a>{% else %}{{ p.place }}{% endif %}.{% endif %}</span>
+{% if p.reach == "yes" %}<p class="gap-t2b buttons"><a class="button quiet" href="/messages/{{ s.id }}/{{ p.chat }}#end">{{ icon("chat") }} Write message</a></p>
+{% elif p.reach == "no-key" %}<small>Direct messaging unlocks once their radio announces its public key again.</small>
+{% elif p.kind == "repeater" %}<small>Repeater node — relays messages across greater distances.</small>
+{% elif p.kind == "room" %}<small>Room server — stores group messages for the MeshCore phone app.</small>
+{% elif p.kind == "sensor" %}<small>Telemetry sensor — transmits measurements only.</small>
+{% else %}<small>Does not accept text messages.</small>{% endif %}</li>
+{% endmacro %}
+{% block main %}
+<p class="back-bar"><a class="back-pill" href="/messages">{{ icon("back") }} All messages</a></p>
+<h1>Who <bdi>{{ s.name }}</bdi> hears</h1>
+{% if s.link != "open" %}<p class="flash"><b>{{ s.connection }}.</b> Showing the radio's last known contact list.</p>{% endif %}
+<form class="card narrow" method="post" action="/messages/{{ s.id }}/hello"><input type="hidden" name="key" value="{{ key }}">
+<p>Somebody missing? Radios discover each other when they broadcast a hello packet. Ask nearby contacts to do the same.</p>
+<div class="buttons">
+  <button class="quiet">Broadcast hello</button>
+  {% if located %}<a class="button quiet" href="/map?radio={{ s.id }}">{{ icon("maps") }} See contacts on map</a>{% endif %}
+</div>
+</form>
+{% if people | length > 8 %}<label class="find-in" data-find hidden>Filter contacts<input type="search" placeholder="Name or callsign…" autocomplete="off"></label>{% endif %}
+<ul class="entries picklist wide" data-again="20">
+{% for p in people %}{{ one(p) }}{% else %}<li>No contacts heard yet.</li>{% endfor %}
+</ul>
+{% if others %}
+<h2>Repeaters and infrastructure nodes</h2>
+<ul class="entries picklist wide">{% for p in others %}{{ one(p) }}{% endfor %}</ul>
+{% endif %}
+<script src="{{ static }}/owner.js" defer></script>
+{% endblock %}

@@ -1,0 +1,33 @@
+{% extends "owner/base.html" %}
+{% block title %}One moment{% endblock %}
+{% block main %}
+{% if what == "guests" %}
+<section class="state on">
+  <div>
+    <h1>Guest <span class="keep">Wi-Fi</span> is starting</h1>
+    <p>Your private Wi-Fi goes off now and comes back at <b>{{ back }}</b>. Then join <b>{{ private_ssid }}</b> again and <a href="/">open the dashboard</a>. Keep this page open to show the codes.</p>
+  </div>
+</section>
+<section class="join">
+<div>{{ join_qr | safe }}<h2>1. Join the Wi-Fi <span lang="es">Conéctese al Wi-Fi</span></h2><p><b>{{ ssid }}</b>{% if password %}<br>Password / <span lang="es">contraseña</span>: <b class="secret">{{ password }}</b>{% endif %}</p></div>
+<div>{{ open_qr | safe }}<h2>2. Open the page <span lang="es">Abra la página</span></h2><p>If it doesn't open by itself, go to <b>{{ short }}</b> or <b>http://{{ guest_address }}</b><br><span lang="es">Si no se abre sola, vaya a <b>{{ short }}</b> o <b>http://{{ guest_address }}</b></span></p></div>
+</section>
+<p class="fine">To end it sooner, connect a screen and keyboard to the hub, or unplug the hub and plug it in again.</p>
+{% elif what == "wifi" %}
+<section class="card">
+  <h1>The Wi-Fi password changes now</h1>
+  <p class="lead">This device will disconnect in a few seconds. Reconnect to <b>{{ private_ssid }}</b> using your new password, then <a href="/">reopen the dashboard</a>.</p>
+  <p class="fine">If applying the new password fails, your previous Wi-Fi password remains active.</p>
+</section>
+{% elif what == "off" %}
+<section class="card">
+  <h1>The hub is switching off</h1>
+  <p class="lead">Wait about 15 seconds until the green activity light on the Raspberry Pi stays dark before unplugging power.</p>
+</section>
+{% else %}
+<section class="card">
+  <h1>{% if what == "restored" %}Your backup is back{% else %}The hub is restarting{% endif %}</h1>
+  <p class="lead">{% if what == "restored" %}The hub starts again now, so that everything counts. <b>Use the passwords from the backup.</b> {% endif %}Ready in about one minute — rejoin <b>{{ private_ssid }}</b> and <a href="/">open the dashboard</a>.</p>
+</section>
+{% endif %}
+{% endblock %}

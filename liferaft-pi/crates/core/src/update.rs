@@ -1,0 +1,412 @@
+//! Updates that arrive as a file and undo themselves when they fail.
+//!
+//! The card has a system that is never changed. An update is a layer that is
+//! put on top of it when the device starts, so taking an update back means
+//! starting without the layer. A new layer is only on trial at first. The
+//! start-up script (`image/init`) counts its tries, and it stays only after
+//! everything has run well for a while. This module and that script share a
+//! folder with a few one-line files:
+//!
+//! - `current`: the layer that is known to work. Without it, there is none.
+//! - `next`: a layer on trial, and how often it was started.
+//! - `failed`: a layer that was given up on, for the owner to see.
+//! - `starts`: starts in a row that never got well. After four, the device
+//!   starts without any layer.
+//!
+//! Next to every `VERSION.layer` is a `VERSION.sum`, so the script can tell a
+//! damaged layer from a good one.
+//!
+//! An update file is one line of JSON, one line with a signature, and the
+//! layer. The key that signs updates never leaves the owner's computer.
+
+use crate::keep::{Card, Disk};
+use ed25519_dalek::{Signature, Signer, SigningKey, Verifier, VerifyingKey};
+use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
+use std::fs;
+use std::io::{self, BufRead, BufReader, Read, Write};
+use std::path::{Path, PathBuf};
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Manifest {
+    /// Always "Life Raft update 1".
+    pub what: String,
+    pub version: String,
+    /// The system on the card that this layer fits on.
+    pub base: String,
+    pub bytes: u64,
+    pub sha256: String,
+    /// What is new, for the owner.
+    pub news: String,
+}
+
+pub const WHAT: &str = "Life Raft update 1";
+/// Longer than any first line.
+const LONGEST_LINE: u64 = 64 * 1024;
+
+/// Why an update file wasn't taken.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Refused {
+    NotAnUpdate,
+    /// Not signed by the owner's computer.
+    Signature,
+    Damaged,
+    /// Made for another card image.
+    OtherBase,
+    /// It is the version that runs already.
+    Same,
+    /// The card may be full.
+    Save,
+}
+
+/// A version is part of a file name and read by a shell script.
+fn plain(name: &str) -> bool {
+    let ok = |b: u8| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'-' | b'+');
+    (1..=40).contains(&name.len()) && name.bytes().all(ok) && !name.starts_with(['.', '-'])
+}
+
+/// Writes an update file. Runs on the owner's computer.
+pub fn make(
+    layer: &[u8],
+    version: &str,
+    base: &str,
+    news: &str,
+    key: &SigningKey,
+    to: &mut impl Write,
+) -> io::Result<()> {
+    if !plain(version) {
+        return Err(io::Error::other("a version has only letters, numbers, dots and dashes"));
+    }
+    let manifest = Manifest {
+        what: WHAT.into(),
+        version: version.into(),
+        base: base.into(),
+        bytes: layer.len() as u64,
+        sha256: crate::hex(&Sha256::digest(layer)),
+        news: news.into(),
+    };
+    let line = serde_json::to_string(&manifest)?;
+    writeln!(to, "{line}\n{}", crate::hex(&key.sign(line.as_bytes()).to_bytes()))?;
+    to.write_all(layer)
+}
+
+/// Checks who made an update. The layer itself is checked while it is copied.
+pub fn open(file: impl Read, key: &VerifyingKey) -> Result<(Manifest, impl Read), Refused> {
+    let mut file = BufReader::new(file);
+    let mut line = || {
+        let mut text = Vec::new();
+        file.by_ref().take(LONGEST_LINE).read_until(b'\n', &mut text).map_err(|_| Refused::NotAnUpdate)?;
+        (text.pop() == Some(b'\n')).then_some(text).ok_or(Refused::NotAnUpdate)
+    };
+    let (first, second) = (line()?, line()?);
+    let manifest: Manifest = serde_json::from_slice(&first).map_err(|_| Refused::NotAnUpdate)?;
+    if manifest.what != WHAT {
+        return Err(Refused::NotAnUpdate);
+    }
+    signed_by(&first, &second, key)?;
+    if plain(&manifest.version) { Ok((manifest, file)) } else { Err(Refused::NotAnUpdate) }
+}
+
+/// Whether this key has signed a line. The signature is hexadecimal.
+pub(crate) fn signed_by(line: &[u8], signature: &[u8], key: &VerifyingKey) -> Result<(), Refused> {
+    let signature = std::str::from_utf8(signature).ok().and_then(crate::unhex).ok_or(Refused::NotAnUpdate)?;
+    let signature = Signature::from_slice(&signature).map_err(|_| Refused::NotAnUpdate)?;
+    key.verify(line, &signature).map_err(|_| Refused::Signature)
+}
+
+/// Starts of a layer on trial before it is given up on. `image/init` has the
+/// same number.
+pub const TRIES: u32 = 2;
+
+/// The folder that the start-up script reads.
+pub struct Layers {
+    dir: PathBuf,
+    /// What runs now, or `None` without a layer.
+    pub running: Option<String>,
+    /// The system on the card below the layers.
+    pub base: String,
+}
+
+impl Layers {
+    pub fn new(dir: &Path, base: &str, running: Option<String>) -> Layers {
+        Layers { dir: dir.into(), running, base: base.into() }
+    }
+
+    fn line(&self, name: &str) -> Option<String> {
+        let text = fs::read_to_string(self.dir.join(name)).ok()?;
+        Some(text.trim().to_string()).filter(|t| !t.is_empty())
+    }
+
+    /// One line that is there completely or not at all.
+    fn set_line(&self, name: &str, text: &str) -> io::Result<()> {
+        let draft = self.dir.join(format!(".{name}.new"));
+        let _ = fs::remove_file(&draft);
+        Disk.write(&draft, format!("{text}\n").as_bytes(), false)?;
+        fs::rename(&draft, self.dir.join(name))?;
+        Disk.settle(&self.dir)
+    }
+
+    fn clear_line(&self, name: &str) -> io::Result<()> {
+        match fs::remove_file(self.dir.join(name)) {
+            Err(e) if e.kind() != io::ErrorKind::NotFound => Err(e),
+            _ => Disk.settle(&self.dir),
+        }
+    }
+
+    fn layer(&self, version: &str) -> PathBuf {
+        self.dir.join(format!("{version}.layer"))
+    }
+
+    /// An update that is known to work, but was left out of this start.
+    pub fn asleep(&self) -> Option<String> {
+        self.line("current").filter(|_| self.running.is_none())
+    }
+
+    /// The layer on trial.
+    pub fn next(&self) -> Option<String> {
+        self.line("next")?.split(' ').next().map(str::to_string)
+    }
+
+    /// The layer that runs is still on trial.
+    pub fn on_trial(&self) -> bool {
+        self.running.is_some() && self.running == self.next()
+    }
+
+    /// What an update brings, in the words of whoever made it.
+    pub fn news(&self, version: &str) -> Option<String> {
+        self.line(&format!("{version}.news"))
+    }
+
+    /// An update that didn't work and was taken back.
+    pub fn failed(&self) -> Option<String> {
+        self.line("failed")
+    }
+
+    pub fn forget_failure(&self) -> io::Result<()> {
+        self.clear_line("failed")
+    }
+
+    /// Copies an update to the card. It counts from the next start on.
+    pub fn install(&self, file: impl Read, key: &VerifyingKey) -> Result<Manifest, Refused> {
+        let (manifest, layer) = open(file, key)?;
+        if manifest.base != self.base {
+            return Err(Refused::OtherBase);
+        }
+        if self.running.as_deref() == Some(&manifest.version) {
+            return Err(Refused::Same);
+        }
+        let draft = self.dir.join(".incoming");
+        let copied = self.copy(layer, &draft, &manifest);
+        if copied.is_err() {
+            let _ = fs::remove_file(&draft);
+        }
+        copied?;
+        let save = || {
+            // A layer on trial must not change under the script's feet.
+            self.clear_line("next")?;
+            fs::rename(&draft, self.layer(&manifest.version))?;
+            self.set_line(&format!("{}.sum", manifest.version), &manifest.sha256)?;
+            self.set_line(&format!("{}.news", manifest.version), &manifest.news)?;
+            // The owner is trying again, so older failures no longer count.
+            self.set_line("starts", "0")?;
+            self.set_line("next", &format!("{} 0", manifest.version))
+        };
+        save().map_err(|_| Refused::Save)?;
+        Ok(manifest)
+    }
+
+    fn copy(&self, layer: impl Read, to: &Path, manifest: &Manifest) -> Result<(), Refused> {
+        let mut out = fs::File::create(to).map_err(|_| Refused::Save)?;
+        let mut hash = Sha256::new();
+        let mut left = manifest.bytes;
+        let mut layer = layer.take(manifest.bytes + 1);
+        let mut chunk = vec![0; 256 * 1024];
+        loop {
+            let n = layer.read(&mut chunk).map_err(|_| Refused::Damaged)?;
+            if n == 0 {
+                break;
+            }
+            left = left.checked_sub(n as u64).ok_or(Refused::Damaged)?;
+            hash.update(&chunk[..n]);
+            out.write_all(&chunk[..n]).map_err(|_| Refused::Save)?;
+        }
+        if left != 0 || crate::hex(&hash.finalize()) != manifest.sha256 {
+            return Err(Refused::Damaged);
+        }
+        out.sync_all().map_err(|_| Refused::Save)
+    }
+
+    /// Everything has run well for a while: what runs now stays.
+    pub fn all_is_well(&self) -> io::Result<()> {
+        if let Some(running) = self.running.as_ref().filter(|_| self.on_trial()) {
+            self.set_line("current", running)?;
+            self.clear_line("next")?;
+        }
+        if self.line("starts").is_some_and(|n| n != "0") {
+            self.set_line("starts", "0")?;
+        }
+        self.tidy();
+        Ok(())
+    }
+
+    /// Goes back to the system that came with the card, from the next start.
+    pub fn go_back(&self) -> io::Result<()> {
+        self.clear_line("next")?;
+        self.clear_line("current")
+    }
+
+    /// Throws away layers that nothing refers to.
+    fn tidy(&self) {
+        let used = [self.running.clone(), self.next(), self.line("current")];
+        let used: Vec<PathBuf> = used.into_iter().flatten().map(|v| self.layer(&v)).collect();
+        for entry in fs::read_dir(&self.dir).into_iter().flatten().flatten() {
+            let path = entry.path();
+            let ours = path.extension().is_some_and(|e| e == "layer" || e == "sum" || e == "news");
+            if ours && !used.contains(&path.with_extension("layer")) {
+                let _ = fs::remove_file(path);
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn key() -> SigningKey {
+        SigningKey::from_bytes(&[7; 32])
+    }
+
+    fn file(version: &str, layer: &[u8]) -> Vec<u8> {
+        let mut out = Vec::new();
+        make(layer, version, "card-1", "Better maps.", &key(), &mut out).unwrap();
+        out
+    }
+
+    fn put(dir: &Path, running: Option<&str>) -> Layers {
+        Layers::new(dir, "card-1", running.map(str::to_string))
+    }
+
+    #[test]
+    fn an_update_is_on_trial_until_all_is_well() {
+        let dir = tempfile::tempdir().unwrap();
+        let hub = put(dir.path(), None);
+        let public = key().verifying_key();
+        let manifest = hub.install(&file("2.0.1", b"layer one")[..], &public).unwrap();
+        assert_eq!((manifest.version.as_str(), manifest.news.as_str()), ("2.0.1", "Better maps."));
+        assert_eq!(fs::read_to_string(dir.path().join("next")).unwrap(), "2.0.1 0\n");
+        assert_eq!(fs::read(dir.path().join("2.0.1.layer")).unwrap(), b"layer one");
+        assert_eq!(fs::read_to_string(dir.path().join("2.0.1.sum")).unwrap().trim(), manifest.sha256);
+        // The old version still runs. That it does well says nothing about
+        // the new one.
+        hub.all_is_well().unwrap();
+        assert_eq!(hub.next().as_deref(), Some("2.0.1"));
+
+        let hub = put(dir.path(), Some("2.0.1"));
+        assert!(hub.on_trial());
+        assert_eq!(hub.install(&file("2.0.1", b"layer one")[..], &public), Err(Refused::Same));
+        hub.all_is_well().unwrap();
+        assert!(!hub.on_trial() && hub.line("current").as_deref() == Some("2.0.1"));
+
+        hub.install(&file("2.0.2", b"layer two")[..], &public).unwrap();
+        let hub = put(dir.path(), Some("2.0.2"));
+        hub.all_is_well().unwrap();
+        for old in ["2.0.1.layer", "2.0.1.sum", "2.0.1.news"] {
+            assert!(!dir.path().join(old).exists(), "the old layer makes room");
+        }
+        assert!(dir.path().join("2.0.2.sum").exists());
+        assert_eq!((hub.news("2.0.2").as_deref(), hub.news("2.0.1")), (Some("Better maps."), None));
+        assert_eq!(put(dir.path(), None).asleep().as_deref(), Some("2.0.2"));
+        hub.go_back().unwrap();
+        assert!(hub.line("current").is_none() && hub.next().is_none());
+    }
+
+    /// Runs the choice that `image/init` makes at every start.
+    fn start(dir: &Path) -> Option<String> {
+        let script = concat!(env!("CARGO_MANIFEST_DIR"), "/../../image/init");
+        let out = std::process::Command::new("sh").arg(script).arg("pick").arg(dir).output().unwrap();
+        assert!(out.status.success() && out.stderr.is_empty(), "{}", String::from_utf8_lossy(&out.stderr));
+        Some(String::from_utf8(out.stdout).unwrap().trim().to_string()).filter(|v| !v.is_empty())
+    }
+
+    #[test]
+    fn a_bad_update_is_taken_back_by_the_start_script() {
+        let dir = tempfile::tempdir().unwrap();
+        let at = dir.path();
+        let public = key().verifying_key();
+        assert_eq!(start(at), None, "nothing installed");
+        put(at, None).install(&file("2.0.1", b"layer one")[..], &public).unwrap();
+        // It gets well at the second try.
+        for _ in 0..TRIES {
+            assert_eq!(start(at).as_deref(), Some("2.0.1"));
+        }
+        put(at, Some("2.0.1")).all_is_well().unwrap();
+        for _ in 0..3 {
+            assert_eq!(start(at).as_deref(), Some("2.0.1"));
+        }
+        put(at, Some("2.0.1")).all_is_well().unwrap();
+
+        // The next one never gets well.
+        put(at, Some("2.0.1")).install(&file("2.0.2", b"layer two")[..], &public).unwrap();
+        for _ in 0..TRIES {
+            assert_eq!(start(at).as_deref(), Some("2.0.2"));
+        }
+        assert_eq!(start(at).as_deref(), Some("2.0.1"), "back to the one before");
+        let hub = put(at, Some("2.0.1"));
+        assert_eq!(hub.failed().as_deref(), Some("2.0.2"));
+        hub.all_is_well().unwrap();
+        assert!(!at.join("2.0.2.layer").exists());
+
+        // Even the good one stops working: the system on the card runs alone.
+        for _ in 0..4 {
+            assert_eq!(start(at).as_deref(), Some("2.0.1"));
+        }
+        assert_eq!(start(at), None);
+        assert_eq!(put(at, None).asleep().as_deref(), Some("2.0.1"));
+        put(at, None).all_is_well().unwrap();
+        assert_eq!(start(at).as_deref(), Some("2.0.1"), "it gets another chance");
+
+        // A layer that was damaged on the card is never started.
+        fs::write(at.join("2.0.1.layer"), b"layer 0ne").unwrap();
+        assert_eq!(start(at), None);
+        assert_eq!(put(at, None).failed().as_deref(), Some("2.0.1"));
+        fs::write(at.join("next"), "../../etc 0\n").unwrap();
+        assert_eq!(start(at), None, "a name can't lead anywhere else");
+    }
+
+    #[test]
+    fn files_that_were_changed_are_refused() {
+        let dir = tempfile::tempdir().unwrap();
+        let hub = put(dir.path(), None);
+        let public = key().verifying_key();
+        let good = file("2.0.1", b"layer one");
+        let changed = |from: &str, to: &str| String::from_utf8(good.clone()).unwrap().replace(from, to).into_bytes();
+        let mut other = Vec::new();
+        make(b"x", "2.0.1", "card-2", "", &key(), &mut other).unwrap();
+        let mut stranger = Vec::new();
+        make(b"layer one", "2.0.1", "card-1", "", &SigningKey::from_bytes(&[8; 32]), &mut stranger).unwrap();
+        for (bad, why) in [
+            (changed("2.0.1", "2.0.9"), Refused::Signature),
+            (changed("layer one", "layer two"), Refused::Damaged),
+            (changed("layer one", "layer one and more"), Refused::Damaged),
+            (good[..good.len() - 1].to_vec(), Refused::Damaged),
+            (good[..40].to_vec(), Refused::NotAnUpdate),
+            (b"%PDF-1.7\n\n\n".to_vec(), Refused::NotAnUpdate),
+            (vec![], Refused::NotAnUpdate),
+            (other, Refused::OtherBase),
+            (stranger, Refused::Signature),
+        ] {
+            assert_eq!(hub.install(&bad[..], &public), Err(why));
+        }
+        assert!(hub.next().is_none());
+        assert_eq!(fs::read_dir(dir.path()).unwrap().count(), 0, "nothing is left over");
+    }
+
+    #[test]
+    fn versions_cannot_lead_anywhere_else() {
+        for bad in ["", "../x", "a b", ".hidden", "-rf", "a/b", "a\nb", &"x".repeat(41)] {
+            assert!(make(b"x", bad, "card-1", "", &key(), &mut Vec::new()).is_err(), "{bad:?}");
+        }
+    }
+}

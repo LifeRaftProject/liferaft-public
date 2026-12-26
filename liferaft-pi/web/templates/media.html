@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}{{ t.media }}{% endblock %}
+{% macro row(m, tag) %}<li id="{{ m.key }}"><p><b lang="{{ m.title_lang }}">{{ m.title }}</b> <small>{{ m.size }}</small></p>
+<{{ tag }} controls preload="none"{% if tag == "video" %} playsinline{% endif %} src="/file/{{ m.key }}" aria-label="{{ m.title }}"></{{ tag }}></li>{% endmacro %}
+{% block main %}
+<h1 class="plate">{{ icon("media") }}{{ t.media }}</h1>
+<p class="lead">{{ t.media_lead }}</p>
+{% if quiet %}<p class="notice">{{ t.media_power }}</p>
+{% elif audio or video %}
+<div id="media" data-power="{{ t.media_power }}" data-full="{{ t.media_full }}" data-kind="{{ t.media_kind }}" data-away="{{ t.media_away }}">
+{% if audio %}<h2>{{ t.media_audio }}</h2><ul class="media">{% for m in audio %}{{ row(m, "audio") }}{% endfor %}</ul>{% endif %}
+{% if video %}<h2>{{ t.media_video }}</h2><ul class="media">{% for m in video %}{{ row(m, "video") }}{% endfor %}</ul>{% endif %}
+</div>
+<script src="{{ static }}/media.js" defer></script>
+{% else %}<p>{{ t.media_none }}</p>{% endif %}
+<p class="fine">{{ t.added_doc }}</p>
+{% endblock %}

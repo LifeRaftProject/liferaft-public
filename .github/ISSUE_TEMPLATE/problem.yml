@@ -1,0 +1,25 @@
+name: Report a problem
+description: Help reproduce a problem on simulated or physical equipment
+body:
+  - type: markdown
+    attributes:
+      value: Use SECURITY.md for vulnerabilities. Remove credentials, QR codes, personal details, identifiers and raw logs.
+  - type: input
+    id: environment
+    attributes:
+      label: Product, version, model and browser
+    validations:
+      required: true
+  - type: dropdown
+    id: evidence
+    attributes:
+      label: Test environment
+      options: [Physical device, Emulator, Browser preview, Other]
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps, expected result and actual result
+    validations:
+      required: true

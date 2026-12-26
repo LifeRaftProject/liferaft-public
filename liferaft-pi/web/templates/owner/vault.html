@@ -1,0 +1,98 @@
+{% extends "owner/base.html" %}
+{% block title %}Password Vault{% endblock %}
+{% block main %}
+<div id="vault" data-key="{{ key }}" data-version="{{ version or '' }}">
+<div class="gap-b2 bar">
+  <h1 class="flat plate">{{ icon("vault") }}Password Vault</h1>
+  <button id="lock" class="quiet" hidden>Lock vault</button>
+</div>
+<p id="say" class="flash" role="status" hidden></p>
+<noscript><p class="flash bad">The vault decrypts strictly inside your browser, so it requires JavaScript.</p></noscript>
+
+<section id="closed">
+<p class="lead">Your offline passwords, 2FA one-time codes, and private papers in one encrypted KeePass file. It decrypts only in your browser — the hub itself can never read it, and it auto-locks after 3 minutes of inactivity.</p>
+{% if trouble == "older" %}
+<p class="flash bad">The newest copy of the vault is damaged on the memory card. This is the one from before your last change. Make that change again, and save.</p>
+{% elif trouble == "damaged" %}
+<div class="flash bad"><p>There was a vault on this card. The card has damaged its file, and also the copy from before your last change. Restore a backup, or bring a copy of the vault that you saved.</p>
+<p class="buttons"><a class="button quiet" href="/hub#backup">Restore a backup</a> <a class="button quiet" href="/vault/damaged" download="life-raft-vault-damaged.kdbx">Save what is left of it</a></p></div>
+{% elif trouble == "unreadable" %}
+<div class="flash bad"><p>The memory card can't read the vault at the moment. Restart the hub. If that doesn't help, restore a backup onto another card.</p>
+<p class="buttons"><a class="button quiet" href="/hub">Go to the Hub page</a></p></div>
+{% endif %}
+{% if version %}
+<form id="open" class="card narrow">
+<h2>Unlock vault</h2>
+<label>Vault master passphrase<input type="password" name="pass" autocomplete="off" required></label>
+<button>Unlock in browser</button>
+</form>
+<p class="buttons"><a class="button quiet" href="/vault/file" download="life-raft-vault.kdbx">{{ icon("save") }} Download encrypted copy ({{ size }})</a></p>
+<p class="fine">Standard KeePass (.kdbx) format — also opens offline in KeePassXC, KeePassDX, or Strongbox. Without your passphrase nobody can recover it.</p>
+<details><summary><b>Replace vault with another .kdbx file</b></summary>{% elif trouble != "unreadable" %}
+<form id="create" class="card narrow">
+<h2>Start a new vault</h2>
+<label>Choose a passphrase (at least 16 characters)<input type="password" name="pass" autocomplete="new-password" minlength="16" required></label>
+<label>Repeat passphrase<input type="password" name="again" autocomplete="new-password" minlength="16" required></label>
+<button>Create encrypted vault</button>
+<p class="fine">Write your passphrase down and store it safely offline. Without it, nobody can open the vault.</p>
+</form>
+{% endif %}
+{% if trouble != "unreadable" %}<form id="bring" class="card narrow">
+<h2>{% if version %}Upload replacement KeePass file{% else %}Or import an existing KeePass file{% endif %}</h2>
+<label>KeePass (.kdbx) file<input type="file" name="file" accept=".kdbx" required></label>
+<button class="quiet">{% if version %}Replace hub vault{% else %}Use this file{% endif %}</button>
+<p class="fine">Compatible with KeePassXC and previous Life Raft vaults; keeps its existing passphrase.</p>
+</form>{% endif %}
+{% if version %}</details>{% endif %}
+</section>
+
+<section id="opened" hidden>
+<label class="find-in">Filter credentials &amp; files<input id="find" type="search" placeholder="Search title, username, URL, or notes…" autocomplete="off"></label>
+<p class="pull-up fine">Revealed passwords and 2FA codes hide automatically after 30 seconds.</p>
+<ul id="entries" class="entries"></ul>
+<p class="buttons">
+  <button id="new">Add login</button>
+  <button id="attach" class="quiet">Attach private files</button>
+  <button id="import" class="quiet">Import from Bitwarden</button>
+  <button id="rekey" class="quiet">Change passphrase</button>
+</p>
+<input id="files" type="file" multiple hidden>
+
+<form id="edit" class="card" hidden>
+<h2>Login record</h2>
+<div class="pair"><label>Title<input name="title" maxlength="200" required></label><label>Username<input name="user" autocomplete="off" spellcheck="false" autocapitalize="off"></label></div>
+<label>Password<input name="password" autocomplete="off" spellcheck="false" autocapitalize="off"></label>
+<div class="pair"><label>Website or system<input name="url" spellcheck="false" autocapitalize="off"></label><label>TOTP 2FA secret key<input name="otp" spellcheck="false" autocapitalize="off" placeholder="JBSW Y3DP ..."></label></div>
+<label>Notes<textarea name="notes" rows="3"></textarea></label>
+<div class="buttons"><button>Keep entry</button><button type="button" class="quiet" data-suggest>Generate strong password</button><button type="button" class="quiet" data-close>Cancel</button></div>
+</form>
+
+<form id="bitwarden" class="card narrow" hidden>
+<h2>Import from Bitwarden or Vaultwarden</h2>
+<p class="fine">Export your vault as a <b>password-protected JSON</b> file. Decryption happens strictly inside this browser tab.</p>
+<label>Encrypted JSON export<input type="file" name="file" accept=".json" required></label>
+<label>Export file password<input type="password" name="pass" autocomplete="off" required></label>
+<div class="buttons"><button>Decrypt locally</button><button type="button" class="quiet" data-close>Cancel</button></div>
+</form>
+
+<form id="choose" class="card" hidden>
+<h2>Select logins needed offline</h2>
+<label>Filter list<input type="search" name="find" autocomplete="off"></label>
+<ul class="picklist scroll"></ul>
+<div class="buttons"><button>Add selected logins</button><button type="button" class="quiet" data-close>Cancel</button></div>
+</form>
+
+<form id="phrase" class="card narrow" hidden>
+<h2>Change vault passphrase</h2>
+<label>New passphrase (at least 16 characters)<input type="password" name="pass" autocomplete="new-password" minlength="16" required></label>
+<label>Repeat new passphrase<input type="password" name="again" autocomplete="new-password" minlength="16" required></label>
+<div class="buttons"><button>Update passphrase</button><button type="button" class="quiet" data-close>Cancel</button></div>
+</form>
+
+<div class="save" id="save" hidden><button>Seal &amp; save vault to hub</button><span>You have unsaved changes in memory.</span></div>
+</section>
+</div>
+<script src="{{ static }}/hash-wasm.js" defer></script>
+<script src="{{ static }}/kdbxweb.js" defer></script>
+<script src="{{ static }}/vault.js" defer></script>
+{% endblock %}

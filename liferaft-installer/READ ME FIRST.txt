@@ -1,0 +1,16 @@
+LIFE RAFT INSTALLER
+
+1. Copy this whole folder to your PC. Do not open it inside the ZIP file.
+2. Connect your ESP32 board with a USB cable that carries data.
+3. Double-click "Install Life Raft".
+
+The installer opens in your browser. It works without internet. Keep its small
+black window open until you are done.
+
+It saves what is on the board before it replaces anything, and it asks you
+before it writes. The saved copies may hold passwords. They stay in your
+Windows user folder:  AppData\Local\LifeRaft\PrivateBackups
+
+You need Windows 10 or 11. You do not need any other program.
+
+Created by Robel

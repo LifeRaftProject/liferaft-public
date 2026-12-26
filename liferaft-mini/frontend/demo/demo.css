@@ -1,0 +1,2 @@
+.demo-ribbon { position: sticky; top: 0; z-index: 5; padding: .4rem max(.85rem, calc(50% - 27rem)); background: #FFF7E6; color: #16222C; border-bottom: 3px dashed #A33208; font-size: .86rem; }
+.demo-ribbon p { margin: 0; max-width: none; } .demo-ribbon a { display: inline-block; padding: .3rem .8rem .3rem 0; color: #083F42; font-weight: 700; }

@@ -1,0 +1,391 @@
+# Words on the guest pages, in both languages. A sentence that is missing in
+# one language stops the program from starting, so guests never see a gap.
+#
+# {emergency} and {emergencia} become the number that the owner has said in the
+# setup, or "the emergency number" and "número de emergencias". See
+# crates/core/src/locale.rs. Measures are metric, with the others in brackets.
+
+# Every page
+skip = { en = "Skip to the content", es = "Ir al contenido" }
+home = { en = "Home", es = "Inicio" }
+back_home = { en = "Back to emergency home", es = "Volver al inicio" }
+offline_badge = { en = "Offline · No internet", es = "Local · Sin internet" }
+danger = { en = "Is someone in danger?", es = "¿Alguien corre peligro?" }
+danger_note = { en = "Calls use your phone's cellular signal, not this Wi-Fi.", es = "Las llamadas usan la señal celular de su teléfono, no este Wi-Fi." }
+call_emergency = { en = "Call {emergency}", es = "Llame al {emergencia}" }
+looks_label = { en = "Text size, contrast and colors", es = "Tamaño del texto, contraste y colores" }
+looks_text = { en = "Text", es = "Texto" }
+looks_normal = { en = "Normal", es = "Normal" }
+looks_large = { en = "Large", es = "Grande" }
+looks_largest = { en = "Very large", es = "Muy grande" }
+looks_contrast = { en = "Contrast", es = "Contraste" }
+looks_high = { en = "High", es = "Alto" }
+looks_colors = { en = "Colors", es = "Colores" }
+looks_phone = { en = "Like this device", es = "Como este aparato" }
+looks_light = { en = "Light", es = "Claros" }
+looks_dark = { en = "Dark", es = "Oscuros" }
+looks_kept = { en = "This browser remembers it. Nothing is sent.", es = "Este navegador lo recuerda. No se envía nada." }
+looks_done = { en = "Done", es = "Listo" }
+foot_offline = { en = "This page comes from a small computer near you. It has no internet, and it keeps no record of what you read.", es = "Esta página viene de una computadora pequeña cerca de usted. No tiene internet y no guarda registro de lo que usted lee." }
+foot_officials = { en = "If officials tell you something different, follow the officials.", es = "Si las autoridades le indican otra cosa, siga a las autoridades." }
+foot_about = { en = "About this Wi-Fi", es = "Sobre esta red Wi-Fi" }
+made_by = { en = "Created by Robel", es = "Creado por Robel" }
+beat_start = { en = "Start the beat", es = "Iniciar el ritmo" }
+beat_stop = { en = "Stop the beat", es = "Parar el ritmo" }
+drawing_play = { en = "Play", es = "Reanudar" }
+drawing_pause = { en = "Pause", es = "Pausar" }
+beat_note = { en = "A sound and a flash for every push, counted up to 30. Turn up the volume.", es = "Un sonido y un destello por cada compresión, contadas hasta 30. Suba el volumen." }
+channels = { en = "Frequencies in MHz", es = "Frecuencias en MHz" }
+on_this_page = { en = "On this page", es = "En esta página" }
+source = { en = "Source", es = "Fuente" }
+page = { en = "page", es = "página" }
+pages = { en = "pages", es = "páginas" }
+needs_internet = { en = "needs internet", es = "necesita internet" }
+english_only = { en = "in English", es = "en inglés" }
+
+# Home
+home_title = { en = "Emergency help without internet", es = "Ayuda de emergencia sin internet" }
+come_back = { en = "Come back any time on this Wi-Fi:", es = "Vuelva cuando quiera con este Wi-Fi:" }
+come_back_more = { en = "How?", es = "¿Cómo?" }
+or = { en = "or", es = "o" }
+search_label = { en = "Search the guides", es = "Busque en las guías" }
+search_hint = { en = "water, shelter, bleach", es = "agua, refugio, cloro" }
+search_button = { en = "Search", es = "Buscar" }
+quick_try = { en = "Common needs:", es = "Temas frecuentes:" }
+q_water = { en = "water", es = "agua" }
+q_bleach = { en = "bleach", es = "cloro" }
+q_shelter = { en = "shelter", es = "refugio" }
+q_food = { en = "food", es = "comida" }
+notices = { en = "Local notices", es = "Avisos locales" }
+notices_none = { en = "No local notice is posted. That doesn't mean the area is safe. Officials announce alerts, closures and open shelters.", es = "No hay avisos locales publicados. Eso no significa que la zona esté segura. Las autoridades anuncian las alertas, los cierres y los refugios abiertos." }
+notice_urgent = { en = "Urgent", es = "Urgente" }
+notice_seen = { en = "Seen", es = "Visto el" }
+notice_until = { en = "Shown until", es = "Se muestra hasta el" }
+battery_low = { en = "This computer may go off soon", es = "Esta computadora puede apagarse pronto" }
+crowded = { en = "This Wi-Fi is nearly full", es = "Esta red Wi-Fi está casi llena" }
+crowded_note = { en = "When you have what you need, please leave this Wi-Fi, so that others can join.", es = "Cuando tenga lo que necesita, desconéctese de esta red, por favor, para que otras personas puedan entrar." }
+battery_low_note = { en = "Its battery is low. Take along now what you may need later.", es = "Le queda poca batería. Llévese ahora lo que pueda necesitar más tarde." }
+notice_clock = { en = "The clock on this computer has not been checked, so these times may be wrong.", es = "Nadie ha comprobado el reloj de esta computadora, así que estas horas pueden estar mal." }
+tile_emergencies = { en = "What is happening?", es = "¿Qué está pasando?" }
+tile_emergencies_note = { en = "Flood, fire, storm, evacuation", es = "Inundación, incendio, tormenta, evacuación" }
+tile_help = { en = "Phone numbers", es = "Teléfonos" }
+tile_help_note = { en = "Whom to call", es = "A quién llamar" }
+tile_meet = { en = "Find each other", es = "Punto de encuentro" }
+tile_meet_note = { en = "A card to fill in before you separate", es = "Una ficha para llenar antes de separarse" }
+tile_maps = { en = "Maps", es = "Mapas" }
+tile_maps_note = { en = "Maps that the owner has added", es = "Mapas que agregó la persona dueña" }
+tile_streets = { en = "Maps", es = "Mapas" }
+tile_streets_note = { en = "Streets, water, hospitals, stores", es = "Calles, agua, hospitales, tiendas" }
+tile_save = { en = "Save to your phone", es = "Guarde en su teléfono" }
+tile_save_note = { en = "Take the guides with you", es = "Llévese las guías" }
+more_heading = { en = "Everything else", es = "Todo lo demás" }
+all_guides = { en = "All guides", es = "Todas las guías" }
+all_guides_note = { en = "By area and by topic", es = "Por zona y por tema" }
+other_languages = { en = "Other languages", es = "Otros idiomas" }
+books = { en = "Books and Wikipedia", es = "Libros y Wikipedia" }
+books_note = { en = "Repairs, first aid, encyclopedia", es = "Reparaciones, primeros auxilios, enciclopedia" }
+media = { en = "Music and videos", es = "Música y videos" }
+media_note = { en = "Something to listen to or watch", es = "Algo para escuchar o ver" }
+media_lead = { en = "These play here while you are connected. The guides always come first.", es = "Se reproducen aquí mientras esté conectado. Las guías siempre tienen prioridad." }
+media_audio = { en = "Music and audiobooks", es = "Música y audiolibros" }
+media_video = { en = "Videos", es = "Videos" }
+media_none = { en = "Nothing to play is shared right now.", es = "No hay nada para reproducir en este momento." }
+media_power = { en = "This computer is saving power, so music and videos are off. The guides still work.", es = "Esta computadora está ahorrando energía, así que la música y los videos están apagados. Las guías siguen funcionando." }
+media_full = { en = "Too many phones are playing something. Try again in a few minutes.", es = "Hay demasiados teléfonos reproduciendo algo. Inténtelo otra vez en unos minutos." }
+media_kind = { en = "This phone can't play that file.", es = "Este teléfono no puede reproducir ese archivo." }
+media_away = { en = "That file isn't answering. Check that you are still on this Wi-Fi.", es = "Ese archivo no responde. Compruebe que sigue conectado a esta red Wi-Fi." }
+apps = { en = "Phone apps for radios", es = "Aplicaciones para radios" }
+apps_note = { en = "Text over long distances with a small LoRa radio", es = "Mensajes a larga distancia con una radio LoRa pequeña" }
+tools = { en = "Calculators", es = "Calculadoras" }
+tools_note = { en = "Bleach for water, food, batteries, wind chill, heat, sunset", es = "Cloro para el agua, alimentos, baterías, frío y calor, atardecer" }
+
+# Emergencies
+emergencies_title = { en = "What is happening?", es = "¿Qué está pasando?" }
+emergencies_lead = { en = "Each one opens the right page of the guide.", es = "Cada tema abre la página correcta de la guía." }
+emergencies_older = { en = "The Spanish edition is older than the English one.", es = "La edición en español es más antigua que la edición en inglés." }
+emergencies_off = { en = "The guide these pages come from is not shared right now.", es = "La guía de donde vienen estas páginas no está disponible en este momento." }
+
+# Phone numbers
+help_title = { en = "Phone numbers", es = "Teléfonos" }
+help_lead = { en = "Calls use your phone's own signal. This Wi-Fi can't make calls.", es = "Las llamadas usan la señal de su teléfono. Esta red Wi-Fi no permite llamar." }
+help_places = { en = "Places", es = "Lugares" }
+help_places_note = { en = "Call first. A place on this list may be closed.", es = "Llame antes de ir. Un lugar de esta lista puede estar cerrado." }
+help_radio = { en = "Weather radio", es = "Radio meteorológica" }
+help_channels = { en = "More radio channels: news and walkie-talkies", es = "Más canales de radio: noticias y walkie-talkies" }
+help_checked = { en = "Numbers last checked", es = "Números comprobados por última vez" }
+help_newer = { en = "If a guide shows a different number, try the one here first.", es = "Si una guía muestra otro número, pruebe primero el de esta lista." }
+
+# Find each other
+meet_title = { en = "Find each other", es = "Punto de encuentro" }
+meet_lead = { en = "Agree on a time, a meeting point and a second plan before you separate. If you use mesh radios, both need the same protocol and matching settings.", es = "Antes de separarse, acuerden una hora, un punto de encuentro y un plan alternativo. Si usan radios de malla, ambas necesitan el mismo protocolo y ajustes compatibles." }
+meet_private = { en = "What you type stays on this phone. It is not sent to this computer. Take a screenshot so you can open it later. If other people use this phone too, clear the card when you are done.", es = "Lo que escriba se queda en este teléfono. No se envía a esta computadora. Tome una captura de pantalla para verlo después. Si otras personas también usan este teléfono, borre la ficha cuando termine." }
+meet_name = { en = "Name or callsign", es = "Nombre o indicativo" }
+meet_where = { en = "Meeting point", es = "Punto de encuentro" }
+meet_second = { en = "Second meeting point", es = "Segundo punto de encuentro" }
+meet_times = { en = "Check-in times", es = "Horas de contacto" }
+meet_outside = { en = "Contact who lives far away", es = "Contacto que vive lejos" }
+meet_radio = { en = "Radio protocol and channel", es = "Protocolo y canal de radio" }
+meet_no_reply = { en = "If no one answers, we will", es = "Si nadie responde, vamos a" }
+meet_clear = { en = "Clear the card", es = "Borrar la ficha" }
+meet_print = { en = "Print", es = "Imprimir" }
+
+# Lists of documents
+guides_title = { en = "All guides", es = "Todas las guías" }
+guides_short = { en = "Short guides, in English and Spanish", es = "Guías breves, en español e inglés" }
+guides_areas = { en = "By area", es = "Por zona" }
+guides_topics = { en = "By topic", es = "Por tema" }
+guides_empty = { en = "Nothing from this list is shared right now.", es = "Ahora no hay nada de esta lista disponible." }
+group_essentials = { en = "Essentials", es = "Lo esencial" }
+group_maps = { en = "Maps", es = "Mapas" }
+group_more = { en = "More guides", es = "Más guías" }
+added_title = { en = "Added by whoever runs this Wi-Fi", es = "Agregado por quien ofrece este Wi-Fi" }
+added_lead = { en = "These don't come from the agencies behind the other guides.", es = "Esto no viene de las agencias que publican las demás guías." }
+added_doc = { en = "Added by whoever runs this Wi-Fi, not by an agency.", es = "Lo agregó quien ofrece este Wi-Fi, no una agencia." }
+maps_note = { en = "Saved maps show the usual routes. Check for closures and changes in service before you travel.", es = "Los mapas guardados muestran las rutas habituales. Confirme los cierres y los cambios de servicio antes de viajar." }
+languages_title = { en = "Other languages", es = "Otros idiomas" }
+languages_lead = { en = "These guides are translated. The buttons on this site are in English and Spanish.", es = "Estas guías están traducidas. Los botones de este sitio están en inglés y español." }
+
+# One document
+doc_read = { en = "Read it here", es = "Leer aquí" }
+doc_open = { en = "Open the original", es = "Abrir el original" }
+doc_picture = { en = "This one is a map, form or table, so it opens only as the original file.", es = "Este documento es un mapa, un formulario o una tabla, y solo se abre como archivo original." }
+doc_popup = { en = "If a file won't open in this window, open your browser and go to", es = "Si un archivo no se abre en esta ventana, abra su navegador y vaya a" }
+doc_languages = { en = "In other languages", es = "En otros idiomas" }
+doc_publisher = { en = "Published by", es = "Publicado por" }
+doc_collected = { en = "Saved on", es = "Guardado el" }
+read_text_only = { en = "This is the text only. Pictures, tables and charts are in the original.", es = "Aquí solo está el texto. Las imágenes, tablas y gráficos están en el original." }
+read_empty = { en = "This page has no text. It is a picture or a chart, so open the original.", es = "Esta página no tiene texto. Es una imagen o un gráfico, así que abra el original." }
+read_in_doubt = { en = "This page has a table or columns that plain text could mix up. Open the original to read it.", es = "Esta página tiene una tabla o columnas que el texto simple podría mezclar. Abra el original para leerla." }
+read_of = { en = "of", es = "de" }
+read_previous = { en = "Previous page", es = "Página anterior" }
+read_next = { en = "Next page", es = "Página siguiente" }
+read_go = { en = "Go", es = "Ir" }
+read_original = { en = "This page in the original", es = "Esta página en el original" }
+
+# Search
+search_title = { en = "Search", es = "Búsqueda" }
+search_none = { en = "Nothing found. Try one simple word, such as water, shelter or food.", es = "No se encontró nada. Pruebe con una sola palabra, como agua, refugio o comida." }
+search_on_map = { en = "Look for this on the street map", es = "Buscar esto en el mapa de calles" }
+search_corrected = { en = "Nothing matches exactly. Showing results for", es = "No hay coincidencias exactas. Resultados de" }
+search_more_pages = { en = "Also on page", es = "También en la página" }
+search_own = { en = "Short guide", es = "Guía breve" }
+search_title_only = { en = "The name of this guide matches", es = "Coincide el nombre de esta guía" }
+
+# Save to phone
+save_title = { en = "Save to your phone", es = "Guarde en su teléfono" }
+save_lead = { en = "Saved files work with no signal and no Wi-Fi. Save them before you leave.", es = "Los archivos guardados funcionan sin señal y sin Wi-Fi. Guárdelos antes de irse." }
+save_pack = { en = "Pocket pack", es = "Paquete de bolsillo" }
+save_pack_note = { en = "The short guides, phone numbers and the main emergency guides, in one file.", es = "Las guías breves, los teléfonos y las guías de emergencia principales, en un solo archivo." }
+save_pack_button = { en = "Download", es = "Descargar" }
+save_pack_open = { en = "The file is a ZIP. Find it in Files or Downloads and tap it to unpack, then open the page named START.", es = "El archivo es un ZIP. Búsquelo en Archivos o Descargas, tóquelo para abrirlo y luego abra la página llamada INICIO." }
+save_works_after = { en = "Works after you disconnect: short emergency guides and phone numbers.", es = "Funciona después de desconectarse: guías breves de emergencia y teléfonos." }
+save_needs_hub = { en = "Requires staying connected to Life Raft: Wikipedia and large books, full library search, and live local notices.", es = "Requiere seguir conectado a Life Raft: Wikipedia y libros grandes, búsqueda completa y avisos locales nuevos." }
+save_one = { en = "Or save one at a time", es = "O guarde uno por uno" }
+
+# Answers by radio for people who are far away
+ask = { en = "Ask from far away by radio", es = "Pregunte por radio desde lejos" }
+ask_note = { en = "Short help texts and the notices, far from here", es = "Textos de ayuda breves y los avisos, lejos de aquí" }
+ask_lead = { en = "Farther away you don't have this Wi-Fi. A small LoRa radio of your own may still reach this Life Raft, and it answers with short help texts and the notices.", es = "A varios kilómetros de aquí ya no tiene este Wi-Fi. Con una radio LoRa pequeña quizá aún alcance este Life Raft, que le responde con textos de ayuda breves y con los avisos." }
+ask_alone = { en = "A computer answers, and nobody may be reading along. In danger, call {emergency}.", es = "Responde una computadora, y es posible que nadie más lea lo que escribe. En peligro, llame al {emergencia}." }
+ask_none = { en = "No radio here answers right now.", es = "Por ahora ninguna radio responde aquí." }
+ask_needs = { en = "For radios with", es = "Para radios con" }
+ask_first = { en = "Do this once, while you are here: tap the button below on the phone that has the app, or scan the code with the app on another phone.", es = "Haga esto una vez, mientras esté aquí: toque el botón de abajo en el teléfono que tiene la aplicación, o escanee el código con la aplicación de otro teléfono." }
+ask_add = { en = "Add this radio in the app", es = "Agregar esta radio en la aplicación" }
+ask_advert = { en = "Then let this radio get to know yours: in the app, tap the signal icon at the top right and choose “Advert (Flood Routed)”.", es = "Luego haga que esta radio conozca la suya: en la aplicación, toque el icono de señal arriba a la derecha y elija «Advert (Flood Routed)»." }
+ask_write = { en = "Later, from wherever it still reaches, write to this radio alone: a question mark and a word, such as", es = "Después, desde donde aún alcance la señal, escríbale solo a esta radio: un signo de interrogación y una palabra, por ejemplo" }
+ask_wait = { en = "The answer comes in up to three short texts. That can take a minute or two.", es = "La respuesta llega en hasta tres mensajes cortos. Puede tardar uno o dos minutos." }
+ask_words = { en = "What you can ask for", es = "Lo que puede preguntar" }
+ask_words_note = { en = "Put a question mark in front. Capital letters, accents and small mistakes don't matter, and a question mark alone brings the list. Write the words down, or take a picture of them.", es = "Ponga un signo de interrogación delante. No importan las mayúsculas, los acentos ni los errores pequeños, y un signo de interrogación solo trae la lista. Anote las palabras o tómeles una foto." }
+
+# Phone apps for radios
+apps_lead = { en = "With a small LoRa radio, a phone can send text messages over several kilometers, without internet or cell towers. You need a radio and the app that fits it.", es = "Con una radio LoRa pequeña, un teléfono puede enviar mensajes de texto a varios kilómetros, sin internet ni torres de celular. Necesita una radio y la aplicación que le corresponde." }
+apps_which = { en = "The radio's screen shows which app fits when you turn it on: Meshtastic or MeshCore.", es = "Al encender la radio, su pantalla muestra qué aplicación le corresponde: Meshtastic o MeshCore." }
+apps_download = { en = "Download for Android", es = "Descargar para Android" }
+apps_version = { en = "Version", es = "Versión" }
+apps_needs = { en = "Needs", es = "Requiere" }
+apps_newer = { en = "or newer", es = "o posterior" }
+apps_iphone = { en = "Only from the App Store, so get it while you have internet:", es = "Solo desde la App Store, así que descárguela mientras tenga internet:" }
+apps_by = { en = "by", es = "de" }
+apps_license = { en = "the license", es = "la licencia, en inglés" }
+apps_install = { en = "Install it on Android", es = "Instálela en Android" }
+apps_browser = { en = "Open this page in your phone's browser. The small window that opens when you join the Wi-Fi often can't save files. The address is", es = "Abra esta página en el navegador de su teléfono. La ventana pequeña que se abre al conectarse al Wi-Fi a menudo no puede guardar archivos. La dirección es" }
+apps_keep = { en = "Tap the download button. If the phone warns about the file, choose to keep it.", es = "Toque el botón de descarga. Si el teléfono le advierte sobre el archivo, elija conservarlo." }
+apps_allow = { en = "Open the file. If the phone asks, allow your browser to install apps, go back and tap Install.", es = "Abra el archivo. Si el teléfono lo pide, permita que su navegador instale aplicaciones, vuelva atrás y toque Instalar." }
+apps_blocker = { en = "If a Samsung phone blocks it, turn off Auto Blocker in Settings, under Security and privacy. Install the app, then turn it on again.", es = "Si un teléfono Samsung la bloquea, desactive el Bloqueador automático en Ajustes, en Seguridad y privacidad. Instale la aplicación y vuelva a activarlo." }
+apps_connect = { en = "Connect your radio", es = "Conecte su radio" }
+apps_on = { en = "Turn on the radio, and Bluetooth on your phone. Keep them close together.", es = "Encienda la radio y el Bluetooth de su teléfono. Manténgalos cerca uno del otro." }
+apps_permit = { en = "Allow what the app asks for: Bluetooth or nearby devices. Android 11 and older ask for your location instead, and it has to be turned on, or the phone finds no radio.", es = "Permita lo que pide la aplicación: Bluetooth o dispositivos cercanos. Android 11 y anteriores piden en su lugar la ubicación, que debe estar activada; si no, el teléfono no encuentra ninguna radio." }
+apps_trouble = { en = "If it doesn't work", es = "Si no funciona" }
+apps_held = { en = "The app doesn't list the radio: it may be connected to another phone. Close the app there.", es = "La aplicación no muestra la radio: puede estar conectada a otro teléfono. Cierre la aplicación en ese teléfono." }
+apps_forget = { en = "The app can't connect: forget the radio in your phone's Bluetooth settings, then choose it in the app again.", es = "La aplicación no logra conectarse: olvide la radio en los ajustes de Bluetooth de su teléfono y vuelva a elegirla en la aplicación." }
+
+# Books
+books_title = { en = "Books and Wikipedia", es = "Libros y Wikipedia" }
+books_lead = { en = "These are large, so read them here while you are connected. The first one can take a few seconds to open.", es = "Son archivos grandes. Léalos aquí mientras esté conectado. El primero puede tardar unos segundos en abrirse." }
+books_health = { en = "Wikipedia is not medical advice. For injuries, use the guides on the home page.", es = "Wikipedia no es un consejo médico. Para heridas, use las guías de la página de inicio." }
+books_off = { en = "The book reader isn't running right now.", es = "El lector de libros no está funcionando en este momento." }
+books_opening = { en = "The books are being opened", es = "Se están abriendo los libros" }
+books_opening_note = { en = "This takes a moment when nobody has read for a while. This page goes on by itself.", es = "Tarda un momento cuando nadie ha leído en un rato. Esta página continúa sola." }
+books_stuck = { en = "The books can't be opened right now", es = "Los libros no se pueden abrir en este momento" }
+books_stuck_note = { en = "This page tries again every few seconds. If it doesn't help, tell whoever runs this Wi-Fi. All other guides still work.", es = "Esta página lo intenta otra vez cada pocos segundos. Si no funciona, avise a quien administra esta red Wi-Fi. Las demás guías siguen funcionando." }
+books_home = { en = "Back to the guides", es = "Volver a las guías" }
+
+# Calculators
+tools_title = { en = "Calculators", es = "Calculadoras" }
+tools_show = { en = "Show", es = "Calcular" }
+tools_bad = { en = "Check the number and try again.", es = "Revise el número e inténtelo de nuevo." }
+bleach_title = { en = "Bleach for drinking water", es = "Cloro para el agua de beber" }
+bleach_only = { en = "Use only plain, unscented household bleach, 5% to 9%. Boiling is better if you can. Bleach doesn't remove chemicals.", es = "Use solo blanqueador con cloro de uso doméstico, sin aroma, al 5 a 9 %. Hervir es mejor, si puede. El cloro no elimina las sustancias químicas." }
+bleach_amount = { en = "Amount of water", es = "Cantidad de agua" }
+bleach_gallons = { en = "US gallons", es = "galones de EE. UU." }
+bleach_liters = { en = "liters", es = "litros" }
+bleach_cloudy = { en = "The water is cloudy", es = "El agua está turbia" }
+bleach_drops = { en = "drops", es = "gotas" }
+bleach_or = { en = "or", es = "o" }
+teaspoon = { en = "teaspoon", es = "cucharadita" }
+teaspoons = { en = "teaspoons", es = "cucharaditas" }
+bleach_wait = { en = "Mix, then wait at least 30 minutes.", es = "Mezcle y espere al menos 30 minutos." }
+food_title = { en = "Food after a power outage", es = "Alimentos después de un apagón" }
+food_hours = { en = "Hours without power", es = "Horas sin luz" }
+food_fridge = { en = "Refrigerator", es = "Refrigerador" }
+food_half = { en = "Freezer, half full", es = "Congelador medio lleno" }
+food_full = { en = "Freezer, full", es = "Congelador lleno" }
+food_safe = { en = "Still cold, if the door stayed closed", es = "Todavía frío, si la puerta siguió cerrada" }
+food_check = { en = "Past the safe time. Throw away food that has been at 4\u00A0°C (40\u00A0°F) or warmer for 2 hours or more.", es = "Pasó el tiempo seguro. Deseche los alimentos que hayan estado a 4\u00A0°C (40\u00A0°F) o más durante 2 horas o más." }
+battery_title = { en = "How long a battery lasts", es = "Cuánto dura una batería" }
+battery_wh = { en = "Battery size (Wh)", es = "Capacidad de la batería (Wh)" }
+battery_watts = { en = "What it powers (W)", es = "Consumo del aparato (W)" }
+battery_note = { en = "Counts 80% of the battery, because some is lost on the way.", es = "Se calcula con el 80 % de la batería, porque una parte se pierde." }
+battery_result = { en = "About", es = "Aproximadamente" }
+hours = { en = "hours", es = "horas" }
+feels_title = { en = "How cold or hot it feels", es = "Cuánto frío o calor se siente" }
+feels_note = { en = "Wind chill and heat index. Weather reports tell you the numbers, and many thermometers show the humidity.", es = "Sensación térmica e índice de calor. Los informes del tiempo dan los números, y muchos termómetros muestran la humedad." }
+feels_temp = { en = "Temperature outside", es = "Temperatura afuera" }
+feels_wind = { en = "Wind, when it's cold", es = "Viento, si hace frío" }
+feels_humidity = { en = "Humidity (%), when it's hot", es = "Humedad (%), si hace calor" }
+feels_wind_3 = { en = "Hardly any, smoke rises (0–5 km/h, 0–3 mph)", es = "Casi nada, el humo sube (0–5 km/h, 0–3 mph)" }
+feels_wind_7 = { en = "You feel it on your face (6–11 km/h, 4–7 mph)", es = "Se siente en la cara (6–11 km/h, 4–7 mph)" }
+feels_wind_12 = { en = "Small twigs keep moving (12–19 km/h, 8–12 mph)", es = "Las ramitas se mueven (12–19 km/h, 8–12 mph)" }
+feels_wind_18 = { en = "Dust and paper fly up (20–28 km/h, 13–18 mph)", es = "Levanta polvo y papeles (20–28 km/h, 13–18 mph)" }
+feels_wind_24 = { en = "Small trees sway (29–38 km/h, 19–24 mph)", es = "Se mecen árboles pequeños (29–38 km/h, 19–24 mph)" }
+feels_wind_31 = { en = "Large branches move (39–49 km/h, 25–31 mph)", es = "Se mueven ramas grandes (39–49 km/h, 25–31 mph)" }
+feels_wind_38 = { en = "Whole trees move (50–61 km/h, 32–38 mph)", es = "Se mueven árboles enteros (50–61 km/h, 32–38 mph)" }
+feels_wind_46 = { en = "Walking is hard (62–74 km/h, 39–46 mph)", es = "Cuesta caminar (62–74 km/h, 39–46 mph)" }
+feels_wind_60 = { en = "Even stronger (75 km/h, 47 mph or more)", es = "Todavía más fuerte (75 km/h, 47 mph o más)" }
+feels_like = { en = "It feels like", es = "Se siente como" }
+feels_above = { en = "It feels like more than", es = "Se siente como más de" }
+feels_safe = { en = "Skin can't freeze above 0\u00A0°C (32\u00A0°F), but the whole body can still get too cold, above all when it's wet.", es = "La piel no se congela por encima de 0\u00A0°C (32\u00A0°F), pero el cuerpo entero sí puede enfriarse demasiado, sobre todo si está mojado." }
+feels_slow = { en = "Bare skin can freeze, but it takes longer than 30 minutes.", es = "La piel descubierta puede congelarse, pero tarda más de 30 minutos." }
+feels_30 = { en = "Bare skin can freeze in 30 minutes. Cover your face, ears and hands.", es = "La piel descubierta puede congelarse en 30 minutos. Cúbrase la cara, las orejas y las manos." }
+feels_10 = { en = "Bare skin can freeze in 10 minutes. Stay inside if you can.", es = "La piel descubierta puede congelarse en 10 minutos. Quédese adentro si puede." }
+feels_5 = { en = "Bare skin can freeze in 5 minutes. Stay inside.", es = "La piel descubierta puede congelarse en 5 minutos. Quédese adentro." }
+feels_mild = { en = "It feels about the way the thermometer says. Wind counts at 10\u00A0°C (50\u00A0°F) or less, and humidity at 27\u00A0°C (80\u00A0°F) or more.", es = "Se siente más o menos como dice el termómetro. El viento cuenta a 10\u00A0°C (50\u00A0°F) o menos, y la humedad a 27\u00A0°C (80\u00A0°F) o más." }
+feels_how_humid = { en = "When it's hot, type the humidity too.", es = "Cuando hace calor, escriba también la humedad." }
+feels_low = { en = "The dry air makes it feel cooler than it is.", es = "El aire seco hace que se sienta más fresco de lo que está." }
+feels_caution = { en = "Caution: a long time outside or hard work can wear you out. This is for the shade. Full sun can add 8\u00A0°C (15\u00A0°F).", es = "Precaución: mucho tiempo afuera o el trabajo duro pueden agotarle. Esto vale a la sombra. A pleno sol pueden ser 8\u00A0°C (15\u00A0°F) más." }
+feels_extreme_caution = { en = "Extreme caution: a long time outside or hard work can bring heat cramps, heat exhaustion or heat stroke. This is for the shade. Full sun can add 8\u00A0°C (15\u00A0°F).", es = "Precaución extrema: mucho tiempo afuera o el trabajo duro pueden causar calambres, agotamiento por calor o un golpe de calor. Esto vale a la sombra. A pleno sol pueden ser 8\u00A0°C (15\u00A0°F) más." }
+feels_danger = { en = "Danger: heat cramps or heat exhaustion are likely after a long time outside or hard work, and heat stroke is possible. This is for the shade. Full sun can add 8\u00A0°C (15\u00A0°F).", es = "Peligro: con mucho tiempo afuera o trabajo duro, los calambres o el agotamiento por calor son probables, y un golpe de calor es posible. Esto vale a la sombra. A pleno sol pueden ser 8\u00A0°C (15\u00A0°F) más." }
+feels_extreme_danger = { en = "Extreme danger: heat stroke is very likely. Go somewhere cool now.", es = "Peligro extremo: un golpe de calor es muy probable. Vaya ya a un lugar fresco." }
+sun_title = { en = "Daylight today", es = "Luz del día hoy" }
+sun_rise = { en = "Sunrise", es = "Amanecer" }
+sun_set = { en = "Sunset", es = "Atardecer" }
+
+# About
+about_title = { en = "About this Wi-Fi", es = "Sobre esta red Wi-Fi" }
+about_what = { en = "Life Raft is a small computer that shares saved emergency guides over Wi-Fi. It belongs to a private person, not to the government.", es = "Life Raft es una computadora pequeña que comparte guías de emergencia guardadas por Wi-Fi. Es de una persona particular, no del gobierno." }
+back_title = { en = "How to find this page again", es = "Cómo volver a esta página" }
+back_stay = { en = "Stay on this Wi-Fi. Your phone may say that it has no internet. That is normal: choose to stay connected.", es = "Quédese en esta red Wi-Fi. Su teléfono puede avisar de que no tiene internet. Es normal: elija seguir conectado." }
+back_open = { en = "Open your browser, for example Chrome or Safari, and type", es = "Abra su navegador, por ejemplo Chrome o Safari, y escriba" }
+back_number = { en = "If that doesn't open, type", es = "Si no se abre, escriba" }
+back_keep = { en = "Keep it as a bookmark, or add it to your home screen from the menu of the browser. It opens only while you are on this Wi-Fi.", es = "Guárdela en sus marcadores o agréguela a la pantalla de inicio desde el menú del navegador. Se abre solo mientras esté en esta red Wi-Fi." }
+back_save = { en = "To have the guides later, without this Wi-Fi, take them with you:", es = "Para tener las guías después, sin esta red Wi-Fi, lléveselas:" }
+about_internet = { en = "There is no internet here. Your phone keeps using its own signal for calls, texts and everything else.", es = "Aquí no hay internet. Su teléfono sigue usando su propia señal para llamadas, mensajes y todo lo demás." }
+about_privacy = { en = "Nothing to sign up for. It keeps no list of visitors, searches or pages. People on this Wi-Fi can't see each other's phones.", es = "No tiene que registrarse. No guarda ninguna lista de visitantes, búsquedas ni páginas. Las personas conectadas no pueden ver los teléfonos de las demás." }
+about_open = { en = "This Wi-Fi may have no password. Don't type passwords or bank details on any page while you are using it.", es = "Es posible que esta red no tenga contraseña. No escriba contraseñas ni datos bancarios en ninguna página mientras la use." }
+about_age = { en = "The guides were saved on", es = "Las guías se guardaron el" }
+about_age_after = { en = "Rules, numbers and routes may have changed since then.", es = "Desde entonces pueden haber cambiado las reglas, los teléfonos y las rutas." }
+about_sources = { en = "Where the guides come from", es = "De dónde vienen las guías" }
+about_map = { en = "Who made the street map", es = "Quién hizo el mapa de calles" }
+
+# When something goes wrong
+missing_title = { en = "That page isn't here", es = "Esa página no está aquí" }
+missing = { en = "It may have been taken off this Wi-Fi. Go back to the home page or search for it.", es = "Es posible que la hayan retirado de esta red. Vuelva al inicio o búsquela." }
+broken_title = { en = "Something went wrong here", es = "Algo falló aquí" }
+broken = { en = "Try again in a moment. The other pages still work.", es = "Inténtelo de nuevo en un momento. Las demás páginas siguen funcionando." }
+
+# Street map
+map_title = { en = "Street map", es = "Mapa de calles" }
+map_search = { en = "Find a street, a place or a town", es = "Busque una calle, un lugar o una ciudad" }
+map_hint = { en = "Main Street", es = "Calle Mayor" }
+map_nearest = { en = "Show the nearest", es = "Mostrar lo más cercano" }
+map_in = { en = "in", es = "en" }
+map_from = { en = "Distances are in a straight line from", es = "Las distancias son en línea recta desde" }
+map_how = { en = "To measure from somewhere else, find that place or tap it on the map.", es = "Para medir desde otro lugar, búsquelo o tóquelo en el mapa." }
+map_again = { en = "Measure from the usual place again", es = "Volver a medir desde el lugar habitual" }
+map_look = { en = "Measure from here", es = "Medir desde aquí" }
+map_shelter = { en = "Which shelters are open changes with every emergency, so this map can't show them. Look at the local notices, and listen to officials.", es = "Los refugios abiertos cambian con cada emergencia, así que este mapa no puede mostrarlos. Mire los avisos locales y escuche a las autoridades." }
+map_close_by = { en = "Nothing has exactly that name. The names of these are a part of it.", es = "Nada tiene exactamente ese nombre. Los nombres de estos son una parte." }
+map_zip = { en = "This map doesn't know postal codes. Type the name of a town, a street or a place.", es = "Este mapa no conoce los códigos postales. Escriba el nombre de una ciudad, una calle o un lugar." }
+map_none = { en = "Nothing by that name is on this map. Try only one word of the name, or the name of the town.", es = "No hay nada con ese nombre en este mapa. Pruebe con una sola palabra del nombre o con el nombre de la ciudad." }
+map_move = { en = "Move the map", es = "Mover el mapa" }
+map_print = { en = "Print or save as a PDF", es = "Imprimir o guardar como PDF" }
+map_back = { en = "Back to the map", es = "Volver al mapa" }
+map_dot = { en = "The white dot is", es = "El punto blanco es" }
+map_beyond = { en = "Places without an orange number on the map are farther away.", es = "Los lugares sin número naranja en el mapa están más lejos." }
+map_straight = { en = "Distances are in a straight line from there.", es = "Las distancias son en línea recta desde allí." }
+map_unsure = { en = "The map shows where a place is. It doesn't know whether the place is open or the way there is safe. Call first if you can.", es = "El mapa muestra dónde está un lugar. No sabe si está abierto ni si el camino es seguro. Si puede, llame antes." }
+map_save = { en = "Save as a picture", es = "Guardar como imagen" }
+map_files = { en = "Maps as files", es = "Mapas como archivos" }
+map_credit = { en = "Map data by OpenStreetMap contributors (openstreetmap.org/copyright), from", es = "Datos del mapa de los colaboradores de OpenStreetMap (openstreetmap.org/copyright), del" }
+map_fingers = { en = "Use two fingers to move the map", es = "Use dos dedos para mover el mapa" }
+map_wheel = { en = "Hold Ctrl and scroll to zoom the map", es = "Mantenga Ctrl y desplácese para acercar el mapa" }
+map_closer = { en = "Zoom in", es = "Acercar" }
+map_farther = { en = "Zoom out", es = "Alejar" }
+map_full = { en = "Full screen", es = "Pantalla completa" }
+map_close = { en = "Close", es = "Cerrar" }
+map_me = { en = "Find where I am", es = "Buscar dónde estoy" }
+place_radio = { en = "Radio", es = "Radio" }
+map_of = { en = "of", es = "de" }
+way_0 = { en = "north", es = "al norte" }
+way_1 = { en = "northeast", es = "al noreste" }
+way_2 = { en = "east", es = "al este" }
+way_3 = { en = "southeast", es = "al sureste" }
+way_4 = { en = "south", es = "al sur" }
+way_5 = { en = "southwest", es = "al suroeste" }
+way_6 = { en = "west", es = "al oeste" }
+way_7 = { en = "northwest", es = "al noroeste" }
+place_hospital = { en = "Hospital", es = "Hospital" }
+place_clinic = { en = "Clinic or doctor", es = "Clínica o médico" }
+place_dentist = { en = "Dentist", es = "Dentista" }
+place_pharmacy = { en = "Pharmacy", es = "Farmacia" }
+place_fire = { en = "Fire station", es = "Bomberos" }
+place_police = { en = "Police", es = "Policía" }
+place_food = { en = "Groceries", es = "Alimentos" }
+place_eat = { en = "Restaurant or café", es = "Restaurante o café" }
+place_water = { en = "Drinking water", es = "Agua potable" }
+place_fuel = { en = "Fuel station", es = "Gasolinera" }
+place_charging = { en = "Charging station for cars", es = "Estación de carga para autos" }
+place_car = { en = "Car repair or parts", es = "Taller o repuestos de autos" }
+place_school = { en = "School", es = "Escuela" }
+place_community = { en = "Library or community building", es = "Biblioteca o edificio público" }
+place_sports = { en = "Recreation center or gym", es = "Centro recreativo o gimnasio" }
+place_worship = { en = "Place of worship", es = "Lugar de culto" }
+place_toilets = { en = "Toilets", es = "Baños" }
+place_station = { en = "Train or bus station", es = "Estación de tren o autobús" }
+place_bus = { en = "Bus stop", es = "Parada de autobús" }
+place_vet = { en = "Vet or animal shelter", es = "Veterinario o refugio de animales" }
+place_hardware = { en = "Hardware store", es = "Ferretería" }
+place_hotel = { en = "Hotel or campsite", es = "Hotel o campamento" }
+place_laundry = { en = "Laundry", es = "Lavandería" }
+place_bank = { en = "Bank", es = "Banco" }
+place_post = { en = "Post office", es = "Correos" }
+place_airport = { en = "Airport", es = "Aeropuerto" }
+place_college = { en = "College", es = "Universidad" }
+place_store = { en = "Store", es = "Tienda" }
+place_park = { en = "Park", es = "Parque" }
+place_lake = { en = "Lake or river", es = "Lago o río" }
+place_museum = { en = "Museum, theater or stadium", es = "Museo, teatro o estadio" }
+place_area = { en = "Neighborhood", es = "Barrio" }
+place_town = { en = "Town", es = "Ciudad" }
+place_street = { en = "Street", es = "Calle" }
+place_corner = { en = "Street corner", es = "Esquina" }

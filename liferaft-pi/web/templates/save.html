@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% from "parts.html" import doc_row %}
+{% block title %}{{ t.save_title }}{% endblock %}
+{% block main %}
+<h1 class="plate">{{ icon("save") }}{{ t.save_title }}</h1>
+<p class="lead">{{ t.save_lead }}</p>
+<section class="steps">
+<h2>{{ t.save_pack }}</h2>
+<p>{{ t.save_pack_note }}</p>
+<p><a class="button" href="/pack/life-raft-{{ lang }}.zip" download>{{ icon("save") }} {{ t.save_pack_button }} ({{ pack_size }})</a></p>
+<p>{{ t.save_pack_open }}</p>
+<ul>
+<li>{{ t.save_works_after }}</li>
+<li>{{ t.save_needs_hub }}</li>
+</ul>
+<p class="fine">{{ t.doc_popup }} <b>{{ address }}</b>.</p>
+</section>
+{% if docs %}<h2>{{ t.save_one }}</h2>
+<ul class="rows">{% for d in docs %}{{ doc_row(d, lang) }}{% endfor %}</ul>{% endif %}
+{% endblock %}

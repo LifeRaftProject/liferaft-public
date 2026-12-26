@@ -1,0 +1,14 @@
+{% extends "owner/base.html" %}
+{% block title %}Your password again{% endblock %}
+{% block main %}
+{% if late %}<p class="flash">It's a while since you typed your password, so nothing has changed yet. Type it here, then do that once more.</p>{% endif %}
+<section class="centred card narrow">
+  <h1 class="flat">{{ icon("vault") }} Your password again</h1>
+  <p class="fine">Whoever finds your phone unlocked can't change your passwords and keys, because the hub asks for the password first. After that you have 10 minutes.</p>
+  <form class="stack" method="post" action="/again">
+    <input type="hidden" name="key" value="{{ key }}"><input type="hidden" name="to" value="{{ to }}">
+    <label>Dashboard password<input type="password" name="password" autocomplete="current-password" required autofocus></label>
+    <button>Go on</button>
+  </form>
+</section>
+{% endblock %}

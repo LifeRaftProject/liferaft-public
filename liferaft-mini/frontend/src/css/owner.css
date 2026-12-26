@@ -1,0 +1,31 @@
+/* Setup and administration */
+.narrow { max-width: 38rem; margin-left: auto; margin-right: auto; }
+.tabs { display: flex; flex-wrap: wrap; gap: .4rem; margin: 0 0 1rem; }
+.tabs a { display: inline-flex; align-items: center; min-height: 44px; padding: .3rem .85rem; border: 2px solid var(--border); border-radius: 999px; background: var(--panel); color: var(--ink); font-weight: 650; text-decoration: none; }
+.tabs a:hover { text-decoration: underline; } .tabs a[aria-current] { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
+.stepper { display: flex; flex-wrap: wrap; gap: .35rem; max-width: 38rem; margin: 0 auto .85rem; padding: 0; list-style: none; }
+.stepper li { flex: 1 1 5.5rem; padding: .35rem .5rem; border: 2px solid var(--border); border-radius: 9px; background: var(--panel); font-size: .84rem; font-weight: 650; text-align: center; }
+.stepper .now { background: var(--primary); border-color: var(--primary); color: var(--on-primary); } .stepper .done { border-color: var(--ok); color: var(--ok); }
+.field { margin: 0 0 .95rem; } .fields .field { margin: 0; }
+.secret-box { display: flex; gap: .5rem; } .secret-box input { flex: 1 1 auto; min-width: 0; }
+.problem { display: block; margin-top: .25rem; color: var(--crit); font-weight: 650; }
+.message { padding: .6rem .8rem; border-left: 5px solid var(--border); border-radius: 0 10px 10px 0; background: var(--panel-2); }
+.message.good { border-color: var(--ok); background: var(--ok-tint); } .message.bad { border-color: var(--crit); background: var(--crit-tint); }
+.choices { margin: 0 0 .95rem; padding: 0; border: 0; min-width: 0; } .choices legend { padding: 0; margin: 0 0 .3rem; font-weight: 650; }
+.choice { display: flex; gap: .7rem; margin: 0 0 .5rem; padding: .7rem .85rem; border: 2px solid var(--border); border-radius: 12px; cursor: pointer; }
+.choice strong, .choice .hint { display: block; } .choice .hint { font-weight: 450; }
+.check { display: flex; align-items: center; gap: .65rem; min-height: var(--touch); cursor: pointer; }
+.checks { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(12rem, 100%), 1fr)); column-gap: .85rem; margin: 0 0 .5rem; }
+#notice-preview { margin: 0 0 .85rem; }
+.secret { display: block; margin: .3rem 0 .75rem; padding: .65rem .8rem; border: 2px dashed var(--border); border-radius: 10px; background: var(--field); color: var(--ink); font: 700 1.15rem/1.5 ui-monospace, Consolas, monospace; overflow-wrap: anywhere; user-select: all; }
+progress { display: block; width: 100%; height: 1.2rem; margin: 0 0 .85rem; accent-color: var(--primary); }
+.rows { display: grid; gap: .7rem; margin: 0 0 1rem; } .package { padding: .8rem .9rem; border: 1px solid var(--border); border-radius: 12px; } .package h3 { margin: 0 0 .3rem; } .package p { margin: 0 0 .45rem; }
+.tag { display: inline-block; padding: .1rem .6rem; border: 1px solid var(--border); border-radius: 999px; font-size: .86rem; font-weight: 700; }
+.tag.urgent, .state-damaged, .state-changed, .state-incompatible { border-color: var(--alert); color: var(--alert); } .state-public { border-color: var(--ok); color: var(--ok); }
+.rows { overflow-wrap: anywhere; } .rows > * { min-width: 0; }
+.notice-text { white-space: pre-line; } .danger-card { border: 2px solid var(--crit); }
+/* The guest card stays black on white in every display setting, so that cameras can read it. */
+.guest-card { max-width: 26rem; margin: 0 0 1rem; padding: 1rem; border: 1px solid #666666; border-radius: 12px; background: #FFFFFF; color: #000000; }
+.guest-card img { display: block; height: 2.4rem; width: auto; margin: 0 0 .7rem; } .guest-card .hint, .guest-card dt { color: #333333; }
+.codes { display: grid; grid-template-columns: 1fr 1fr; gap: .8rem; } .codes figure { margin: 0 0 .7rem; } .codes figcaption { font-weight: 700; font-size: .92rem; } .code { display: block; width: 100%; height: auto; }
+@media print { body.print-card * { visibility: hidden; } body.print-card .guest-card, body.print-card .guest-card * { visibility: visible; } body.print-card .guest-card { position: absolute; left: 0; top: 0; } }

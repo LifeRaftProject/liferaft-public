@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "liferaft:safety-posted/1",
+  "title": "The Mini took the answer",
+  "type": "object",
+  "required": [
+    "schema",
+    "status",
+    "time"
+  ],
+  "properties": {
+    "schema": {
+      "const": "liferaft.safety-posted/1"
+    },
+    "status": {
+      "enum": [
+        "ok",
+        "help"
+      ]
+    },
+    "time": {
+      "$ref": "common.json#/$defs/unixTimeOrNull"
+    }
+  }
+}

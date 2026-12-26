@@ -1,0 +1,27 @@
+{% extends "owner/base.html" %}
+{% block title %}Library{% endblock %}
+{% block main %}
+<div class="gap-b2 bar">
+  <h1 class="flat plate">{{ icon("books") }}Library</h1>
+  {% if has_map %}<a class="button quiet" href="/map">{{ icon("maps") }} Open street map</a>{% endif %}
+</div>
+<p class="lead">Everything stored offline on this hub (both private and guest-shared): <b>{{ total }} files</b>, {{ size }}.</p>
+{% if check.level != "good" %}<p class="flash bad">{{ check.text | replace("The Library page says which.", "") }} <a href="/library/check">See which ones</a></p>{% endif %}
+<p class="buttons"><a class="button quiet" href="/library/own">{% if added %}Your own files{% else %}Add your own files{% endif %}</a></p>
+<form class="find" role="search">
+<label for="q">Search across your entire offline library</label>
+<div><input id="q" name="q" type="search" value="{{ q }}" placeholder="Search titles and document text…" autocomplete="off"><button>{{ icon("search") }} Search</button></div>
+</form>
+{% if q %}
+{% if corrected %}<p>Nothing matches exactly. Showing results for <b>{{ corrected }}</b>.</p>{% endif %}
+<ol class="hits">{% for h in hits %}
+<li><a href="{{ h.href }}"><b>{{ h.title }}</b><small>{% if h.page %}Page {{ h.page }}, {% endif %}<bdi>{{ h.native }}</bdi> · {% if h.shared %}shared with guests{% else %}owner private{% endif %}</small></a>
+{% if h.snippet %}<p dir="{{ 'rtl' if h.rtl else 'ltr' }}">{% for s in h.snippet %}{% if s.hit %}<mark>{{ s.text }}</mark>{% else %}{{ s.text }}{% endif %}{% endfor %}</p>{% endif %}</li>
+{% else %}<li><p>Nothing found. Try a broader single keyword.</p></li>{% endfor %}</ol>
+{% else %}
+{% for g in groups %}<details><summary><b>{{ g.name }}</b> <span>{{ g.files | length }} files</span></summary>
+<ul class="no-shadow rows">{% for i in g.files %}<li>{% if i.href %}<a class="row" href="{{ i.href }}">{% else %}<span class="row">{% endif %}<span><b>{{ i.title }}</b><small><bdi>{{ i.native }}</bdi>, {{ i.size }} · {% if i.shared %}shared with guests{% else %}owner private{% endif %}</small></span>{% if i.href %}</a>{% else %}</span>{% endif %}</li>{% endfor %}</ul></details>{% endfor %}
+{% if notes %}<details><summary><b>Needs a look</b> <span>{{ notes | length }}</span></summary><ul class="picklist">{% for n in notes %}<li>{{ n }}</li>{% endfor %}</ul></details>{% endif %}
+{% if check.level == "good" %}<p class="last">{{ check.text }} <a href="/library/check">Check the files</a></p>{% endif %}
+{% endif %}
+{% endblock %}

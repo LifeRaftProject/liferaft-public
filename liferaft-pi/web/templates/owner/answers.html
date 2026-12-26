@@ -1,0 +1,49 @@
+{% extends "owner/base.html" %}
+{% block title %}Automatic answers{% endblock %}
+{% macro both(a) %}
+<div class="pair">
+<div><p class="fine">{{ a.en.all }}</p>{% for text in a.en.texts %}<p class="said">{{ text }}</p>{% endfor %}</div>
+<div lang="es"><p class="fine">{{ a.es.all }}</p>{% for text in a.es.texts %}<p class="said">{{ text }}</p>{% endfor %}</div>
+</div>
+{% endmacro %}
+{% block main %}
+{% set page = "/messages/" ~ s.id %}
+<p class="back-bar"><a class="back-pill" href="/messages">{{ icon("back") }} All messages</a></p>
+<h1>What <bdi>{{ s.name }}</bdi> says by itself</h1>
+<p class="lead">People who are miles away don't have your Wi-Fi, but their LoRa radio may still reach this one. The hub can answer them, and it can write to one person when something is wrong with it.</p>
+{% if s.link != "open" %}<p class="flash"><b>{{ s.connection }}.</b> Nothing goes out until the hub is connected to this radio.</p>{% endif %}
+
+<form class="card" method="post" action="{{ page }}/answers"><input type="hidden" name="key" value="{{ key }}">
+<div class="bar"><h2 class="flat">Answer people who ask</h2><span class="status-pill{% if s.answers %} good{% endif %}">{% if s.answers %}On{% else %}Off{% endif %}</span></div>
+<p>Somebody sends this radio a direct message with a question mark and a word, such as <b class="keep">?water</b> or <b class="keep">?agua</b>. A short form of the hub's guides comes back, or the notices that you have posted for guests. Only the person who asked gets it, never a channel.</p>
+<p class="fine">Everybody whose {{ s.kind }} radio can reach this one can ask. One person gets at most 10 answers in 10 minutes, so that the air stays free. What they write still shows under Messages.</p>
+<p class="fine">{% if s.answers %}Guests see{% else %}While this is on, guests see{% endif %} the name of this radio, <b><bdi>{{ s.name }}</bdi></b>, and a code for adding it to their radio app. Anybody nearby with such a radio can see that name anyway, so it's better without your own name or address.</p>
+<div class="buttons">
+{% if s.answers %}<button class="quiet" name="on" value="0">Stop answering</button>
+<a class="button quiet" href="{{ guests }}" target="_blank" rel="noopener">What guests see about it</a>
+{% else %}<button name="on" value="1">Answer people who ask</button>{% endif %}
+</div>
+</form>
+
+<form class="card" method="post" action="{{ page }}/warn"><input type="hidden" name="key" value="{{ key }}">
+<div class="bar"><h2 class="flat">Write to one person when something is wrong</h2><span class="status-pill{% if chosen %} good{% endif %}">{% if chosen %}<bdi>{{ chosen.name }}</bdi>{% else %}Off{% endif %}</span></div>
+{% if people %}
+<p>They hear about it when the hub gets no power, when its battery runs low, when it was off because of a power cut, when its Wi-Fi or another part of it stops, and when it gets too hot or its memory card has faults. They also hear when somebody in your group needs help (<a href="/messages/group">Is everyone OK?</a>). They can send <b class="keep">?status</b> at any time to ask how the hub is. Nobody else gets an answer to that.</p>
+<label>Person<select name="chat"><option value="">Nobody</option>{% for p in people %}<option value="{{ p.chat }}"{% if chosen and chosen.chat == p.chat %} selected{% endif %}>{{ p.name }}</option>{% endfor %}</select></label>
+<label>Language<select name="lang"><option value="en">English</option><option value="es"{% if chosen and chosen.lang == "es" %} selected{% endif %}>Español</option></select></label>
+<label class="pick"><input type="checkbox" name="battery" value="1"{% if not chosen or chosen.battery %} checked{% endif %}>Also when it only runs on its battery. Leave this out if a solar panel feeds the hub, because then that happens every night.</label>
+<button>Save</button>
+<p class="fine">Nothing goes out about trouble that is over within 3 minutes, and nobody hears about the same thing again within 6 hours.</p>
+{% else %}
+<p>This radio doesn't know anybody yet whom it can write to. <a href="{{ page }}/people">See who it hears</a>.</p>
+{% endif %}
+</form>
+
+<h2>Every word and its answer</h2>
+<p>Capital letters, accents and one wrong letter don't matter. An answer comes in the language of the word.</p>
+<ul class="entries">
+<li><details><summary><b>?</b> alone</summary>{{ both(list) }}</details></li>
+<li><details><summary><b class="keep">?notices</b> <span lang="es">?avisos</span></summary><p>The notices that guests see on your Wi-Fi right now, with when they were seen and who said so. <b class="keep">?notice 2</b> brings all of a long one. You write them under <a href="/notices">Local Notices</a>.</p></details></li>
+{% for a in answers %}<li><details><summary><b>{{ a.en.first }}</b> <span lang="es">{{ a.es.first }}</span></summary>{{ both(a) }}</details></li>
+{% endfor %}</ul>
+{% endblock %}

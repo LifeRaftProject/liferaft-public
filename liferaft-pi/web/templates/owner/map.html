@@ -1,0 +1,20 @@
+{% extends "owner/base.html" %}
+{% from "map_parts.html" import street_map %}
+{% set tab = tab | default("map") %}
+{% block title %}Street map{% endblock %}
+{% block head %}<link rel="stylesheet" href="{{ static }}/map/maplibre-gl.css">{% endblock %}
+{% block main %}
+{% if radio %}<p><a class="back-pill" href="/messages/{{ radio.id }}/people">{{ icon("back") }} All its people</a></p>
+<h1>Who <bdi>{{ radio.name }}</bdi> hears</h1>
+{% else %}<h1 class="plate">{{ icon("maps") }}Street map</h1>{% endif %}
+{% if not shared and not radio %}<p class="flash">Guests can't see this map yet. You can enable it under <a href="/share">What Guests See</a>.</p>{% endif %}
+{{ street_map(m, t, "en", static) }}
+<form method="post" action="/map/start">
+<input type="hidden" name="key" value="{{ key }}">
+{% if m.picked %}<input type="hidden" name="from" value="{{ m.from.text }}">
+<label class="pick"><input type="checkbox" name="guests" value="1">For guests too. They see the name of this place, so don't do that with your home</label>
+<button class="quiet">Measure from here every time</button>
+{% elif own_start %}<p class="fine">You always measure from <b>{{ own_start }}</b>. {% if for_guests %}Guests do too, so they can see that place.{% else %}Guests don't see that. They measure from {{ region.name }}.{% endif %}</p>
+<button class="quiet">Measure from {{ region.name }} again</button>{% endif %}
+</form>
+{% endblock %}

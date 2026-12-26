@@ -1,0 +1,24 @@
+# What starts with the hub. Nothing else does.
+multi-user.target.wants   NetworkManager.service
+multi-user.target.wants   wpa_supplicant.service
+multi-user.target.wants   liferaft-control.service
+multi-user.target.wants   liferaft-owner.service
+multi-user.target.wants   liferaft-guest.service
+multi-user.target.wants   liferaft-radio.service
+multi-user.target.wants   liferaft-screen.service
+multi-user.target.wants   liferaft-link.service
+sysinit.target.wants      nftables.service
+sysinit.target.wants      systemd-timesyncd.service
+timers.target.wants       fstrim.timer
+timers.target.wants       liferaft-trial.timer
+
+# Other names that programs call them by.
+alias dbus-fi.w1.wpa_supplicant1.service wpa_supplicant.service
+alias dbus-org.freedesktop.nm-dispatcher.service NetworkManager-dispatcher.service
+
+# What would start by itself, and isn't wanted.
+mask systemd-firstboot.service systemd-rfkill.service systemd-rfkill.socket systemd-networkd.service
+mask systemd-networkd.socket systemd-homed.service systemd-userdbd.socket systemd-pstore.service
+mask getty@tty1.service serial-getty@ttyAMA0.service serial-getty@ttyS0.service
+mask systemd-zram-setup@.service rpi-zram-writeback.service rpi-resize-swap-file.service
+mask ldconfig.service

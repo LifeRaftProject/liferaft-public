@@ -1,0 +1,129 @@
+/* The content tab: the built-in guides, the space on the card and the packages on it. */
+
+var packageLists = {};   /* what each package holds, by the sha-256 of its manifest */
+var listsBusy = false;
+
+function languageName(code) {
+  try { return new Intl.DisplayNames([language], { type: 'language' }).of(code); } catch (e) { return code; }
+}
+function unique(list) { return list.filter(function (one, at) { return list.indexOf(one) === at; }); }
+function everything(lists) { return lists.reduce(function (all, list) { return all.concat(list); }, []); }
+function languagesOf(items) { return unique(everything(items.map(function (item) { return item.languages; }))).map(languageName); }
+function mapsOf(items) { return items.filter(function (item) { return item.kind === 'map'; }).map(function (item) { return pick(item.title); }); }
+
+/* Lists are read one after another: the Mini reads them from the card. */
+function readLists() {
+  if (listsBusy || !owner.state || owner.tab !== 'content') { return; }
+  var next = owner.state.content.packages.filter(function (one) { return one.state !== 'damaged' && !packageLists[one.manifest_sha256]; })[0];
+  if (!next) { return; }
+  listsBusy = true;
+  send('GET', 'package-index/' + next.id, undefined, 'content-index.json').then(function (index) {
+    if (index.package !== next.id || index.version !== next.version) { throw new Problem('invalid', 200); }
+    return { items: index.items };
+  }).then(null, function () { return { problem: true }; }).then(function (known) {
+    packageLists[next.manifest_sha256] = known;
+    listsBusy = false;
+    showList(next);
+    readLists();
+  });
+}
+
+/* Fills in one package's details and the card's summary, without drawing the whole list again. */
+function showList(one) {
+  var list = byId('package-list');
+  if (!list || !owner.state) { return; }
+  var place = list.querySelector('[data-details="' + one.manifest_sha256 + '"]');
+  if (place) { add(clear(place), packageDetails(one)); }
+  add(clear(byId('storage-summary')), storageSummary());
+}
+
+function storageSummary() {
+  var storage = owner.state.status.storage;
+  var content = owner.state.content;
+  var parts = [el('p', { text: t('storage.' + storage.state) })];
+  if (storage.state !== 'ok' || storage.total_bytes === null || storage.free_bytes === null) { return parts; }
+  var known = content.packages.map(function (one) { return packageLists[one.manifest_sha256]; }).filter(function (list) { return list && !list.problem; });
+  var items = everything(known.map(function (list) { return list.items; }));
+  var languages = languagesOf(items);
+  var maps = mapsOf(items);
+  parts.push(el('progress', { max: String(storage.total_bytes), value: String(storage.total_bytes - storage.free_bytes), 'aria-label': t('content.bar') }));
+  parts.push(facts([
+    [t('content.free'), t('content.space', { free: formatBytes(storage.free_bytes), total: formatBytes(storage.total_bytes) })],
+    [t('content.used'), formatBytes(content.packages.reduce(function (sum, one) { return sum + one.size_bytes; }, 0))],
+    languages.length ? [t('content.all_languages'), languages.join(', ')] : null,
+    maps.length ? [t('content.all_maps'), maps.join(', ')] : null
+  ]));
+  if (content.unreadable) { parts.push(el('p', { 'class': 'callout caution', text: t2('content.unreadable', content.unreadable) })); }
+  return parts;
+}
+
+function packageDetails(one) {
+  var parts = [el('p', { 'class': 'hint', text: t('content.publisher', { publisher: one.publisher, date: formatDay(one.created) }) })];
+  var known = packageLists[one.manifest_sha256];
+  if (one.state === 'damaged' || !known) { return parts; }
+  if (known.problem) { return parts.concat(el('p', { 'class': 'hint', text: t('content.no_list') })); }
+  var languages = languagesOf(known.items);
+  var maps = mapsOf(known.items);
+  var kinds = ['guide', 'article', 'document', 'download'].map(function (kind) {
+    var count = known.items.filter(function (item) { return item.kind === kind; }).length;
+    return count ? t('kind.' + kind + (count === 1 ? '.one' : '.many'), { n: formatNumber(count) }) : null;
+  }).filter(Boolean);
+  var licences = unique(known.items.map(function (item) { return item.license; }));
+  parts.push(el('p', { 'class': 'hint', text: t('content.languages', { list: languages.join(', ') }) }));
+  if (maps.length) { parts.push(el('p', { 'class': 'hint', text: t('content.maps', { list: maps.join(', ') }) })); }
+  if (kinds.length) { parts.push(el('p', { 'class': 'hint', text: t('content.kinds', { list: kinds.join(', ') }) })); }
+  parts.push(el('p', { 'class': 'hint', text: t('content.licences', { list: licences.join(', ') }) }));
+  return parts;
+}
+
+function fillPackages() {
+  if (!byId('package-list')) { return; }
+  add(clear(byId('package-list')), packageRows());
+  add(clear(byId('storage-summary')), storageSummary());
+  readLists();
+}
+
+function packageRows() {
+  var list = owner.state.content.packages;
+  if (!list.length) { return [el('p', { text: t('content.empty') })]; }
+  return list.map(function (one) {
+    var place = el('p', { 'class': 'message', hidden: true });
+    var ask = el('div', {});
+    function set(visibility) { press(place, send('PUT', 'packages/' + one.id, { visibility: visibility, manifest_sha256: one.manifest_sha256 })).then(fillPackages, quietly); }
+    function remove() {
+      press(place, send('DELETE', 'packages/' + one.id, { manifest_sha256: one.manifest_sha256 })).then(function () {
+        fillPackages();
+        say(byId('content-message'), t('content.deleted'), 'good');
+        byId('content-message').focus();
+      }, quietly);
+    }
+    var action = one.state === 'public' || one.state === 'checking' ? el('button', { type: 'button', 'class': 'btn quiet', 'data-withdraw': one.id, text: t('content.withdraw'), on: { click: function () { set('private'); } } })
+      : (one.state === 'private' || one.state === 'changed') && one.signature !== 'invalid' ? el('button', { type: 'button', 'class': 'btn', 'data-publish': one.id, text: t('content.publish'), on: { click: function () { set('public'); } } }) : null;
+    var removal = el('button', { type: 'button', 'class': 'btn quiet', 'data-delete': one.id, text: t('content.delete'), on: { click: function () {
+      askFirst(ask, t('content.delete_ask', { title: pick(one.title), size: formatBytes(one.size_bytes) }), t('content.delete_yes'), remove);
+    } } });
+    return el('article', { 'class': 'package', 'data-package': one.id, 'data-state': one.state }, [
+      el('h3', { text: pick(one.title) + ' ' + one.version }), el('p', {}, el('span', { 'class': 'tag state-' + one.state, text: t('state.' + one.state) + (one.state === 'checking' ? ' (' + one.checked_files + '/' + one.files + ')' : '') })),
+      el('p', { 'class': 'hint', text: [t('content.files', { n: formatNumber(one.files) }), formatBytes(one.size_bytes), t('signature.' + one.signature)].join(' · ') }),
+      el('div', { 'data-details': one.manifest_sha256 }, packageDetails(one)), place, el('p', { 'class': 'row' }, [action, removal]), ask
+    ]);
+  });
+}
+
+PANELS.content = function () {
+  var place = el('p', { 'class': 'message', id: 'content-message', tabindex: '-1', hidden: true });
+  var state = owner.state;
+  setTimeout(readLists, 0);   /* after the panel is on the page */
+  return [
+    card(t('content.core'), [facts([[t('fact.version'), state.content.core_version], [t('content.checked'), formatDay(state.content.core_verified)]])]),
+    card(t('content.storage'), [el('div', { id: 'storage-summary' }, storageSummary())]),
+    card(t('upload.title'), [el('div', { id: 'incoming' }, incomingParts()), el('p', { 'class': 'message', id: 'upload-message', hidden: true })]),
+    card(t('content.card'), [
+      el('p', { text: t('content.text') }), el('div', { id: 'package-list', 'class': 'rows' }, packageRows()), place,
+      el('button', { type: 'button', 'class': 'btn quiet', id: 'scan', text: t('content.scan'), on: { click: function () {
+        packageLists = {};   /* read every list again */
+        press(place, send('POST', 'packages/scan'), t('content.scanned')).then(function () { fillPackages(); fillIncoming(); }, quietly);
+      } } })
+    ])
+  ];
+};

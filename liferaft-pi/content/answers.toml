@@ -1,0 +1,482 @@
+# What the hub answers over LoRa to somebody who sends it "?" and a word. Only
+# if the owner has turned that on.
+#
+# words: what people may send. The list names the first one. Capital letters,
+#   accents, endings and one slip don't matter.
+# from: the sections of the guides in pages.toml that an answer is the short
+#   form of, by page and English heading. Change both together.
+# sources: pages of documents or online, for what isn't in those guides.
+# numbers: the phone numbers in it, by their ids in contacts.toml.
+# en, es: up to three texts, which go out one after the other. MeshCore takes
+#   160 bytes at once, and "1/3 " goes in front of each, so 156 are left. A
+#   letter with an accent counts twice. No text may begin with a question mark,
+#   so that two hubs never go on asking each other. "?CPR" in a text is another
+#   word to send.
+# contacts: true if the phone numbers of contacts.toml follow after the texts.
+# only: the country that an answer is for. It stands in for the general one with
+#   the same id.
+#
+# {emergency}, {ambulance} and {poison}, in Spanish {emergencia}, {ambulancia} and
+# {venenos}, become the owner's numbers. Without them people read "the emergency
+# number" and "número de emergencias", and a text needs room for these words.
+
+# For a question mark alone, and for a call for help.
+[list]
+words = { en = ["help", "words", "list", "menu"], es = ["ayuda", "auxilio", "lista", "palabras"] }
+en = [
+    "Life Raft, automatic. In danger, call {emergency}. Send ? and a word: NOTICES WATER FOOD POWER HEAT COLD STORM FLOOD TORNADO. Español: ?ayuda",
+    "RADIO PHONES. Somebody is HURT: CPR CHOKING BLEEDING BREATHING ALLERGY HEART STROKE SEIZURE DIABETES POISON BURN BROKEN HEAD EYE BITE DIARRHEA",
+]
+es = [
+    "Life Raft, automático. En peligro, llame al {emergencia}. Envíe ? y una palabra: AVISOS AGUA COMIDA LUZ CALOR FRÍO TORMENTA INUNDACIÓN TORNADO",
+    "RADIO TELÉFONOS. HERIDO: RCP ATRAGANTA SANGRE RESPIRA ALERGIA INFARTO DERRAME CONVULSIÓN DIABETES VENENO QUEMADURA FRACTURA CABEZA OJO PICADURA DIARREA",
+]
+
+[unknown]
+en = "Unknown word. Send ? for a list. In danger, call {emergency}."
+es = "No conozco eso. Envíe ? para la lista. En peligro, llame al {emergencia}."
+
+# What the owner has posted goes out instead, if there is something.
+[notices]
+words = { en = ["notices", "news", "alert"], es = ["avisos", "noticias", "alerta"] }
+en = ["There are no notices right now."]
+es = ["Por ahora no hay avisos."]
+
+# What the hub says about itself and its notices. {percent} and the like get
+# filled in. Most of these are only for the one person whom the owner has
+# chosen: when something goes wrong, and when they send "?status". They go
+# together into one text or two, after "Life Raft:".
+[say]
+hello = { en = "Life Raft will write to you here when something is wrong with it. Send ?status to ask how it is.", es = "Life Raft le escribirá aquí cuando algo falle. Envíe ?estado para saber cómo está." }
+charging = { en = "Battery {percent}%, charging.", es = "Batería {percent} %, cargando." }
+in-use = { en = "Battery {percent}%, in use.", es = "Batería {percent} %, en uso." }
+private = { en = "Private Wi-Fi is on.", es = "Wi-Fi privado encendido." }
+guests = { en = "Guest Wi-Fi is on.", es = "Wi-Fi para invitados encendido." }
+since = { en = "On since {time}.", es = "Encendido desde: {time}." }
+well = { en = "Nothing is wrong.", es = "No hay fallas." }
+start = { en = "It is on again after a power cut, or after it had frozen.", es = "Se encendió otra vez tras un corte de luz o un bloqueo." }
+seen = { en = "It was still on at {time}.", es = "A esta hora aún funcionaba: {time}." }
+outage = { en = "It gets no power and runs on its battery, {percent}%.", es = "No recibe corriente y funciona con su batería, {percent} %." }
+low = { en = "Its battery is low, {percent}%.", es = "Su batería está baja, {percent} %." }
+empty = { en = "Its battery is nearly empty, {percent}%. It goes off soon.", es = "Su batería está casi vacía, {percent} %. Se apagará pronto." }
+power-back = { en = "It gets power again.", es = "Recibe corriente otra vez." }
+supply = { en = "Its power supply is too weak, which can damage files.", es = "Su fuente de corriente es muy débil y puede dañar archivos." }
+supply-over = { en = "Its power supply is strong enough again.", es = "Su fuente de corriente ya es suficiente." }
+heat = { en = "It is too hot, {t}.", es = "Está demasiado caliente, {t}." }
+heat-over = { en = "It has cooled down, {t}.", es = "Ya se enfrió, {t}." }
+card = { en = "Its memory card has faults. Use a spare card soon.", es = "Su tarjeta de memoria tiene fallas. Use pronto una de repuesto." }
+part = { en = "This part of it isn't running: {name}.", es = "Esta parte no funciona: {name}." }
+part-over = { en = "All parts of it are running again.", es = "Todas sus partes funcionan otra vez." }
+wifi = { en = "Its Wi-Fi isn't on, so phones can't join.", es = "Su Wi-Fi está apagado y los teléfonos no pueden conectarse." }
+wifi-over = { en = "Its Wi-Fi is on again.", es = "Su Wi-Fi funciona otra vez." }
+unchecked = { en = "time not checked", es = "hora sin verificar" }
+whole = { en = "To read all of one, send its number, such as ?notice 2.", es = "Para leer uno completo, envíe su número, por ejemplo ?aviso 2." }
+in-all = { en = "There are {n} in all.", es = "Hay {n} en total." }
+# To the people in the owner's group: whether they are OK. The hub understands
+# 1, 2 and 3, and a few words such as "ok", "bien", "help", "ayuda" and "on my
+# way" (roll.rs).
+group = { en = "Life Raft: You are in its group now. It may ask if you are OK. Send ?ok or ?sos at any time to say how you are, or ?who to ask about the others.", es = "Life Raft: Ya está en su grupo. Puede preguntarle si está bien. Envíe ?ok o ?sos cuando quiera para decir cómo está, o ?quien para saber de los demás." }
+ask = { en = "Life Raft asks: Are you OK? Answer 1 if you are OK, 2 if you need help or 3 if you are on your way. You can add a few words.", es = "Life Raft pregunta: ¿Está bien? Responda 1 si está bien, 2 si necesita ayuda o 3 si va en camino. Puede agregar unas palabras." }
+ask-again = { en = "Life Raft asks again: Are you OK? Answer 1 if you are OK, 2 if you need help or 3 if you are on your way.", es = "Life Raft pregunta otra vez: ¿Está bien? Responda 1 si está bien, 2 si necesita ayuda o 3 si va en camino." }
+noted-ok = { en = "Life Raft: Noted, you are OK. If that changes, send ?sos and what you need.", es = "Life Raft: Anotado, está bien. Si eso cambia, envíe ?sos y lo que necesita." }
+noted-help = { en = "Life Raft: Noted, you need help. Maybe nobody reads this right now. In danger, call {emergency}. Write where you are and what you need.", es = "Life Raft: Anotado, necesita ayuda. Quizás nadie lo lea ahora. En peligro, llame al {emergencia}. Escriba dónde está y qué necesita." }
+noted-way = { en = "Life Raft: Noted, you are on your way. Send ?ok when you are there, or ?sos and what you need.", es = "Life Raft: Anotado, va en camino. Envíe ?ok cuando llegue, o ?sos y lo que necesita." }
+how = { en = "Life Raft: Please answer 1 if you are OK, 2 if you need help or 3 if you are on your way. Your words are kept for a person to read.", es = "Life Raft: Por favor responda 1 si está bien, 2 si necesita ayuda o 3 si va en camino. Una persona podrá leer sus palabras." }
+who-help = { en = "Need help: {names}.", es = "Necesitan ayuda: {names}." }
+who-way = { en = "On the way: {names}.", es = "En camino: {names}." }
+who-ok = { en = "OK: {names}.", es = "Están bien: {names}." }
+who-none = { en = "No word yet: {names}.", es = "Sin noticias: {names}." }
+# About one of them, to the person whom the owner has chosen.
+cry = { en = "Life Raft: {name} needs help.", es = "Life Raft: {name} necesita ayuda." }
+cry-text = { en = "They wrote: {text}", es = "Escribió: {text}" }
+cry-over = { en = "Life Raft: {name} is OK now.", es = "Life Raft: {name} ya está bien." }
+
+# The parts of the hub, by their names in its self-check.
+[parts]
+"The guest page" = { en = "guest page", es = "página para invitados" }
+"The dashboard" = { en = "dashboard", es = "panel" }
+"The part for LoRa radios" = { en = "LoRa radios", es = "radios LoRa" }
+"The text screen" = { en = "text screen", es = "pantalla de texto" }
+
+[[answer]]
+id = "water"
+words = { en = ["water", "boil", "drink", "bleach", "tap"], es = ["agua", "hervir", "beber", "cloro", "grifo"] }
+from = [["water", "Boil-water advisory"], ["water", "Can't boil? Use bleach"], ["water", "Do-not-drink advisory"], ["water", "Do-not-use advisory"]]
+en = [
+    "Boil clear water at a rolling boil for 1 minute, even if you have a filter. Cloudy? Let it settle or strain it through a clean cloth first.",
+    "Can't boil? Unscented bleach, 5 to 9%: 2 drops per liter (quart) of clear water, 4 if cloudy. Mix and wait 30 minutes. Boiling is better.",
+    "DO NOT DRINK notice: boiling, bleach and filters don't help. Use only bottled water. DO NOT USE: don't even touch tap water.",
+]
+es = [
+    "Hierva el agua clara a borbotones 1 minuto, aunque tenga filtro. ¿Turbia? Primero déjela reposar o fíltrela con un paño limpio.",
+    "¿No puede hervir? Cloro sin aroma, 5 a 9 %: 2 gotas por litro de agua clara, 4 si está turbia. Mezcle y espere 30 minutos. Es mejor hervir.",
+    "Aviso NO BEBER: hervir, el cloro y los filtros no sirven. Use solo agua embotellada. NO USAR: ni toque el agua del grifo.",
+]
+
+[[answer]]
+id = "food"
+words = { en = ["food", "fridge", "refrigerator", "freezer"], es = ["comida", "alimentos", "refrigerador", "nevera", "congelador"] }
+from = [["power", "Keep food safe"], ["power", "When the power is back"]]
+en = [
+    "No power: keep refrigerator and freezer closed. Food stays cold about 4 hours in the refrigerator, 48 in a full freezer, 24 in a half full one.",
+    "Throw out refrigerated food that was at 4 C (40 F) or warmer for 2 hours. Don't go by its look or smell. When in doubt, throw it out.",
+]
+es = [
+    "Sin luz: no abra refrigerador ni congelador. El frío dura unas 4 horas en el refrigerador, 48 en un congelador lleno, 24 en uno medio lleno.",
+    "Tire la comida refrigerada que estuvo a 4 C (40 F) o más durante 2 horas. No se fíe del aspecto ni del olor. Si duda, tírela.",
+]
+
+[[answer]]
+id = "power"
+words = { en = ["power", "outage", "generator", "electricity", "lights"], es = ["luz", "corriente", "generador", "electricidad", "apagón"] }
+from = [["power", "Stay safe"], ["firstaid", "Poison"], ["firstaid", "Electric shock"]]
+en = [
+    "Generator: only outside, away from the house, never in a garage. Don't connect it to the home's wiring. Unplug or turn off appliances.",
+    "Headache, dizzy or sick near a generator, grill or heater? It can be carbon monoxide. Everybody goes outside. Then call {ambulance}.",
+    "Use flashlights, not candles. Power line down: stay at least 6 meters (20 feet) away.",
+]
+es = [
+    "Generador: solo afuera, lejos de la casa, nunca en un garaje. No lo conecte a la red de la casa. Desenchufe o apague los aparatos.",
+    "¿Dolor de cabeza, mareo o náuseas cerca de un generador o parrilla? Puede ser monóxido de carbono. Salgan todos. Luego llame al {ambulancia}.",
+    "Use linternas, no velas. Cable eléctrico caído: quédese al menos a 6 metros (20 pies).",
+]
+
+[[answer]]
+id = "storm"
+words = { en = ["storm", "thunder", "lightning", "hurricane", "thunderstorm"], es = ["tormenta", "trueno", "rayo", "relámpago", "huracán"] }
+sources = [{ online = "cdc-lightning" }, { online = "cdc-hurricanes" }]
+en = [
+    "Lightning or thunder: go inside or into a closed car, and stay there until 30 minutes after the storm. Stay away from trees, poles and water.",
+    "Hurricane: stay in a room without windows, or in a closet. Don't go out until officials say that it is over. News on the radio: ?RADIO",
+]
+es = [
+    "Rayos o truenos: entre a un edificio o a un auto cerrado, hasta 30 minutos después de la tormenta. Lejos de árboles, postes y agua.",
+    "Huracán: quédese en un cuarto sin ventanas o en un clóset. No salga hasta que las autoridades digan que terminó. Noticias: ?RADIO",
+]
+
+[[answer]]
+id = "flood"
+words = { en = ["flood", "flooding"], es = ["inundación", "inundado", "inunda"] }
+sources = [{ online = "ready-floods" }, { document = "food", en = [3], es = [3] }]
+en = [
+    "Rising water: go to higher ground or a higher floor. Never walk, swim or drive through flood water. Stay off bridges over fast water.",
+    "Don't touch electrical equipment that is wet, or while you stand in water. Don't eat food that flood water may have touched.",
+]
+es = [
+    "Si sube el agua, vaya a un lugar o un piso más alto. No camine, nade ni conduzca por agua de inundación. Lejos de puentes sobre agua rápida.",
+    "No toque equipos eléctricos mojados, ni si está parado en agua. No coma alimentos que el agua de la inundación haya podido tocar.",
+]
+
+[[answer]]
+id = "tornado"
+words = { en = ["tornado", "twister"], es = ["tornado", "torbellino"] }
+sources = [{ online = "ready-tornadoes" }]
+en = [
+    "Go at once to a small inside room or a basement on the lowest level, away from windows and outside walls. Cover your head and neck.",
+    "In a car, and no building near? Stop, seat belt on, head down below the windows. Or lie in a place that is lower than the road. Not under a bridge.",
+]
+es = [
+    "Vaya de inmediato a un cuarto interior pequeño o al sótano, en el nivel más bajo, lejos de ventanas. Cúbrase la cabeza y el cuello.",
+    "¿En un auto y sin edificio cerca? Pare, cinturón puesto, cabeza bajo las ventanas. O acuéstese en un lugar más bajo que la calle. No bajo un puente.",
+]
+
+[[answer]]
+id = "hurt"
+words = { en = ["hurt", "injured", "injury", "wound", "emergency", "911", "112", "999", "ambulance", "doctor", "medical"], es = ["herido", "herida", "lesión", "emergencia", "ambulancia", "doctor", "médico"] }
+from = [["medical", "When you call"], ["medical", "Until help arrives"], ["medical", "Not breathing, or choking?"]]
+en = [
+    "Does any phone work? Call {ambulance}. Say where you are and what has happened. Move the person only if they are in danger where they are.",
+    "Heavy bleeding: press hard and steady right on it until help comes. Passed out but breathing: roll them onto their side. Not breathing: ?CPR",
+    "Keep them warm, also from the ground, and stay with them. For what to do about something else, send ? for the list.",
+]
+es = [
+    "¿Funciona algún teléfono? Llame al {ambulancia}. Diga dónde está y qué ha pasado. Mueva a la persona solo si corre peligro donde está.",
+    "Hemorragia fuerte: presione fuerte y sin soltar hasta que llegue la ayuda. Inconsciente pero respira: póngala de lado. No respira: ?RCP",
+    "Abríguela, también del suelo, y quédese con ella. Para otros problemas, envíe ? y verá la lista.",
+]
+
+[[answer]]
+id = "cpr"
+words = { en = ["cpr", "unconscious", "collapsed", "drowning"], es = ["rcp", "inconsciente", "reanimación", "ahogado"] }
+from = [["cpr", "CPR for a teen or an adult"], ["cpr", "CPR for a child or a baby"]]
+en = [
+    "No answer, and no breathing or only gasps: call {ambulance}, then start. Heel of one hand on the center of the chest, the other hand on top.",
+    "Push hard, 5 cm (2 inches) deep, 100 to 120 times a minute. Let the chest come up each time. No training? Only push. Go on until help takes over.",
+    "Child or baby: alone? Start, and call {ambulance} after 2 minutes. 30 pushes, 2 breaths, repeat. Under 1: two thumbs, 4 cm, just below the nipples.",
+]
+es = [
+    "No responde y no respira, o solo jadea: llame al {ambulancia} y empiece. La base de una mano en el centro del pecho y la otra mano encima.",
+    "Presione fuerte, 5 cm, 100 a 120 veces por minuto. Deje subir el pecho. ¿Sin entrenamiento? Solo presione. Siga hasta que llegue ayuda.",
+    "Niño o bebé, y está solo: llame al {ambulancia} tras 2 min. 30 compresiones, 2 respiraciones. Menor de 1: dos pulgares, 4 cm, bajo los pezones.",
+]
+
+[[answer]]
+id = "choking"
+words = { en = ["choking", "choke"], es = ["atraganta", "atragantamiento", "atorado"] }
+from = [["cpr", "Choking: adult or child over 1 year"], ["cpr", "Choking: baby under 1 year"]]
+en = [
+    "They can't speak or cough? Somebody calls {ambulance}. Lean them far forward. 5 firm hits between the shoulder blades.",
+    "Then 5 pulls from behind: your fist just above the belly button, quickly in and up. Repeat 5 and 5 until it's out. They pass out: ?CPR",
+    "Baby under 1: face down on your forearm, head low, 5 hits between the shoulder blades. Then face up, 5 quick pushes on the breastbone. Repeat.",
+]
+es = [
+    "¿No puede hablar ni toser? Que alguien llame al {ambulancia}. Inclínela bien hacia adelante. 5 golpes firmes entre los omóplatos.",
+    "Luego 5 compresiones desde atrás: el puño justo encima del ombligo, rápido hacia adentro y arriba. Repita 5 y 5. Si se desmaya: ?RCP",
+    "Bebé menor de 1: boca abajo sobre su antebrazo, cabeza baja, 5 golpes en la espalda. Luego boca arriba, 5 compresiones en el esternón. Repita.",
+]
+
+[[answer]]
+id = "bleeding"
+words = { en = ["bleeding", "blood", "tourniquet"], es = ["sangre", "sangra", "hemorragia", "torniquete"] }
+from = [["firstaid", "Heavy bleeding"]]
+en = [
+    "Press hard right on the wound with a clean cloth or your hand until it stops or help takes over. Soaked? Put another cloth on top and go on.",
+    "Something is stuck in the wound? Leave it in and press around it. Call {ambulance} if blood spurts, soaks clothes or doesn't stop.",
+    "Arm or leg, and they could die? Tourniquet 5 to 7 cm above the wound, not on elbow or knee. Tighten until it stops. Leave it on. Note the time.",
+]
+es = [
+    "Presione fuerte sobre la herida con una tela limpia o la mano hasta que pare o llegue la ayuda. ¿Empapada? Ponga otra tela encima y siga.",
+    "¿Hay algo clavado? Déjelo ahí y presione alrededor. Llame al {ambulancia} si la sangre sale a chorros, forma un charco o no se detiene.",
+    "¿Brazo o pierna, y podría morir? Torniquete 5 a 7 cm por encima, no en codo ni rodilla. Apriete hasta que pare. No lo quite. Anote la hora.",
+]
+
+[[answer]]
+id = "breathing"
+words = { en = ["breathing", "breath", "asthma", "inhaler", "wheezing"], es = ["respira", "respirar", "respiración", "asma", "inhalador"] }
+from = [["firstaid", "Trouble breathing"], ["firstaid", "Not breathing, or choking"]]
+en = [
+    "Not breathing at all: ?CPR. Fast breathing, wheezing, blue lips, hardly able to speak: call {ambulance} right away.",
+    "Help them use their own inhaler or oxygen. Loosen tight clothes. Nothing to eat or drink, no pillow. Keep watching: if they stop breathing, ?CPR",
+]
+es = [
+    "Si no respira nada: ?RCP. Respiración rápida, silbidos, labios azules, casi no puede hablar: llame al {ambulancia} de inmediato.",
+    "Ayúdele a usar su inhalador u oxígeno. Afloje la ropa apretada. Nada de comer ni beber, sin almohada. Vigile: si deja de respirar, ?RCP",
+]
+
+[[answer]]
+id = "allergy"
+words = { en = ["allergy", "allergic", "epipen"], es = ["alergia", "alérgico", "epinefrina"] }
+from = [["firstaid", "Severe allergic reaction"]]
+en = [
+    "Hives, swollen face or tongue, trouble breathing, dizzy, vomiting: use epinephrine (EpiPen or nasal spray) right away, and call {ambulance}.",
+    "Lay them flat with the feet up, unless they vomit or it bothers them. Nothing by mouth if breathing is hard. They stop breathing: ?CPR",
+]
+es = [
+    "Ronchas, cara o lengua hinchada, falta de aire, mareo, vómitos: use epinefrina (EpiPen o aerosol nasal) y llame al {ambulancia}.",
+    "Acuéstela plana con los pies en alto, salvo si vomita o le incomoda. Nada por la boca si le cuesta respirar. Si deja de respirar: ?RCP",
+]
+
+[[answer]]
+id = "heart"
+words = { en = ["heart", "chest"], es = ["infarto", "corazón", "pecho"] }
+from = [["firstaid", "Heart attack"]]
+en = [
+    "Chest pressure or pain for some minutes, pain in arms, back or jaw, short of breath, cold sweat: call {ambulance} even if you aren't sure.",
+    "Let them sit and rest. Loosen tight clothes. Help them take their own medicine for chest pain. No answer and no breathing: ?CPR",
+]
+es = [
+    "Presión o dolor en el pecho por minutos, dolor en brazos o espalda, falta de aire, sudor frío: llame al {ambulancia} aunque tenga dudas.",
+    "Deje que se siente y descanse. Aflójele la ropa. Ayúdele a tomar su propia medicina para el pecho. No responde ni respira: ?RCP",
+]
+
+[[answer]]
+id = "stroke"
+words = { en = ["stroke"], es = ["derrame", "embolia"] }
+from = [["firstaid", "Stroke"]]
+en = [
+    "Smile: does one side droop? Raise both arms: does one drift down? Speech: slurred or strange? Any of these: call {ambulance} right away.",
+    "Write down when it began. A medicine against blood clots only helps in the first 4 1/2 hours.",
+]
+es = [
+    "Sonrisa: ¿se cae un lado? Los dos brazos arriba: ¿baja uno? Habla: ¿arrastra las palabras? Si ve algo de esto, llame al {ambulancia}.",
+    "Anote a qué hora empezó. Una medicina contra los coágulos solo ayuda en las primeras 4 1/2 horas.",
+]
+
+[[answer]]
+id = "seizure"
+words = { en = ["seizure", "epilepsy", "convulsion"], es = ["convulsión", "convulsiones", "epilepsia"] }
+from = [["firstaid", "Seizure"]]
+en = [
+    "Lay them on the ground, on their side, something soft under the head. Move sharp things away. Don't hold them down. Nothing in the mouth.",
+    "Call {ambulance} if it lasts over 2 to 5 minutes, comes again, they don't wake up, it's the first, or they are pregnant, hurt or diabetic.",
+]
+es = [
+    "Acuéstela en el suelo, de lado, con algo suave bajo la cabeza. Aparte objetos filosos. No la sujete. No le ponga nada en la boca.",
+    "Llame al {ambulancia} si dura más de 2 a 5 minutos, se repite, no despierta, es la primera, o está embarazada, herida o tiene diabetes.",
+]
+
+[[answer]]
+id = "diabetes"
+words = { en = ["diabetes", "diabetic", "insulin", "sugar"], es = ["diabetes", "diabético", "insulina", "azúcar"] }
+from = [["firstaid", "Low blood sugar"]]
+en = [
+    "Diabetes, shaking, sweating, confused: if awake and able to swallow, half a cup of juice or regular soda, or 1 tablespoon of sugar or honey.",
+    "Wait 15 minutes. Not better? The same once more. Call {ambulance} if they get less alert, can't be woken up or don't get better.",
+]
+es = [
+    "Diabetes, temblor, sudor, confusión: si está despierta y puede tragar, media taza de jugo o refresco con azúcar, o 1 cucharada de azúcar o miel.",
+    "Espere 15 minutos. ¿No mejora? Dele lo mismo otra vez. Llame al {ambulancia} si está cada vez menos alerta, no despierta o no mejora.",
+]
+
+[[answer]]
+id = "poison"
+words = { en = ["poison", "overdose", "swallowed"], es = ["veneno", "envenenado", "intoxicado", "tragó"] }
+from = [["firstaid", "Poison"]]
+numbers = ["poison"]
+en = [
+    "Collapsed, a seizure, trouble breathing or won't wake up: call {ambulance}. Otherwise ask {poison} what to do. Don't wait for signs.",
+    "Don't make them throw up. Have the container at hand. Gas or smoke: go in only if it's safe, open doors and windows, don't light anything.",
+]
+es = [
+    "Se desploma, convulsiona, le cuesta respirar o no despierta: llame al {ambulancia}. Si no, pida consejo al {venenos}. No espere.",
+    "No la haga vomitar. Tenga el envase a la mano. Gas o humo: entre solo si es seguro, abra puertas y ventanas, no encienda nada.",
+]
+
+[[answer]]
+id = "burn"
+words = { en = ["burn", "burned"], es = ["quemadura", "quemado", "quema"] }
+from = [["firstaid", "Burns"]]
+en = [
+    "Small burn, skin not broken: cool water for 5 to 30 minutes, no ice. Then a clean, dry bandage. Don't break blisters.",
+    "As large as a palm or larger, white or charred skin, electricity, chemicals or smoke: call {ambulance}. Clean, dry cloth on it. No cold water.",
+]
+es = [
+    "Quemadura pequeña, piel intacta: agua fresca de 5 a 30 minutos, sin hielo. Luego un vendaje limpio y seco. No reviente las ampollas.",
+    "Como una palma o más, piel blanca o carbonizada, electricidad, químicos o humo: llame al {ambulancia}. Tela limpia y seca. Sin agua fría.",
+]
+
+[[answer]]
+id = "broken"
+words = { en = ["broken", "bone", "fracture", "sprain"], es = ["fractura", "hueso", "esguince", "roto", "torcedura"] }
+from = [["firstaid", "Broken bones and sprains"]]
+en = [
+    "Keep it still and don't straighten it. Splint it the way it lies, past the joints above and below. Tie it above and below the injury, not too tight.",
+    "Call {ambulance} for head, neck, back, hip or upper leg, heavy bleeding, a bone that sticks out, or if the part beyond it is pale or cold.",
+]
+es = [
+    "Que no se mueva, y no lo enderece. Ponga una férula tal como está, más allá de las articulaciones. Amárrela arriba y abajo, sin apretar mucho.",
+    "Llame al {ambulancia} si es cabeza, cuello, espalda, cadera o muslo, si sangra mucho, si sale un hueso, o si más allá está pálido o frío.",
+]
+
+[[answer]]
+id = "head"
+words = { en = ["head", "concussion", "neck", "spine"], es = ["cabeza", "cuello", "columna", "conmoción"] }
+from = [["firstaid", "Head, neck or back injury"]]
+en = [
+    "Don't move them unless they are in danger there. A helmet stays on. If they vomit, roll head, neck and body onto the side together.",
+    "Call {ambulance}: passed out, very sleepy, confused, vomits more than once, very bad headache, uneven pupils, can't move an arm or a leg.",
+]
+es = [
+    "No mueva a la persona, salvo si ahí corre peligro. No quite el casco. Si vomita, gire juntos cabeza, cuello y cuerpo hacia un lado.",
+    "Llame al {ambulancia}: desmayo, mucho sueño, confusión, vomita más de una vez, dolor muy fuerte, pupilas desiguales, no mueve brazo o pierna.",
+]
+
+[[answer]]
+id = "eye"
+words = { en = ["eye", "eyes", "chemical", "acid"], es = ["ojo", "ojos", "químico", "ácido"] }
+from = [["firstaid", "Eyes, and chemicals on the skin"]]
+en = [
+    "Chemical in the eye: rinse right away with clean, cool water for at least 15 minutes, the hurt eye lower than the other. Then get medical help.",
+    "Something stuck in it: leave it, cover both eyes loosely, get help. Chemical on skin: brush off powder, take off clothes, rinse 15 minutes.",
+]
+es = [
+    "Químico en el ojo: enjuague de inmediato con agua limpia y fresca, 15 minutos o más, el ojo herido más abajo que el otro. Luego, al médico.",
+    "Algo clavado: déjelo, cubra los dos ojos sin apretar, busque ayuda. En la piel: sacuda el polvo, quite la ropa, enjuague 15 minutos.",
+]
+
+[[answer]]
+id = "bite"
+words = { en = ["bite", "snake", "tick", "bee", "wasp", "sting", "dog", "rabies"], es = ["picadura", "mordedura", "serpiente", "garrapata", "abeja", "avispa", "perro", "rabia"] }
+from = [["firstaid", "Bites, stings and ticks"]]
+en = [
+    "Snake: call {ambulance}. Stay calm and still, the bite at heart height. Take off rings. No tourniquet, no ice, no cutting, no sucking.",
+    "Dog, cat, bat: wash it well with soap and water, then get medical care right away. Rabies shots only help before the first signs.",
+    "Bee: scrape the stinger off, no tweezers. Tick: grab it close to the skin with tweezers and pull it straight out, slowly.",
+]
+es = [
+    "Serpiente: llame al {ambulancia}. Quieto, la mordedura a la altura del corazón. Quite anillos. Sin torniquete, hielo, cortes ni chupar.",
+    "Perro, gato, murciélago: lave bien con agua y jabón y busque un médico de inmediato. La vacuna de la rabia solo sirve antes de los síntomas.",
+    "Abeja: raspe el aguijón, sin pinzas. Garrapata: agárrela cerca de la piel con pinzas y jálela recto hacia afuera, despacio.",
+]
+
+[[answer]]
+id = "diarrhea"
+words = { en = ["diarrhea", "vomiting", "dehydrated"], es = ["diarrea", "vómito", "vómitos", "deshidratado"] }
+from = [["firstaid", "Diarrhea and vomiting"]]
+en = [
+    "Drink 8 to 10 glasses of clear fluids a day, 1 more after each loose stool. Adults: 1 liter safe water, 1/2 teaspoon salt, 2 tablespoons sugar.",
+    "Get medical help for little or dark urine, dizziness, sunken eyes, blood in the stool, a fever over 38.3 C (101 F), or after 2 days (child), 5 (adult).",
+]
+es = [
+    "Beba 8 a 10 vasos al día y uno más tras cada diarrea. Adultos: 1 litro de agua segura, 1/2 cucharadita de sal, 2 cucharadas de azúcar.",
+    "Busque un médico: orina escasa u oscura, mareo, ojos hundidos, sangre en las heces, fiebre de más de 38.3 C (101 F), o tras 2 días (niño), 5 (adulto).",
+]
+
+[[answer]]
+id = "heat"
+words = { en = ["heat", "hot", "heatstroke", "sunstroke"], es = ["calor", "insolación"] }
+from = [["firstaid", "Too hot (heat stroke)"]]
+en = [
+    "Cramps, weak, dizzy, vomiting: go to a cool place, lie down with the feet up. Cool, wet cloths on the skin, and fan them.",
+    "Confused or passed out: it's heat stroke. Call {ambulance}. Cold packs on neck, armpits and groin. No drink if not awake or vomiting.",
+    "Alert: sip half a cup every 15 minutes: sports drink, cool water, or a liter (quart) of water with 1 teaspoon of salt. No alcohol, no caffeine.",
+]
+es = [
+    "Calambres, debilidad, mareo, vómitos: a un lugar fresco, acostado, pies en alto. Telas mojadas y frescas en la piel, y abaníquelo.",
+    "Confusión o desmayo: es un golpe de calor. Llame al {ambulancia}. Compresas frías en cuello, axilas e ingle. Sin beber si vomita.",
+    "Alerta: media taza a sorbos cada 15 minutos: bebida deportiva, agua fresca, o 1 litro de agua con 1 cucharadita de sal. Sin alcohol ni cafeína.",
+]
+
+[[answer]]
+id = "cold"
+words = { en = ["cold", "hypothermia", "frostbite", "freezing"], es = ["frío", "hipotermia", "congelación"] }
+from = [["firstaid", "Too cold (hypothermia)"], ["firstaid", "Frostbite"]]
+en = [
+    "Shivering that doesn't stop, sleepy, confused: call {ambulance}. Bring them inside, take off wet clothes, wrap them in dry blankets.",
+    "Warm neck, chest and groin with warm cloths or your own body. No hot water, no heating pad. Alert: warm, sweet drinks. No alcohol.",
+    "Frostbite: wrap the part in clean, dry cloth and get medical help. Don't rub it, no fire or heater. Don't thaw it if it could freeze again.",
+]
+es = [
+    "Escalofríos que no paran, sueño, confusión: llame al {ambulancia}. Llévela adentro, quite la ropa mojada, envuélvala en mantas secas.",
+    "Caliente cuello, pecho e ingle con telas tibias o su cuerpo. Sin agua caliente ni almohadilla. Alerta: bebidas tibias y dulces. Sin alcohol.",
+    "Congelación: envuelva la parte en tela limpia y seca y busque un médico. No frote, sin fuego. No la descongele si puede volver a congelarse.",
+]
+
+[[answer]]
+id = "radio"
+words = { en = ["radio", "weather", "channel", "station", "frequency"], es = ["radio", "tiempo", "canal", "emisora", "frecuencia"] }
+from = [["radio", "News on any radio"], ["radio", "Walkie-talkies"]]
+en = [
+    "Listen to a radio with batteries for what officials say. A car has one too, but never run its engine in a garage attached to a house.",
+    "Walkie-talkies: the same channel and privacy code for all. You can't hear each other? Turn the code off on every radio.",
+]
+es = [
+    "Escuche en una radio de pilas lo que digan las autoridades. Los autos tienen una, pero nunca encienda el motor en un garaje unido a una casa.",
+    "Walkie-talkies: todos el mismo canal y código de privacidad. ¿No se oyen? Desactiven el código en todas las radios.",
+]
+
+[[answer]]
+id = "radio"
+only = "US"
+words = { en = ["radio", "weather", "channel", "station", "frequency"], es = ["radio", "tiempo", "canal", "emisora", "frecuencia"] }
+from = [["radio", "Weather radio"], ["radio", "News on any radio"], ["radio", "Walkie-talkies"], ["radio", "CB and ham radio"]]
+en = [
+    "Weather radio: try 162.400, 162.425, 162.450, 162.475, 162.500, 162.525 and 162.550 MHz and keep the clearest. News: any radio with batteries.",
+    "Walkie-talkies: the same channel and privacy code for all. For distance, channels 1 to 7 or 15 to 22. CB channel 9 is for emergencies.",
+]
+es = [
+    "Radio meteorológica: pruebe 162.400, 162.425, 162.450, 162.475, 162.500, 162.525 y 162.550 MHz. Noticias: cualquier radio de pilas.",
+    "Walkie-talkies: todos el mismo canal y código. Para llegar lejos, canales 1 a 7 o 15 a 22. El canal 9 de banda civil es para emergencias.",
+]
+
+[[answer]]
+id = "phones"
+words = { en = ["phones", "number", "call", "police", "fire", "gas", "shelter"], es = ["teléfonos", "número", "llamar", "policía", "fuego", "incendio", "gas", "refugio"] }
+sources = [{ online = "ready-skills" }]
+contacts = true
+en = [
+    "In danger, call {emergency}. You smell gas? Get out first, then call from somewhere else.",
+]
+es = [
+    "En peligro, llame al {emergencia}. ¿Huele a gas? Primero salga y luego llame desde otro lugar.",
+]

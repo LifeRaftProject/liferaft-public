@@ -1,0 +1,30 @@
+LIFE RAFT - A CARD FOR A RASPBERRY PI 4
+
+You need a Raspberry Pi 4 Model B, a memory card, and a USB card reader.
+"record.json" says how large the card has to be.
+
+1. Put the card into the USB reader. Take out all other memory cards and USB sticks.
+2. Double-click "Write this card.cmd". Choose Yes when Windows asks.
+3. Compare the name and the size of the card. Everything on it will be erased.
+4. Type ERASE and press Enter. Wait until it says that the card is ready.
+5. Put the card into the Raspberry Pi and plug in the power.
+6. Follow the sheet "START HERE". It has the first passwords. They are only for the owner.
+
+Nothing here needs the internet or an account.
+
+
+LIFE RAFT - UNA TARJETA PARA UNA RASPBERRY PI 4
+
+Necesita una Raspberry Pi 4 Model B, una tarjeta de memoria y un lector de tarjetas USB.
+"record.json" dice qué tamaño debe tener la tarjeta.
+
+1. Ponga la tarjeta en el lector USB. Saque las demás tarjetas y memorias USB.
+2. Haga doble clic en "Write this card.cmd". Elija Sí cuando Windows pregunte.
+3. Compare el nombre y el tamaño de la tarjeta. Se borrará todo lo que contiene.
+4. Escriba ERASE y pulse Intro. Espere hasta que diga que la tarjeta está lista.
+5. Ponga la tarjeta en la Raspberry Pi y conecte la corriente.
+6. Siga la hoja "START HERE". Tiene las primeras contraseñas. Son solo para quien será su dueño.
+
+No hace falta internet ni una cuenta.
+
+Created by Robel

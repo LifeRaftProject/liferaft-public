@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "liferaft:error/1",
+  "title": "Every refusal of the device",
+  "type": "object",
+  "required": ["schema", "error"],
+  "properties": {
+    "schema": { "const": "liferaft.error/1" },
+    "error": {
+      "enum": [
+        "bad_request", "bad_value", "too_large", "wrong_type", "not_found", "method", "forbidden",
+        "not_signed_in", "wrong_passphrase", "wrong_code", "too_many_tries", "busy", "conflict",
+        "storage", "not_stored", "full", "not_available", "bad_signature", "wrong_board", "old_version",
+        "damaged", "changed", "private_package", "internal"
+      ]
+    },
+    "field": { "type": ["string", "null"], "maxLength": 40 },
+    "retry_after": { "type": ["integer", "null"], "minimum": 0, "maximum": 3600 }
+  }
+}

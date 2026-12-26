@@ -1,0 +1,162 @@
+{% extends "owner/base.html" %}
+{% from "owner/mode_parts.html" import hint, steps, leave %}
+{% block title %}Home{% endblock %}
+{% block main %}
+{% for n in notes %}<p class="flash bad" role="alert">{{ n }}</p>{% endfor %}
+{% if new_here %}<p class="flash">{{ icon("settings") }} <b>The hub doesn't know where it is yet.</b> Times are in UTC, and pages say “the emergency number”. <a href="/setup">Set it up</a></p>{% endif %}
+{% if circle %}{% include "owner/circle.html" %}{% endif %}
+{% if unread %}<p class="flash">{{ icon("chat") }} <a href="/messages"><b>{{ unread }} new message{% if unread != 1 %}s{% endif %}</b></a> by radio</p>{% endif %}
+{% if supplies %}<p class="flash"><a href="/supplies">Supplies</a>: {% if supplies.past %}{{ supplies.past }} past {% if supplies.past == 1 %}its{% else %}their{% endif %} date{% if supplies.soon %}, {% endif %}{% endif %}{% if supplies.soon %}{{ supplies.soon }} within 60 days{% endif %}{% if not supplies.past and not supplies.soon %}you last went through them more than half a year ago{% endif %}</p>{% endif %}
+{% if codes <= 2 %}<p class="flash">{{ icon("vault") }} {% if codes %}Only <b>{{ codes }}</b> recovery code{% if codes != 1 %}s are{% else %} is{% endif %} left{% else %}<b>You have no recovery codes yet</b>, in case you forget the password{% endif %}. <a href="/settings/codes">Print {% if codes %}new ones{% else %}some{% endif %}</a></p>{% endif %}
+{% if net is none %}
+<section class="card">
+  <h1>One moment</h1>
+  <p>The part of the hub that runs the <span class="keep">Wi-Fi</span> isn't answering. It starts again by itself. <a href="/">Try again</a> in a minute.</p>
+</section>
+{% else %}
+{% set g = net.guest %}
+{% set ns = namespace(bad=0, look=0) %}
+{% for line in condition %}
+  {% if line.level == "bad" %}{% set ns.bad = ns.bad + 1 %}
+  {% elif line.level == "look" %}{% set ns.look = ns.look + 1 %}{% endif %}
+{% endfor %}
+
+{% if net.trouble %}<p class="flash bad" role="alert">{{ net.trouble }}</p>{% endif %}
+{% if not clock_checked %}
+<div class="flash bad" role="alert">
+  <p><b>Hub clock not verified yet.</b> Guests and radio messages are warned that timestamps may be inaccurate.
+  <form class="inline" method="post" action="/clock"><input type="hidden" name="key" value="{{ key }}"><input type="hidden" name="phone" value=""><button class="quiet" data-clock>Set clock from this phone</button></form></p>
+</div>
+{% endif %}
+
+{{ hint(key, mode) }}
+{% if mode.code == "normal" %}
+<a class="desk-link" href="/incident">{{ icon("incident") }}<span><b>Something happening?</b> Open the Incident Desk: who is safe, what lasts, what to do first</span></a>
+<p class="mode-line">{{ icon("mode") }}<span>Mode: <b>Normal</b>. <a href="/mode">Is the power out, or are you on the road?</a></span></p>
+{% else %}
+<section class="card now" id="mode">
+<p class="kicker fine">Mode{% if mode.since %} since {{ mode.since }}{% endif %}</p>
+<h1>{{ mode.name }}</h1>
+{{ steps(key, mode) }}
+<div class="buttons">{{ leave(key, mode) }}<a class="button quiet" href="/mode">What this mode does</a></div>
+</section>
+{% endif %}
+
+<section class="harbor-vitals" aria-label="Situational summary">
+  <a class="vital-tile" href="#condition">
+    <span class="vital-top">Hub Health
+      {% if ns.bad %}<span class="status-pill bad">! Attention</span>
+      {% elif ns.look or not clock_checked %}<span class="status-pill look">▲ Check</span>
+      {% else %}<span class="status-pill good">✓ Healthy</span>{% endif %}
+    </span>
+    <strong class="vital-val">{% if ns.bad %}{{ ns.bad }} issue{% if ns.bad != 1 %}s{% endif %}{% elif ns.look %}{{ ns.look }} to check{% else %}{{ condition | length }} clear{% endif %}</strong>
+    <span class="vital-sub">{% if saving %}Power-saving active{% else %}Local offline hub{% endif %}</span>
+  </a>
+
+  <a class="vital-tile" href="/supplies">
+    <span class="vital-top">Supplies
+      {% if supplies %}<span class="status-pill look">▲ Check</span>{% endif %}
+    </span>
+    <strong class="vital-val">Food &amp; water</strong>
+    <span class="vital-sub">What you have, and how long it lasts</span>
+  </a>
+
+  <a class="vital-tile" href="/messages">
+    <span class="vital-top">Mesh Comms
+      {% if unread %}<span class="status-pill coral">{{ unread }} new</span>{% endif %}
+    </span>
+    <strong class="vital-val">{% if unread %}{{ unread }} unread{% elif radio_count is defined and radio_count is not none %}{{ radio_count }} radio{% if radio_count != 1 %}s{% endif %}{% else %}Messages{% endif %}</strong>
+    <span class="vital-sub">LoRa offline messaging</span>
+  </a>
+
+  <a class="vital-tile" href="/share">
+    <span class="vital-top">Shared Content
+      {% if g %}<span class="status-pill coral"><span class="dot-ind"></span>Live</span>{% else %}<span class="status-pill">Staged</span>{% endif %}
+    </span>
+    <strong class="vital-val">{{ shared.count }} item{% if shared.count != 1 %}s{% endif %}</strong>
+    <span class="vital-sub">{{ shared.size }}{% if notices %} · {{ notices }} notice{% if notices != 1 %}s{% endif %}{% endif %}</span>
+  </a>
+</section>
+
+<section class="state{% if g %} on{% endif %}">
+<div>
+  <p class="kicker fine">Neighbor Information Network</p>
+  <h1>Guest <span class="keep">Wi-Fi</span> is {% if g %}on{% else %}off{% endif %}</h1>
+  {% if g %}
+  <p>{% if g.open %}Anyone nearby can join <b>{{ ssid }}</b> without a password. {% else %}People join <b>{{ ssid }}</b> with the password below. {% endif %}
+  {% if g.seconds_left is not none %}It turns off in <b class="count" data-seconds="{{ g.seconds_left }}">{{ g.seconds_left // 60 }} min</b>. {% else %}It stays on until you turn it off. {% endif %}
+  {% if g.shares_radio %}Your private Wi-Fi is off until then. {% endif %}
+  {% if again %}After a power cut it comes back on by itself, for the same time.{% endif %}</p>
+  {% if g.crowd %}<p>{% if g.crowd.now == 0 %}No phones are connected right now.{% elif g.crowd.now == 1 %}<b>1 phone</b> is connected.{% else %}<b>{{ g.crowd.now }} phones</b> are connected.{% endif %}{% if g.crowd.most %} About {{ g.crowd.most }} fit at once.{% endif %}{% if nearly_full %} That's nearly full, so the guest page asks people to leave the Wi-Fi when they have what they need.{% endif %}</p>{% endif %}
+  {% else %}
+  <p>Nobody can see what you share until you turn it on. {% if net.owner %}Your private Wi-Fi is on and isolated.{% else %}Your private Wi-Fi is off.{% endif %}</p>
+  {% endif %}
+</div>
+{% if g %}<form method="post" action="/guests/close"><input type="hidden" name="key" value="{{ key }}"><button class="solid">Turn off now</button></form>{% endif %}
+</section>
+
+{% if g %}
+<div class="neighbor-showcase">
+  <div class="neighbor-banner">
+    <div><strong>Card for neighbors</strong><small>The dashboard is hidden, not locked. Keep the phone in your hand.</small></div>
+    <button type="button" class="quiet" data-neighbor-card>Back to Dashboard</button>
+  </div>
+  <section class="join">
+    <div class="on-paper"><h1>Free emergency guides and maps</h1><p>A neighbor shares them over this Wi-Fi. It has no internet.</p>
+    <h1 lang="es">Guías y mapas de emergencia gratis</h1><p lang="es">Los comparte un vecino por esta red Wi-Fi. No tiene internet.</p></div>
+    <div>{{ join_qr | safe }}<h2>1. Join the Wi-Fi <span lang="es">Conéctese al Wi-Fi</span></h2><p><b>{{ ssid }}</b>{% if password %}<br>Password / <span lang="es">contraseña</span>: <b class="secret">{{ password }}</b>{% endif %}</p></div>
+    <div>{{ open_qr | safe }}<h2>2. Open the page <span lang="es">Abra la página</span></h2><p>If it doesn't open by itself, go to <b>{{ short }}</b> or <b>http://{{ guest_address }}</b><br><span lang="es">Si no se abre sola, vaya a <b>{{ short }}</b> o <b>http://{{ guest_address }}</b></span></p></div>
+    <div class="on-paper"><p>Can't join? Too many phones may be connected. Try again in a few minutes. When you have what you need, please leave the Wi-Fi to make room.</p>
+<p lang="es">¿No puede conectarse? Quizá haya demasiados teléfonos conectados. Inténtelo otra vez en unos minutos. Cuando tenga lo que necesita, desconéctese para dejar lugar a otros.</p></div>
+  </section>
+</div>
+<p class="buttons">
+  <button type="button" data-neighbor-card hidden>{{ icon("qr") }} Full-screen card for neighbor</button>
+  <button type="button" class="quiet" data-print>Print this card</button>
+  <a class="button quiet" href="/label">Label for the case</a>
+  <a class="button quiet" href="/notices">{{ icon("notice") }} Post a local notice</a>
+  <a class="button quiet" href="{{ guest_link }}" target="_blank" rel="noopener">Preview guest page</a>
+</p>
+{% else %}
+<form class="card start" method="post" action="/guests/open" id="guests">
+  <input type="hidden" name="key" value="{{ key }}">
+  <h2>{{ icon("share") }} Turn on guest Wi-Fi</h2>
+  <p class="fine">Guests only ever see the {{ shared.count }} item{% if shared.count != 1 %}s{% endif %} you selected under <a href="/share">What Guests See</a>{% if notices %} and your {{ notices }} active <a href="/notices">local notice{% if notices != 1 %}s{% endif %}</a>{% endif %}. Your vault, supplies and messages stay private.</p>
+  <fieldset><legend>Who can join</legend>
+    <label class="pick"><input type="radio" name="mode" value="password"{% if not open_guests %} checked{% endif %}>People who have the password</label>
+    <label class="sub">Password for guests<input name="password" value="{{ suggested }}" minlength="8" maxlength="63" autocomplete="off" spellcheck="false" autocapitalize="off"></label>
+    <label class="pick"><input type="radio" name="mode" value="open"{% if open_guests %} checked{% endif %}>Anyone nearby, without a password</label>
+    <label class="pick sub"><input type="checkbox" name="confirm" value="1">Yes, let anyone nearby join</label>
+  </fieldset>
+  <fieldset><legend>For how long</legend>
+    <div class="choices">{% for m in minutes %}<label class="pick"><input type="radio" name="minutes" value="{{ m }}"{% if m == chosen %} checked{% endif %}>{% if m < 60 %}{{ m }} minutes{% else %}{{ m // 60 }} hour{% if m > 60 %}s{% endif %}{% endif %}</label>{% endfor %}
+    {% if net.two_radios %}<label class="pick"><input type="radio" name="minutes" value="0">Until I turn it off</label>{% endif %}</div>
+  </fieldset>
+  <label class="pick"><input type="checkbox" name="after" value="1">If the power fails, turn it back on by itself, for the same time</label>
+  {% if not net.two_radios %}
+  <div class="flat flash bad">
+    <p><b>Single Wi-Fi radio warning:</b> Your private dashboard Wi-Fi turns off while guests are connected and returns automatically when the timer ends. You cannot open this dashboard until then.</p>
+  </div>
+  {% endif %}
+  <div class="buttons">
+    <button>Turn on guest Wi-Fi</button>
+    <a class="button quiet" href="/share">Choose what guests see ({{ shared.count }})</a>
+    <a class="button quiet" href="{{ guest_link }}" target="_blank" rel="noopener">Preview guest page</a>
+  </div>
+</form>
+{% endif %}
+
+<h2 id="condition">Hub Condition &amp; Quick Access</h2>
+{% if saving %}<p class="fine">The hub is saving power, so large books take a little longer to open.</p>{% endif %}
+<dl class="facts">
+{% for line in condition %}<dt>{{ line.what }}</dt><dd class="{{ line.level }}">{{ line.text }}{% if line.what == "Clock" and not clock_checked %} — Until verified, guests are told that times may be wrong. <form class="inline" method="post" action="/clock"><input type="hidden" name="key" value="{{ key }}"><input type="hidden" name="phone" value=""><button class="quiet" data-clock>Set it from this phone</button></form>{% endif %}</dd>
+{% endfor %}</dl>
+<p class="buttons">
+  <a class="button quiet" href="/vault">{{ icon("vault") }} Open Password Vault</a>
+  <a class="button quiet" href="/map">{{ icon("maps") }} Open Street Map</a>
+  <a class="button quiet" href="/notices">{{ icon("notice") }} Local Notices</a>
+  <a class="button quiet" href="/hub">{{ icon("hub") }} Backups &amp; Power Saver</a>
+</p>
+{% endif %}
+<script src="{{ static }}/owner.js" defer></script>
+{% endblock %}

@@ -1,0 +1,97 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "liferaft:platform-service/1",
+  "title": "Optional service requirements",
+  "type": "object",
+  "properties": {
+    "id": {
+      "$ref": "common.json#/$defs/packageId"
+    },
+    "architecture": {
+      "type": "array",
+      "maxItems": 64,
+      "items": {
+        "enum": [
+          "arm64",
+          "arm32",
+          "x86_64"
+        ]
+      }
+    },
+    "ram_bytes": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "storage_bytes": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "cpu_threads": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 128
+    },
+    "network": {
+      "enum": [
+        "offline",
+        "setup-only",
+        "optional"
+      ]
+    },
+    "license": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 160
+    },
+    "access": {
+      "enum": [
+        "owner",
+        "isolated-guest"
+      ]
+    },
+    "data_access": {
+      "enum": [
+        "none",
+        "approved-public"
+      ]
+    },
+    "health": {
+      "enum": [
+        "unconfigured",
+        "unknown",
+        "ready",
+        "failed"
+      ]
+    },
+    "shutdown": {
+      "enum": [
+        "stop",
+        "drain"
+      ]
+    },
+    "enabled": {
+      "type": "boolean"
+    },
+    "schema": {
+      "const": "liferaft.platform-service/1"
+    }
+  },
+  "required": [
+    "id",
+    "architecture",
+    "ram_bytes",
+    "storage_bytes",
+    "cpu_threads",
+    "network",
+    "license",
+    "access",
+    "data_access",
+    "health",
+    "shutdown",
+    "enabled",
+    "schema"
+  ],
+  "additionalProperties": false
+}

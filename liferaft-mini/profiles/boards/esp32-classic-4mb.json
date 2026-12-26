@@ -1,0 +1,14 @@
+{
+  "schema":"liferaft.board-profile/1",
+  "id":"esp32-classic-4mb",
+  "name":"ESP32 revision 3, 4 MB, UART0 (experimental)",
+  "chip":"esp32",
+  "flash_bytes":4194304,
+  "psram_bytes":0,
+  "psram_mode":"none",
+  "pins":{"card":null,"button":null,"status_light":null,"battery_adc":null},
+  "status":"planned",
+  "hardware_verified":null,
+  "sources":[{"name":"Espressif ESP-IDF signed applications for original ESP32","url":"https://docs.espressif.com/projects/esp-idf/en/v5.5.2/esp32/security/secure-boot-v2.html","date":"2026-12-24"}],
+  "notes":["Development target only. Requires revision 3 or newer, 4 MB flash and UART0 wired to a USB serial adapter.","No optional GPIO assignments, card reader or external RAM. Use serial for owner access. Timer wake only. Do not enable indefinite sleep."]
+}

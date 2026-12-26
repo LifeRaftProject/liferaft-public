@@ -1,0 +1,84 @@
+//! Music and videos, from the owner's upload to a guest's phone.
+
+use super::*;
+
+#[tokio::test]
+async fn music_is_private_until_it_is_shared() {
+    let raft = raft(2);
+    let (cookie, key) = raft.sign_in(PASSWORD).await.unwrap();
+    let k = ("key", &key[..]);
+    let song: Vec<u8> = b"ID3\x04".iter().copied().chain((0..9000u32).map(|n| n as u8)).collect();
+    let fields = [k, ("title", "Rainy <day>"), ("language", "en")];
+    let r = raft.upload_named("/library/own", &cookie, &fields, ("Rainy day.mp3", &song)).await;
+    assert_eq!(location(&r), "/library/own?done=own-added");
+    let r = raft.upload_named("/library/own", &cookie, &[k], ("Film.mp4", b"\0\0\0\x20ftypisom and so on")).await;
+    assert_eq!(location(&r), "/library/own?done=own-added");
+
+    let page = text(raft.see("/media", &cookie).await).await;
+    assert!(page.contains("src=\"/file/media-rainy-day\"") && page.contains("Rainy &lt;day&gt;"), "{page}");
+    assert!(page.contains("<video") && words(&page).contains("private"), "{page}");
+    assert!(text(raft.see("/library?q=rainy", &cookie).await).await.contains("/media#media-rainy-day"));
+    assert!(closed(&raft.see("/media", "").await));
+
+    // Guests know nothing of it yet.
+    assert!(!raft.page("/en/").await.contains("/en/media"));
+    assert_eq!(raft.get("/file/media-rainy-day").await.status(), 404);
+    assert!(raft.page("/en/media").await.contains("Nothing to play is shared"));
+
+    raft.share_also("media-rainy-day", &cookie, &key).await;
+    let home = raft.page("/es/").await;
+    assert!(home.contains("href=\"/es/media\"") && !home.contains("href=\"/es/books\""), "music isn't a book");
+    let page = raft.page("/es/media").await;
+    assert!(page.contains("<audio") && !page.contains("<video"));
+    assert_eq!(location(&raft.get("/en/doc/media-rainy-day").await), "/en/media#media-rainy-day");
+    assert!(!raft.page("/en/books").await.contains("Rainy"));
+
+    // A phone can jump to any place in it.
+    let ask = Request::get("/file/media-rainy-day").header("host", "192.168.50.1").header("range", "bytes=100-199");
+    let r = raft.ask(ask.body(Body::empty()).unwrap()).await;
+    assert_eq!(
+        (r.status(), &r.headers()[header::CONTENT_TYPE]),
+        (StatusCode::PARTIAL_CONTENT, &"audio/mpeg".parse().unwrap())
+    );
+    assert_eq!(r.into_body().collect().await.unwrap().to_bytes(), song[100..200]);
+    let policy = raft.get("/en/media").await.headers()[header::CONTENT_SECURITY_POLICY].to_str().unwrap().to_string();
+    assert!(policy.contains("media-src 'self'") && !policy.contains("unsafe"), "{policy}");
+
+    // Short of power, only the guides go on.
+    raft.send("/hub/saver", &cookie, &[k, ("saver", "on")]).await;
+    raft.later(5);
+    for r in [raft.get("/file/media-rainy-day").await, raft.see("/file/media-film", &cookie).await] {
+        assert_eq!(r.status(), StatusCode::SERVICE_UNAVAILABLE);
+        assert!(text(r).await.contains("power"));
+    }
+    assert!(raft.page("/en/media").await.contains("saving power"));
+    assert_eq!(raft.get("/file/water-en").await.status(), 200);
+
+    let r = raft.send("/library/own/remove", &cookie, &[k, ("file", "Rainy day.mp3"), ("sure", "1")]).await;
+    assert_eq!(location(&r), "/library/own?done=own-removed");
+    assert_eq!(raft.get("/file/media-rainy-day").await.status(), 404);
+}
+
+#[tokio::test]
+async fn only_so_many_phones_play_a_video_at_once() {
+    let raft = raft(2);
+    let (cookie, key) = raft.sign_in(PASSWORD).await.unwrap();
+    let mut film = vec![7; 3 << 20];
+    film[4..8].copy_from_slice(b"ftyp");
+    raft.upload_named("/library/own", &cookie, &[("key", &key)], ("Film.mp4", &film)).await;
+    raft.share_also("media-film", &cookie, &key).await;
+    let watch = async |n: u8| {
+        let app = raft.guest.clone().layer(axum::Extension(Peer([192, 168, 50, n].into())));
+        let ask = Request::get("/file/media-film").header("host", "192.168.50.1").body(Body::empty()).unwrap();
+        app.oneshot(ask).await.unwrap()
+    };
+    let (one, two) = (watch(11).await, watch(12).await);
+    assert_eq!(
+        (one.status(), two.status(), watch(11).await.status()),
+        (StatusCode::OK, StatusCode::OK, StatusCode::OK)
+    );
+    assert_eq!(watch(13).await.status(), StatusCode::SERVICE_UNAVAILABLE);
+    assert_eq!(raft.get("/file/water-en").await.status(), 200, "the guides have no such limit");
+    drop(one);
+    assert_eq!(watch(13).await.status(), StatusCode::OK);
+}

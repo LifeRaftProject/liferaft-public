@@ -1,0 +1,324 @@
+# Checklists for the household, for the dashboard. Guests never see them.
+#
+# "now", "next" and "later" are the order of importance. A step says with "from"
+# where its advice comes from: "cert:29" is page 29 of the English file of a
+# document in library.toml, "ready-power" is one of the online pages in
+# pages.toml, and "manual" is the manual of the device itself. Steps that give
+# no advice about safety, only what this household and its hub can do, are
+# marked with ours = true. Nothing else is left without a source.
+#
+# "by" is the time in minutes to have it done, counted from the start of the
+# list, and "at" is when it becomes important. "to" is where to do it: a page of
+# the dashboard, "guide/ID" for a guide, "list/ID" for another checklist, or
+# "desk/TAB" for a part of the Incident Desk.
+#
+# Ids are what the household's own notes hang on, so never reuse one.
+#
+# {emergency} becomes the owner's number, or "the emergency number". A step with
+# only = "US" is for that country, and stands in for the general one with the
+# same id. Measures are metric, with the others in brackets.
+
+checked = "2026-12-25"
+
+[[list]]
+id = "power-outage"
+icon = "power"
+kind = "during"
+incident = "power"
+title = "Power outage"
+lead = "What can't wait, what keeps the house safe, and what to do when the lights are on again."
+now = [
+  { id = "headcount", text = "Account for everyone, pets too.", ours = true, to = "desk/people", by = 15 },
+  { id = "medical", text = "Does anybody need power for a medical device, or cold medicine? Switch to the plan for that now.", from = ["ready-power"], by = 15 },
+  { id = "report", text = "Tell the power company about the outage.", ours = true, to = "guide/power", by = 30 },
+  { id = "fridge", text = "Keep the refrigerator and the freezer closed. The refrigerator stays cold for about 4 hours, a full freezer for about 48.", from = ["food:2", "ready-power"], by = 15 },
+  { id = "unplug", text = "Turn off and unplug appliances and electronics. The power can come back with a surge.", from = ["ready-power"], by = 30 },
+  { id = "light", text = "Use flashlights and lanterns, not candles.", from = ["cdc-outage", "ready-fires"] },
+]
+next = [
+  { id = "generator", text = "Generator: only outdoors, at least 6 meters (20 feet) from windows, doors and garages, kept dry, and never connected to the wiring of the house.", from = ["ready-power", "ready-evacuation"], to = "guide/power" },
+  { id = "heat", text = "Never heat the home with a gas stove or an oven. Use grills and camp stoves only outdoors.", from = ["ready-power"] },
+  { id = "alarm", text = "Check that the carbon monoxide alarm works on its battery.", from = ["ready-power"] },
+  { id = "bucket", text = "Fill sinks, a bathtub or buckets with water for washing while there is some. The water pressure may need power too.", from = ["cdc-hurricanes"] },
+  { id = "battery", text = "Write down the battery's charge and what it runs.", ours = true, to = "desk/power" },
+  { id = "charge", text = "Charge phones, lamps and radios.", ours = true, to = "list/battery-charging" },
+  { id = "cold-food", text = "The refrigerator has been without power for 4 hours. Eat what spoils first, or put it into a cooler with ice.", from = ["food:2", "ready-power"], at = 240 },
+  { id = "temperature", text = "Too hot or too cold at home? Go to a place that has power.", from = ["ready-power"] },
+  { id = "neighbors", text = "Look in on neighbors who may need help.", ours = true },
+  { id = "tell", text = "Tell the neighbors on the guest page what you know.", ours = true, to = "/notices" },
+]
+later = [
+  { id = "throw-out", text = "Throw away food from the refrigerator that was at 4°C (40°F) or warmer for 2 hours or more. When in doubt, throw it out.", from = ["ready-power", "food:2"] },
+  { id = "medicine", text = "The power was out for more than a day? Throw away medicine that has to stay cold, unless its label says otherwise, and ask a doctor or pharmacist for new medicine.", from = ["ready-power"] },
+  { id = "after", text = "Go through the list for getting back to normal.", ours = true, to = "list/back-to-normal" },
+]
+
+[[list]]
+id = "water-trouble"
+icon = "water"
+kind = "during"
+incident = "water"
+title = "Water trouble"
+lead = "The tap is dry, or there is an advisory. Which one it is decides what helps."
+now = [
+  { id = "which", text = "Find out which advisory it is: boil the water, do not drink it, or do not use it.", from = ["cdc-advisories"], to = "guide/water", by = 30 },
+  { id = "bottled", text = "Until you know, use only bottled water for drinking, cooking and brushing teeth.", from = ["water:1", "cdc-advisories"], by = 15 },
+  { id = "boil", text = "Boil-water advisory: bring the water to a rolling boil for 1 minute, and let it cool.", from = ["water:1", "cdc-advisories"], to = "guide/water" },
+  { id = "chemicals", text = "Do-not-drink or do-not-use advisory: boiling, bleach and filters can't make the water safe. Use only bottled water.", from = ["water:1", "cdc-advisories"], to = "guide/water" },
+  { id = "ice", text = "Don't use ice or water from the refrigerator's dispenser.", from = ["cdc-advisories"] },
+]
+next = [
+  { id = "count", text = "Count the water. Each person needs about 4 liters (1 gallon) a day for drinking and washing, and the pets need some too.", from = ["ready-kit", "cdc-supply"], to = "/supplies" },
+  { id = "fill", text = "The tap still runs and there is no advisory? Fill clean containers that have covers.", from = ["cdc-supply"] },
+  { id = "baby", text = "Baby formula: use the kind that needs no added water, if you can.", from = ["food:4"] },
+  { id = "tell", text = "Put the advisory on the guest page. There is a ready-made notice for each one.", ours = true, to = "/notices" },
+]
+later = [
+  { id = "over", text = "Wait until the water company says that the water is safe again, and follow its directions for the first use.", from = ["cdc-advisories"] },
+  { id = "notice-off", text = "Take the notice down, or post that the advisory is over.", ours = true, to = "/notices" },
+  { id = "refill", text = "Replace the water that you used.", ours = true, to = "/supplies" },
+]
+
+[[list]]
+id = "severe-weather"
+icon = "storm"
+kind = "during"
+incident = "storm"
+title = "Severe weather"
+lead = "Thunderstorm, tornado, hurricane, flood, snow or heat. Do what fits, before it arrives."
+now = [
+  { id = "listen", text = "Turn on a radio, and listen for official warnings.", from = ["ready-after"], to = "guide/radio", by = 10 },
+  { id = "listen", only = "US", text = "Turn on the weather radio. A watch means that it can happen. A warning means that it is happening or about to.", from = ["ready-winter", "ready-kit"], to = "guide/radio", by = 10 },
+  { id = "thunder", text = "Thunder: go indoors or into a closed car, and stay there until 30 minutes after the storm.", from = ["cdc-lightning"] },
+  { id = "tornado", text = "Tornado warning: go to the lowest floor, into a small inner room or the basement, away from windows and doors.", from = ["ready-tornadoes"] },
+  { id = "flood", text = "Rising water: go to higher ground or a higher floor. Never walk, swim or drive through it.", from = ["ready-floods"] },
+  { id = "inside", text = "Bring the pets inside.", from = ["ready-pets"] },
+  { id = "loose", text = "While it is still safe outside, bring in or tie down what the wind could carry away.", from = ["ready-hurricanes"] },
+]
+next = [
+  { id = "room", text = "Agree on a safe room: an inner room or a closet, without windows.", from = ["cdc-hurricanes", "ready-tornadoes"] },
+  { id = "charge", text = "Charge phones, radios and lamps now.", from = ["ready-tech"], to = "list/battery-charging" },
+  { id = "unplug", text = "Unplug electronics.", from = ["ready-storms"] },
+  { id = "count", text = "Count water, food and medicine.", ours = true, to = "/supplies" },
+  { id = "tank", text = "Fill the tank of the car. You may have to leave, or the power may go out.", from = ["ready-car"], to = "list/vehicle" },
+  { id = "snow", text = "Snow or ice: stay off the roads, and wear several loose, warm layers. Watch each other for frostbite and hypothermia.", from = ["ready-winter"], to = "guide/firstaid" },
+  { id = "heat", text = "Extreme heat: drink plenty, stay in the shade, and look in on the neighbors.", from = ["ready-heat"], to = "guide/firstaid" },
+  { id = "leave", text = "Decide early whether you will leave, and where you would go.", from = ["ready-evacuation"], to = "list/evacuation" },
+]
+later = [
+  { id = "lines", text = "Stay away from power lines that are down, and report them.", from = ["ready-evacuation"] },
+  { id = "flood-food", text = "Keep out of flood water, and don't eat anything that it may have touched.", from = ["ready-floods", "food:3"] },
+  { id = "check-in", text = "Check in with family and friends by text message.", from = ["ready-tornadoes", "ready-tech"] },
+  { id = "after", text = "Go through the list for getting back to normal.", ours = true, to = "list/back-to-normal" },
+]
+
+[[list]]
+id = "internet-outage"
+icon = "radio"
+kind = "during"
+incident = "cell"
+title = "No phone or internet"
+lead = "How to hear news, reach your people, and help the neighbors without it."
+now = [
+  { id = "radio", text = "Turn on a radio for news and warnings.", from = ["ready-after"], to = "guide/radio", by = 15 },
+  { id = "emergency", text = "In an emergency, try {emergency} anyway. The call uses the signal of the phone, not this Wi-Fi.", ours = true },
+  { id = "text", text = "Send your family a text message. It may get through when a call doesn't.", from = ["ready-tech"] },
+  { id = "headcount", text = "Account for everyone. Who was on the way?", ours = true, to = "desk/people" },
+]
+next = [
+  { id = "mesh", text = "Send a test message by radio.", ours = true, to = "/messages" },
+  { id = "group", text = "Ask your group by radio whether everybody is OK.", ours = true, to = "/messages/group" },
+  { id = "outside", text = "Choose somebody outside the area whom everybody tries to reach.", from = ["ready-evacuation"] },
+  { id = "meet", text = "Agree on a place to meet, and on a time to check in again.", from = ["ready-evacuation"], to = "desk/places" },
+  { id = "guests", text = "Turn on the guest Wi-Fi for the neighbors. Maps, guides and books work without the internet.", ours = true, to = "/" },
+  { id = "cash", text = "Count the cash. Cards and cash machines may not work.", from = ["ready-money"] },
+]
+later = [
+  { id = "again", text = "It works again? Tell everybody who may worry.", ours = true },
+  { id = "after", text = "Go through the list for getting back to normal.", ours = true, to = "list/back-to-normal" },
+]
+
+[[list]]
+id = "evacuation"
+icon = "leave"
+kind = "during"
+incident = "leave"
+title = "Leaving home"
+lead = "If officials tell you to leave, leave right away. Everything here comes second."
+now = [
+  { id = "go", text = "Told to leave? Go now, by the way that officials name. Don't take shortcuts.", from = ["ready-evacuation"] },
+  { id = "headcount", text = "Account for everyone, pets too.", ours = true, to = "desk/people", by = 10 },
+  { id = "bag", text = "Take the go bags: water, food, medicine, papers, cash and chargers.", from = ["ready-evacuation", "ready-kit"], by = 15 },
+  { id = "keys", text = "Take the pets, and your keys.", from = ["ready-evacuation"], to = "list/pets", by = 15 },
+  { id = "where", text = "Decide where you go, and tell somebody outside the area.", from = ["ready-evacuation"], to = "desk/places", by = 20 },
+]
+next = [
+  { id = "clothes", text = "Wear sturdy shoes, long pants and long sleeves.", from = ["ready-evacuation"] },
+  { id = "unplug", text = "Unplug small appliances. Leave the refrigerator and the freezer plugged in, unless there may be a flood.", from = ["ready-evacuation"] },
+  { id = "gas", text = "Shut off water, gas and electricity if there is damage, or if officials tell you to. Only a professional may turn the gas on again.", from = ["ready-evacuation", "ready-skills"] },
+  { id = "lock", text = "Close and lock the windows and doors.", from = ["ready-evacuation"] },
+  { id = "note", text = "Leave a note: when you left, and where you are going.", from = ["ready-evacuation"] },
+  { id = "hub", text = "Take the hub, its power supply, the battery and a radio, and switch the hub to Travel.", ours = true, to = "/mode" },
+  { id = "ride", text = "Ask the neighbors whether anybody needs a ride.", from = ["ready-evacuation"] },
+  { id = "one-car", text = "Take one car for the family, if everybody fits.", from = ["ready-evacuation"], to = "list/vehicle" },
+]
+later = [
+  { id = "water", text = "On the way, never drive into water. Turn around.", from = ["ready-evacuation", "ready-floods"] },
+  { id = "listen", text = "Listen to the radio for road reports and open shelters.", from = ["ready-evacuation"], to = "guide/radio" },
+  { id = "arrived", text = "Tell the person outside the area that you have arrived.", from = ["ready-evacuation"] },
+  { id = "home", text = "Go home only when officials say that it is safe.", from = ["ready-floods"] },
+]
+
+[[list]]
+id = "shelter-in-place"
+icon = "home"
+kind = "during"
+incident = "other"
+title = "Staying inside"
+lead = "Something outside is dangerous, and officials say to stay where you are."
+now = [
+  { id = "in", text = "Bring everybody and the pets inside, and lock the doors.", from = ["ready-shelter"], by = 5 },
+  { id = "close", text = "Close the windows, the air vents and the fireplace damper.", from = ["ready-shelter"], by = 5 },
+  { id = "air", text = "Turn off fans, air conditioning and forced-air heating.", from = ["ready-shelter"], by = 5 },
+  { id = "room", text = "Go into an inner room with few or no windows. Take the emergency kit and a radio.", from = ["ready-shelter"], by = 10 },
+  { id = "news", text = "Listen to what officials say, and do that.", from = ["ready-shelter"], to = "guide/radio" },
+]
+next = [
+  { id = "seal", text = "Bad air or chemicals outside: tape around doors, windows and vents, and put wet towels at the bottom of the doors. This is only for a while.", from = ["ready-shelter"] },
+  { id = "lockdown", text = "Danger from people: lock and block the door, close the blinds, turn off the lights, and keep silent.", from = ["ready-public"] },
+  { id = "headcount", text = "Account for everyone. Who isn't here?", ours = true, to = "desk/people" },
+  { id = "group", text = "Tell your group by radio that you are staying inside.", ours = true, to = "/messages/group" },
+]
+later = [
+  { id = "out", text = "Go out only when officials say that it is safe.", from = ["ready-shelter"] },
+  { id = "after", text = "Go through the list for getting back to normal.", ours = true, to = "list/back-to-normal" },
+]
+
+[[list]]
+id = "vehicle"
+icon = "car"
+kind = "before"
+title = "Getting the car ready"
+lead = "Before a trip or a storm, and what to know on the road."
+now = [
+  { id = "fuel", text = "Fill the tank. Keep it at least half full all the time, because gas stations may be closed or without power.", from = ["ready-evacuation", "ready-car"] },
+  { id = "kit", text = "Put these into the car: jumper cables, flares or a reflective triangle, ice scraper, phone charger, blanket, map, and cat litter or sand for traction.", from = ["ready-car"] },
+  { id = "food", text = "Add water, food that keeps, a flashlight with batteries and a first-aid kit.", from = ["ready-winter", "ready-kit"] },
+  { id = "forecast", text = "Listen to the forecast and the road reports. In bad weather, drive only if you have to.", from = ["ready-car"], to = "guide/radio" },
+]
+next = [
+  { id = "lights", text = "Check the lights, the hazard lights, the wipers and the washer fluid.", from = ["ready-car"] },
+  { id = "tires", text = "Look at the tread of the tires. For winter, take good winter tires.", from = ["ready-car"] },
+  { id = "tell", text = "Tell somebody which way you drive and when you will be there.", ours = true, to = "/messages" },
+  { id = "map-saved", text = "Look at the way on the street map, and take a paper map along.", ours = true, to = "/map" },
+]
+later = [
+  { id = "water", text = "On the road: never drive through water. 15 centimeters (6 inches) can make a car lose control, and 30 (a foot) float many cars.", from = ["ready-car"] },
+  { id = "line", text = "A power line fell on the car? Stay inside until a trained person has removed it.", from = ["ready-car"] },
+  { id = "cruise", text = "No cruise control on wet, icy or snowy roads.", from = ["ready-car"] },
+  { id = "stuck", text = "Stuck in the snow: pull off the road, turn on the hazard lights, stay in the car and call for help.", from = ["ready-winter"] },
+  { id = "mechanic", text = "Let a mechanic check antifreeze, battery, brakes, exhaust, filters, heater, oil and thermostat.", from = ["ready-car"] },
+]
+
+[[list]]
+id = "pets"
+icon = "pets"
+kind = "before"
+title = "Getting the pets ready"
+lead = "What they need if you stay, and what to grab if you leave."
+now = [
+  { id = "inside", text = "Bring them inside at the first sign of a storm or another danger.", from = ["ready-pets"] },
+  { id = "collar", text = "Put on each collar with an ID tag that has your phone number.", from = ["ready-pets"] },
+  { id = "kit", text = "Pack food, water, bowls, medicine, a leash, the carrier, and a photo of you together.", from = ["ready-pets"] },
+  { id = "together", text = "If you leave, take them with you.", from = ["ready-pets"] },
+]
+next = [
+  { id = "where", text = "Find a place that takes pets. Many shelters and hotels take only service animals.", from = ["ready-pets", "ready-evacuation"] },
+  { id = "papers", text = "Put the vet's records and a list of their medicine into a waterproof bag.", from = ["ready-pets"] },
+  { id = "clean", text = "Add litter, paper towels and trash bags.", from = ["ready-pets"] },
+  { id = "count", text = "Count their food and water. They need enough for several days.", from = ["ready-pets"], to = "/supplies" },
+]
+later = [
+  { id = "carrier", text = "Leave the carrier open at home, with a blanket and treats in it, so that they know it.", from = ["ready-pets"] },
+  { id = "hide", text = "Remember where they hide, to find them quickly.", from = ["ready-pets"] },
+  { id = "buddy", text = "Ask a neighbor to take care of them when you aren't home.", from = ["ready-pets"] },
+  { id = "chip", text = "Get them a microchip, and keep your address and phone number for it up to date.", from = ["ready-pets"] },
+]
+
+[[list]]
+id = "battery-charging"
+icon = "battery"
+kind = "before"
+title = "Charging batteries"
+lead = "First what matters most, and without starting a fire."
+now = [
+  { id = "first", text = "Charge in this order: medical devices, phones, the hub's battery, radios, lamps.", ours = true },
+  { id = "charger", text = "Use the charger and the cable that belong to the device, or certified ones.", from = ["usfa-lithium"] },
+  { id = "surface", text = "Charge on a hard, flat surface. Nothing goes on top, and nothing that burns goes next to it.", from = ["usfa-lithium", "usfa-batteries"] },
+  { id = "stop", text = "Stop using a battery that smells, changes its color or shape, gets too hot, leaks or makes odd noises.", from = ["usfa-batteries"] },
+]
+next = [
+  { id = "cold", text = "Don't charge below 0°C (32°F) or above 40°C (105°F).", from = ["usfa-batteries"] },
+  { id = "sun", text = "Keep batteries out of the sun and out of hot cars, also while they charge.", from = ["usfa-batteries", "usfa-lithium"] },
+  { id = "wet", text = "Don't charge a battery that got wet. It can fail days later.", from = ["usfa-lithium"] },
+  { id = "near", text = "Stay near while something charges, and keep big batteries away from the way out.", from = ["usfa-lithium"] },
+  { id = "car", text = "Charging in the car: never run the engine in a garage, even with the door open.", from = ["cdc-co"] },
+  { id = "write", text = "Write down the big battery's charge and what it runs.", ours = true, to = "desk/power" },
+]
+later = [
+  { id = "test", text = "Look at the batteries of flashlights and radios from time to time, and try them.", ours = true },
+  { id = "recycle", text = "Take old lithium batteries to a recycling point. Never put them into the trash.", from = ["usfa-batteries"] },
+  { id = "store", text = "Keep spare batteries at room temperature, away from anything that can burn.", from = ["usfa-batteries"] },
+]
+
+[[list]]
+id = "solar"
+icon = "sun"
+kind = "before"
+title = "Setting up solar panels"
+lead = "For folding or portable panels and a power station. Panels on a roof belong to an electrician."
+now = [
+  { id = "weather", text = "Thunder? Leave the panels, and go inside.", from = ["cdc-lightning"] },
+  { id = "lines", text = "Look up first. Stay at least 3 meters (10 feet) away from overhead power lines, also with the panels and with poles.", from = ["osha-solar"] },
+  { id = "light", text = "A panel makes electricity whenever light falls on it, even on a dark day. Nothing turns it off, so never touch bare contacts.", from = ["ontario-solar"] },
+  { id = "manual", text = "Read in the manuals which panels fit your power station, how many of them, and in which order to connect them. Stay below the volts and amps that it allows.", from = ["manual", "ontario-solar"] },
+  { id = "cables", text = "Look at cables and plugs. Don't use damaged ones, and don't plug anything in with wet hands.", from = ["osha-cords"] },
+]
+next = [
+  { id = "place", text = "Put the panels where no shadow falls on them, and turn them toward the sun again every few hours.", ours = true },
+  { id = "shade", text = "Put the power station itself into the shade, dry, with air around it.", from = ["usfa-batteries", "usfa-lithium", "manual"] },
+  { id = "wind", text = "Fasten the panels or weigh them down, and lay the cables so that nobody trips.", ours = true },
+  { id = "house", text = "Never connect a power station to the wiring of the house yourself. That needs an electrician, just as with a generator.", from = ["ready-evacuation"] },
+  { id = "write", text = "Write down what comes in from the sun. The forecast for the battery gets better with it.", ours = true, to = "desk/power" },
+]
+later = [
+  { id = "evening", text = "Take the panels in before rain, wind or the night, as their manual says.", from = ["manual"] },
+  { id = "broken", text = "Don't use a panel with broken glass or bare wires. Stay away from it.", from = ["ontario-solar"] },
+]
+
+[[list]]
+id = "back-to-normal"
+icon = "check"
+kind = "after"
+title = "Back to normal"
+lead = "It seems to be over. What to check, what to put away, and what to buy again."
+now = [
+  { id = "safe", text = "Is everybody back and safe? Tell the people who worried.", ours = true, to = "desk/people" },
+  { id = "really", text = "Make sure that it is really over: officials say so.", from = ["ready-floods"], to = "guide/radio" },
+  { id = "lines", text = "Stay away from damaged buildings and from power lines that are down.", from = ["ready-after", "ready-evacuation"] },
+  { id = "food", text = "Go through the refrigerator and the freezer. When in doubt, throw it out.", from = ["ready-power", "food:2"], to = "guide/power" },
+]
+next = [
+  { id = "photos", text = "Take photos of all damage before you clean up, and call the insurance. Keep the receipts.", from = ["ready-after"] },
+  { id = "clean", text = "Clean up with heavy gloves, protective clothing and boots. Turn off the electricity first, if it is safe to do so.", from = ["ready-floods"] },
+  { id = "neighbors", text = "Look in on the neighbors.", ours = true },
+  { id = "mode", text = "Put the hub back to Normal. Its page shows what is still switched differently.", ours = true, to = "/mode" },
+  { id = "notices", text = "Take down old notices.", ours = true, to = "/notices" },
+  { id = "paper", text = "Copy into the Incident Desk what was written on paper, and then end the incident there.", ours = true, to = "desk/journal" },
+]
+later = [
+  { id = "supplies", text = "Count the supplies, buy what is missing, and look at the dates.", from = ["ready-kit"], to = "/supplies" },
+  { id = "charge", text = "Charge the big battery, lamps and radios again.", ours = true, to = "list/battery-charging" },
+  { id = "backup", text = "Save a backup of the hub.", ours = true, to = "/hub" },
+  { id = "learned", text = "What went well, and what was missing? Write it into your lists.", ours = true, to = "desk/lists" },
+]

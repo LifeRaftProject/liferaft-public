@@ -1,0 +1,41 @@
+# Life Raft
+
+An offline-first resource hub for emergencies, outages, travel and community use. Created by Robel.
+
+Phones nearby open guides, maps and messages in their browser, over Wi-Fi that needs no internet, no account and no app.
+
+| Product | Folder | What it is |
+| --- | --- | --- |
+| Life Raft | `liferaft-pi` | Raspberry Pi 4 hub: local library, street maps, guest page, owner dashboard, optional LoRa radio |
+| Life Raft Mini | `liferaft-mini` | ESP32 hotspot with offline guides, content packages on a memory card (also added from the owner's phone), the owner's notices and home page, an optional message board and its own setup |
+| Life Raft Installer | `liferaft-installer` | Windows program that installs, backs up and restores a Mini |
+| Life Raft Command | `liferaft-command` | Optional server for your own network that looks after several hubs |
+
+Every hub and Mini works on its own. Command is never required.
+
+## Where to start
+
+- [Install and first start](INSTALL.md): which hardware to buy and how the first start goes.
+- [Build from source](BUILDING.md): how to build and test each part.
+- [Supported hardware](liferaft-docs/DEVICE_COMPATIBILITY.md): what each program may be installed on, and how far it has been tried.
+- [Architecture](liferaft-docs/ARCHITECTURE.md), [security model](liferaft-docs/SECURITY_MODEL.md) and [threat model](liferaft-docs/THREAT_MODEL.md).
+- [Security policy](SECURITY.md) and [how to contribute](CONTRIBUTING.md).
+- [Third-party notices](THIRD_PARTY_NOTICES.md) and [redistribution of content](liferaft-docs/LICENSING_AND_REDISTRIBUTION.md).
+
+## State of the project
+
+This is development software. There are no released builds here yet: you build it yourself. Much of it has only been tried with test programs and emulators, not on real devices; the [hardware page](liferaft-docs/DEVICE_COMPATIBILITY.md) says which. Life Raft does not replace emergency services. Do not rely on a development build as your only source of important information.
+
+The hub's and the Mini's pages are in English and Spanish. Other languages are planned.
+
+## Privacy
+
+Nothing about anybody is built in: language, country, time zone, units, emergency numbers, passwords and integrations are chosen on your own device. Nothing is collected or sent anywhere. Keep your backups, recovery codes, private QR cards, keys and local data out of shared copies.
+
+## License
+
+The Life Raft source code and artwork are licensed under the [Apache License 2.0](LICENSE), see also [NOTICE](NOTICE). The license gives no right to use the Life Raft name or logo as a trademark. Third-party parts keep their own licenses, see [Third-party notices](THIRD_PARTY_NOTICES.md).
+
+## Checking a source archive
+
+With Node.js, `node tools/verify-source.mjs` in an unpacked source archive compares every file with the list it came with. This checks that the files are complete and unchanged. It is not a signature. A Git clone or a changed folder is not such an archive.

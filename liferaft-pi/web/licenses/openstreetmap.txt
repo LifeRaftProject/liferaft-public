@@ -1,0 +1,11 @@
+The data of the street map: roads, places, water, parks and buildings
+
+(c) OpenStreetMap contributors, https://www.openstreetmap.org/copyright
+
+The data is available under the Open Database License 1.0. Its text is at
+https://opendatacommons.org/licenses/odbl/1-0/
+
+Life Raft uses two extracts of the map that Protomaps builds from this data
+every day (https://maps.protomaps.com/builds/), and a list of the names of
+streets and places made from them. The list is available under the same
+license.

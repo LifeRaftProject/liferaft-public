@@ -1,0 +1,6 @@
+[Unit]
+Description=Life Raft: the last word on an update
+
+[Service]
+Type=oneshot
+ExecStart=/bin/sh /usr/lib/liferaft/trial.sh

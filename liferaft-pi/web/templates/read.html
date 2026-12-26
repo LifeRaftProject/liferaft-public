@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}{{ d.title }}, {{ t.page }} {{ page }}{% endblock %}
+{% macro turn(place) %}
+<nav class="turn" aria-label="{{ t.page }}{% if place %} {{ place }}{% endif %}">
+{% if page > 1 %}<a class="button quiet" href="{{ page - 1 }}">{{ t.read_previous }}</a>{% else %}<span></span>{% endif %}
+{% if page < pages %}<a class="button" href="{{ page + 1 }}">{{ t.read_next }}</a>{% endif %}
+</nav>
+{% endmacro %}
+{% block main %}
+<p class="fine"><a href="/{{ lang }}/doc/{{ d.key }}">{{ d.title }}</a></p>
+<form class="goto" action="/{{ lang }}/read/{{ d.key }}"><h1><label for="page">{{ t.page | capitalize }}</label></h1><input id="page" name="page" inputmode="numeric" pattern="[0-9]*" value="{{ page }}" size="3"><span>{{ t.read_of }} {{ pages }}</span><button class="quiet">{{ t.read_go }}</button></form>
+<div class="text" lang="{{ d.language }}" dir="{{ 'rtl' if d.rtl else 'ltr' }}">
+{% for b in blocks %}{% if b.kind == "item" %}<p class="item">{{ b.text }}</p>{% elif b.kind == "heading" %}<h2>{{ b.text }}</h2>{% else %}<p>{{ b.text }}</p>{% endif %}
+{% else %}<p lang="{{ lang }}" dir="ltr">{% if in_doubt %}{{ t.read_in_doubt }}{% else %}{{ t.read_empty }}{% endif %}</p>
+<p><a class="button" href="/file/{{ d.key }}#page={{ page }}">{{ t.read_original }}</a></p>{% endfor %}
+</div>
+{% if not in_doubt %}<p class="fine">{{ t.read_text_only }} <a href="/file/{{ d.key }}#page={{ page }}">{{ t.read_original }}</a></p>{% endif %}
+{{ turn("") }}
+{% endblock %}

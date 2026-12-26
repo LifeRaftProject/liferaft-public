@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Life Raft: start here</title>
+<style>
+* { box-sizing: border-box; }
+body { margin: 0 auto; padding: 1.5rem; max-width: 48rem; background: #fff; color: #16222c; font: 1.03125rem/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+header > svg { display: block; width: 15rem; height: auto; margin: 0 0 0.6rem -0.45rem; }
+h1, h2 { line-height: 1.2; letter-spacing: -0.015em; margin: 0 0 0.4rem; }
+h1 { font-size: 2.1rem; }
+h2 { font-size: 1.3rem; }
+header { border-top: 8px solid #0e5f5a; border-bottom: 2px solid #d8d1c3; padding: 1rem 0; margin-bottom: 0.5rem; }
+ol { list-style: none; margin: 0; padding: 0; counter-reset: step; }
+ol > li { counter-increment: step; position: relative; padding: 1.1rem 0 1.1rem 3.5rem; border-bottom: 1px solid #e2ddd2; break-inside: avoid; }
+ol > li::before { content: counter(step); position: absolute; left: 0; top: 1.05rem; width: 2.3rem; height: 2.3rem; border-radius: 50%; display: grid; place-items: center; background: #0e5f5a; color: #fff; font: 750 1.15rem/1 system-ui, sans-serif; }
+p { margin: 0 0 0.5rem; }
+.qr { float: right; width: 8.5rem; height: 8.5rem; margin: 0 0 0.5rem 1rem; border: 1px solid #d8d1c3; border-radius: 10px; padding: 0.35rem; }
+code { display: inline-block; font: 700 1.15rem/1.3 ui-monospace, Consolas, "Cascadia Mono", monospace; background: #e2f2f0; border: 1.5px solid #0e5f5a; border-radius: 8px; padding: 0.15rem 0.55rem; }
+small { color: #4c5c6b; font-size: 0.9rem; }
+.label { break-inside: avoid; margin: 1.2rem 0 0; }
+.label svg { display: block; width: 90mm; height: 40mm; max-width: 100%; border: 1px dashed #b9b1a1; }
+@media print {
+body { padding: 0; font-size: 10.5pt; line-height: 1.4; }
+header { padding: .6rem 0 .4rem; }
+h1 { font-size: 2rem; }
+ol > li { padding: .8rem 0 .5rem 3.4rem; }
+/* Browsers leave backgrounds out on paper. */
+ol > li::before { top: .7rem; width: 2.2rem; height: 2.2rem; background: none; color: #111; border: 2px solid #111; }
+code { background: #fff; border-color: #111; }
+}
+</style>
+</head>
+<body>
+<header>
+{{ drawing("brand/logo-light.svg") }}
+<h1>Life Raft: start here</h1>
+<p>{% if wifi_password or code %}<b>Private.</b> This page has passwords on it. Keep it away from guests. Print it, or delete it once you've changed them.{% else %}Your passwords from before still work, so none are on this page.{% endif %}</p>
+</header>
+<ol>
+<li>
+<h2>Put the card into the Raspberry Pi</h2>
+<p>Do this without power. The slot is on the underside, at the end without the USB ports. Then plug in the power. The first start takes about a minute.</p>
+</li>
+<li>
+{% if wifi_qr %}{{ wifi_qr | safe }}{% endif %}
+<h2>Join your private Wi-Fi</h2>
+<p>Name: <b>{{ ssid }}</b></p>
+{% if wifi_password %}
+<p>Password: <code>{{ wifi_password }}</code></p>
+<p><small>A phone's camera can read the code instead.</small></p>
+{% else %}
+<p>It has the password from before.</p>
+{% endif %}
+<p>Your phone may say that this Wi-Fi has no internet. Stay on it.</p>
+</li>
+<li>
+{{ door_qr | safe }}
+<h2>Open your dashboard</h2>
+<p>Go to <b>http://{{ short }}/</b> or <b>http://{{ address }}</b> and follow the steps there once. They teach your phone to trust the hub, so your password stays private.</p>
+{% if code %}
+<p>First password: <code>{{ code }}</code></p>
+<p>It only opens the page where you choose your own, and ends then. After that, print the <b>recovery codes</b> under Settings, for the day when you forget the password.</p>
+{% else %}
+<p>Sign in with your dashboard password from before.</p>
+{% endif %}
+</li>
+<li>
+<h2>Try it</h2>
+<p><b>Home</b> turns the guest Wi-Fi on. <b>Share</b> is where you pick what guests can read. <b>Comms</b> puts Meshtastic or MeshCore on a LoRa radio that you plug into the Pi, and is also the app for it: you read and write from any phone on this Wi-Fi. <b>Supplies</b> lists what you have at home. <b>Hub</b> saves a backup, which is worth doing once everything is the way you like it.</p>
+</li>
+<li>
+<h2>If something doesn't work</h2>
+<p>If the Wi-Fi doesn't show up within five minutes, take the power away, put the card into your PC and open the file <b>What happened</b> on it. It says how far the Pi got and what to try. To go back, <b>3 Put the old card back</b>, in the Life Raft folder there, writes back what was on the card before.</p>
+<p>A screen on the Pi says what is wrong, too. With a keyboard, the M key and the dashboard password open the radio messages without any phone.</p>
+{% if helper %}<p>If the dashboard password and the recovery codes are gone, open <b>Forgot the password</b> in the Life Raft folder on the PC that made this card.</p>{% else %}<p><b>Keep the recovery codes safe.</b> Without the password and without codes nobody can open this hub, also not the person who made its card. Then only writing the card again helps, and everything that was saved on it is lost.</p>{% endif %}
+{% if maintenance %}<p>For repairs, connect the Pi to your network with a cable and use <b>ssh</b> with the key you already had. The Hub page shows the address, and closes this door if you don't want it.</p>{% endif %}
+</li>
+</ol>
+<section class="label">
+<p><b>A label for the case.</b> Cut it out and write a name on the line. No passwords, please: everybody can read it.</p>
+{{ drawing("brand/label-color.svg") }}
+</section>
+</body>
+</html>

@@ -1,0 +1,18 @@
+CONFIG_LR_EMULATOR=y
+CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="partitions-emulator.csv"
+CONFIG_ESP_CONSOLE_UART_DEFAULT=y
+CONFIG_ETH_USE_OPENETH=y
+# Hold a full burst of emulated clients while the CPU services the first frame.
+CONFIG_ETH_OPENETH_DMA_RX_BUFFER_NUM=16
+CONFIG_ETH_OPENETH_DMA_TX_BUFFER_NUM=4
+# Two simultaneous HTTP listeners in QEMU, plus connections still closing.
+CONFIG_LWIP_MAX_SOCKETS=32
+CONFIG_LWIP_MAX_ACTIVE_TCP=64
+CONFIG_ESPTOOLPY_FLASHMODE_DIO=y
+# This QEMU version crashes with eight-line outside memory. The real board's kind can only be tested on the board.
+CONFIG_SPIRAM_MODE_QUAD=y
+CONFIG_SPIRAM_SPEED_40M=y
+CONFIG_ESP_CONSOLE_SECONDARY_NONE=y
+# The emulated chip can't feed its encryption parts from every kind of memory, so they are calculated here.
+CONFIG_MBEDTLS_HARDWARE_SHA=n
+CONFIG_MBEDTLS_HARDWARE_AES=n

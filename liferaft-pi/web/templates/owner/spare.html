@@ -1,0 +1,55 @@
+{% extends "owner/base.html" %}
+{% from "owner/again_link.html" import again %}
+{% set tab = tab | default("hub") %}
+{% block title %}Spare card{% endblock %}
+{% block main %}
+<p class="back-bar"><a class="back-pill" href="/hub">{{ icon("back") }} Back to Hub</a></p>
+{% if not there %}
+<h1>Spare microSD card</h1>
+<section class="card"><p>The hub management service isn't answering right now. <a href="/hub/spare">Try again</a> in a minute.</p></section>
+{% elif making and not making.end %}
+<section class="card" data-again="3">
+<h1>{{ making.title }}</h1>
+<p class="lead">{{ making.text }}</p>
+{% if making.percent is not none %}<p><progress max="100" value="{{ making.percent }}">{{ making.percent }}%</progress> <b class="count">{{ making.percent }}%</b>{% if making.left %} · {{ making.left }}{% endif %}</p>{% endif %}
+<p class="fine">{{ making.name }}</p>
+</section>
+<form method="post" action="/hub/spare/stop"><input type="hidden" name="key" value="{{ key }}"><button class="quiet">Stop cloning</button></form>
+<p class="fine">You can leave this page safely — cloning continues in the background while Life Raft stays usable.</p>
+<noscript><p><a class="button quiet" href="/hub/spare">Refresh status</a></p></noscript>
+{% else %}
+<h1>Spare microSD card</h1>
+{% if making %}<div class="flash{% if not making.good %} bad{% endif %}" role="status"><p><b>{{ making.title }}</b> {{ making.text }}</p>
+{% if making.unread %}<ul>{% for file in making.unread %}<li>{{ file }}</li>{% endfor %}</ul>{% endif %}</div>{% endif %}
+<p class="lead">Creates a verified second memory card containing the full operating system, your settings, guides, and street maps — ready to swap in immediately if the main card ever fails.</p>
+{% if drives %}
+{% for d in drives %}
+<form class="card narrow" method="post" action="/hub/spare">
+<h2>{{ d.name or "USB Storage Card" }} ({{ d.size }})</h2>
+<input type="hidden" name="key" value="{{ key }}">
+<input type="hidden" name="at" value="{{ d.at }}">
+<input type="hidden" name="bytes" value="{{ d.bytes }}">
+{% if d.locked %}
+<p class="flash bad">Write-protected: slide the physical lock switch on the card adapter and reconnect.</p>
+{% elif d.small %}
+<p class="flash bad">This card is too small. It needs at least <b>{{ needs }}</b>.</p>
+{% elif d.typed %}
+<p>{% if d.empty %}This card looks empty.{% else %}<b>There is something on this card.</b> All of it will be erased.{% endif %}</p>
+{% if not fresh %}{{ again("/hub/spare", "make it a spare card") }}{% else %}
+<label>Type <b class="whole">{{ d.typed }}</b> to confirm erase &amp; clone<input name="typed" autocomplete="off" autocapitalize="characters" spellcheck="false" required></label>
+<button>Create spare card</button>
+{% endif %}
+{% else %}
+<p>{% if d.made %}This is a spare card from <b>{{ d.made }}</b>. Updating copies only what changed since then.{% else %}Incomplete spare card from an interrupted run — update it now before relying on it.{% endif %}</p>
+{% if fresh %}<button>Update spare card</button>{% else %}{{ again("/hub/spare", "update it") }}{% endif %}
+
+{% endif %}
+</form>
+{% endfor %}
+{% else %}
+<section class="card"><p>Insert a microSD card (at least <b>{{ needs }}</b>) into a USB card reader and plug it into the hub, then <a href="/hub/spare">check again</a>.</p></section>
+{% endif %}
+<p class="fine">Allow ~15 minutes per 10 GB. Every written sector is read back and verified so defective cards are caught now rather than during an emergency. Store the spare card securely — it contains your hub's credentials and vault.</p>
+{% endif %}
+<script src="{{ static }}/owner.js" defer></script>
+{% endblock %}

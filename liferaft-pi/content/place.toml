@@ -1,0 +1,18 @@
+# Where a hub is. This set of words is for the whole world, so it knows nothing yet: the owner says it in the setup, and the hub
+# keeps that on its own card and never in here.
+#
+# known: whether the map and the sun can be reckoned from "lat" and "lon". A set that is made for one place says true, and brings
+#   along a table [usual] with what the setup would ask: language, country, zone, twelve_hours, units, packs, band and numbers.
+#   See crates/core/src/locale.rs. Then there is no setup.
+# helper: whether a computer that made the card may help with a forgotten password.
+# name: from where distances are measured until the owner picks a place on the map.
+# example, source: the hints in the form for notices.
+# trains: what people there call their trains, such as the name of a company, if the search on the map should know it.
+
+known = false
+lat = 0
+lon = 0
+helper = false
+name = { en = "the middle of the map", es = "el centro del mapa" }
+example = { en = "Main Street", es = "Calle Mayor" }
+source = { en = "Heard on the radio at 6", es = "Escuchado en la radio a las 6" }

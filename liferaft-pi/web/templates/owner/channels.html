@@ -1,0 +1,41 @@
+{% extends "owner/base.html" %}
+{% block title %}Channels{% endblock %}
+{% block main %}
+{% set page = "/messages/" ~ s.id ~ "/channels" %}
+<p class="back-bar"><a class="back-pill" href="/messages">{{ icon("back") }} All messages</a></p>
+<h1>Channels on <bdi>{{ s.name }}</bdi></h1>
+{% if s.link != "open" %}<p class="flash"><b>{{ s.connection }}.</b> Channels can only be edited while the hub has an open connection to the radio.</p>{% endif %}
+<ul class="entries">
+{% for c in channels %}<li>
+<div class="bar"><b><a href="/messages/{{ s.id }}/{{ c.chat }}#end"><bdi>{{ c.name }}</bdi></a></b>
+<span class="status-pill{% if not c.open %} good{% endif %}">{% if c.open %}Open channel{% else %}Private key{% endif %}</span></div>
+<span class="fine">{% if c.open %}Anyone within radio range on this channel can read and write here.{% else %}Only radios holding this channel's encryption key can read and write here.{% endif %}</span>
+{% if c.link %}<details><summary>Share channel access QR &amp; link</summary>
+<div class="code">{{ c.qr | safe if c.qr }}
+<div><p>Scan with the {{ s.kind }} phone app.{% if not c.open %} <b>Contains secret channel key:</b> only show to trusted people.{% endif %} On another Life Raft, paste under “Add a channel”:</p>
+<p class="secret">{{ c.link }}</p></div></div></details>{% endif %}
+{% if not c.fixed %}<details><summary>Remove channel from radio</summary>
+<form method="post" action="{{ page }}/{{ c.chat }}/remove"><input type="hidden" name="key" value="{{ key }}">
+<label class="pick"><input type="checkbox" name="sure" value="1" required>Yes, remove it{% if not c.open %} (cannot be restored without its key link){% endif %}</label>
+<button class="quiet">Remove channel</button></form></details>{% endif %}
+</li>
+{% else %}<li>The hub hasn't read this radio's channels yet.</li>{% endfor %}</ul>
+
+{% if s.link == "open" and room %}
+<form class="card" method="post" action="{{ page }}"><input type="hidden" name="key" value="{{ key }}">
+<h2>Add a channel</h2>
+<label>New channel name, or a key link from another user<input name="typed" value="{{ typed }}" maxlength="2000" autocomplete="off" spellcheck="false" autocapitalize="off" required></label>
+<button>Add channel</button>
+<p class="fine">Typing a plain name creates a new private channel with a fresh random key. {% if s.meshtastic %}Names up to 11 characters.{% else %}Names up to 31 characters. Prefixing with # creates an open public channel for anyone using the same #name.{% endif %}</p>
+</form>
+{% elif s.link == "open" %}<p class="fine">This radio's channel slots are full.</p>{% endif %}
+
+{% if card %}
+<h2>This radio's direct contact code</h2>
+<section class="card">
+<div class="flat code">{{ card.qr | safe if card.qr }}
+<div><p>Someone who scans this in the {{ s.kind }} app can message you directly, even before your radios have heard each other over the air.</p>
+<p class="secret">{{ card.link }}</p></div></div>
+</section>
+{% endif %}
+{% endblock %}

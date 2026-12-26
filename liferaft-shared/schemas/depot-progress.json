@@ -1,0 +1,60 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "liferaft:depot-progress/1",
+  "title": "Owner-only package transfer status",
+  "type": "object",
+  "properties": {
+    "package": {
+      "$ref": "common.json#/$defs/packageId"
+    },
+    "version": {
+      "$ref": "common.json#/$defs/version"
+    },
+    "state": {
+      "enum": [
+        "queued",
+        "transferring",
+        "verifying",
+        "ready",
+        "active",
+        "failed",
+        "rolled-back",
+        "removed"
+      ]
+    },
+    "received_bytes": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "total_bytes": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "reason": {
+      "enum": [
+        "none",
+        "space",
+        "integrity",
+        "unsupported",
+        "interrupted",
+        "permission",
+        "unknown"
+      ]
+    },
+    "schema": {
+      "const": "liferaft.depot-progress/1"
+    }
+  },
+  "required": [
+    "package",
+    "version",
+    "state",
+    "received_bytes",
+    "total_bytes",
+    "reason",
+    "schema"
+  ],
+  "additionalProperties": false
+}

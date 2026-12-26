@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "liferaft:board-profile/1",
+  "title": "Pins and parts of one board, with the source of each fact",
+  "type": "object",
+  "required": ["schema", "id", "name", "chip", "flash_bytes", "psram_bytes", "pins", "status", "sources", "notes"],
+  "properties": {
+    "schema": { "const": "liferaft.board-profile/1" },
+    "id": { "type": "string", "pattern": "^[a-z0-9-]{1,40}$" },
+    "name": { "type": "string", "minLength": 1, "maxLength": 80 },
+    "chip": { "enum": ["esp32", "esp32s2", "esp32s3", "esp32c3", "esp32c6"] },
+    "flash_bytes": { "type": "integer", "minimum": 2097152, "maximum": 134217728 },
+    "psram_bytes": { "type": "integer", "minimum": 0, "maximum": 67108864 },
+    "psram_mode": { "enum": ["none", "quad", "octal", "unverified"] },
+    "pins": {
+      "type": "object",
+      "required": ["card", "button", "status_light", "battery_adc"],
+      "properties": {
+        "card": {
+          "type": ["object", "null"],
+          "required": ["bus", "cs", "sck", "miso", "mosi"],
+          "properties": {
+            "bus": { "const": "spi" },
+            "cs": { "type": "integer", "minimum": 0, "maximum": 48 },
+            "sck": { "type": "integer", "minimum": 0, "maximum": 48 },
+            "miso": { "type": "integer", "minimum": 0, "maximum": 48 },
+            "mosi": { "type": "integer", "minimum": 0, "maximum": 48 }
+          }
+        },
+        "button": { "type": ["integer", "null"], "minimum": 0, "maximum": 48 },
+        "status_light": { "type": ["integer", "null"], "minimum": 0, "maximum": 48 },
+        "battery_adc": { "type": ["integer", "null"], "minimum": 0, "maximum": 48 }
+      }
+    },
+    "status": {
+      "$comment": "'offered' boards appear in the installer. 'planned' ones don't.",
+      "enum": ["offered", "planned"]
+    },
+    "hardware_verified": { "$comment": "Date of a finished hardware test, or null.", "type": ["string", "null"], "pattern": "^20[0-9]{2}-[0-9]{2}-[0-9]{2}$" },
+    "sources": { "type": "array", "minItems": 1, "maxItems": 8, "items": { "$ref": "common.json#/$defs/source" } },
+    "notes": { "type": "array", "maxItems": 12, "items": { "type": "string", "minLength": 1, "maxLength": 300 } }
+  }
+}

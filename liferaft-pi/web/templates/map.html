@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% from "map_parts.html" import street_map %}
+{% block title %}{{ t.map_title }}{% if m.q %}: {{ m.q }}{% endif %}{% endblock %}
+{% block head %}<link rel="stylesheet" href="{{ static }}/map/maplibre-gl.css">{% endblock %}
+{% block main %}
+<h1 class="plate">{{ icon("maps") }}{{ t.map_title }}</h1>
+{{ street_map(m, t, lang, static) }}
+{% if files %}<p><a class="button quiet" href="/{{ lang }}/guides/maps">{{ t.map_files }}</a></p>{% endif %}
+{% endblock %}

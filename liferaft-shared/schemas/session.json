@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "liferaft:session/1",
+  "title": "Whether the owner is signed in",
+  "type": "object",
+  "required": ["schema", "signed_in", "token", "idle_seconds"],
+  "properties": {
+    "schema": { "const": "liferaft.session/1" },
+    "signed_in": { "type": "boolean" },
+    "token": { "type": ["string", "null"], "pattern": "^[0-9a-f]{64}$" },
+    "idle_seconds": { "type": "integer", "minimum": 0, "maximum": 86400 },
+    "recovery_code": { "$comment": "Only after a recovery, and only once.", "type": "string", "pattern": "^([0-9A-HJKMNP-TV-Z]{4}-){5}[0-9A-HJKMNP-TV-Z]{4}$" }
+  }
+}

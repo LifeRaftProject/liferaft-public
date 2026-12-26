@@ -1,0 +1,18 @@
+# A USB drive that is named MEDIA, with music and films for the dashboard. The
+# hub only reads it, and nothing waits for it. A rule in 70-liferaft-media.rules
+# starts this when the drive comes, and systemd ends it when the drive goes.
+# The type is a script, /usr/sbin/mount.liferaft-media.
+[Unit]
+Description=Life Raft: a USB drive with music and videos
+DefaultDependencies=no
+Conflicts=umount.target
+Before=umount.target
+StartLimitIntervalSec=0
+
+[Mount]
+What=/dev/disk/by-label/MEDIA
+Where=/run/media
+Type=liferaft-media
+Options=ro,nosuid,nodev,noexec
+LazyUnmount=yes
+TimeoutSec=30

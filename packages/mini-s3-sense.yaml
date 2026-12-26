@@ -1,0 +1,5 @@
+schema_version: 1
+product: liferaft-mini
+hardware: xiao-esp32s3-sense
+channel: stable
+firmware_source: signed-index

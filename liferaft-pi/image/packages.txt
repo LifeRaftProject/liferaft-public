@@ -1,0 +1,25 @@
+# What stays from Raspberry Pi OS Lite, besides everything these depend on.
+
+# Starting up
+systemd systemd-sysv systemd-timesyncd udev dbus kmod libpam-systemd
+# systemd and kmod only ask for this one when they need it: it unpacks drivers.
+liblzma5 libzstd1
+linux-image-6.18.65+rpt-rpi-v8
+base-files base-passwd passwd login util-linux mount
+# /bin/sh, which many parts call without saying so.
+dash debianutils
+
+# Networks
+network-manager wpasupplicant iw rfkill wireless-regdb nftables dnsmasq-base iproute2 iputils-ping
+firmware-brcm80211 firmware-realtek firmware-atheros firmware-mediatek
+# NetworkManager can run without it, and it would bring Python along.
+-netplan.io
+
+# The memory card, the clock and the board
+e2fsprogs dosfstools fdisk raspi-utils-core usbutils
+
+# A way to look inside when something is wrong
+openssh-server sudo bash coreutils grep sed mawk findutils tar gzip procps less nano busybox kbd ncurses-base ncurses-bin
+
+# Without it every time on the pages is in UTC.
+tzdata

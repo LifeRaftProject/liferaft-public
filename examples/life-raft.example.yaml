@@ -1,0 +1,55 @@
+# Life Raft: every setting that has to do with you, your home or your region, as it is before you choose anything.
+# This file is a list to fill in for yourself. No program reads it, and it is not a place for passwords:
+# enter each setting on the page that is named above it, and keep your own copy out of any repository.
+
+# An Unraid server that runs Life Raft Command, or that has files to import. Nothing is looked for on your network.
+unraid:
+  enabled: false
+  host: ""
+  import_directory: ""
+  credentials_ref: ""
+
+# Read only, and only the entities that you list. In Command: Integrations.
+home_assistant:
+  enabled: false
+  url: ""
+  credentials_ref: ""
+  selected_entities: []
+
+# A list of supplies from another program, for example Ferret. In Command: Integrations.
+inventory:
+  enabled: false
+  provider: ""
+  categories: []
+
+# Life Raft Command, your own server at home. In the hub: the Hub page. Every Life Raft works without it.
+command:
+  enabled: false
+  server: ""
+  enrollment_token: ""
+
+# A LoRa radio. Its region is a legal matter of the country you are in, so nothing is chosen for you.
+radio:
+  enabled: false
+  region: ""
+  firmware: ""
+
+# Where the Life Raft is. Nothing is guessed from the computer that made it.
+location:
+  configured: false
+  country: ""
+  region: ""
+  time_zone: ""
+  coordinates: null
+
+# Asked at the first start. A Life Raft never arrives with a password of somebody else.
+owner:
+  configured: false
+  language: ""
+  units: ""
+  emergency_numbers: []
+
+# Off until the owner turns it on.
+guest_network:
+  enabled: false
+  access: ""

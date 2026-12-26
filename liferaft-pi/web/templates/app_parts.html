@@ -1,0 +1,40 @@
+{#- The phone apps for LoRa radios. The guest page and the dashboard both use this. -#}
+{%- macro app(a, t, href) -%}
+<section class="steps" id="{{ a.id }}">
+<h2>{{ a.name }}</h2>
+<p>{{ a.radio }}</p>
+<p><a class="button" href="{{ href }}">{{ t.apps_download }} ({{ a.size }})</a></p>
+<ul>
+<li><b>Android:</b> {{ t.apps_needs }} Android {{ a.android }} {{ t.apps_newer }}. {{ t.apps_version }} {{ a.version }}.</li>
+<li><b>iPhone:</b> {{ t.apps_iphone }} <b>{{ a.name }}</b> {{ t.apps_by }} {{ a.maker }}. {{ t.apps_needs }} iOS {{ a.iphone }} {{ t.apps_newer }}.</li>
+</ul>
+<p class="source">{{ a.terms }} {{ a.from }}{% if a.license %} (<a href="/terms/{{ a.license }}">{{ t.apps_license }}</a>){% endif %}</p>
+</section>
+{%- endmacro -%}
+{%- macro install(t, address) -%}
+<section class="steps">
+<h2>{{ t.apps_install }}</h2>
+<ul>
+{% if address %}<li>{{ t.apps_browser }} <b class="keep">{{ address }}</b></li>{% endif %}
+<li>{{ t.apps_keep }}</li>
+<li>{{ t.apps_allow }}</li>
+<li>{{ t.apps_blocker }}</li>
+</ul>
+</section>
+{%- endmacro -%}
+{%- macro connect(apps, t) -%}
+<section class="steps">
+<h2>{{ t.apps_connect }}</h2>
+<ul>
+<li>{{ t.apps_on }}</li>
+<li>{{ t.apps_permit }}</li>
+</ul>
+{% for a in apps %}<h3>{{ a.name }}</h3>
+<ul>{% for step in a.steps %}<li>{{ step }}</li>{% endfor %}</ul>
+{% endfor %}<h3>{{ t.apps_trouble }}</h3>
+<ul>
+<li>{{ t.apps_held }}</li>
+<li>{{ t.apps_forget }}</li>
+</ul>
+</section>
+{%- endmacro -%}

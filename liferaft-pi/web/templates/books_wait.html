@@ -1,0 +1,33 @@
+{# The books have an address of their own, so this page brings its own style. #}
+<!doctype html>
+<html lang="{{ lang }}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>{{ t.books_opening if opening else t.books_stuck }}</title>
+<style>
+:root { --bg: #f6f4ee; --card: #fff; --ink: #16222c; --soft: #4c5c6b; --border: #d8d1c3; --teal: #0e5f5a; }
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #0c1319; --card: #141f28; --ink: #edf2f7; --soft: #9eb1c2; --border: #273847; --teal: #45c7bd; }
+}
+* { box-sizing: border-box; }
+body { font: 1.03125rem/1.52 system-ui, -apple-system, "Segoe UI", sans-serif; background: var(--bg); color: var(--ink); margin: 0; padding: 2rem 1rem; }
+main { max-width: 32rem; margin: 0 auto; background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 1.25rem 1.25rem 1.4rem; }
+main > svg { display: block; width: 4.5rem; height: 4.5rem; border-radius: 1rem; margin: 0 0 1rem; }
+h1 { font-size: 1.4rem; line-height: 1.22; letter-spacing: -0.015em; margin: 0 0 0.5rem; }
+p { margin: 0 0 1rem; color: var(--soft); }
+a { color: var(--teal); display: inline-block; padding: 0.5rem 0; font-weight: 650; }
+</style>
+</head>
+<body>
+<main>
+{{ drawing("icon.svg") }}
+<h1>{{ t.books_opening if opening else t.books_stuck }}</h1>
+<p>{{ t.books_opening_note if opening else t.books_stuck_note }}</p>
+<a href="{{ home }}">{{ t.books_home }}</a>
+</main>
+{# The address may name a book after a "#", which only a script keeps. #}
+<script>setTimeout(() => location.reload(), {{ 2500 if opening else 15000 }});</script>
+</body>
+</html>

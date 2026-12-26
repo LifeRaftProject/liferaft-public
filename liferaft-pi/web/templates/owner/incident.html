@@ -1,0 +1,62 @@
+{% extends "owner/base.html" %}
+{% block title %}Incident Desk{% endblock %}
+{% block head %}<link rel="stylesheet" href="{{ static }}/incident.css">{% endblock %}
+{% block main %}
+{% set ns = namespace(bad=0, look=0) %}
+{% for line in condition or [] %}{% if line.level == "bad" %}{% set ns.bad = ns.bad + 1 %}{% elif line.level == "look" %}{% set ns.look = ns.look + 1 %}{% endif %}{% endfor %}
+<div id="incident" data-key="{{ key }}" data-guide="{{ guest_link }}en/guide/"{% if sun %} data-rise="{{ sun[0] }}" data-set="{{ sun[1] }}"{% endif %} data-people="{{ people }}"{% if metric %} data-metric{% endif %}{% if water %} data-water="{{ water.total }}"{% endif %}{% if food %} data-meals="{{ food.total }}"{% endif %} data-trouble="{{ trouble }}">
+<h1>Incident Desk</h1>
+<p class="lead">Who is safe, what lasts how long, and what to do next. Only people with the notebook's passphrase can read it.</p>
+{% if trouble == "older" %}<p class="flash bad" role="alert">The newest copy of this notebook was damaged on the memory card. It is as it was before the last change to it.</p>
+{% elif trouble == "damaged" %}<p class="flash bad" role="alert">There was a notebook on this card, but it can't be read any more. Restore a copy that you saved, or a backup of the hub, or start a new one.</p>
+{% elif trouble == "unreadable" %}<p class="flash bad" role="alert">The memory card didn't answer. Nothing was changed. Restart the hub, then look again.</p>{% endif %}
+{% if circle %}{% include "owner/circle.html" %}{% endif %}
+<p id="said" role="status" aria-live="polite"></p>
+
+<section id="closed" class="card" hidden>
+  <h2>{{ icon("vault") }} <span id="ask">Open the notebook</span></h2>
+  <p id="about"></p>
+  <form id="unlock" method="post" autocomplete="off">
+    <label>Passphrase<input type="password" required maxlength="256" name="secret" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+    <label id="twice" hidden>The same passphrase again<input type="password" maxlength="256" name="repeat" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+    <label class="pick"><input type="checkbox" id="show">Show what I type</label>
+    <button id="open">Open</button>
+  </form>
+  <p class="fine" id="advice" hidden>Take at least 12 letters or a few random words, and write them on paper. Nobody can reset the passphrase, not even this hub.</p>
+  <details id="other"><summary>Bring a saved copy, or start over</summary>
+    <label>A copy of the notebook (.lrf)<input type="file" id="bring" accept=".lrf"></label>
+    <p class="fine">It opens with the passphrase that it was saved with.</p>
+    <div id="forgot" hidden><p>Passphrase lost? Nobody can open the notebook then. You can put a new, empty one in its place. This page first gives you a copy of the old one to keep.</p>
+    <button type="button" class="quiet" id="fresh">Start a new notebook</button></div>
+  </details>
+</section>
+
+<section id="desk" hidden>
+  <div id="soon" class="flash" hidden><span id="left"></span> <button type="button" class="quiet" id="stay">Keep it open</button></div>
+  <div id="banner"></div>
+  <nav id="tabs" aria-label="Parts of the notebook"></nav>
+  <div id="panel"></div>
+  <div class="foot"><span class="fine" id="saved"></span> <button type="button" class="quiet" id="lock">{{ icon("vault") }} Lock now</button></div>
+</section>
+<noscript><p class="flash bad">The notebook is opened by this browser itself, so it needs JavaScript. The rest of this page works without it.</p></noscript>
+
+<h2 id="hub-check">The hub itself</h2>
+<details class="condition"{% if ns.bad or condition is none %} open{% endif %}><summary><b>{% if condition is none %}The hub's services don't answer{% elif ns.bad %}{{ ns.bad }} need{% if ns.bad == 1 %}s{% endif %} attention{% elif ns.look %}{{ ns.look }} to check{% else %}Everything is fine{% endif %}</b> <span>{% if condition %}{{ condition | length }} checks{% endif %}</span></summary>
+{% if condition is none %}<p>The part of the hub that runs the Wi-Fi isn't answering. It starts again by itself. Try again in a minute.</p>
+{% else %}<dl class="facts">{% for line in condition %}<dt>{{ line.what }}</dt><dd class="{{ line.level }}">{{ line.text }}</dd>{% endfor %}</dl>
+{% if not clock_checked %}<p>You can set the hub's clock on the <a href="/">first page</a>.</p>{% endif %}
+<button type="button" class="quiet" id="report" hidden>Save a report without private things</button>{% endif %}
+</details>
+<details><summary><b>If the hub or its card is broken</b></summary>
+<ol class="recovery">
+<li><b>Unplug it, and keep the old memory card.</b> Don't write on that card. Everything may still be on it.</li>
+<li><b>Take another card.</b> Use the spare card that you prepared, or make a new one on a computer.</li>
+<li><b>Start the hub with it.</b> Follow the START HERE sheet that was made together with the card.</li>
+<li><b>Bring your things back.</b> A <a href="/hub">backup of the hub</a> brings your settings, the password vault, the supplies and this notebook. A copy of only the notebook (.lrf) can be brought back on this page.</li>
+</ol>
+<p class="fine">Print this page now. Without the hub, you can't open it.</p></details>
+</div>
+<section class="paper only-paper" id="sheet"><h1>If the hub is broken</h1><p>Unplug it and keep the old memory card as it is. Start the hub with a spare card, and follow the START HERE sheet. Then restore the hub's backup, or the notebook's copy.</p></section>
+<script type="application/json" id="lists">{{ lists | tojson }}</script>
+<script src="{{ static }}/incident.js" defer></script>
+{% endblock %}

@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "liferaft:announcement-request/1",
+  "title": "A notice as the owner's page sends it",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["level", "title", "message", "expires"],
+  "properties": {
+    "level": { "enum": ["urgent", "important", "info"] },
+    "title": { "$ref": "common.json#/$defs/shortText" },
+    "message": { "$ref": "common.json#/$defs/longText" },
+    "source": { "$ref": "common.json#/$defs/shortText" },
+    "starts": { "$ref": "common.json#/$defs/unixTimeOrNull" },
+    "pinned": { "type": "boolean" },
+    "category": { "$ref": "common.json#/$defs/category" },
+    "expires": { "$ref": "common.json#/$defs/unixTimeOrNull" }
+  }
+}

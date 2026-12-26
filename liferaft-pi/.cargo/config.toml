@@ -1,0 +1,7 @@
+# Building for the Raspberry Pi 4 from a PC. The result is one file that needs
+# nothing else installed.
+#
+# Don't set target-cpu to cortex-a72 here. The compiler then uses AES and SHA
+# instructions that the Pi 4's version of that processor doesn't have.
+[target.aarch64-unknown-linux-musl]
+linker = "rust-lld"

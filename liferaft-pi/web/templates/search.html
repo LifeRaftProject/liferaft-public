@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}{{ t.search_title }}{% if q %}: {{ q }}{% endif %}{% endblock %}
+{% block main %}
+<h1>{{ t.search_title }}</h1>
+<form class="find" action="/{{ lang }}/search" role="search">
+<label for="q">{{ t.search_label }}</label>
+<div><input id="q" name="q" type="search" value="{{ q }}" placeholder="{{ t.search_hint }}" autocomplete="off" enterkeyhint="search"><button>{{ t.search_button }}</button></div>
+</form>
+{% if corrected %}<p>{{ t.search_corrected }} <b>{{ corrected }}</b>.</p>{% endif %}
+<ol class="hits">
+{% for h in hits %}
+<li><a href="{{ h.href }}"><b>{{ h.title }}</b><small>{% if h.own %}{{ h.own }}{% if h.language != lang %}, <bdi lang="{{ h.language }}">{{ h.native }}</bdi>{% endif %}{% else %}{% if h.page %}{{ t.page | capitalize }} {{ h.page }}, {% endif %}<bdi lang="{{ h.language }}">{{ h.native }}</bdi>{% endif %}</small></a>
+{% if h.snippet %}<p lang="{{ h.language }}" dir="{{ 'rtl' if h.rtl else 'ltr' }}">{% for s in h.snippet %}{% if s.hit %}<mark>{{ s.text }}</mark>{% else %}{{ s.text }}{% endif %}{% endfor %}</p>{% else %}<p class="fine">{% if h.app %}{{ t.apps_note }}{% else %}{{ t.search_title_only }}{% endif %}</p>{% endif %}
+{% if h.more %}<p class="fine">{{ t.search_more_pages }} {% for m in h.more %}<a href="/{{ lang }}/read/{{ h.key }}/{{ m }}">{{ m }}</a>{% if not loop.last %}, {% endif %}{% endfor %}</p>{% endif %}</li>
+{% endfor %}
+</ol>
+{% if on_map %}<p><a class="button quiet" href="{{ on_map }}">{{ t.search_on_map }}</a></p>{% endif %}
+{% if q and not hits %}<p>{{ t.search_none }}</p><p><a class="button" href="/{{ lang }}/guides">{{ t.all_guides }}</a></p>{% endif %}
+{% endblock %}

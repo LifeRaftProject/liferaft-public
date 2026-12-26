@@ -1,0 +1,59 @@
+# The document library: names in both languages, and where each one belongs. Edit the words here, no code needed.
+#
+# picture = true marks maps, forms and tables, which open only as the original file.
+# File names in the documents folder are <id>-<language>.pdf or .html.
+#
+# These six are works of the United States government, which anybody may pass on. What they say about water, food and first aid
+# is right anywhere. The files themselves aren't in the source code. sources.json says where each one is from.
+
+collected = "2026-11-24"
+
+# Documents in the pack that people save to a phone, besides the short guides.
+# The edition in the reader's language is used, or English if there is none.
+pack = ["water", "food"]
+
+# Pages of one guide for each kind of danger, for a set of words that has such a guide.
+hazard = []
+
+[[document]]
+id = "water"
+en = "Making water safe"
+es = "Cómo hacer que el agua sea segura"
+group = "essentials"
+
+[[document]]
+id = "food"
+en = "Food and water during power outages"
+es = "Alimentos y agua durante un apagón"
+group = "essentials"
+
+[[document]]
+id = "first-response"
+en = "Until Help Arrives"
+es = "Hasta que llegue la ayuda"
+group = "more"
+
+[[document]]
+id = "cert"
+en = "CERT training manual"
+es = "Manual de capacitación CERT"
+group = "more"
+
+[[document]]
+id = "recovery"
+en = "Emergency Financial First Aid Kit"
+es = "Kit de primeros auxilios financieros"
+group = "more"
+
+[[document]]
+id = "recovery-forms"
+en = "Financial recovery forms"
+es = "Formularios de recuperación financiera"
+group = "more"
+picture = true
+
+[[area]]
+id = "general"
+en = "From the United States government"
+es = "Del gobierno de Estados Unidos"
+documents = ["water", "food", "cert", "first-response", "recovery", "recovery-forms"]

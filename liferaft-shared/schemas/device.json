@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "liferaft:device/1",
+  "title": "Who a device is and what it can really do",
+  "type": "object",
+  "required": ["device_id", "product", "label", "board", "firmware", "capabilities"],
+  "properties": {
+    "device_id": { "$comment": "Random, made at the first start. Never a serial number or a radio address.", "type": "string", "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$" },
+    "product": { "enum": ["Life Raft", "Life Raft Mini", "Life Raft Command", "Life Raft Relay"] },
+    "label": { "type": "string", "pattern": "^[0-9A-F]{4}$" },
+    "board": { "type": "string", "pattern": "^[a-z0-9-]{1,40}$" },
+    "firmware": { "$ref": "common.json#/$defs/version" },
+    "capabilities": {
+      "type": "object",
+      "required": ["card", "battery_reading", "display", "status_light", "radio", "enrollment", "synchronization", "guest_isolation"],
+      "additionalProperties": { "enum": ["yes", "no", "unverified"] }
+    }
+  }
+}

@@ -1,0 +1,137 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "liferaft:platform-capabilities/1",
+  "title": "Owner-only resource capabilities",
+  "type": "object",
+  "properties": {
+    "product": {
+      "enum": [
+        "mini",
+        "pi",
+        "server"
+      ]
+    },
+    "hardware": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 120
+    },
+    "version": {
+      "$ref": "common.json#/$defs/version"
+    },
+    "architecture": {
+      "enum": [
+        "esp32",
+        "esp32s3",
+        "arm64",
+        "arm32",
+        "x86_64",
+        "unknown"
+      ]
+    },
+    "heap_free": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "ram_total": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "storage_free": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "storage_total": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "external_storage": {
+      "enum": [
+        "absent",
+        "ready",
+        "failed",
+        "unknown"
+      ]
+    },
+    "power": {
+      "enum": [
+        "normal",
+        "conservation",
+        "emergency",
+        "unknown"
+      ]
+    },
+    "max_transfers": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "features": {
+      "type": "array",
+      "maxItems": 64,
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 50
+      }
+    },
+    "schema": {
+      "const": "liferaft.platform-capabilities/1"
+    }
+  },
+  "required": [
+    "product",
+    "hardware",
+    "version",
+    "architecture",
+    "heap_free",
+    "ram_total",
+    "storage_free",
+    "storage_total",
+    "external_storage",
+    "power",
+    "max_transfers",
+    "features",
+    "schema"
+  ],
+  "additionalProperties": false
+}

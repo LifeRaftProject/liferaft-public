@@ -1,0 +1,48 @@
+{% extends "owner/base.html" %}
+{% from "owner/mode_parts.html" import over, hint, steps, leave %}
+{% block title %}Mode{% endblock %}
+{% block main %}
+<h1 class="plate">{{ icon("mode") }}What is the hub for right now?</h1>
+<p class="lead">Each mode changes a few fixed things, and they all stand here. Another mode undoes them. The hub may suggest one, but only you can change it.</p>
+{% if not there %}
+<section class="card"><p>The part of the hub that knows this isn't answering. It starts again by itself. <a href="/mode">Try again</a> in a minute.</p></section>
+{% else %}
+{{ hint(key, mode) }}
+<section class="card now" id="now">
+<p class="kicker fine">Mode{% if mode.since %} since {{ mode.since }}{% endif %}</p>
+<h2>{{ mode.name }}</h2>
+<ul class="points">{% for line in mode.does %}<li>{{ line }}</li>{% endfor %}</ul>
+{{ steps(key, mode) }}
+{% if mode.code != "normal" %}<div class="buttons">{{ leave(key, mode) }}</div>{% endif %}
+</section>
+
+<h2>Change to another one</h2>
+<div class="pair cards modes">
+{% for m in modes if not m.on %}
+<section class="card" id="{{ m.code }}">
+<h3>{{ m.name }}</h3>
+<p>{{ m.when }}</p>
+<ul class="points">{% for line in m.does %}<li>{{ line }}</li>{% endfor %}</ul>
+<div class="buttons">{{ over(key, m.code, "Change to " ~ m.name, true) }}</div>
+</section>
+{% endfor %}
+</div>
+
+<h2 id="choices">What you can choose</h2>
+<p>How long guest Wi-Fi stays on when you turn it on. You can still pick another time each time. In two modes you can also keep music and videos, although they need the most power.</p>
+<ul class="entries">
+{% for m in modes %}<li><form class="tune" method="post" action="/mode/choice"><input type="hidden" name="key" value="{{ key }}"><input type="hidden" name="mode" value="{{ m.code }}">
+<b>{{ m.name }}</b>
+<label class="inline-label">Guest Wi-Fi for<select class="w-auto" name="minutes">{% for n in minutes %}<option value="{{ n }}"{% if n == m.minutes %} selected{% endif %}>{% if n < 60 %}{{ n }} minutes{% else %}{{ n // 60 }} hour{% if n > 60 %}s{% endif %}{% endif %}</option>{% endfor %}</select></label>
+{% if m.saves %}<label class="pick"><input type="checkbox" name="media" value="1"{% if m.media %} checked{% endif %}>Music and videos too</label>{% endif %}
+<button class="quiet">Save</button></form></li>
+{% endfor %}</ul>
+
+<h2>What no mode does</h2>
+<ul class="points">
+<li>No mode turns on guest Wi-Fi, posts a notice or sends a radio message. Only you do that.</li>
+<li>No mode is chosen by the hub itself. After a power cut it goes on with the one that you chose.</li>
+<li>There is nothing to pause on the network: this hub never syncs with anything. If it finds internet, it only asks for the time.</li>
+</ul>
+{% endif %}
+{% endblock %}

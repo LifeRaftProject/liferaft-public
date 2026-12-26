@@ -1,0 +1,22 @@
+'use strict';
+const {test}=require('node:test'),a=require('node:assert/strict'),crypto=require('node:crypto');
+const {readCatalog,select,verifyPayload}=require('./catalog');
+const ex=require('../liferaft-shared/fixtures/examples');
+const {privateKey,publicKey}=crypto.generateKeyPairSync('ed25519');
+const payload=Buffer.from('example');
+const manifest=ex['content-manifest.json'].good[0];
+const entry={manifest,category:'safety',priority:0,license:'CC0-1.0',rights:'redistributable',source:'Example publisher',download_bytes:payload.length,installed_bytes:2100,media_hash:crypto.createHash('sha256').update(payload).digest('hex'),storage:'embedded',languages:['en'],region:'Example region'};
+const cat={schema:'liferaft.depot-catalog/1',revision:2,created:'2026-12-26',entries:[entry]};
+function read(value,opts){const b=Buffer.from(JSON.stringify(value));return readCatalog(b,crypto.sign(null,b,privateKey),publicKey,opts)}
+const profile={...ex['content-profile.json'].good[0],packages:[{id:manifest.id,required:true}]};
+const dev={product:'mini',version:'1.0.0',freeBytes:2200,storage:'embedded'};
+test('signed catalog',()=>a.deepEqual(read(cat),cat));
+test('wrong signature rejects',()=>a.throws(()=>readCatalog(Buffer.from('{}'),Buffer.alloc(64),publicKey),/signature/));
+test('revision rollback',()=>a.throws(()=>read(cat,{minimumRevision:3}),/catalog/));
+test('duplicate rejects',()=>a.throws(()=>read({...cat,entries:[entry,entry]}),/entry/));
+test('incorrect size rejects',()=>a.throws(()=>read({...cat,entries:[{...entry,installed_bytes:12}]}),/size/));
+test('approved required package',()=>a.equal(select(read(cat),profile,dev,{approvedIds:[manifest.id]}).downloadBytes,payload.length));
+test('owner approval required',()=>a.throws(()=>select(read(cat),profile,dev),/missing/));
+test('rights review fails closed',()=>a.throws(()=>select(read({...cat,entries:[{...entry,rights:'review-required'}]}),profile,dev,{approvedIds:[manifest.id]}),/missing/));
+test('insufficient storage',()=>a.throws(()=>select(read(cat),profile,{...dev,freeBytes:0},{approvedIds:[manifest.id]}),/space/));
+test('payload integrity',()=>{a.equal(verifyPayload(payload,entry),true);a.throws(()=>verifyPayload(Buffer.from('changed'),entry),/integrity/)});

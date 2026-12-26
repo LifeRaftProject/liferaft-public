@@ -1,0 +1,226 @@
+/* What the guest page knows: the Mini's catalog, the built-in guides and the
+   published packages. Three honest states, and no invented data in any of them:
+     live   the Mini answered with a valid catalog
+     saved  it doesn't answer now, the last valid catalog of this phone is shown with its age
+     none   nothing valid is known, only the guides that came with the page   */
+
+var CATALOG = '/api/v1/public/bootstrap';
+var KEEP_CATALOG_MS = 24 * 3600 * 1000;
+var REFRESH_MS = 60000;
+
+var known = { state: 'loading', problem: null, catalog: null, receivedAt: 0, guides: {}, guidesProblem: null, packages: {} };
+var changeListeners = [];
+var generation = 0;
+var running = null;
+var failures = 0;
+var timer = null;
+
+function changed(what) { changeListeners.forEach(function (listener) { listener(what); }); }
+
+/* Every request gets a number. An answer with an old number is ignored. */
+function refresh() {
+  generation += 1;
+  var mine = generation;
+  clearTimeout(timer);
+  if (running) { running.abort(); }
+  running = window.AbortController ? new AbortController() : null;
+  return call('GET', CATALOG, { answer: 'public-catalog.json', timeout: 8000, signal: running ? running.signal : null }).then(function (catalog) {
+    if (mine !== generation) { return; }
+    failures = 0;
+    known.state = 'live';
+    known.problem = null;
+    known.catalog = catalog;
+    known.receivedAt = Date.now();
+    keep.set('catalog', { at: known.receivedAt, catalog: catalog });
+    changed('catalog');
+    loadPackages(mine);
+  }, function (problem) {
+    if (mine !== generation) { return; }
+    failures += 1;
+    known.problem = problem;
+    if (!known.catalog) { useSavedCatalog(); } else { known.state = 'saved'; }
+    if (known.catalog && Date.now() - known.receivedAt > KEEP_CATALOG_MS) { known.catalog = null; }
+    if (!known.catalog) { known.state = 'none'; }
+    changed('catalog');
+  }).then(function () { if (mine === generation) { planRefresh(); } });
+}
+
+function useSavedCatalog() {
+  var saved = keep.get('catalog');
+  if (!saved || typeof saved.at !== 'number' || !checker.isValid('public-catalog.json', saved.catalog)) { return; }
+  var age = Date.now() - saved.at;
+  if (age < 0 || age > KEEP_CATALOG_MS) { keep.remove('catalog'); return; }
+  known.catalog = saved.catalog;
+  known.receivedAt = saved.at;
+  known.state = 'saved';
+}
+
+/* Asks again after a minute, sooner after a failure, and never while the page is hidden. */
+function planRefresh() {
+  clearTimeout(timer);
+  if (document.hidden) { return; }
+  var wait = failures ? Math.min(REFRESH_MS, 5000 * Math.pow(2, failures - 1)) : REFRESH_MS;
+  timer = setTimeout(refresh, wait);
+}
+
+/* The Mini's time if it knows it, otherwise this phone's. */
+function currentTime() {
+  var catalog = known.catalog;
+  if (catalog && catalog.time.unix !== null) { return catalog.time.unix + Math.max(0, Math.floor((Date.now() - known.receivedAt) / 1000)); }
+  return Math.floor(Date.now() / 1000);
+}
+
+function currentNotices(level) {
+  if (!known.catalog) { return []; }
+  var now = currentTime();
+  return known.catalog.announcements.filter(function (notice) {
+    return (notice.expires === null || notice.expires > now) && (!level || notice.level === level);
+  });
+}
+
+function emergencyNumber() { return known.catalog ? known.catalog.region.emergency_number : null; }
+
+/* Guides never name a number directly. The owner's region decides. */
+function withNumber(text) { return text.replace(/\{emergency\}/g, emergencyNumber() || t('emergency.unknown')); }
+
+/* ---- Guides ---- */
+var guideRequests = {};
+function loadGuides(id) {
+  if (known.guides[id]) { return Promise.resolve(known.guides[id]); }
+  if (!guideRequests[id]) {
+    guideRequests[id] = call('GET', CONFIG.guides[id], { answer: 'guide-document.json', timeout: 30000, cache: 'default' }).then(function (document) {
+      known.guides[id] = document;
+      if (id === language) { known.guidesProblem = null; }
+      changed('guides');
+      return document;
+    }, function (problem) {
+      guideRequests[id] = null;
+      if (id === language) { known.guidesProblem = problem; changed('guides'); }
+      return null;
+    });
+  }
+  return guideRequests[id];
+}
+
+/* Always a new request, even when an older one is still about to fail. */
+function retryGuides() {
+  guideRequests[language] = null;
+  known.guidesProblem = null;
+  changed('guides');
+  loadGuides(language);
+}
+
+function currentGuides() { return known.guides[language] || known.guides.en || null; }
+function findGuide(id) {
+  var found = null;
+  var document = currentGuides();
+  if (document) { document.guides.forEach(function (guide) { if (guide.id === id) { found = guide; } }); }
+  return found;
+}
+
+/* ---- Packages that the owner published from the memory card ---- */
+function packageKey(entry) { return entry.id + '@' + entry.version; }
+function contentPath(id, file) { return 'content/' + id + '/' + file; }
+
+/* One after the other, so that a small device isn't flooded. */
+function loadPackages(mine) {
+  var waiting = known.catalog.packages.filter(function (entry) { return !known.packages[packageKey(entry)] || known.packages[packageKey(entry)].problem; });
+  return waiting.reduce(function (before, entry) {
+    return before.then(function () {
+      if (mine !== generation) { return null; }
+      return call('GET', contentPath(entry.id, entry.index), { answer: 'content-index.json', timeout: 20000 }).then(function (index) {
+        if (index.package !== entry.id || index.version !== entry.version) { throw new Problem('invalid', 200); }
+        known.packages[packageKey(entry)] = { items: index.items, problem: null };
+      }).then(null, function (problem) {
+        known.packages[packageKey(entry)] = { items: [], problem: problem };
+      }).then(function () { changed('packages'); });
+    });
+  }, Promise.resolve());
+}
+
+/* Everything published and not out of date. filter: function (item) */
+function packageItems(filter) {
+  var out = [];
+  if (!known.catalog) { return out; }
+  var today = new Date(currentTime() * 1000).toISOString().slice(0, 10);
+  known.catalog.packages.forEach(function (entry) {
+    var loaded = known.packages[packageKey(entry)];
+    ((loaded && loaded.items) || []).forEach(function (item) {
+      if ((!item.expires || item.expires >= today) && (!filter || filter(item))) { out.push({ entry: entry, item: item }); }
+    });
+  });
+  return out;
+}
+
+function findItem(packageId, itemId) {
+  return packageItems(function (item) { return item.id === itemId; }).filter(function (found) { return found.entry.id === packageId; })[0] || null;
+}
+
+/* The file for this language, or English, or the one that fits every language. */
+function itemFile(item) {
+  var file = item.files[language] || item.files.any || item.files.en || item.files[Object.keys(item.files)[0]];
+  return file || null;
+}
+
+/* ---- Search in everything this page can open ---- */
+function plain(text) {
+  var lower = String(text).toLowerCase();
+  return lower.normalize ? lower.normalize('NFD').replace(/[\u0300-\u036f]/g, '') : lower;
+}
+
+function guideText(guide) {
+  return guide.blocks.map(function (block) {
+    if (block.text) { return block.text; }
+    if (block.items) { return block.items.map(function (item) { return item.text || item; }).join(' '); }
+    return block.columns.join(' ') + ' ' + block.rows.map(function (row) { return row.join(' '); }).join(' ');
+  }).join(' ');
+}
+
+function searchEntries() {
+  var out = [];
+  var document = currentGuides();
+  if (document) {
+    document.guides.forEach(function (guide) {
+      out.push({ href: '#guide=' + guide.id, title: guide.title, summary: guide.summary, words: (guide.keywords || []).join(' '), text: guideText(guide), kind: t('topic.' + guide.section) });
+    });
+  }
+  packageItems().forEach(function (found) {
+    out.push({
+      href: '#item=' + found.entry.id + '/' + found.item.id, title: pick(found.item.title), summary: pick(found.item.summary),
+      words: (found.item.keywords || []).concat(found.item.tags || []).join(' '), text: '', kind: pick(found.entry.title)
+    });
+  });
+  currentNotices().forEach(function (notice) {
+    out.push({ href: '#view=notices', title: pick(notice.title), summary: pick(notice.message), words: '', text: '', kind: t('topic.notices') });
+  });
+  var views = ['meet', 'calculators', 'maps', 'games', 'downloads', 'bookmark'];
+  if (known.catalog && known.catalog.safety && known.catalog.safety.on) { views.unshift('safety'); }
+  if (known.catalog && known.catalog.board && known.catalog.board.mode !== 'off') { views.push('messages'); }
+  views.forEach(function (view) {
+    out.push({ href: '#view=' + view, title: t('topic.' + view), summary: t('topic.' + view + '.about'), words: t('topic.' + view + '.words'), text: '', kind: t('search.tool') });
+  });
+  return out;
+}
+
+function search(query) {
+  var words = plain(query).split(/[^a-z0-9]+/).filter(Boolean).slice(0, 8);
+  /* A single letter says nothing next to a real word. */
+  var longer = words.filter(function (word) { return word.length > 1 || /[0-9]/.test(word); });
+  if (longer.length) { words = longer; }
+  if (!words.length) { return []; }
+  function points(entry, word) {
+    var title = ' ' + plain(entry.title);
+    var score = 0;
+    if (title.indexOf(' ' + word) !== -1) { score += 12; } else if (title.indexOf(word) !== -1) { score += 6; }
+    if ((' ' + plain(entry.words)).indexOf(' ' + word) !== -1) { score += 7; }
+    if ((' ' + plain(entry.summary)).indexOf(' ' + word) !== -1) { score += 4; }
+    if ((' ' + plain(entry.text)).indexOf(' ' + word) !== -1) { score += 1; }
+    return score;
+  }
+  var scored = searchEntries().map(function (entry) {
+    var each = words.map(function (word) { return points(entry, word); });
+    return { entry: entry, all: each.every(Boolean), total: each.reduce(function (a, b) { return a + b; }, 0) };
+  }).filter(function (one) { return one.total > 0; });
+  var complete = scored.filter(function (one) { return one.all; });
+  return (complete.length ? complete : scored).sort(function (a, b) { return b.total - a.total; }).slice(0, 30).map(function (one) { return one.entry; });
+}

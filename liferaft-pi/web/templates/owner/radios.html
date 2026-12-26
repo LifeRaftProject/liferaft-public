@@ -1,0 +1,67 @@
+{% extends "owner/base.html" %}
+{% block title %}LoRa Radios{% endblock %}
+{% block main %}
+<h1 class="plate">{{ icon("radio") }}LoRa radios</h1>
+<p class="lead">Carry short text messages for miles without internet or cellular towers. Connect a radio to a hub USB port with a data-capable cable.</p>
+{% if not there %}
+<section class="card"><p>The radio service on the hub isn't answering right now. It restarts automatically. <a href="/radios">Try again</a> in a minute.</p></section>
+{% else %}
+{% if job %}<p class="flash">{% if job.over %}Finished work on {{ job.name }}.{% else %}Hub is currently working on {{ job.name }}.{% endif %} <a href="/radios/work">View progress</a></p>{% endif %}
+{% for u in unfinished %}<div class="flash bad" role="alert"><p><b>Interrupted update on {{ u.name }}:</b> The radio may appear dark, but it isn't damaged. Plug it in, select it below, and {% if u.copy %}restore its saved backup or {% endif %}install firmware again.</p></div>{% endfor %}
+
+{% if radios %}<ul class="entries">
+{% for r in radios %}<li>
+<div class="bar"><b><a href="/radios/at/{{ r.at }}">{{ r.name }}</a></b>
+<span class="status-pill {{ r.mood }}">{{ r.word }}</span></div>
+{% if r.snag %}<p>{% if r.snag.next %}Next{% else %}Look here{% endif %}: <a href="/radios/at/{{ r.at }}/help">{{ r.snag.title }}</a></p>{% endif %}
+<details id="steps-{{ r.at }}"><summary>All ten steps{% if not r.keeper %}, {{ r.good }} good{% endif %}</summary>
+{% include "owner/ladder.html" %}</details>
+{% if r.newer %}<p class="fine">This hub has newer software for it: {{ r.newer }}.</p>{% endif %}
+<div class="buttons">
+{% if r.state == "unasked" %}<a class="button" href="/radios/at/{{ r.at }}">Is this a radio?</a>
+{% elif r.state in ["quiet", "drive"] %}<a class="button" href="/radios/at/{{ r.at }}/help">What helps</a>
+{% elif r.silent %}<a class="button" href="/radios/at/{{ r.at }}#region">Set its region</a>
+{% elif r.talks and r.id and not r.used %}<form method="post" action="/messages/{{ r.id }}/use"><input type="hidden" name="key" value="{{ key }}"><button name="on" value="1">Use it for messages</button></form>
+{% endif %}<a class="button quiet" href="/radios/at/{{ r.at }}">Settings and copies</a>
+</div></li>
+{% endfor %}</ul>
+<details id="find"><summary>Another radio doesn't show up?</summary>
+<div class="steps plain">{% include "owner/finder.html" %}</div>
+</details>
+{% else %}
+<section class="steps" id="find" data-again="5">
+<h2>{{ icon("radio") }} Looking for a radio on USB…</h2>
+<p>Plug a LoRa radio into the Raspberry Pi. It shows up here by itself within a few seconds.</p>
+{% include "owner/finder.html" %}
+</section>
+{% endif %}
+
+<p class="buttons">
+  <a class="button" href="/messages">{{ icon("chat") }} Open Messages{% if unread %} ({{ unread }} new){% endif %}</a>
+  <a class="button quiet" href="/radios/phone">Connect a phone via Bluetooth</a>
+</p>
+{% if asking %}<p data-again="3"></p>{% endif %}
+
+<h2>Saved radio backups</h2>
+{% if copies %}
+<p class="fine">Automatic snapshots taken before modifying a radio. Keep these private — they hold the radio's secret identity keys.</p>
+<ul class="entries">
+{% for c in copies %}<li><b>{{ c.name }}</b> · <span class="fine">{{ c.made }} ({{ c.software }})</span>
+<div class="gap-t1">{% for f in c.files %}<a href="/radios/copies/{{ c.key }}/{{ f.file }}">{{ f.what }}</a> ({{ f.size }}){% if not loop.last %} · {% endif %}{% endfor %}</div>
+<details><summary>Delete this backup</summary>
+<form method="post" action="/radios/copies/{{ c.key }}/forget"><input type="hidden" name="key" value="{{ key }}">
+<label class="pick"><input type="checkbox" name="sure" value="1" required>Yes, delete permanently. This radio can no longer roll back to it.</label>
+<button class="quiet">Delete backup</button></form></details></li>
+{% endfor %}</ul>
+{% else %}<p class="fine">No backups yet. Life Raft creates one automatically before flashing a radio.</p>{% endif %}
+
+<h2>Offline firmware stock on this hub</h2>
+{% if stock %}
+<section class="card">
+  <p><b>Meshtastic {{ stock.meshtastic }}</b> and <b>MeshCore {{ stock.meshcore }}</b> stored locally for {{ stock.boards }} compatible radio boards.</p>
+  <p class="fine"><b>Important ecosystem note:</b> Meshtastic and MeshCore use separate protocols and cannot communicate with each other. Choose whichever ecosystem your family or neighbors use.</p>
+</section>
+{% else %}<p class="fine">No offline radio firmware packages are loaded on this hub's card.</p>{% endif %}
+{% endif %}
+<script src="{{ static }}/owner.js" defer></script>
+{% endblock %}

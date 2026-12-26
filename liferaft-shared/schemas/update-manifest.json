@@ -1,0 +1,97 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "liferaft:update-manifest/1",
+  "title": "One firmware version, for the installer and for updates",
+  "type": "object",
+  "required": ["schema", "product", "version", "channel", "source", "built", "content_version", "min_version", "boards", "changes", "tests"],
+  "properties": {
+    "schema": { "const": "liferaft.update-manifest/1" },
+    "product": { "const": "Life Raft Mini" },
+    "version": { "$ref": "common.json#/$defs/version" },
+    "channel": { "enum": ["development", "beta", "stable"] },
+    "source": { "$comment": "Commit the build started from.", "type": "string", "pattern": "^[0-9a-f]{40}(-changed)?$" },
+    "built": { "$ref": "common.json#/$defs/unixTime" },
+    "content_version": { "$ref": "common.json#/$defs/version" },
+    "min_version": { "$comment": "Oldest version that can take this as an update.", "$ref": "common.json#/$defs/version" },
+    "boards": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 12,
+      "items": {
+        "type": "object",
+        "required": ["id", "name", "chip", "flash_bytes", "hardware_verified", "flash", "install", "update"],
+        "properties": {
+          "id": { "type": "string", "pattern": "^[a-z0-9-]{1,40}$" },
+          "name": { "type": "string", "minLength": 1, "maxLength": 80 },
+          "chip": { "enum": ["esp32", "esp32s2", "esp32s3", "esp32c3", "esp32c6"] },
+          "flash_bytes": { "type": "integer", "minimum": 2097152 },
+          "hardware_verified": { "type": ["string", "null"], "pattern": "^20[0-9]{2}-[0-9]{2}-[0-9]{2}$" },
+          "flash": {
+            "type": "object",
+            "required": ["mode", "freq", "size"],
+            "properties": {
+              "mode": { "enum": ["qio", "qout", "dio", "dout"] },
+              "freq": { "enum": ["80m", "40m", "26m", "20m"] },
+              "size": { "enum": ["4MB", "8MB", "16MB", "32MB"] }
+            }
+          },
+          "install": {
+            "$comment": "Complete first installation. Offsets come from the build's own data.",
+            "type": "array",
+            "minItems": 3,
+            "maxItems": 8,
+            "items": {
+              "type": "object",
+              "required": ["role", "file", "offset", "size", "sha256"],
+              "properties": {
+                "role": { "enum": ["bootloader", "partition-table", "otadata", "app", "deployment"] },
+                "file": { "$ref": "common.json#/$defs/filePath" },
+                "offset": { "type": "integer", "minimum": 0, "maximum": 134217728 },
+                "size": { "type": "integer", "minimum": 1 },
+                "sha256": { "$ref": "common.json#/$defs/sha256" }
+              }
+            }
+          },
+          "regions": {
+            "$comment": "Places in flash that the tools need by name, from the partition table.",
+            "type": "object",
+            "additionalProperties": {
+              "type": "object",
+              "required": ["offset", "size"],
+              "properties": {
+                "offset": { "type": "integer", "minimum": 0 },
+                "size": { "type": "integer", "minimum": 4096 }
+              }
+            }
+          },
+          "update": {
+            "$comment": "Application only. Never a first installation.",
+            "type": "object",
+            "required": ["file", "size", "sha256"],
+            "properties": {
+              "file": { "$ref": "common.json#/$defs/filePath" },
+              "size": { "type": "integer", "minimum": 1 },
+              "sha256": { "$ref": "common.json#/$defs/sha256" }
+            }
+          }
+        }
+      }
+    },
+    "changes": { "type": "array", "minItems": 1, "maxItems": 40, "items": { "type": "string", "minLength": 1, "maxLength": 300 } },
+    "tests": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 40,
+      "items": {
+        "type": "object",
+        "required": ["name", "kind", "passed", "failed"],
+        "properties": {
+          "name": { "type": "string", "minLength": 1, "maxLength": 80 },
+          "kind": { "enum": ["Source inspection", "Compilation", "Unit tests", "Integration tests", "Simulated hardware", "Actual hardware"] },
+          "passed": { "type": "integer", "minimum": 0 },
+          "failed": { "type": "integer", "minimum": 0 }
+        }
+      }
+    }
+  }
+}

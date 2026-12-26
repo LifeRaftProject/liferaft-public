@@ -1,0 +1,45 @@
+{% extends "owner/base.html" %}
+{% from "app_parts.html" import app, install, connect %}
+{% set tab = tab | default("radios") %}
+{% block title %}Connect a phone{% endblock %}
+{% block main %}
+{% if key %}<p class="back-bar"><a class="back-pill" href="/radios">{{ icon("back") }} All radios</a></p>{% endif %}
+<h1 class="plate">{{ icon("radio") }}Connect a phone to a radio</h1>
+<p class="lead">With the matching companion app, a smartphone can send and receive messages through a LoRa radio over Bluetooth — completely offline and away from this hub.</p>
+{% if key %}
+<section class="steps">
+<h2>Install the apps on your phones ahead of time</h2>
+<ul>
+<li><b>iPhones:</b> iOS only installs apps from the Apple App Store while you have internet access.</li>
+<li><b>Android phones:</b> Download the APK directly from this hub below. Note that newer Android security checks may warn when installing offline.</li>
+<li><b>No app installed?</b> Any phone browser can still message without an app under <a href="/messages">Messages</a> using a USB radio plugged into this hub.</li>
+</ul>
+</section>
+<section class="steps">
+<h2>Matching radio firmware</h2>
+<ul>
+<li><b>Meshtastic:</b> Works over Bluetooth out of the box when not claimed by the hub over USB.</li>
+<li><b>MeshCore:</b> Needs the “for phones, over Bluetooth” edition installed under <a href="/radios">LoRa Radios</a>.</li>
+<li>A single radio serves either a phone over Bluetooth or the hub over USB at one time. With two radios, dedicate one to the hub and carry the second with your phone.</li>
+</ul>
+</section>
+{% endif %}
+{% for a in apps %}{{ app(a, t, files ~ a.key) }}
+{% else %}<p class="card">No offline phone app packages are stored on this hub's card.</p>
+{% endfor %}
+{% if apps %}
+{{ install(t, address) }}
+{{ connect(apps, t) }}
+{% if key %}
+<section class="steps">
+<h2>Sharing these apps</h2>
+<ul>
+{% if address %}<li>Anyone on your private Wi-Fi can download them without the dashboard password at <b class="keep">{{ address }}</b></li>{% endif %}
+<li>Neighbors on Guest Wi-Fi can download them once ticked under <a href="/share">What Guests See</a>.</li>
+{% for a in apps %}<li>{{ a.name }}: {{ a.owner }}</li>
+{% endfor %}</ul>
+</section>
+{% endif %}
+{% endif %}
+{% if not key %}<p><a class="button quiet" href="/">Go to owner dashboard</a></p>{% endif %}
+{% endblock %}

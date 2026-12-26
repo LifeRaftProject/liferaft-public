@@ -1,0 +1,47 @@
+{%- macro street_map(m, t, lang, static) -%}
+{% if m.searchable %}
+<form class="find" action="{{ m.base }}" role="search">
+<label for="q">{{ t.map_search }}</label>
+<div><input id="q" name="q" type="search" value="{{ m.q }}" placeholder="{{ t.map_hint }}" autocomplete="off" enterkeyhint="search">{% if m.picked %}<input type="hidden" name="from" value="{{ m.from.text }}">{% endif %}<button>{{ t.search_button }}</button></div>
+</form>
+<nav aria-label="{{ t.map_nearest }}"><p class="over">{{ t.map_nearest }}</p>
+<ul class="chips line">{% for k in m.kinds %}<li><a href="{{ k.href }}"{% if k.on %} aria-current="true"{% endif %}>{{ k.name }}</a></li>{% endfor %}</ul></nav>
+{% endif %}
+<div class="map" id="map" data-lang="{{ lang }}" data-tiles="{{ m.tiles }}" data-least="{{ m.least }}" data-most="{{ m.most }}" data-bounds="{{ m.bounds }}" data-from="{{ m.from.at }}" data-day="{{ m.day or "" }}"{% if m.metric %} data-metric{% endif %}
+
+data-title="{{ t.map_title }}" data-look="{{ t.map_look }}" data-fingers="{{ t.map_fingers }}" data-wheel="{{ t.map_wheel }}" data-closer="{{ t.map_closer }}" data-farther="{{ t.map_farther }}" data-full="{{ t.map_full }}" data-close="{{ t.map_close }}" data-me="{{ t.map_me }}">
+<div class="still">
+<picture>{% if m.stills.desk %}<source media="(min-width: 56rem)" srcset="{{ m.stills.desk.src }}" width="{{ m.stills.desk.wide }}" height="{{ m.stills.desk.high }}">{% endif %}
+<source media="(min-width: 40rem)" srcset="{{ m.stills.screen.src }}" width="{{ m.stills.screen.wide }}" height="{{ m.stills.screen.high }}">
+<img src="{{ m.stills.phone.src }}" width="{{ m.stills.phone.wide }}" height="{{ m.stills.phone.high }}" alt="{{ t.map_title }}: {{ m.what or m.from.name }}"></picture>
+<div>{% for s in m.steps %}<a href="{{ s.href }}" aria-label="{{ s.name }}">{{ s.sign }}</a>{% endfor %}</div>
+</div>
+<div id="map-draw" hidden></div>
+</div>
+<p class="buttons"><button type="button" class="quiet" id="map-save" hidden>{{ t.map_save }}</button> <a class="button quiet" id="map-paper" href="{{ m.paper.href }}" data-wide="{{ m.paper.wide }}" data-high="{{ m.paper.high }}">{{ t.map_print }}</a></p>
+<p class="fine">{{ t.map_from }} <b>{{ m.from.name }}</b>. {% if m.picked %}<a href="{{ m.base }}">{{ t.map_again }}</a>{% else %}{{ t.map_how }}{% endif %}</p>
+{% if m.asked %}
+{% if m.shelter %}<p><b>{{ t.map_shelter }}</b></p>{% endif %}
+{% if m.corrected %}<p>{{ t.search_corrected }} <b>{{ m.corrected }}</b>.</p>{% elif m.close %}<p>{{ t.map_close_by }}</p>{% endif %}
+{% if m.hits %}<ol class="places">{% for h in m.hits %}<li data-at="{{ h.at }}" data-miles="{{ h.miles }}"><a href="{{ h.href }}"><b>{{ h.name }}</b></a><small>{{ h.far }} {{ h.way }}{% if h.about %}, {{ h.about }}{% endif %}</small></li>
+{% endfor %}</ol>
+{% elif not m.shelter %}<p>{{ t.map_zip if m.zip else t.map_none }}</p>
+{% endif %}
+{% endif %}
+<p>{{ t.map_unsure }}</p>
+<p class="fine">{{ t.map_credit }}{% if m.day %} {{ m.day }}{% endif %}.</p>
+<script type="module" src="{{ static }}/map.js"></script>
+{%- endmacro -%}
+
+{%- macro paper_map(m, t, title) -%}
+<div class="paper">
+<h1>{{ title }}</h1>
+<p>{{ t.map_dot }} <b>{{ m.from.name }}</b> ({{ m.from.at | replace(",", ", ") }}). {{ t.map_straight }}</p>
+<img src="{{ m.paper.src }}" width="{{ m.paper.wide }}" height="{{ m.paper.high }}" alt="{{ t.map_title }}: {{ m.what or m.from.name }}">
+{% if m.beyond %}<p>{{ t.map_beyond }}</p>{% endif %}
+{% if m.hits %}<ol class="places">{% for h in m.hits %}<li><b>{{ h.name }}</b>{% if h.about %}, {{ h.about }}{% endif %}<small>{{ h.far }} {{ h.way }} ({{ h.at | replace(",", ", ") }})</small></li>
+{% endfor %}</ol>{% endif %}
+{% if m.signs %}<p class="signs">{% for s in m.signs %}<span>{{ s.picture | safe }} {{ s.name }}</span> {% endfor %}</p>{% endif %}
+<p class="fine">{{ t.map_unsure }} {{ t.map_credit }}{% if m.day %} {{ m.day }}{% endif %}.</p>
+</div>
+{%- endmacro -%}

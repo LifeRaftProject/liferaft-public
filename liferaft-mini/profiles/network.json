@@ -1,0 +1,11 @@
+{
+  "schema": "liferaft.network-profile/1",
+  "address": "192.168.219.1",
+  "prefix": 24,
+  "notes": [
+    "The Mini's own address on its Wi-Fi, for guests and for the owner. Phones get the other addresses of the same block.",
+    "The only place where it is set. The page builder checks it and passes it to the pages, the QR code and the firmware.",
+    "Changed on December 24, 2026 from 192.168.50.1, which is common in home networks. No private address is free everywhere.",
+    "Names keep working after a change: http://liferaft/. Bookmarks with the number don't."
+  ]
+}

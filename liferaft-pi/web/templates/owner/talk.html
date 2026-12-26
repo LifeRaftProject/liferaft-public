@@ -1,0 +1,70 @@
+{% extends "owner/base.html" %}
+{% block title %}{{ name }}{% endblock %}
+{% block main %}
+{% set here = "/messages/" ~ s.id ~ "/" ~ chat %}
+<p id="back" class="back-bar"><a class="back-pill" href="/messages">{{ icon("back") }} All messages</a>{% if elsewhere %} <b class="many"><span class="skip">New: </span>{{ elsewhere }}</b>{% endif %}</p>
+<div class="bar">
+  <h1 class="flat"><bdi>{{ name }}</bdi></h1>
+  <span class="status-pill">{{ s.kind }} · <bdi>{{ s.name }}</bdi></span>
+</div>
+<div class="gap-t2" id="about">
+<p class="fine">{% if alone %}Direct encrypted conversation — only <bdi>{{ name }}</bdi> can read this.
+{%- if person %}{% if person.heard %} Last heard {{ person.heard }}{% if person.way %}, {{ person.way }}{% endif %}.{% endif %}
+{%- if person.place %} {% if person.map %}<a href="{{ person.map }}">{{ person.place }}</a>{% else %}{{ person.place }}{% endif %}.{% endif %}{% endif %}
+{%- elif open %}Open channel — anyone in range on this channel can read it.
+{%- else %}Private channel — everyone who holds this channel's key can read it.{% endif %}{% if s.link != "open" %} <b>{{ s.connection }}.</b>{% endif %}</p>
+</div>
+<p class="fine"><b>Delivery states:</b> <em>Waiting</em> = queued on hub · <em>Sent</em> = transmitted by your radio · <em>Arrived</em> = radio hardware acknowledgment (does not guarantee a person read it).</p>
+{% if not before and not hindrance %}{% include "owner/watch.html" %}{% endif %}
+<ol id="talk" class="talk"{% if not before %} data-live="3"{% endif %}>
+{% if more %}<li id="older"><a class="back-pill" href="{{ here }}?before={{ first }}">Load older messages</a></li>{% endif %}
+{% for m in messages %}<li id="m{{ m.id }}"{% if m.own %} class="own"{% endif %}>
+<p class="by">{% if not m.own %}<b><bdi>{{ m.from }}</bdi></b> · {% elif m.auto %}<b>The hub, by itself</b> · {% elif m.lot %}<b>To your whole group</b> · {% endif %}{{ m.at }}</p>
+{% if m.quote %}<p class="quote">To <bdi>{{ m.quote.from }}</bdi>: <bdi>{{ m.quote.text }}</bdi>{% if m.quote.cut %}…{% endif %}</p>{% endif %}
+<p class="said" dir="auto">{{ m.text }}</p>
+{% for one in m.signs %}<p class="sign"><bdi>{{ one.from }}</bdi>: <bdi>{{ one.text }}</bdi></p>{% endfor %}
+{% if m.own %}<p class="fate">{{ m.state }}</p>
+{% if m.going and not before %}<form method="post" action="/messages/enough"><input type="hidden" name="key" value="{{ key }}"><input type="hidden" name="radio" value="{{ s.id }}"><input type="hidden" name="chat" value="{{ chat }}"><button class="quiet" name="id" value="{{ m.id }}">Stop trying</button></form>
+{% elif m.bad and not before %}<form class="buttons" method="post" action="{{ here }}/again"><input type="hidden" name="key" value="{{ key }}"><input type="hidden" name="id" value="{{ m.id }}"><button class="quiet" name="care" value="">Send again</button>{% if lasting and not m.auto %}<button class="quiet" name="care" value="6">Keep trying for 6 hours</button>{% endif %}</form>{% endif %}
+{% else %}<details><summary>Details &amp; actions</summary>
+{% if m.way or m.signal %}<p>Received {{ m.way or "over the air" }}{% if m.signal %} · Signal {{ m.signal }} dB{% endif %}.</p>{% endif %}
+{% if m.sent %}<p>Sender timestamp: {{ m.sent }}.</p>{% endif %}
+<div class="buttons">
+{% if m.person %}<a class="button quiet" href="/messages/{{ s.id }}/{{ m.person }}#end">Message directly</a>{% endif %}
+<form method="post" action="/notices/from-radio"><input type="hidden" name="key" value="{{ key }}"><input type="hidden" name="text" value="{{ m.text }}"><input type="hidden" name="from" value="{{ m.from }}"><input type="hidden" name="channel" value="{% if not alone %}{{ name }}{% endif %}"><button class="quiet">Draft guest notice</button></form>
+</div></details>{% endif %}
+{% if m.map %}<p class="gap-t1"><a href="{{ m.map }}">View location on street map</a></p>{% endif %}
+</li>
+{% else %}<li id="none" class="fine">No messages in this conversation yet.</li>
+{% endfor %}
+</ol>
+<p id="end"></p>
+
+{% if before %}
+<p class="buttons"><a class="button quiet" href="{{ here }}#end">Jump to newest messages</a></p>
+{% elif hindrance %}
+<p class="flash bad" role="alert">
+{%- if hindrance == "radio-gone" %}This radio isn't plugged in, so messages cannot be sent right now.
+{%- elif hindrance == "radio-off" %}The hub isn't connected to this radio for messaging right now. <a href="/messages">Reconnect under Messages</a>
+{%- elif hindrance == "region" %}This radio has no region set yet, so it cannot transmit. <a href="/radios/at/{{ s.at }}">Configure region</a>
+{%- elif hindrance == "no-key" %}The radio doesn't have the public key of <bdi>{{ name }}</bdi> yet. Direct messages unlock automatically the next time their radio announces itself.
+{%- elif hindrance == "no-texts" %}That node is a repeater or sensor and does not read text messages.
+{%- elif hindrance == "person-gone" %}<bdi>{{ name }}</bdi> is no longer in this radio's contact list.
+{%- else %}This channel is no longer configured on the radio. <a href="/messages/{{ s.id }}/channels">Manage channels</a>{% endif %}</p>
+{% else %}
+<form class="write" method="post" action="{{ here }}"><input type="hidden" name="key" value="{{ key }}">
+<label>Message<textarea name="text" rows="2" maxlength="{{ room }}" data-room="{{ room }}" enterkeyhint="send" placeholder="Write short radio text…" required>{{ text }}</textarea></label>
+{% if lasting %}<label>If it doesn't arrive<select name="care" autocomplete="off">
+{% for value, words in [("", "Leave it at the usual few tries"), ("1", "Keep trying for 1 hour"), ("6", "Keep trying for 6 hours"), ("24", "Keep trying for 1 day"), ("once", "Send it only once, without a confirmation")] %}<option value="{{ value }}"{% if value == care %} selected{% endif %}>{{ words }}</option>{% endfor %}
+</select></label>{% endif %}
+<div class="buttons"><button>Send</button>{% if place %}<button type="button" class="quiet" data-put="{{ place }}" hidden>+ Where the hub is</button>{% endif %}<button type="button" class="quiet" data-here hidden>+ Where I am</button><span class="fine" data-left></span></div>
+</form>
+{% endif %}
+
+{% if messages and not before %}<details class="end"><summary>Delete this conversation from hub</summary>
+<form method="post" action="{{ here }}/clear"><input type="hidden" name="key" value="{{ key }}">
+<label class="pick"><input type="checkbox" name="sure" value="1" required>Yes, permanently delete these messages from this hub</label>
+<button class="quiet">Delete conversation</button></form></details>{% endif %}
+<script src="{{ static }}/owner.js" defer></script>
+{% if not before and not hindrance %}<script src="{{ static }}/watch.js" type="module"></script>{% endif %}
+{% endblock %}

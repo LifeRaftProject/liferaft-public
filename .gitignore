@@ -1,0 +1,25 @@
+# Your own settings and secrets never belong in a copy that others get.
+here.sh
+*.private
+*.pem
+*.key
+*.kdbx
+.env
+command.env
+keys/
+keys-development/
+
+# Backups, cards and builds
+card/
+updates/
+releases/
+checkpoints/
+library/
+build/
+target/
+node_modules/
+*.img
+*.sqfs
+*.liferaft
+*.zim
+*.pmtiles

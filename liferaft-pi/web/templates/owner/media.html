@@ -1,0 +1,30 @@
+{% extends "owner/base.html" %}
+{% block title %}Music and videos{% endblock %}
+{% macro row(m, tag) %}<li{% if m.id is defined %} id="{{ m.id }}"{% endif %}><p><b>{{ m.title }}</b> <small>{{ m.size }}{% if m.shared is defined %} · {% if m.shared %}shared with guests{% else %}private{% endif %}{% endif %}</small></p>
+<{{ tag }} controls preload="none"{% if tag == "video" %} playsinline{% endif %} src="{{ m.src }}" aria-label="{{ m.title }}"></{{ tag }}></li>{% endmacro %}
+{% block main %}
+<h1 class="plate">{{ icon("media") }}Music and videos</h1>
+<p class="lead">For long evenings without internet. The hub sends files as they are, so it stays quick for everything else.</p>
+{% if quiet %}<p class="flash bad" role="alert">The hub is saving power, so music and videos are off. Change that under <a href="/mode#choices">Mode</a> or <a href="/hub">Hub</a>.</p>{% endif %}
+<div id="media" data-power="The hub is saving power, so music and videos are off." data-full="Too many phones are playing something. Try again when one of them has stopped." data-kind="This phone can't play that file. Videos need to be MP4 with H.264, and the hub can't convert them." data-away="The hub can't find that file now. Is the drive still plugged in?">
+{% if not quiet %}
+{% if audio %}<h2>Music and audiobooks</h2><ul class="media">{% for m in audio %}{{ row(m, "audio") }}{% endfor %}</ul>{% endif %}
+{% if video %}<h2>Videos</h2><ul class="media">{% for m in video %}{{ row(m, "video") }}{% endfor %}</ul>{% endif %}
+{% if folders %}<h2>On the USB drive</h2>
+<p class="fine">Only you see these. Guests don't.{% if more %} There are more files than this page can show, so it has the first 2,000.{% endif %}</p>
+{% for f in folders %}<details{% if folders | length == 1 %} open{% endif %}><summary><b>{{ f.name or "Not in a folder" }}</b> <span>{{ f.tracks | length }}</span></summary>
+<ul class="media">{% for m in f.tracks %}{{ row(m, "video" if m.video else "audio") }}{% endfor %}</ul></details>{% endfor %}{% endif %}
+{% endif %}
+</div>
+{% if not audio and not video and not folders %}<p>There is nothing to play yet.</p>{% endif %}
+<p class="buttons"><a class="button quiet" href="/library/own">Add a file to the memory card</a></p>
+<h2>What works</h2>
+<dl class="facts">
+<dt>Sound</dt><dd>MP3, M4A and M4B, without copy protection.</dd>
+<dt>Videos</dt><dd>MP4 with H.264 and AAC, up to 1080p. 720p is easier on the Wi-Fi. The hub never converts a file.</dd>
+<dt>At once</dt><dd>3 phones with videos and 8 with sound here, and 2 with videos and 6 with sound on the guest Wi-Fi.</dd>
+<dt>USB drive</dt><dd>Name the drive MEDIA (exFAT is best), put your folders on it and plug it in. The hub only reads it. Use an SSD or a memory stick, because hard drives need too much power.</dd>
+</dl>
+{% if encrypted %}<p class="fine">If nothing plays on an iPhone, <a href="/certificate">install the hub's certificate</a> on it first.</p>{% endif %}
+<script src="{{ static }}/media.js" defer></script>
+{% endblock %}

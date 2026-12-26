@@ -1,0 +1,136 @@
+{% extends "owner/base.html" %}
+{% from "owner/restore.html" import restore %}
+{% from "owner/again_link.html" import again %}
+{% from "owner/log_lines.html" import lines %}
+{% block title %}Hub &amp; Backups{% endblock %}
+{% block main %}
+<h1 class="plate">{{ icon("hub") }}Hub &amp; Maintenance</h1>
+{% if not there %}
+<section class="card"><p>The hub management service isn't answering right now. It restarts automatically. <a href="/hub">Try again</a> in a minute.</p></section>
+{% else %}
+<dl class="facts">{% for line in condition %}<dt>{{ line.what }}</dt><dd class="{{ line.level }}">{{ line.text }}</dd>{% endfor %}</dl>
+
+<div class="pair cards">
+<form class="card" method="post" action="/hub/saver">
+<h2>{{ icon("power") }} Saving power</h2>
+<input type="hidden" name="key" value="{{ key }}">
+<p class="fine">{% if saving %}<b>The hub is saving power now.</b> {% endif %}It runs slower and closes books sooner, so a battery lasts longer. This is for every day. In the modes Outage and Power saver the hub <a href="/mode">saves power anyway</a>.</p>
+<fieldset><legend>When to save power</legend>
+<label class="pick"><input type="radio" name="saver" value="auto"{% if saver == "auto" %} checked{% endif %}>Automatically when {% if battery %}battery runs low{% else %}input power is weak{% endif %}</label>
+<label class="pick"><input type="radio" name="saver" value="on"{% if saver == "on" %} checked{% endif %}>Always save power</label>
+<label class="pick"><input type="radio" name="saver" value="off"{% if saver == "off" %} checked{% endif %}>Never (maximum speed)</label></fieldset>
+<button>Save power preference</button>
+</form>
+
+<form class="card" method="post" action="/hub/power" id="power">
+<h2>Restart or switch off</h2>
+<input type="hidden" name="key" value="{{ key }}">
+<p class="fine">Always shut the hub down before unplugging its power cable so microSD storage is protected. It restarts automatically when plugged back in.</p>
+<button name="to" value="restart">Restart hub (~1 min)</button>
+<hr class="rule">
+<label class="pick"><input type="checkbox" name="sure" value="1">Confirm: shut off completely (requires physically replugging power to start again)</label>
+<button name="to" value="off" class="quiet">Safe shutdown</button>
+</form>
+</div>
+
+<h2 id="backup">Encrypted settings &amp; vault backup</h2>
+<p class="fine">Saves one encrypted <code>.backup</code> file containing your passwords, Wi-Fi configuration, notices, supplies, TLS certificate, KeePass vault, and Incident Desk notebook (library guides are stored separately on the SD card).</p>
+<div class="pair cards">
+<form class="card" method="post" action="/hub/backup">
+<h2>Save a backup</h2>
+<input type="hidden" name="key" value="{{ key }}">
+<label>Current dashboard password<input type="password" name="password" autocomplete="current-password" required></label>
+<button>{{ icon("save") }} Save encrypted backup</button>
+<p class="fine">Encrypted with this password — keep a record of it so you can restore later.</p>
+</form>
+{% if fresh %}{{ restore(key) }}{% else %}<section class="card">
+<h2>Restore a backup</h2>
+<p>Replaces your passwords, <span class="keep">Wi-Fi</span>, choices, notices and vault with the ones in a backup file.</p>
+{{ again("/hub", "restore one") }}
+</section>{% endif %}
+</div>
+
+<h2>Spare microSD card</h2>
+<section class="card">
+  <p>A complete bootable clone (system, settings, offline library, and street maps) ready to swap in if the primary card ever fails.
+  {% if spare.busy %}<b>A spare card clone is currently running.</b>{% elif spare.last %}Last verified spare card: <b>{{ spare.last }}</b>.{% else %}<b>No spare card created yet.</b>{% endif %}</p>
+  <p class="buttons"><a class="button{% if spare.last and not spare.busy %} quiet{% endif %}" href="/hub/spare">{% if spare.busy %}View cloning progress{% elif spare.last %}Update spare card{% else %}Create a spare card{% endif %}</a></p>
+</section>
+
+<h2>Label for the case</h2>
+<section class="card">
+  <p>With the Life Raft logo and a line for a name, 90 by 40 millimeters.</p>
+  <p class="buttons"><a class="button quiet" href="/label">Make a label</a></p>
+</section>
+
+<h2>Offline software updates</h2>
+{% if updates is none %}
+<p class="fine">Running Life Raft {{ version }}. Signed offline updates are active when booted from a dedicated Life Raft microSD image.</p>
+{% if changes %}<details><summary>What is new in {{ version }}</summary><ul class="points">{% for point in changes %}<li>{{ point }}</li>{% endfor %}</ul></details>{% endif %}
+{% else %}
+{% if updates.failed %}<div class="flash bad" role="alert"><p><b>Automatic rollback:</b> Version {{ updates.failed }} failed startup health checks, so the hub reverted safely to the previous working version.</p><form method="post" action="/hub/update/noted"><input type="hidden" name="key" value="{{ key }}"><button class="quiet">Dismiss</button></form></div>{% endif %}
+{% if updates.asleep %}<div class="flash bad" role="alert"><p>After repeated interrupted starts, the hub booted the base image instead of version {{ updates.asleep }}. Restart cleanly to retry that update.</p></div>{% endif %}
+<p class="fine">{% if updates.running %}Running update <b>{{ updates.running }}</b>{% if updates.on_trial %} (2-minute health trial in progress){% endif %}.{% else %}Running base card version <b>{{ version }}</b>.{% endif %}
+{% if updates.waiting %} Version <b>{{ updates.waiting }}</b> will activate on the next restart.{% endif %}</p>
+{% if updates.waiting and updates.news %}<section class="card"><h3>What {{ updates.waiting }} brings</h3><ul class="points">{% for point in updates.news | lines %}<li>{{ point }}</li>{% endfor %}</ul></section>{% endif %}
+{% if changes %}<details><summary>What is new in {{ version }}</summary><ul class="points">{% for point in changes %}<li>{{ point }}</li>{% endfor %}</ul></details>{% endif %}
+<div class="pair cards">
+<section class="card">
+<h2>Install signed offline update</h2>
+{% if fresh %}<form class="stack" method="post" action="/hub/update" enctype="multipart/form-data">
+<input type="hidden" name="key" value="{{ key }}">
+<label>Signed update package (.liferaft)<input type="file" name="file" accept=".liferaft" required></label>
+<div class="buttons"><button>Upload &amp; verify update</button></div>
+</form>{% else %}{{ again("/hub", "install one") }}{% endif %}
+<p class="fine">Only cryptographically signed packages are accepted; failed updates roll back automatically.</p>
+</section>
+{% if updates.running or updates.asleep %}
+<section class="card">
+<h2>Roll back to base version</h2>
+<p class="fine">Reverts software to the card's original version while keeping all settings, notices, vault, and library guides intact.</p>
+{% if fresh %}<form method="post" action="/hub/update/back">
+<input type="hidden" name="key" value="{{ key }}">
+<button class="quiet">Revert to base software</button>
+</form>{% else %}{{ again("/hub", "go back") }}{% endif %}
+</section>
+{% endif %}
+</div>
+{% endif %}
+
+<h2>What happened lately</h2>
+{% if lately %}{{ lines(lately) }}{% else %}<p>Nothing yet.</p>{% endif %}
+<p class="buttons"><a class="button quiet" href="/hub/log">See the whole list</a> <a class="button quiet" href="/hub/report">Save a problem report</a></p>
+<p class="fine">The report is for whoever helps you when something doesn't work. It holds no passwords and no messages.</p>
+
+<h2>Life Raft Command</h2>
+<p class="fine">A server of your own that keeps an eye on several Life Rafts. Off unless you add this hub to it.</p>
+<p class="buttons"><a class="button quiet" href="/hub/command">Life Raft Command</a></p>
+
+<h2>Wired SSH maintenance door</h2>
+<p class="fine">For wired Ethernet diagnostics only. {% if door %}<span class="status-pill look">It is open for one key.</span>{% else %}<span class="status-pill good">It is closed.</span>{% endif %}</p>
+<form class="card narrow" method="post" action="/hub/door">
+<input type="hidden" name="key" value="{{ key }}">
+{% if door %}
+{% if doorstep %}
+<p>Connect over wired Ethernet from your computer:</p>
+{% for at in doorstep %}<p><code>ssh {{ at }}</code></p>
+{% endfor %}
+{% else %}
+<p class="fine">Waiting for wired Ethernet link address (~30 seconds after plugging cable in).</p>
+{% endif %}
+<button>Close maintenance door</button>
+{% elif not fresh %}
+<p>It lets the holder of one key in, with full access to the system.</p>
+{{ again("/hub", "open it") }}
+{% else %}
+<label>Authorized SSH public key<textarea name="public" rows="3" spellcheck="false" autocapitalize="off" placeholder="ssh-ed25519 AAAA..." required></textarea></label>
+<button class="quiet">Open wired SSH for this key</button>
+<p class="fine">Grants full root/system access to the holder of the matching private key.</p>
+{% endif %}
+</form>
+{% endif %}
+
+<details class="about"><summary>Open-source software &amp; map credits</summary>
+<ul class="sources">{% for c in credits %}<li><a href="{{ c.href }}">{{ c.name }}</a> ({{ c.by }})</li>{% endfor %}</ul>
+</details>
+{% endblock %}

@@ -1,0 +1,52 @@
+[Unit]
+Description=Life Raft: the text screen
+# Early, because it shows which of the other parts are ready.
+After=dbus.socket systemd-tmpfiles-setup.service
+StartLimitIntervalSec=0
+
+[Service]
+Type=notify
+User=liferaft-screen
+Group=liferaft-screen
+SupplementaryGroups=liferaft
+ExecStartPre=+-/bin/sh /usr/lib/liferaft/console-font.sh
+ExecStart=/usr/bin/liferaft screen
+StandardInput=tty
+StandardOutput=tty
+StandardError=journal
+TTYPath=/dev/tty1
+TTYReset=yes
+Environment=TERM=linux
+WatchdogSec=180
+TimeoutStartSec=300
+Restart=always
+RestartSec=2
+UMask=0077
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+ProtectHome=yes
+ProtectSystem=strict
+InaccessiblePaths=/var/lib/liferaft/device /var/lib/liferaft/state /var/lib/liferaft/system /var/lib/liferaft/radio
+PrivateTmp=yes
+PrivateNetwork=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectKernelLogs=yes
+ProtectKernelModules=yes
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+ProtectProc=invisible
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+RestrictNamespaces=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources
+SystemCallErrorNumber=EPERM
+RestrictAddressFamilies=AF_UNIX
+MemoryMax=200M
+
+[Install]
+WantedBy=multi-user.target

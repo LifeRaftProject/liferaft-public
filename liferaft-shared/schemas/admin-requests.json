@@ -1,0 +1,79 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "liferaft:admin-requests/1",
+  "title": "Small requests of the administration page",
+  "$defs": {
+    "passphrase": { "type": "string", "minLength": 12, "maxLength": 128 },
+    "typed_passphrase": { "$comment": "What somebody typed. May be wrong, so only the length is limited.", "type": "string", "minLength": 1, "maxLength": 128 },
+    "sign_in": {
+      "type": "object", "additionalProperties": false, "required": ["passphrase", "client_time"],
+      "properties": { "passphrase": { "$ref": "#/$defs/typed_passphrase" }, "client_time": { "$ref": "common.json#/$defs/unixTimeOrNull" } }
+    },
+    "recover": {
+      "type": "object", "additionalProperties": false, "required": ["recovery_code", "passphrase", "client_time"],
+      "properties": {
+        "recovery_code": { "type": "string", "minLength": 24, "maxLength": 40 },
+        "passphrase": { "$ref": "#/$defs/passphrase" },
+        "client_time": { "$ref": "common.json#/$defs/unixTimeOrNull" }
+      }
+    },
+    "change_passphrase": {
+      "type": "object", "additionalProperties": false, "required": ["passphrase", "new_passphrase"],
+      "properties": { "passphrase": { "$ref": "#/$defs/typed_passphrase" }, "new_passphrase": { "$ref": "#/$defs/passphrase" } }
+    },
+    "confirm": {
+      "$comment": "For a new recovery code and for a backup.",
+      "type": "object", "additionalProperties": false, "required": ["passphrase"],
+      "properties": { "passphrase": { "$ref": "#/$defs/typed_passphrase" } }
+    },
+    "restore": {
+      "type": "object", "additionalProperties": false, "required": ["passphrase", "backup"],
+      "properties": { "passphrase": { "$ref": "#/$defs/typed_passphrase" }, "backup": { "$ref": "settings-backup.json" } }
+    },
+    "board": {
+      "type": "object", "additionalProperties": false, "required": ["mode", "approve", "hours", "letters"],
+      "properties": { "mode": { "enum": ["off", "read_only", "on"] }, "approve": { "type": "boolean" }, "hours": { "type": "integer", "minimum": 1, "maximum": 720 }, "letters": { "type": "integer", "minimum": 80, "maximum": 400 } }
+    },
+    "supply": {
+      "$comment": "Amounts are in tenths. A use of 0 means that it is not known.",
+      "type": "object", "additionalProperties": false, "required": ["name", "unit", "have", "use"],
+      "properties": { "name": { "type": "string", "minLength": 1, "maxLength": 40 }, "unit": { "type": "string", "maxLength": 12 }, "have": { "type": "integer", "minimum": 0, "maximum": 9999999 }, "use": { "type": "integer", "minimum": 0, "maximum": 9999999 } }
+    },
+    "note": {
+      "type": "object", "additionalProperties": false, "required": ["text"],
+      "properties": { "text": { "type": "string", "minLength": 1, "maxLength": 160 } }
+    },
+    "safety": {
+      "type": "object", "additionalProperties": false, "required": ["on"],
+      "properties": { "on": { "type": "boolean" } }
+    },
+    "home": { "$ref": "common.json#/$defs/homeSettings" },
+    "message_state": {
+      "type": "object", "additionalProperties": false, "required": ["state"],
+      "properties": { "state": { "enum": ["visible", "hidden"] } }
+    },
+    "package": {
+      "type": "object", "additionalProperties": false, "required": ["visibility", "manifest_sha256"],
+      "properties": { "visibility": { "enum": ["public", "private"] }, "manifest_sha256": { "$ref": "common.json#/$defs/sha256" } }
+    },
+    "package_delete": {
+      "type": "object", "additionalProperties": false, "required": ["manifest_sha256"],
+      "properties": { "manifest_sha256": { "$ref": "common.json#/$defs/sha256" } }
+    },
+    "activate": {
+      "type": "object", "additionalProperties": false, "required": ["version", "passphrase"],
+      "properties": { "version": { "$ref": "common.json#/$defs/version" }, "passphrase": { "$ref": "#/$defs/typed_passphrase" } }
+    },
+    "reset": {
+      "type": "object", "additionalProperties": false, "required": ["confirm", "passphrase"],
+      "properties": { "confirm": { "const": "ERASE" }, "passphrase": { "$ref": "#/$defs/typed_passphrase" } }
+    },
+    "region": {
+      "type": "object", "additionalProperties": false, "required": ["country", "emergency_number"],
+      "properties": {
+        "country": { "type": ["string", "null"], "pattern": "^[A-Z]{2}$" },
+        "emergency_number": { "type": ["string", "null"], "pattern": "^[0-9]{2,6}$" }
+      }
+    }
+  }
+}

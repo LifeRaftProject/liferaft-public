@@ -1,0 +1,144 @@
+{
+  "comment": "What each of the Mini's three web surfaces may hold. The build takes nothing that isn't named here, and the firmware serves a file only on the surfaces that name it.",
+  "brand_kit": "liferaft-shared/brand/kit-v1/LifeRaft-Brand",
+  "guest": {
+    "page": "guest.html",
+    "served_at": [
+      "/",
+      "/index.html"
+    ],
+    "css": [
+      "base.css",
+      "guest.css"
+    ],
+    "js": [
+      "base.js",
+      "client.js",
+      "guest-data.js",
+      "guest-tools.js",
+      "notice-card.js",
+      "guest-views.js",
+      "guest-board.js",
+      "guest-people.js",
+      "guest-main.js"
+    ],
+    "texts": [
+      "common",
+      "guest"
+    ],
+    "schemas": [
+      "public-catalog.json",
+      "content-index.json",
+      "guide-document.json",
+      "messages.json",
+      "message-posted.json",
+      "message-reported.json",
+      "safety-posted.json",
+      "error.json"
+    ],
+    "brand": {
+      "assets/mini-dark.svg": "lockups/mini-dark.svg",
+      "assets/favicon.svg": "web/favicon.svg",
+      "favicon.ico": "web/favicon.ico",
+      "assets/apple-touch-icon.png": "web/apple-touch-icon.png",
+      "assets/icon-192.png": "web/icon-192.png",
+      "assets/icon-512.png": "web/icon-512.png",
+      "assets/maskable-192.png": "web/maskable-192.png",
+      "assets/maskable-512.png": "web/maskable-512.png",
+      "assets/monochrome.svg": "web/monochrome.svg"
+    }
+  },
+  "setup": {
+    "page": "setup.html",
+    "served_at": [
+      "/setup"
+    ],
+    "css": [
+      "base.css",
+      "owner.css"
+    ],
+    "js": [
+      "base.js",
+      "client.js",
+      "owner-shared.js",
+      "setup-main.js"
+    ],
+    "shared_js": [
+      "qr.js", "setup-config.js"
+    ],
+    "texts": [
+      "common",
+      "owner",
+      "setup"
+    ],
+    "schemas": [
+      "setup-status.json",
+      "setup-result.json",
+      "accepted.json",
+      "public-catalog.json",
+      "error.json"
+    ],
+    "brand": {
+      "assets/mini-dark.svg": "lockups/mini-dark.svg",
+      "assets/mini-print.svg": "lockups/mini-print.svg",
+      "assets/favicon.svg": "web/favicon.svg",
+      "favicon.ico": "web/favicon.ico",
+      "assets/apple-touch-icon.png": "web/apple-touch-icon.png"
+    }
+  },
+  "admin": {
+    "page": "admin.html",
+    "served_at": [
+      "/admin"
+    ],
+    "css": [
+      "base.css",
+      "owner.css"
+    ],
+    "js": [
+      "base.js",
+      "client.js",
+      "owner-shared.js",
+      "notice-card.js",
+      "admin-views.js",
+      "admin-board.js", "admin-safety.js", "admin-plan.js",
+      "admin-content.js", "admin-upload.js",
+      "admin-home.js",
+      "admin-main.js"
+    ],
+    "shared_js": [
+      "qr.js", "setup-config.js"
+    ],
+    "texts": [
+      "common",
+      "owner",
+      "admin"
+    ],
+    "schemas": [
+      "admin-state.json",
+      "admin-messages.json",
+      "admin-safety.json",
+      "admin-supplies.json",
+      "admin-notes.json",
+      "guide-document.json",
+      "content-index.json",
+      "session.json",
+      "guest-access.json",
+      "settings-backup.json",
+      "recovery-code.json",
+      "selftest.json",
+      "diagnostic-report.json",
+      "event-log.json",
+      "accepted.json",
+      "error.json",
+      "public-catalog.json"
+    ],
+    "brand": {
+      "assets/mini-dark.svg": "lockups/mini-dark.svg",
+      "assets/mini-print.svg": "lockups/mini-print.svg",
+      "assets/favicon.svg": "web/favicon.svg",
+      "favicon.ico": "web/favicon.ico",
+      "assets/apple-touch-icon.png": "web/apple-touch-icon.png"
+    }
+  }
+}

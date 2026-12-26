@@ -1,0 +1,27 @@
+# Titles of Kiwix files and street maps. Match is the start of the file name, so
+# a newer edition of the same file keeps its title. A file that isn't here is
+# listed by its file name.
+
+[[archive]]
+match = "wikipedia_en_100"
+en = "Wikipedia, 100 top articles in English"
+es = "Wikipedia, 100 artículos principales en inglés"
+language = "en"
+
+[[archive]]
+match = "wikipedia_es_top_mini"
+en = "Wikipedia in Spanish, short articles"
+es = "Wikipedia en español, artículos breves"
+language = "es"
+
+[[archive]]
+match = "ifixit_en"
+en = "iFixit repair guides in English"
+es = "Guías de reparación iFixit en inglés"
+language = "en"
+
+[[archive]]
+match = "ifixit_es"
+en = "iFixit repair guides in Spanish"
+es = "Guías de reparación iFixit en español"
+language = "es"

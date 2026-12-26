@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "liferaft:settings-backup/1",
+  "title": "Encrypted copy of hotspot, region, power and notices. Never holds the owner's passphrase or the recovery code.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "firmware", "created", "kdf", "rounds", "salt", "nonce", "data"],
+  "properties": {
+    "schema": { "const": "liferaft.settings-backup/1" },
+    "firmware": { "$ref": "common.json#/$defs/version" },
+    "created": { "$ref": "common.json#/$defs/unixTimeOrNull" },
+    "kdf": { "const": "pbkdf2-sha256" },
+    "rounds": { "type": "integer", "minimum": 60000, "maximum": 2000000 },
+    "salt": { "type": "string", "pattern": "^[0-9a-f]{32}$" },
+    "nonce": { "type": "string", "pattern": "^[0-9a-f]{24}$" },
+    "data": { "$comment": "AES-256-GCM, with the 16 byte tag at the end.", "type": "string", "pattern": "^[0-9a-f]+$", "minLength": 34, "maxLength": 60000 }
+  }
+}

@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}{{ t.meet_title }}{% endblock %}
+{% block main %}
+<h1 class="plate">{{ icon("meet") }}{{ t.meet_title }}</h1>
+<p class="lead">{{ t.meet_lead }}</p>
+<form class="card" id="meet" autocomplete="off">
+{% for id in ["name", "where", "second", "times", "outside", "radio", "no_reply"] %}
+<label>{{ t["meet_" ~ id] }}<input name="{{ id }}" maxlength="200"></label>
+{% endfor %}
+</form>
+<p>{{ t.meet_private }}</p>
+<p class="buttons" id="meet-buttons" hidden><button type="button" data-print>{{ t.meet_print }}</button> <button type="button" class="quiet" data-clear>{{ t.meet_clear }}</button></p>
+<script src="{{ static }}/meet.js" defer></script>
+{% endblock %}

@@ -1,0 +1,47 @@
+[Unit]
+Description=Life Raft: the guest page and the books
+After=liferaft-control.service systemd-tmpfiles-setup.service
+StartLimitIntervalSec=0
+
+[Service]
+Type=notify
+User=liferaft-guest
+Group=liferaft-guest
+ExecStart=/usr/bin/liferaft guest --kiwix /usr/lib/liferaft/kiwix-serve
+WatchdogSec=90
+TimeoutStartSec=300
+Restart=always
+RestartSec=2
+UMask=0027
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+ProtectHome=yes
+ProtectSystem=strict
+ReadOnlyPaths=/var/lib/liferaft/share
+InaccessiblePaths=/var/lib/liferaft/device /var/lib/liferaft/state /var/lib/liferaft/system /var/lib/liferaft/radio
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectKernelLogs=yes
+ProtectKernelModules=yes
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+ProtectProc=invisible
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+RestrictNamespaces=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources
+SystemCallErrorNumber=EPERM
+# The book reader looks at the network cards at its start, and crashes when it
+# may not (AF_NETLINK).
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+MemoryMax=1500M
+OOMScoreAdjust=300
+
+[Install]
+WantedBy=multi-user.target

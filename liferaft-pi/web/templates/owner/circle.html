@@ -1,0 +1,2 @@
+{% if circle.help %}<p class="flash bad" role="alert"><b>{% if circle.help == 1 %}1 person in your group needs{% else %}{{ circle.help }} people in your group need{% endif %} help.</b> <a href="/messages/group">See who</a></p>
+{% elif circle.on %}<p class="flash"><a href="/messages/group">Is everyone OK?</a> {% set fine = circle.well + circle.way %}{{ fine }} of {{ circle.people }} {% if fine == 1 %}is{% else %}are{% endif %} OK{% if circle.way %} or on the way{% endif %}, as far as anybody knows.</p>{% endif %}

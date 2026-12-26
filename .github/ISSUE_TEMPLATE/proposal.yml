@@ -1,0 +1,22 @@
+name: Propose a contribution
+description: Suggest a translation, offline resource, device or improvement
+body:
+  - type: dropdown
+    id: topic
+    attributes:
+      label: Area
+      options: [Translation, Accessibility, Hardware, Education, Maps, Safety, Software, Documentation]
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: Who benefits and what should work offline?
+      description: Include the smallest first change and how someone else can test it. Omit private information.
+    validations:
+      required: true
+  - type: textarea
+    id: rights
+    attributes:
+      label: Source, language, size, license and reviewer if applicable
+      description: Link the original source. Do not attach a collection or unreviewed medical instructions.

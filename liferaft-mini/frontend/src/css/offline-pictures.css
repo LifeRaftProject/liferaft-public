@@ -1,0 +1,7 @@
+/* The drawings in the one-page essential guides, in their light and dark colors. */
+.pic { display: block; width: 100%; max-width: 21rem; margin: .4rem 0; border-radius: 12px; --pic-p: #5f7a97; --pic-h: #b8580a; --pic-hs: #e39a5b; --pic-hd: #8a3e06; --pic-w: #2f78b8; --ink2: #16222C; --card: #ECE8DE; }
+@media (prefers-color-scheme: dark) { .pic { --pic-p: #8fa9c4; --pic-h: #ee9a48; --pic-hs: #b3743c; --pic-hd: #c8650f; --pic-w: #74b8ec; --ink2: #EFF4F8; --card: #1B2B36; } }
+.pic .bg { fill: var(--card); } .pic .g2 { fill: #9aa5b1; } .pic .c { fill: #fff; stroke: #877F70; stroke-width: 2; }
+.pic .pf { fill: var(--pic-p); } .pic .hf { fill: var(--pic-h); } .pic .hs { fill: var(--pic-hs); } .pic .hd { fill: var(--pic-hd); } .pic .wf { fill: var(--pic-w); } .pic .k { fill: #16222C; } .pic .af { fill: #c0392b; } .pic .df { fill: var(--ink2); }
+.pic .g, .pic .pl, .pic .hl, .pic .al, .pic .dl, .pic .wj, .pic .wl { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.pic .g { stroke: #877F70; } .pic .pl { stroke: var(--pic-p); } .pic .hl { stroke: var(--pic-h); } .pic .al { stroke: #c0392b; } .pic .wl { stroke: var(--pic-w); } .pic .dl { stroke: var(--ink2); } .pic .wj { stroke: var(--ink2); opacity: .45; stroke-width: 3; }

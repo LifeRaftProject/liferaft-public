@@ -1,0 +1,202 @@
+// Backups, connections to other programs in the house, and what the server says about itself.
+import { randomBytes, randomUUID, scryptSync, createCipheriv, createDecipheriv, generateKeyPairSync, createPrivateKey, createPublicKey, createHash } from 'node:crypto'
+import { DatabaseSync } from 'node:sqlite'
+import { existsSync, mkdirSync, readFileSync, writeFileSync, rmSync, statSync, statfsSync, renameSync, openSync, fsyncSync, closeSync } from 'node:fs'
+import { join } from 'node:path'
+import { refuse } from './check.mjs'
+
+const MAGIC = Buffer.from('LRCB1\n')
+const stretch = (phrase, salt) => scryptSync(phrase.normalize('NFC'), salt, 32, { N: 131072, r: 8, p: 1, maxmem: 256 * 2 ** 20 })
+const write = (file, bytes) => { const f = openSync(file, 'wx', 0o600); try { writeFileSync(f, bytes); fsyncSync(f) } finally { closeSync(f) } }
+
+// The key that signs answers to devices, and the one that hides saved passwords in the database.
+export function serverKeys(dir) {
+  const a = dir && join(dir, 'server-key.pem'), b = dir && join(dir, 'secrets.key')
+  if (a && !existsSync(a)) write(a, generateKeyPairSync('ed25519').privateKey.export({ type: 'pkcs8', format: 'pem' }))
+  if (b && !existsSync(b)) write(b, randomBytes(32))
+  const privateKey = a ? createPrivateKey(readFileSync(a)) : generateKeyPairSync('ed25519').privateKey, box = b ? readFileSync(b) : randomBytes(32)
+  return {
+    privateKey, publicKey: createPublicKey(privateKey),
+    hide(text) { const n = randomBytes(12), c = createCipheriv('aes-256-gcm', box, n); return Buffer.concat([n, c.update(text, 'utf8'), c.final(), c.getAuthTag()]).toString('base64') },
+    show(text) { const b = Buffer.from(text, 'base64'), d = createDecipheriv('aes-256-gcm', box, b.subarray(0, 12)); d.setAuthTag(b.subarray(-16)); return Buffer.concat([d.update(b.subarray(12, -16)), d.final()]).toString('utf8') }
+  }
+}
+
+function unpack(bytes, phrase) {
+  if (bytes.length < 60 || !bytes.subarray(0, 6).equals(MAGIC)) refuse(409, 'not_a_backup')
+  try { const d = createDecipheriv('aes-256-gcm', stretch(phrase, bytes.subarray(6, 22)), bytes.subarray(22, 34)); d.setAAD(MAGIC); d.setAuthTag(bytes.subarray(-16)); return JSON.parse(Buffer.concat([d.update(bytes.subarray(34, -16)), d.final()])) }
+  catch { refuse(409, 'wrong_passphrase_or_damaged') }
+}
+function examine(pack, dir) {
+  if (pack.schema !== 'liferaft.command-backup/1' || !pack.database) refuse(409, 'not_a_backup')
+  const file = join(dir, `check-${randomUUID()}.sqlite`)
+  write(file, Buffer.from(pack.database, 'base64'))
+  try {
+    const db = new DatabaseSync(file, { readOnly: true })
+    try { if (db.prepare('PRAGMA integrity_check').get().integrity_check !== 'ok') refuse(409, 'backup_database_damaged'); return { users: db.prepare('SELECT count(*) n FROM users').get().n, devices: db.prepare('SELECT count(*) n FROM devices').get().n } } finally { db.close() }
+  } catch (e) { if (e.status) throw e; refuse(409, 'backup_database_damaged') } finally { for (const x of ['', '-wal', '-shm']) rmSync(file + x, { force: true }) }
+}
+
+export function backups(store, now, dirs) {
+  const { get, run } = store
+  return {
+    make(phrase) {
+      mkdirSync(dirs.backups, { recursive: true, mode: 0o700 })
+      const copy = join(dirs.backups, `part-${randomUUID()}.sqlite`)
+      try {
+        store.db.prepare('VACUUM INTO ?').run(copy)
+        const pack = { schema: 'liferaft.command-backup/1', made: now(), database: readFileSync(copy).toString('base64'), keys: Object.fromEntries(['server-key.pem', 'secrets.key'].filter(f => existsSync(join(dirs.data, f))).map(f => [f, readFileSync(join(dirs.data, f)).toString('base64')])) }
+        const salt = randomBytes(16), nonce = randomBytes(12), c = createCipheriv('aes-256-gcm', stretch(phrase, salt), nonce); c.setAAD(MAGIC)
+        const bytes = Buffer.concat([MAGIC, salt, nonce, c.update(JSON.stringify(pack)), c.final(), c.getAuthTag()]), id = randomUUID(), file = `command-${new Date(now()).toISOString().replace(/[-:]/g, '').slice(0, 15)}-${id.slice(0, 4)}.lrbackup`
+        write(join(dirs.backups, file), bytes)
+        run('INSERT INTO backups(id,file,made,bytes,sha256) VALUES(?,?,?,?,?)', id, file, now(), bytes.length, createHash('sha256').update(bytes).digest('hex'))
+        // It counts as a backup once it was opened again.
+        return this.verify(id, phrase)
+      } finally { rmSync(copy, { force: true }) }
+    },
+    row: id => get('SELECT * FROM backups WHERE id=?', id) ?? refuse(404, 'backup_unavailable'),
+    path(id) { const p = join(dirs.backups, this.row(id).file); if (!existsSync(p)) refuse(409, 'backup_file_missing'); return p },
+    verify(id, phrase) {
+      const b = this.row(id), bytes = readFileSync(this.path(id))
+      if (createHash('sha256').update(bytes).digest('hex') !== b.sha256) { run("UPDATE backups SET verified=NULL, result='damaged' WHERE id=?", id); return this.row(id) }
+      const inside = examine(unpack(bytes, phrase), dirs.backups)
+      run("UPDATE backups SET verified=?, result='good' WHERE id=?", now(), id)
+      return { ...this.row(id), inside }
+    }
+  }
+}
+// Runs while Command is stopped. What was there before is kept beside it.
+export function restore(file, phrase, dir, stamp = Date.now()) {
+  mkdirSync(dir, { recursive: true, mode: 0o700 })
+  const pack = unpack(readFileSync(file), phrase), inside = examine(pack, dir), old = join(dir, `before-restore-${stamp}`)
+  mkdirSync(old, { mode: 0o700 })
+  for (const f of ['command.sqlite', 'command.sqlite-wal', 'command.sqlite-shm', 'server-key.pem', 'secrets.key']) if (existsSync(join(dir, f))) renameSync(join(dir, f), join(old, f))
+  write(join(dir, 'command.sqlite'), Buffer.from(pack.database, 'base64'))
+  for (const [f, b] of Object.entries(pack.keys)) if (['server-key.pem', 'secrets.key'].includes(f)) write(join(dir, f), Buffer.from(b, 'base64'))
+  return { ...inside, kept: old }
+}
+
+const ENTITY = /^[a-z_]+\.[a-z0-9_]{1,80}$/
+const FERRET_STALE_MS = 7 * 86400000
+
+function parseOptionalTime(v) {
+  if (v === null || v === undefined || v === '') return null
+  if (typeof v === 'number' && Number.isFinite(v) && v > 0) return Math.trunc(v < 1e11 ? v * 1000 : v)
+  if (typeof v === 'string') { const ms = Date.parse(v); if (Number.isFinite(ms) && ms > 0) return ms }
+  refuse(409, 'answer_not_understood')
+}
+
+// Home Assistant is only read, and only the things that were chosen. Ferret is a file that somebody put in the import folder.
+export function integrations(store, now, keys, dirs, fetcher = fetch) {
+  const { get, run, tx } = store
+  const row = id => get('SELECT * FROM integrations WHERE id=?', id) ?? { id, enabled: 0, config: '{}', secret: null, tested: null, result: '' }
+  const ferretFile = () => join(dirs.import, 'ferret', 'inventory.json')
+  async function states(config, secret) {
+    const out = []
+    for (const e of config.entities) {
+      if (!ENTITY.test(e)) refuse(400, 'invalid_entity')
+      let r; try { r = await fetcher(`${config.url}/api/states/${e}`, { headers: { Authorization: `Bearer ${secret}` }, redirect: 'error', signal: AbortSignal.timeout(5000) }) } catch { refuse(502, 'home_assistant_unreachable') }
+      if (r.status === 401) refuse(502, 'home_assistant_refused_token')
+      if (r.status === 404) { out.push({ entity: e, state: null, why: 'not_found' }); continue }
+      if (!r.ok) refuse(502, 'home_assistant_unreachable')
+      const body = await r.text(); if (body.length > 65536) refuse(502, 'answer_too_large')
+      let j; try { j = JSON.parse(body) } catch { refuse(502, 'answer_not_understood') }
+      if (typeof j.state !== 'string') refuse(502, 'answer_not_understood')
+      out.push({ entity: e, state: j.state.slice(0, 120), unit: String(j.attributes?.unit_of_measurement ?? '').slice(0, 20), name: String(j.attributes?.friendly_name ?? e).slice(0, 80), at: Date.parse(j.last_updated) || null })
+    }
+    return out
+  }
+  function readFerretSnapshot(c) {
+    const file = ferretFile()
+    if (!existsSync(file)) refuse(409, 'snapshot_missing')
+    const st = statSync(file)
+    if (st.size > 5 * 2 ** 20) refuse(409, 'answer_too_large')
+    let j; try { j = JSON.parse(readFileSync(file, 'utf8')) } catch { refuse(409, 'answer_not_understood') }
+    if (!Array.isArray(j?.items) || j.items.length > 5000 || !j.items.every(i => ['string', 'number'].includes(typeof i.id) && typeof i.name === 'string' && i.name.trim() && Number.isFinite(i.quantity) && i.quantity >= 0)) refuse(409, 'answer_not_understood')
+    const exportedAt = parseOptionalTime(j.exported_at ?? j.generated_at ?? null) ?? Math.trunc(st.mtimeMs)
+    const wanted = Array.isArray(c?.categories) && c.categories.length ? new Set(c.categories.map(x => String(x).trim().toLowerCase()).filter(Boolean)) : null
+    const items = j.items.map(i => ({
+      ...i,
+      category: String(i.category ?? 'other').trim().slice(0, 40) || 'other',
+      expires_ms: parseOptionalTime(i.expires ?? i.expires_at ?? i.good_until ?? null)
+    })).filter(i => !wanted || wanted.has(i.category.toLowerCase()))
+    return { items, total_in_file: j.items.length, snapshot_at: exportedAt }
+  }
+  return {
+    shown: id => {
+      const r = row(id), config = JSON.parse(r.config)
+      const extra = id === 'ferret' ? (() => {
+        const snap = store.setting('ferret_snapshot', null), file = ferretFile(), present = existsSync(file)
+        const fileAt = present ? Math.trunc(statSync(file).mtimeMs) : null
+        const at = snap?.at ?? fileAt
+        return {
+          file_present: present,
+          snapshot_at: at,
+          stale: at !== null ? now() - at > FERRET_STALE_MS : null,
+          imported_at: snap?.imported_at ?? null,
+          offline_items: get('SELECT count(*) n FROM items WHERE external IS NOT NULL').n
+        }
+      })() : {}
+      return { id, enabled: !!r.enabled, config, has_secret: !!r.secret, tested: r.tested, result: r.result, ...extra }
+    },
+    save(id, enabled, config, secret) {
+      const old = row(id)
+      // A saved token belongs to one address. A new address needs it typed again.
+      const moved = JSON.parse(old.config).url !== config.url
+      const kept = secret === undefined ? moved ? null : old.secret : secret === '' ? null : keys.hide(secret)
+      if (id === 'home_assistant') { let u; try { u = new URL(config.url) } catch { refuse(400, 'check_these_fields', { url: 'invalid' }) } if (!['http:', 'https:'].includes(u.protocol) || u.username || u.search || u.hash || u.pathname !== '/') refuse(400, 'check_these_fields', { url: 'invalid' }); config = { ...config, url: u.origin }; if (enabled && !kept) refuse(400, 'check_these_fields', { secret: 'missing' }) }
+      run('INSERT INTO integrations(id,enabled,config,secret) VALUES(?,?,?,?) ON CONFLICT(id) DO UPDATE SET enabled=excluded.enabled, config=excluded.config, secret=excluded.secret, tested=NULL, result=\'\'', id, +enabled, JSON.stringify(config), kept)
+      return this.shown(id)
+    },
+    async read(id) {
+      const r = row(id), c = JSON.parse(r.config)
+      if (!r.enabled) refuse(409, 'integration_off')
+      try {
+        const got = id === 'home_assistant' ? await states(c, keys.show(r.secret)) : this.snapshot(c)
+        run("UPDATE integrations SET tested=?, result='good' WHERE id=?", now(), id)
+        return got
+      } catch (e) { run('UPDATE integrations SET tested=?, result=? WHERE id=?', now(), e.status ? e.message : 'local_error', id); throw e }
+    },
+    snapshot(c) {
+      return readFerretSnapshot(c).items
+    },
+    // Never overwrites a number that somebody changed here. Both numbers are kept until a person chooses.
+    async importItems() {
+      const r0 = row('ferret'), c = JSON.parse(r0.config)
+      if (!r0.enabled) refuse(409, 'integration_off')
+      let snap
+      try {
+        snap = readFerretSnapshot(c)
+        run("UPDATE integrations SET tested=?, result='good' WHERE id='ferret'", now())
+      } catch (e) {
+        run("UPDATE integrations SET tested=?, result=? WHERE id='ferret'", now(), e.status ? e.message : 'local_error')
+        throw e
+      }
+      const list = snap.items, t = now(), r = { added: 0, changed: 0, same: 0, conflicts: 0, snapshot_at: snap.snapshot_at, stale: t - snap.snapshot_at > FERRET_STALE_MS }
+      tx(() => {
+        for (const i of list) {
+          const ext = String(i.id).slice(0, 80), old = get('SELECT * FROM items WHERE external=?', ext), exp = i.expires_ms
+          if (!old) { run('INSERT INTO items(id,name,category,location,quantity,unit,least,expires,changed,external,external_quantity) VALUES(?,?,?,?,?,?,?,?,?,?,?)', randomUUID(), i.name.trim().slice(0, 80), i.category, String(i.location ?? '').slice(0, 80), i.quantity, String(i.unit ?? '').slice(0, 20), 0, exp, t, ext, i.quantity); r.added++ }
+          else if (i.quantity === old.external_quantity) {
+            if (exp !== null && old.expires !== exp) { run('UPDATE items SET expires=?, changed=? WHERE id=?', exp, t, old.id); r.changed++ }
+            else r.same++
+          }
+          else if (old.quantity === old.external_quantity) { run('UPDATE items SET quantity=?, external_quantity=?, expires=COALESCE(?,expires), conflict=NULL, changed=? WHERE id=?', i.quantity, i.quantity, exp, t, old.id); r.changed++ }
+          else if (old.quantity === i.quantity) { run('UPDATE items SET external_quantity=?, expires=COALESCE(?,expires), conflict=NULL WHERE id=?', i.quantity, exp, old.id); r.same++ }
+          else { run('UPDATE items SET conflict=? WHERE id=?', i.quantity, old.id); r.conflicts++ }
+        }
+        store.set('ferret_snapshot', { at: snap.snapshot_at, imported_at: t, count: list.length })
+      })
+      return r
+    }
+  }
+}
+
+export function diagnostics(store, dirs, started, now) {
+  const disk = statfsSync(dirs.data), mem = process.memoryUsage()
+  return {
+    version: null, node: process.version, platform: process.platform, uptime_seconds: Math.floor((now() - started) / 1000),
+    disk: { free_bytes: Number(disk.bavail) * Number(disk.bsize), total_bytes: Number(disk.blocks) * Number(disk.bsize) }, memory_bytes: mem.rss,
+    database: { version: store.version, bytes: existsSync(store.filename) ? statSync(store.filename).size : 0, check: store.get('PRAGMA quick_check').quick_check }, activity_log: { entries: store.get('SELECT count(*) n FROM audit').n, problem_at: store.auditProblem() }
+  }
+}

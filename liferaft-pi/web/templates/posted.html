@@ -1,0 +1,6 @@
+{%- from "icons.html" import icon -%}
+<article class="notice{% if n.urgent %} urgent{% endif %}">
+<h2>{% if n.urgent %}{{ icon("alert") }} {{ t.notice_urgent }}: {% else %}{{ icon("notice") }} {% endif %}{{ n.area }}</h2>
+<p>{{ n.message }}</p>
+<p class="fine">{{ n.source }}. {{ t.notice_seen }} {{ n.observed|trim(".") }}. {{ t.notice_until }} {{ n.expires|trim(".") }}.{% if not clock_checked %} <strong>{{ t.notice_clock }}</strong>{% endif %}</p>
+</article>

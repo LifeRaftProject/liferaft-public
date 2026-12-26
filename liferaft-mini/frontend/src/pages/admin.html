@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en" data-contrast="normal" data-text="normal" data-title="page.admin">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="{{csp}}">
+<meta name="theme-color" content="#083F42">
+<meta name="referrer" content="no-referrer">
+<title>Life Raft Mini</title>
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<link rel="alternate icon" href="favicon.ico" sizes="any">
+<link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+<link rel="stylesheet" href="{{css}}">
+<script src="{{js}}" defer></script>
+</head>
+<body>
+<a class="skip" id="skip" href="#main" data-i18n="skip">Skip to the content</a>
+<header class="mast">
+  <span class="brand"><img src="assets/mini-dark.svg" width="159" height="32" alt="Life Raft Mini"></span>
+  <div class="mast-tools">
+    <button type="button" class="mast-btn" id="lang-toggle" data-i18n-label="lang.change" lang="es">Español</button>
+    <button type="button" class="mast-btn" id="display-toggle" aria-expanded="false" aria-controls="display-panel" data-i18n="display">Display</button>
+    <button type="button" class="mast-btn" id="sign-out" data-i18n="signout" hidden>Sign out</button>
+  </div>
+</header>
+<div class="display-panel" id="display-panel" role="group" data-i18n-label="display" hidden>
+  <button type="button" class="chip" data-pref="theme=auto" data-i18n="theme.auto">Automatic</button>
+  <button type="button" class="chip" data-pref="theme=light" data-i18n="theme.light">Light</button>
+  <button type="button" class="chip" data-pref="theme=dark" data-i18n="theme.dark">Dark</button>
+  <button type="button" class="chip" data-pref="text=large" data-i18n="text.large">Large text</button>
+  <button type="button" class="chip" data-pref="contrast=high" data-i18n="contrast.high">High contrast</button>
+</div>
+<noscript><p class="state">This page needs JavaScript. Esta página necesita JavaScript.</p></noscript>
+<main class="main" id="main" tabindex="-1">
+  <nav class="tabs" id="tabs" data-i18n-label="admin.sections" aria-label="Sections" hidden></nav>
+  <div id="panel"><p class="card narrow" data-i18n="loading">Loading…</p></div>
+</main>
+<footer class="foot">
+  <p>Life Raft Mini {{version}} · <a href="changes.html" data-i18n="foot.changes">What’s new</a></p>
+  <p><span data-i18n="foot.project">Project website (needs internet):</span> <a href="{{project}}" target="_blank" rel="noopener noreferrer">{{project_name}}</a></p>
+  <p>Created by Robel</p>
+</footer>
+</body>
+</html>

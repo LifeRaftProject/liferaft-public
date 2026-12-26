@@ -1,0 +1,36 @@
+{%- from "icons.html" import icon -%}
+<!doctype html>
+<html lang="{{ lang }}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>{% block title %}{% endblock %} · Life Raft</title>
+{% block head %}{% endblock %}
+<link rel="stylesheet" href="{{ static }}/style.css">
+<link rel="stylesheet" href="{{ static }}/contrast.css" id="contrast" media="screen and (prefers-contrast: more)">
+<script src="{{ static }}/theme.js"></script>
+{% include "icon_links.html" %}
+</head>
+<body>
+<a class="skip" href="#main">{{ t.skip }}</a>
+<header class="mast">
+<a class="brand" href="/{{ lang }}/">{% include "logo.html" %}<span class="brand-badge">{{ t.offline_badge }}</span></a>
+<div class="mast-actions">
+<a class="switch" href="{{ other_path }}" lang="{{ other }}" hreflang="{{ other }}">{{ icon("languages") }} {{ other_name }}</a>
+<button type="button" class="theme-btn" id="looks-button" aria-label="{{ t.looks_label }}" aria-controls="looks" aria-expanded="false" hidden>{{ icon("looks") }}</button>
+</div>
+</header>
+{% include "looks.html" %}
+<div class="sos"><div class="sos-copy"><p>{{ t.danger }}</p><small>{{ t.danger_note }}</small></div>{% if urgent %}<a href="tel:{{ urgent }}">{{ icon("phone") }} {{ t.call_emergency }}</a>{% endif %}</div>
+<main id="main">
+{% block back %}<nav class="back-bar" aria-label="{{ t.home }}"><a class="back-pill" href="/{{ lang }}/">{{ icon("back") }} {{ t.back_home }}</a></nav>{% endblock %}
+{% block main %}{% endblock %}
+</main>
+<footer class="foot">
+<p>{{ t.foot_offline }} {{ t.foot_officials }}</p>
+<p><a href="/{{ lang }}/">{{ t.home }}</a> <a href="/{{ lang }}/about">{{ t.foot_about }}</a></p>
+<p>{{ t.made_by }} · Life Raft {{ app_version }}</p>
+</footer>
+</body>
+</html>

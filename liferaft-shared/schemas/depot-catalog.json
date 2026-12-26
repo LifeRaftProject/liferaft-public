@@ -1,0 +1,121 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "liferaft:depot-catalog/1",
+  "title": "Signed catalog payload",
+  "type": "object",
+  "properties": {
+    "revision": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "created": {
+      "$ref": "common.json#/$defs/date"
+    },
+    "entries": {
+      "type": "array",
+      "maxItems": 256,
+      "items": {
+        "type": "object",
+        "properties": {
+          "manifest": {
+            "$ref": "content-manifest.json"
+          },
+          "category": {
+            "enum": [
+              "safety",
+              "maps",
+              "education",
+              "languages",
+              "knowledge",
+              "media",
+              "applications"
+            ]
+          },
+          "priority": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 4
+          },
+          "license": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160
+          },
+          "rights": {
+            "enum": [
+              "redistributable",
+              "publisher-download",
+              "personal-import",
+              "review-required"
+            ]
+          },
+          "source": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300
+          },
+          "download_bytes": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "installed_bytes": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "media_hash": {
+            "$ref": "common.json#/$defs/sha256"
+          },
+          "storage": {
+            "enum": [
+              "embedded",
+              "external",
+              "disk"
+            ]
+          },
+          "languages": {
+            "type": "array",
+            "maxItems": 64,
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 35
+            }
+          },
+          "region": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          }
+        },
+        "required": [
+          "manifest",
+          "category",
+          "priority",
+          "license",
+          "rights",
+          "source",
+          "download_bytes",
+          "installed_bytes",
+          "media_hash",
+          "storage",
+          "languages",
+          "region"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "schema": {
+      "const": "liferaft.depot-catalog/1"
+    }
+  },
+  "required": [
+    "revision",
+    "created",
+    "entries",
+    "schema"
+  ],
+  "additionalProperties": false
+}

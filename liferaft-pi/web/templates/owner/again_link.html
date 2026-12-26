@@ -1,0 +1,3 @@
+{% from "icons.html" import icon %}
+{# Stands where a form would, until the password was typed again. #}
+{% macro again(to, what) %}<p class="buttons"><a class="button quiet" href="/again?to={{ encoded(to) }}">{{ icon("vault") }} Type your password to {{ what }}</a></p>{% endmacro %}

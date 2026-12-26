@@ -1,0 +1,139 @@
+{%- from "icons.html" import icon -%}
+{%- set unread = unread if unread is defined else 0 -%}
+{%- set group = "home" if tab in ["now", "mode"]
+   else "incident" if tab in ["incident", "checklists", "supplies"]
+   else "comms" if tab in ["messages", "radios"]
+   else "share" if tab in ["share", "notices"]
+   else "hub" if tab in ["library", "media", "vault", "hub", "settings", "map"]
+   else "" -%}
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>{% block title %}{% endblock %} · Life Raft dashboard</title>
+<link rel="stylesheet" href="{{ static }}/style.css">
+<link rel="stylesheet" href="{{ static }}/owner.css">
+{% block head %}{% endblock %}
+<link rel="stylesheet" href="{{ static }}/contrast.css" id="contrast" media="screen and (prefers-contrast: more)">
+<script src="{{ static }}/theme.js"></script>
+{% include "icon_links.html" %}
+</head>
+<body class="owner">
+<a class="skip" href="#main">Skip to the content</a>
+<div class="owner-shell">
+{% if key and not must_change %}
+<aside class="owner-rail" aria-label="Owner navigation">
+  <div>
+    <a class="rail-brand" href="/">{% include "logo.html" %}<span class="brand-badge">Owner Hub · Offline</span></a>
+    <div class="rail-group-label">Operations</div>
+    <nav class="rail-links" aria-label="Operations">
+      <a class="rail-link" href="/"{% if tab == "now" %} aria-current="page"{% endif %}><span>{{ icon("home") }} Home</span></a>
+      <a class="rail-link" href="/mode"{% if tab == "mode" %} aria-current="page"{% endif %}><span>{{ icon("mode") }} Mode</span></a>
+      <a class="rail-link" href="/incident"{% if tab == "incident" %} aria-current="page"{% endif %}><span>{{ icon("incident") }} Incident Desk</span></a>
+      <a class="rail-link" href="/checklists"{% if tab == "checklists" %} aria-current="page"{% endif %}><span>{{ icon("list") }} Checklists</span></a>
+      <a class="rail-link" href="/supplies"{% if tab == "supplies" %} aria-current="page"{% endif %}><span>{{ icon("supplies") }} Supplies</span></a>
+      <a class="rail-link" href="/messages"{% if tab == "messages" %} aria-current="page"{% endif %}><span>{{ icon("chat") }} Messages</span>{% if unread %}<b class="rail-badge">{{ unread }}</b>{% endif %}</a>
+      <a class="rail-link" href="/radios"{% if tab == "radios" %} aria-current="page"{% endif %}><span>{{ icon("radio") }} LoRa Radios</span></a>
+      <a class="rail-link" href="/radios/phone"><span>{{ icon("phone") }} Connect a Phone</span></a>
+    </nav>
+    <div class="rail-group-label">Neighbor Sharing</div>
+    <nav class="rail-links" aria-label="Neighbor sharing">
+      <a class="rail-link" href="/share"{% if tab == "share" %} aria-current="page"{% endif %}><span>{{ icon("share") }} What Guests See</span></a>
+      <a class="rail-link" href="/notices"{% if tab == "notices" %} aria-current="page"{% endif %}><span>{{ icon("notice") }} Local Notices</span></a>
+    </nav>
+    <div class="rail-group-label">Reference, Vault &amp; Hub</div>
+    <nav class="rail-links" aria-label="Hub and vault">
+      <a class="rail-link" href="/vault"{% if tab == "vault" %} aria-current="page"{% endif %}><span>{{ icon("vault") }} Password Vault</span></a>
+      <a class="rail-link" href="/library"{% if tab == "library" %} aria-current="page"{% endif %}><span>{{ icon("books") }} Library</span></a>
+      <a class="rail-link" href="/media"{% if tab == "media" %} aria-current="page"{% endif %}><span>{{ icon("media") }} Music &amp; Videos</span></a>
+      <a class="rail-link" href="/map"{% if tab == "map" %} aria-current="page"{% endif %}><span>{{ icon("maps") }} Street Map</span></a>
+      <a class="rail-link" href="/hub"{% if tab == "hub" %} aria-current="page"{% endif %}><span>{{ icon("hub") }} Hub &amp; Backups</span></a>
+      <a class="rail-link" href="/settings"{% if tab == "settings" %} aria-current="page"{% endif %}><span>{{ icon("settings") }} Settings</span></a>
+    </nav>
+  </div>
+  <div class="rail-foot">
+    <span class="fine">100% Local Offline Hub · Zero Cloud<br>Created by Robel</span>
+  </div>
+</aside>
+{% endif %}
+
+<div class="owner-col">
+  <header class="mast">
+    <a class="brand" href="/">{% include "logo.html" %}<span class="brand-badge">Owner Hub · Offline</span></a>
+    <div class="mast-actions">
+      <button type="button" class="theme-btn" id="looks-button" aria-label="{{ t.looks_label }}" aria-controls="looks" aria-expanded="false" hidden>{{ icon("looks") }}</button>
+      {% if key %}<form method="post" action="/signout"><input type="hidden" name="key" value="{{ key }}"><button class="plain">Sign out</button></form>{% endif %}
+    </div>
+  </header>
+  {% include "looks.html" %}
+
+  {% if key and not must_change %}
+    {% if tab == "mode" %}
+    <nav class="subnav" aria-label="Home">
+      <a href="/">{{ icon("home") }} Home</a>
+      <a href="/mode" aria-current="page">{{ icon("mode") }} Mode</a>
+    </nav>
+    {% elif group == "incident" %}
+    <nav class="subnav" aria-label="Incident, checklists and supplies">
+      <a href="/incident"{% if tab == "incident" %} aria-current="page"{% endif %}>{{ icon("incident") }} Incident Desk</a>
+      <a href="/checklists"{% if tab == "checklists" %} aria-current="page"{% endif %}>{{ icon("list") }} Checklists</a>
+      <a href="/supplies"{% if tab == "supplies" %} aria-current="page"{% endif %}>{{ icon("supplies") }} Supplies</a>
+    </nav>
+    {% elif group == "comms" %}
+    <nav class="subnav" aria-label="Communications sections">
+      <a href="/messages"{% if tab == "messages" %} aria-current="page"{% endif %}>{{ icon("chat") }} Messages{% if unread %} ({{ unread }}){% endif %}</a>
+      <a href="/radios"{% if tab == "radios" %} aria-current="page"{% endif %}>{{ icon("radio") }} LoRa Radios</a>
+      <a href="/radios/phone">Connect a Phone</a>
+    </nav>
+    {% elif group == "share" %}
+    <nav class="subnav" aria-label="Guest sharing sections">
+      <a href="/share"{% if tab == "share" %} aria-current="page"{% endif %}>{{ icon("share") }} What Guests See</a>
+      <a href="/notices"{% if tab == "notices" %} aria-current="page"{% endif %}>{{ icon("notice") }} Local Notices</a>
+      <a href="/">Guest Wi-Fi Switch</a>
+    </nav>
+    {% elif group == "hub" %}
+    <nav class="subnav" aria-label="Hub, vault and reference">
+      <a href="/vault"{% if tab == "vault" %} aria-current="page"{% endif %}>{{ icon("vault") }} Vault</a>
+      <a href="/library"{% if tab == "library" %} aria-current="page"{% endif %}>{{ icon("books") }} Library</a>
+      <a href="/media"{% if tab == "media" %} aria-current="page"{% endif %}>{{ icon("media") }} Media</a>
+      <a href="/map"{% if tab == "map" %} aria-current="page"{% endif %}>{{ icon("maps") }} Map</a>
+      <a href="/hub"{% if tab == "hub" %} aria-current="page"{% endif %}>{{ icon("hub") }} Hub</a>
+      <a href="/settings"{% if tab == "settings" %} aria-current="page"{% endif %}>{{ icon("settings") }} Settings</a>
+    </nav>
+    {% endif %}
+  {% endif %}
+
+  {% if preview %}<p class="preview">Preview on this computer. The Wi-Fi is pretend, and nothing on your Raspberry Pi changes.</p>{% endif %}
+
+  <main id="main">
+    {% if done %}<p class="flash" role="status">{{ done }}</p>{% endif %}
+    {% if problems %}<div class="flash bad" role="alert">{% for p in problems %}<p>{{ p }}</p>{% endfor %}</div>{% endif %}
+    {% block main %}{% endblock %}
+    <p class="fine">Life Raft {{ app_version }}{% if key and not must_change %} · <a href="/hub">What is new</a>{% endif %}</p>
+  </main>
+</div>
+</div>
+
+{% if key and not must_change %}
+<div class="harbor-dock-wrap">
+  <nav class="harbor-dock" aria-label="Dashboard">
+    <a class="dock-tab" href="/"{% if group == "home" %} aria-current="page"{% endif %}>{{ icon("home") }}<span>Home</span></a>
+    <a class="dock-tab" href="/incident"{% if group == "incident" %} aria-current="page"{% endif %}>{{ icon("incident") }}<span>Incident</span></a>
+    <a class="dock-tab" href="/messages"{% if group == "comms" %} aria-current="page"{% endif %}>{{ icon("chat") }}<span>Comms</span>{% if unread %}<b class="nav-pill-badge">{{ unread }}</b>{% endif %}</a>
+    <a class="dock-tab" href="/share"{% if group == "share" %} aria-current="page"{% endif %}>{{ icon("share") }}<span>Share</span>{% if net is defined and net and net.guest %}<b class="nav-pill-badge">ON</b>{% endif %}</a>
+    <a class="dock-tab" href="/hub"{% if group == "hub" %} aria-current="page"{% endif %}>{{ icon("hub") }}<span>Hub</span></a>
+  </nav>
+</div>
+{% endif %}
+{% if key %}
+<aside class="awake" id="awake" data-left="{{ signed_in_for }}" aria-label="Signing out" hidden>
+  <p role="alert"></p>
+  <div class="buttons"><a class="button" href="/signin" target="_blank" hidden>Sign in</a><button type="button"></button><b aria-hidden="true"></b></div>
+</aside>
+<script src="{{ static }}/awake.js" type="module"></script>
+{% endif %}
+
+</body>
+</html>

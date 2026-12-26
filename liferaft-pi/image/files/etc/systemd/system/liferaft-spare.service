@@ -1,0 +1,32 @@
+# Copies the card to a spare one. The device part starts it when the owner
+# asks for that. It stays out of the way of everything else.
+[Unit]
+Description=Life Raft: a spare card
+CollectMode=inactive-or-failed
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/liferaft spare
+Nice=10
+IOSchedulingClass=idle
+CPUWeight=20
+MemoryHigh=256M
+OOMScoreAdjust=500
+TimeoutStartSec=infinity
+TimeoutStopSec=60
+NoNewPrivileges=yes
+ProtectHome=yes
+ProtectSystem=strict
+ReadWritePaths=/var/lib/liferaft/device /run
+PrivateMounts=yes
+PrivateTmp=yes
+PrivateNetwork=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictRealtime=yes
+# RestrictSUIDSGID is left out: folders that hand on their group are copied too.
+RestrictNamespaces=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+RestrictAddressFamilies=AF_UNIX

@@ -1,0 +1,96 @@
+{% extends "owner/base.html" %}
+{% from "owner/again_link.html" import again %}
+{% block title %}{{ r.name }}{% endblock %}
+{% block main %}
+<p class="back-bar"><a class="back-pill" href="/radios">{{ icon("back") }} All radios</a></p>
+<div class="bar"><h1 class="flat">{{ r.name }}</h1><span class="status-pill {{ r.mood }}">{{ r.word }}</span></div>
+{% set here = "/radios/at/" ~ r.at %}
+<div class="card">
+{% if r.snag %}<p><b>{% if r.snag.next %}Next{% else %}Look here{% endif %}, step {{ r.snag.step }}: {{ r.snag.title }}.</b> <a href="{{ here }}/help">What helps</a></p>{% endif %}
+{% include "owner/ladder.html" %}
+</div>
+{% if r.state == "busy" %}
+<p class="flash">The hub is working on this radio. <a href="/radios/work">View live progress</a></p>
+{% elif r.state == "asking" %}
+<p class="flash" data-again="3">Identifying radio hardware (takes up to 12 seconds)…</p>
+{% else %}
+{% if r.state == "unasked" %}
+<section class="card">
+<p>USB device reports as <b>{{ r.usb }}</b>. Because it might not be a radio, the hub hasn't probed it yet.</p>
+<form method="post" action="{{ here }}/greet"><input type="hidden" name="key" value="{{ key }}"><button>Confirm it's a radio &amp; identify</button></form>
+</section>
+{% elif r.state == "quiet" %}
+<section class="card">
+<p>The hub can't use this radio as it is. <a href="{{ here }}/help">What the hub knows about it, and what helps</a></p>
+<form method="post" action="{{ here }}/greet"><input type="hidden" name="key" value="{{ key }}"><button class="quiet">Try identifying again</button></form>
+</section>
+{% elif r.state == "drive" %}
+<p class="flash">Bootloader mode active — waiting for new software. Unplug and reconnect to boot normally without changes.</p>
+{% endif %}
+
+{% if r.silent %}<p class="flash bad" role="alert">{% if r.meshtastic %}<b>This radio can't send yet.</b> It has no region.{% else %}<b>Nobody here can hear this radio.</b> Its frequency isn't one for your region.{% endif %} {% if r.meshtastic or preset %}<a href="#region">Give it a name and the region</a> below.{% else %}Choose your region in the MeshCore app.{% endif %}</p>{% endif %}
+
+<dl class="facts">
+{% if r.software %}<dt>Firmware</dt><dd>{{ r.software }}{% if r.newer %}. The hub has {{ r.newer }}{% endif %}</dd>{% endif %}
+{% if r.board or r.says %}<dt>Board</dt><dd>{{ r.board or r.says }}</dd>{% endif %}
+{% if r.chip %}<dt>Chip</dt><dd>{{ r.chip }}{% if r.flash %} ({{ r.flash }} MB flash){% endif %}</dd>{% endif %}
+<dt>USB Port</dt><dd>{{ r.usb }}</dd>
+{% if r.channels %}<dt>Channels</dt><dd>{% for c in r.channels %}{{ c.name }}{% if not loop.last %}, {% endif %}{% endfor %}</dd>{% endif %}
+</dl>
+
+{% if r.talks and r.id %}
+<h2>Messaging</h2>
+{% if r.used %}<p>{% if r.connected %}The hub is connected to this radio. You can read and write its messages here.{% else %}The hub uses this radio for messages, but isn't connected to it right now. It keeps trying by itself.{% endif %}</p>
+<p class="buttons"><a class="button" href="/messages">{{ icon("chat") }} Open Messages</a></p>
+{% else %}<p>Connect this radio to the dashboard to send and receive messages from any browser on your private Wi-Fi.</p>
+<form method="post" action="/messages/{{ r.id }}/use"><input type="hidden" name="key" value="{{ key }}"><button name="on" value="1">Use it for messages</button></form>{% endif %}
+{% endif %}
+
+{% if r.phones %}<p class="gap-t3 fine">Phones can pair with this radio over Bluetooth using its companion app{% if r.used %} once you release it from dashboard messaging{% endif %}. <a href="/radios/phone">Get offline phone apps &amp; setup steps</a></p>{% endif %}
+
+<h2>Configure or back up</h2>
+<div class="pair cards">
+{% if stock %}<div class="card">
+<h2>Install firmware</h2>
+<p>Switch between Meshtastic and MeshCore, or update from this hub's offline stock. Life Raft backs up existing settings first.</p>
+<p class="buttons"><a class="button" href="{{ here }}/software">Choose software</a></p>
+</div>{% endif %}
+{% if r.software and r.state == "known" %}{% set ruled = band and (r.meshtastic or preset) %}{% if r.meshtastic and not band %}<section class="card" id="region">
+<h2>Name and region</h2>
+<p>The hub doesn't know which radio region it is in, and a radio with the wrong one could break the law. <a href="/setup">Choose it first</a>, then come back.</p>
+</section>{% elif not fresh %}<section class="card" id="region">
+<h2>{% if ruled %}Name and region{% else %}Name{% endif %}</h2>
+<p>{% if ruled %}Sets the frequencies for <b>{{ band }}</b>, so the radio can transmit.{% else %}Gives the radio its name. Its frequencies are chosen in the MeshCore app.{% endif %}</p>
+{{ again(here ~ "#region", "set them" if ruled else "set it") }}
+</section>{% else %}<form class="card" id="region" method="post" action="{{ here }}/setup">
+<h2>{% if ruled %}Name and region{% else %}Name{% endif %}</h2>
+<input type="hidden" name="key" value="{{ key }}">
+<label>Radio name<input name="name" maxlength="31" autocomplete="off" required></label>
+{% if r.meshtastic %}<label>Short callsign (up to 4 characters)<input name="short" maxlength="4" autocomplete="off" required></label>{% endif %}
+{% if r.keeper %}<label>Remote admin password (8–15 characters)<input name="password" minlength="8" maxlength="15" autocomplete="off" spellcheck="false" autocapitalize="off" required></label>{% endif %}
+<button class="quiet">Apply name{% if ruled %} &amp; region{% endif %}</button>
+<p class="fine">{% if ruled %}Sets the frequencies for <b>{{ band }}</b>, so the radio can transmit.{% else %}MeshCore doesn't tell the hub what to use {% if band %}in your region{% else %}where you are{% endif %}. Choose the settings for your region in the MeshCore app afterwards.{% endif %}</p>
+</form>{% endif %}{% endif %}
+{% if r.software and r.state == "known" %}<form class="card" method="post" action="{{ here }}/save-settings">
+<h2>Save its settings</h2>
+<input type="hidden" name="key" value="{{ key }}">
+<p>Copies its name, channels, keys and choices. This takes some seconds, and the radio keeps its software.</p>
+<p class="fine">To put them back, install software on this radio and choose this copy there. It can't bring back broken software. A full copy can.</p>
+<button class="quiet">Save settings</button>
+</form>{% endif %}
+<form class="card" method="post" action="{{ here }}/save">
+<h2>Save a full copy</h2>
+<input type="hidden" name="key" value="{{ key }}">
+<p>Copies the settings and keys, and the radio's whole memory where its chip allows that. Nothing on the radio changes.</p>
+<p class="fine">While its memory is copied, which can take some minutes, the radio hears nothing. Messages that others send during that time don't reach it.</p>
+<button class="quiet">Save a full copy</button>
+</form>
+</div>
+
+{% if r.copies %}
+<h2>Its copies</h2>
+<ul class="entries">{% for c in r.copies %}<li><b>{{ c.made }}</b> · <span class="fine">{{ c.software }}</span>{% if c.whole %}<p class="buttons"><a class="button quiet" href="{{ here }}/back/{{ c.key }}">Restore this backup</a></p>{% else %}<br><span class="fine">Settings and keys snapshot. Select it during firmware installation to restore.</span>{% endif %}</li>{% endfor %}</ul>
+{% endif %}
+{% endif %}
+<script src="{{ static }}/owner.js" defer></script>
+{% endblock %}

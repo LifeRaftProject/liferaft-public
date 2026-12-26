@@ -1,0 +1,33 @@
+<?xml version="1.0"?>
+<Container version="2">
+  <Name>liferaft-command</Name>
+  <Repository>liferaft-command:0.2.0-alpha.1</Repository>
+  <Registry/>
+  <Network>bridge</Network>
+  <MyIP/>
+  <Shell>sh</Shell>
+  <Privileged>false</Privileged>
+  <Support/>
+  <Project>http://liferaft/</Project>
+  <Overview>Life Raft Command — local-only household preparedness and Life Raft fleet management dashboard. Runs as nobody:users (99:100) with a read-only root filesystem, dropped capabilities, and read-only import mounts. Requires HTTPS on any non-loopback network address. Every Life Raft continues operating independently when Command is off. Created by Robel.</Overview>
+  <Category>Tools: Productivity: Security:</Category>
+  <WebUI>https://[IP]:[PORT:4317]/</WebUI>
+  <TemplateURL/>
+  <Icon>/icon.png</Icon>
+  <ExtraParams>--user 99:100 --read-only --tmpfs /tmp:size=64m,mode=1777 --cap-drop=ALL --security-opt=no-new-privileges:true --memory=512m --cpus=1.5 --pids-limit=128 --log-opt max-size=5m --log-opt max-file=3</ExtraParams>
+  <PostArgs/>
+  <CPUset/>
+  <DonateText/>
+  <DonateLink/>
+  <Requires>Build the image locally first (docker build -t liferaft-command:0.2.0-alpha.1 .). This downloads node:22-alpine. Then place TLS cert.pem and key.pem in the TLS directory (or set LR_COMMAND_TLS_PROXY=1 behind an HTTPS reverse proxy on the same host).</Requires>
+  <Config Name="HTTPS Web UI Port (bind to LAN IP only)" Target="4317" Default="4317" Mode="tcp" Description="Operator HTTPS web interface. Do NOT port-forward to the public internet." Type="Port" Display="always" Required="true" Mask="false">4317</Config>
+  <Config Name="Device Check-in Port (optional)" Target="4318" Default="" Mode="tcp" Description="Optional signed device check-in listener (leave blank unless LR_COMMAND_DEVICE_PORT=4318 is enabled)." Type="Port" Display="advanced" Required="false" Mask="false"/>
+  <Config Name="Appdata (/data)" Target="/data" Default="/mnt/cache/appdata/liferaft-command" Mode="rw" Description="Persistent SQLite database, Ed25519 server key, secrets key, encrypted backups, and staged library copies. Prefer cache/NVMe pool over spinning array." Type="Path" Display="always" Required="true" Mask="false">/mnt/cache/appdata/liferaft-command</Config>
+  <Config Name="Import Share (/import, read-only)" Target="/import" Default="/mnt/user/liferaft-import" Mode="ro" Description="Read-only folder containing content sources, releases/ firmware files, and optional ferret/inventory.json snapshots." Type="Path" Display="always" Required="true" Mask="false">/mnt/user/liferaft-import</Config>
+  <Config Name="TLS Certificates (/tls, read-only)" Target="/tls" Default="/mnt/cache/appdata/liferaft-command-tls" Mode="ro" Description="Read-only folder holding cert.pem and key.pem when Command terminates HTTPS directly." Type="Path" Display="always" Required="false" Mask="false">/mnt/cache/appdata/liferaft-command-tls</Config>
+  <Config Name="Exact Origin (LR_COMMAND_ORIGIN)" Target="LR_COMMAND_ORIGIN" Default="https://command.home.arpa:4317" Mode="" Description="Exact HTTPS origin URL operators open in their browser (no trailing slash). Required on non-loopback interfaces." Type="Variable" Display="always" Required="true" Mask="false">https://command.home.arpa:4317</Config>
+  <Config Name="TLS Certificate Path" Target="LR_COMMAND_TLS_CERT" Default="/tls/cert.pem" Mode="" Description="Path inside container to TLS certificate PEM (clear if using LR_COMMAND_TLS_PROXY=1)." Type="Variable" Display="advanced" Required="false" Mask="false">/tls/cert.pem</Config>
+  <Config Name="TLS Private Key Path" Target="LR_COMMAND_TLS_KEY" Default="/tls/key.pem" Mode="" Description="Path inside container to TLS private key PEM (clear if using LR_COMMAND_TLS_PROXY=1)." Type="Variable" Display="advanced" Required="false" Mask="false">/tls/key.pem</Config>
+  <Config Name="Behind Local HTTPS Proxy" Target="LR_COMMAND_TLS_PROXY" Default="" Mode="" Description="Set to 1 only when running behind a local HTTPS reverse proxy on the same server." Type="Variable" Display="advanced" Required="false" Mask="false"/>
+  <Config Name="Device Check-in Listener Port" Target="LR_COMMAND_DEVICE_PORT" Default="" Mode="" Description="Set to 4318 to enable the separate signed-only device check-in HTTP listener (no UI, no cookies, no private files over plain HTTP)." Type="Variable" Display="advanced" Required="false" Mask="false"/>
+</Container>

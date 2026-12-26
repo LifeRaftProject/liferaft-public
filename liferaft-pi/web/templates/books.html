@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% from "parts.html" import doc_row %}
+{% macro archive(b) %}<li>{% if b.href %}<a class="row" href="{{ b.href }}">{% else %}<span class="row">{% endif %}<span><b>{{ b.title }}</b><small>{{ b.size }}</small></span>{% if b.href %}</a>{% else %}</span>{% endif %}</li>{% endmacro %}
+{% block title %}{{ t.books_title }}{% endblock %}
+{% block main %}
+<h1 class="plate">{{ icon("books") }}{{ t.books_title }}</h1>
+<p class="lead">{{ t.books_lead }} {{ t.books_health }}</p>
+{% if not reader %}<p>{{ t.books_off }}</p>{% endif %}
+{% if archives or books %}<ul class="rows">
+{% for b in archives %}{{ archive(b) }}{% endfor %}
+{% for b in books %}{{ doc_row(b, lang) }}{% endfor %}
+</ul>{% endif %}
+{% if own_archives or own_books %}
+<h2>{{ t.added_title }}</h2>
+<p>{{ t.added_lead }}</p>
+<ul class="rows">
+{% for b in own_archives %}{{ archive(b) }}{% endfor %}
+{% for b in own_books %}{{ doc_row(b, lang) }}{% endfor %}
+</ul>
+{% elif not archives and not books %}<p>{{ t.guides_empty }}</p>{% endif %}
+{% endblock %}

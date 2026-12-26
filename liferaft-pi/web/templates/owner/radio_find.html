@@ -1,0 +1,35 @@
+{% extends "owner/base.html" %}
+{% block title %}Find a radio{% endblock %}
+{% block main %}
+<p class="back-bar"><a class="back-pill" href="/radios">{{ icon("back") }} All radios</a></p>
+<h1 class="plate">{{ icon("radio") }}Find a radio</h1>
+<div data-again="3" data-from="{{ this }}">
+{% if found %}
+<section class="card snag" role="status">
+<p class="kicker">There it is</p>
+<h2>The hub sees a new radio: {{ found.name }}</h2>
+{% if meant %}<p>{{ meant }}</p>{% endif %}
+<p>It is in the USB socket {{ found.at }}. {% if found.snag %}Next: {{ found.snag.title }}.{% endif %}</p>
+<p class="buttons"><a class="button" href="/radios/at/{{ found.at }}/help">Go on with it</a> <a class="button quiet" href="/radios">All radios</a></p>
+</section>
+{% elif try %}
+<section class="card" role="status">
+<p class="kicker">{{ step + 1 }} of {{ of }}</p>
+<h2>{{ try.title }}</h2>
+<p>{{ try.text }}</p>
+<p>The hub looks all the time. As soon as the radio shows up, this page says so.</p>
+<p class="buttons"><a class="button" href="{{ next }}">That didn't help</a>{% if before %} <a class="button quiet" href="{{ before }}">Back</a>{% endif %}</p>
+</section>
+{% else %}
+<section class="card" role="status">
+<h2>The hub can't find it</h2>
+<p>If the computer didn't notice the radio either, its USB socket or the radio itself is probably damaged. It may still work with a phone over Bluetooth.</p>
+<p>If the computer did notice it, save a problem report. It says what the hub sees on USB, and it has no passwords, messages or names in it.</p>
+<p class="buttons"><a class="button" href="/hub/report">Save a problem report</a> <a class="button quiet" href="/radios/phone">Use it with a phone</a> <a class="button quiet" href="/radios/find">Start again</a></p>
+</section>
+{% endif %}
+<section class="card">{% include "owner/sees.html" %}</section>
+</div>
+<p class="fine">The hub never changes a radio's software, region or channels by itself.</p>
+<script src="{{ static }}/owner.js" defer></script>
+{% endblock %}

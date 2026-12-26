@@ -1,0 +1,66 @@
+{% extends "owner/base.html" %}
+{% block title %}Supplies{% endblock %}
+{% macro fields(f) %}<div class="pair few"><label>What is it?<input name="name" value="{{ f.name }}" maxlength="80" autocomplete="off" required></label>
+<label>How many<input name="amount" value="{{ f.amount }}" inputmode="decimal" autocomplete="off" maxlength="12"></label>
+<label>Unit<input name="unit" value="{{ f.unit }}" list="units" autocomplete="off" autocapitalize="off" maxlength="20"></label>
+<label class="wide">Kind<select name="kind">{% for k in kinds %}<option value="{{ k.code }}"{% if k.code == f.kind %} selected{% endif %}>{{ k.name }}</option>{% endfor %}</select></label>
+<label>Good until<input type="date" name="until" value="{{ f.until }}"></label>
+<label>Where it is<input name="place" value="{{ f.place }}" list="places" autocomplete="off" maxlength="60"></label></div>{% endmacro %}
+{% macro lasting(what, l, unit) %}<b>{{ l.days }} day{% if l.days != 1 %}s{% endif %}</b> for {{ people }} {% if people == 1 %}person{% else %}people{% endif %}, with {{ l.total }} {{ unit }}.{% if l.days < 3 %} {{ advice.days }}{% endif %}{% if l.uncounted %} {{ l.uncounted }} more {% if l.uncounted == 1 %}thing isn't{% else %}things aren't{% endif %} counted, because the unit isn't {{ what }}.{% endif %}{% endmacro %}
+{% macro cited(words) %}{% if guide %}<a href="{{ guide }}">{{ words }}</a>{% else %}{{ words }}{% endif %}{% endmacro %}
+{% block main %}
+{% set measures = "liters or gallons" if metric else "gallons or liters" %}
+<datalist id="units">{% for u in (["liters", "gallons"] if metric else ["gallons", "liters"]) + ["bottles", "meals", "cans", "boxes", "packs", "pairs"] %}<option value="{{ u }}">{% endfor %}</datalist>
+<datalist id="places">{% for p in places %}<option value="{{ p }}">{% endfor %}</datalist>
+<h1>Supplies</h1>
+{% if stopped %}<div class="flash bad" role="alert"><p>{{ stopped }}</p></div>{% endif %}
+<p class="lead">What you keep at home, how long it lasts, and what is past its date. Only you see this list.</p>
+{% if not checked and groups %}<p>The hub isn't sure what day it is, so the dates below may be judged wrong. You can set its clock on the <a href="/">first page</a>.</p>{% endif %}
+{% if groups %}
+<dl class="facts">
+<dt>Water</dt><dd{% if water and water.days < 3 %} class="look"{% endif %}>{% if not people %}Say below for how many people.{% elif water %}{{ lasting(measures, water, "liters" if metric else "gallons") }}{% else %}None that can be counted. Write it in {{ measures }}.{% endif %}</dd>
+<dt>Food</dt><dd{% if food and food.days < 3 %} class="look"{% endif %}>{% if not people %}Say below for how many people.{% elif food %}{{ lasting("meals", food, "meals") }}{% else %}None that can be counted. Write it in meals.{% endif %}</dd>
+<dt>Dates</dt><dd{% if past %} class="look"{% endif %}>{% if past %}{{ past }} past {% if past == 1 %}its{% else %}their{% endif %} date{% if soon %}, and {{ soon }} within 60 days{% endif %}.{% elif soon %}{{ soon }} within 60 days.{% else %}Nothing runs out within 60 days.{% endif %}</dd>
+</dl>
+{% endif %}
+<form method="post" action="/supplies/people" class="find"><input type="hidden" name="key" value="{{ key }}">
+<label for="people">For how many people</label>
+<div><input id="people" name="people" type="number" min="1" max="999" value="{% if people %}{{ people }}{% endif %}" required><button class="quiet">Save</button></div></form>
+<p class="fine">Counted with {% if metric %}4 liters (about one gallon){% else %}one gallon{% endif %} of water for each person and day, {{ cited(advice.water) }}, and with three meals a day.</p>
+
+{% for g in groups %}
+<h2>{{ g.name }}</h2>
+<ul class="entries">
+{% for i in g["items"] %}<li id="i{{ i.id }}"><b>{{ i.name }}</b><br>
+{% if i.amount == "0" %}None left{% else %}{{ i.amount }}{% if i.unit %} {{ i.unit }}{% endif %}{% endif %}{% if i.place %}, {{ i.place }}{% endif %}{% if i.until %}, {% if i.past %}<strong>past its date, {{ i.until }}</strong>{% elif i.soon %}<strong>good until {{ i.until }}</strong>{% else %}good until {{ i.until }}{% endif %}{% endif %}
+<details><summary>Change</summary>
+<form class="buttons small" method="post" action="/supplies/count"><input type="hidden" name="key" value="{{ key }}"><input type="hidden" name="id" value="{{ i.id }}"><button class="quiet" name="by" value="-1">One less</button> <button class="quiet" name="by" value="1">One more</button></form>
+<form method="post" action="/supplies/change"><input type="hidden" name="key" value="{{ key }}"><input type="hidden" name="id" value="{{ i.id }}">
+{{ fields({"name": i.name, "amount": i.amount, "unit": i.unit, "until": i.day or "", "kind": i.kind, "place": i.place}) }}
+<button>Save</button></form>
+<form method="post" action="/supplies/remove"><input type="hidden" name="key" value="{{ key }}"><input type="hidden" name="id" value="{{ i.id }}"><button class="quiet">Take it off the list</button></form>
+</details></li>
+{% endfor %}</ul>
+{% endfor %}
+
+<form class="card" id="new" method="post" action="/supplies"><input type="hidden" name="key" value="{{ key }}">
+<h2>Add something</h2>
+{{ fields(f if typed else {"name": "", "amount": "", "unit": "", "until": "", "kind": "food", "place": ""}) }}
+<button>Add it</button>
+<p class="fine">Things that are used up can stay with “0”. Then the list also says what to buy.</p>
+</form>
+{% if missing %}<details{% if not groups %} open{% endif %}><summary><b>Not on your list yet</b> <span>{{ missing | length }} thing{% if missing | length != 1 %}s{% endif %}</span></summary>
+<p>{{ advice.home }} Tap one to add it.</p>
+<ul class="chips">{% for m in missing %}<li><a href="/supplies?add={{ m.n }}#new">{{ m.name }}</a></li>{% endfor %}</ul>
+<p class="fine">From {{ cited(advice.title) }}. Not everybody needs all of it.</p></details>{% endif %}
+{% if groups %}
+<h2>Going through it</h2>
+<p>{% if looked %}You last went through the list on {{ looked }}.{% if look %} <b>That is more than half a year ago.</b>{% endif %}{% endif %} {{ advice.dates }}</p>
+<div class="buttons"><form method="post" action="/supplies/looked"><input type="hidden" name="key" value="{{ key }}"><button class="quiet">I went through it today</button></form> <button type="button" class="quiet" data-print>Print the list</button></div>
+<section class="paper only-paper">
+<h1>Supplies, {{ today }}</h1>
+{% for g in groups %}<h2>{{ g.name }}</h2><table>{% for i in g["items"] %}<tr><td class="tick"></td><td>{{ i.name }}</td><td>{{ i.amount }} {{ i.unit }}</td><td>{{ i.place }}</td><td>{% if i.until %}{{ i.until }}{% endif %}</td></tr>{% endfor %}</table>{% endfor %}
+</section>
+{% endif %}
+<script src="{{ static }}/owner.js" defer></script>
+{% endblock %}

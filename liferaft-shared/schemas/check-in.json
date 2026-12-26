@@ -1,0 +1,332 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "liferaft:check-in/1",
+  "title": "What a device tells Life Raft Command when it checks in",
+  "$comment": "Null means that the device doesn't know. It is never shown as good. No names, messages, places, passwords, addresses or guest counts.",
+  "type": "object",
+  "required": [
+    "schema",
+    "counter",
+    "clock",
+    "next_seconds",
+    "sleeping",
+    "status",
+    "acks"
+  ],
+  "properties": {
+    "schema": {
+      "const": "liferaft.checkin/1"
+    },
+    "counter": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 9007199254740991
+    },
+    "clock": {
+      "type": "object",
+      "required": [
+        "unix",
+        "quality"
+      ],
+      "properties": {
+        "unix": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 1577836800,
+          "maximum": 4102444800
+        },
+        "quality": {
+          "enum": [
+            "set",
+            "unverified"
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "next_seconds": {
+      "type": "integer",
+      "minimum": 30,
+      "maximum": 2592000
+    },
+    "sleeping": {
+      "type": "boolean"
+    },
+    "status": {
+      "type": "object",
+      "required": [
+        "firmware",
+        "board",
+        "content_version",
+        "supports",
+        "languages",
+        "battery",
+        "undervoltage",
+        "storage",
+        "selftest",
+        "backup",
+        "restore_tested",
+        "radio",
+        "guest_wifi",
+        "returned_update"
+      ],
+      "properties": {
+        "firmware": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 44
+        },
+        "board": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "content_version": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "supports": {
+          "type": "array",
+          "maxItems": 20,
+          "items": {
+            "enum": [
+              "refresh_status",
+              "self_test",
+              "save_backup",
+              "sync_content",
+              "publish_notice",
+              "power_mode",
+              "guest_wifi",
+              "restart",
+              "stage_update",
+              "start_update"
+            ]
+          }
+        },
+        "languages": {
+          "type": "array",
+          "maxItems": 12,
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z]{2}(-[A-Z]{2})?$"
+          }
+        },
+        "battery": {
+          "type": "object",
+          "required": [
+            "percent",
+            "state"
+          ],
+          "properties": {
+            "percent": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0,
+              "maximum": 100
+            },
+            "state": {
+              "enum": [
+                "unknown",
+                "charging",
+                "discharging",
+                "external"
+              ]
+            }
+          },
+          "additionalProperties": false
+        },
+        "undervoltage": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "storage": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object",
+              "required": [
+                "free_bytes",
+                "total_bytes"
+              ],
+              "properties": {
+                "free_bytes": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "total_bytes": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              },
+              "additionalProperties": false
+            }
+          ]
+        },
+        "selftest": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object",
+              "required": [
+                "at",
+                "passed"
+              ],
+              "properties": {
+                "at": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "minimum": 1577836800,
+                  "maximum": 4102444800
+                },
+                "passed": {
+                  "type": "boolean"
+                }
+              },
+              "additionalProperties": false
+            }
+          ]
+        },
+        "backup": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object",
+              "required": [
+                "at",
+                "verified"
+              ],
+              "properties": {
+                "at": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "minimum": 1577836800,
+                  "maximum": 4102444800
+                },
+                "verified": {
+                  "type": "boolean"
+                }
+              },
+              "additionalProperties": false
+            }
+          ]
+        },
+        "restore_tested": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 1577836800,
+          "maximum": 4102444800
+        },
+        "radio": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object",
+              "required": [
+                "network",
+                "usb",
+                "firmware",
+                "messaging",
+                "transmits"
+              ],
+              "properties": {
+                "network": {
+                  "enum": [
+                    "meshtastic",
+                    "meshcore",
+                    "unknown"
+                  ]
+                },
+                "usb": {
+                  "type": "boolean"
+                },
+                "firmware": {
+                  "type": "boolean"
+                },
+                "messaging": {
+                  "type": "boolean"
+                },
+                "transmits": {
+                  "type": [
+                    "boolean",
+                    "null"
+                  ]
+                }
+              },
+              "additionalProperties": false
+            }
+          ]
+        },
+        "guest_wifi": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "returned_update": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1,
+          "maxLength": 44
+        }
+      },
+      "additionalProperties": false
+    },
+    "acks": {
+      "type": "array",
+      "maxItems": 50,
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "state"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[0-9a-f-]{36}$"
+          },
+          "state": {
+            "enum": [
+              "accepted",
+              "done",
+              "failed",
+              "refused"
+            ]
+          },
+          "detail": {
+            "type": "string",
+            "maxLength": 200
+          }
+        },
+        "additionalProperties": false
+      }
+    }
+  },
+  "additionalProperties": false
+}

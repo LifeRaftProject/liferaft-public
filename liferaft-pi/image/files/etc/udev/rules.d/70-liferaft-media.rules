@@ -1,0 +1,2 @@
+# A USB drive that is named MEDIA holds music and films. See run-media.mount.
+ACTION!="remove", SUBSYSTEM=="block", SUBSYSTEMS=="usb", ENV{ID_FS_USAGE}=="filesystem", ENV{ID_FS_LABEL}=="MEDIA", TAG+="systemd", ENV{SYSTEMD_WANTS}+="run-media.mount"

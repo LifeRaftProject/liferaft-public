@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% from "map_parts.html" import paper_map %}
+{% block title %}{{ t.map_title }}{% if m.what %}: {{ m.what }}{% endif %}{% endblock %}
+{% block back %}{% endblock %}
+{% block main %}
+<p class="buttons"><a class="button quiet" href="{{ m.base }}{{ m.again }}">{{ icon("back") }} {{ t.map_back }}</a> <button type="button" data-print hidden>{{ t.map_print }}</button></p>
+{{ paper_map(m, t, m.what or t.map_title) }}
+<script type="module" src="{{ static }}/print.js"></script>
+{% endblock %}

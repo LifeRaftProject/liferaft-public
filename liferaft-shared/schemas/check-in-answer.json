@@ -1,0 +1,408 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "liferaft:check-in-answer/1",
+  "title": "What Life Raft Command answers to a check-in",
+  "$comment": "Signed with the key of the server. The device ignores it unless the signature and the counter fit.",
+  "type": "object",
+  "required": [
+    "schema",
+    "counter",
+    "server_time",
+    "actions"
+  ],
+  "properties": {
+    "schema": {
+      "const": "liferaft.checkin-answer/1"
+    },
+    "counter": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 9007199254740991
+    },
+    "server_time": {
+      "type": "integer",
+      "minimum": 1577836800,
+      "maximum": 4102444800
+    },
+    "actions": {
+      "type": "array",
+      "maxItems": 50,
+      "items": {
+        "anyOf": [
+          {
+            "type": "object",
+            "required": [
+              "id",
+              "type",
+              "params",
+              "expires_in"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[0-9a-f-]{36}$"
+              },
+              "type": {
+                "const": "refresh_status"
+              },
+              "params": {
+                "type": "object",
+                "required": [],
+                "properties": {},
+                "additionalProperties": false
+              },
+              "expires_in": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 2592000
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "id",
+              "type",
+              "params",
+              "expires_in"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[0-9a-f-]{36}$"
+              },
+              "type": {
+                "const": "self_test"
+              },
+              "params": {
+                "type": "object",
+                "required": [],
+                "properties": {},
+                "additionalProperties": false
+              },
+              "expires_in": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 2592000
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "id",
+              "type",
+              "params",
+              "expires_in"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[0-9a-f-]{36}$"
+              },
+              "type": {
+                "const": "save_backup"
+              },
+              "params": {
+                "type": "object",
+                "required": [],
+                "properties": {},
+                "additionalProperties": false
+              },
+              "expires_in": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 2592000
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "id",
+              "type",
+              "params",
+              "expires_in"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[0-9a-f-]{36}$"
+              },
+              "type": {
+                "const": "restart"
+              },
+              "params": {
+                "type": "object",
+                "required": [],
+                "properties": {},
+                "additionalProperties": false
+              },
+              "expires_in": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 2592000
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "id",
+              "type",
+              "params",
+              "expires_in"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[0-9a-f-]{36}$"
+              },
+              "type": {
+                "const": "sync_content"
+              },
+              "params": {
+                "type": "object",
+                "required": [
+                  "profile_id"
+                ],
+                "properties": {
+                  "profile_id": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f-]{36}$"
+                  }
+                },
+                "additionalProperties": false
+              },
+              "expires_in": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 2592000
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "id",
+              "type",
+              "params",
+              "expires_in"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[0-9a-f-]{36}$"
+              },
+              "type": {
+                "const": "publish_notice"
+              },
+              "params": {
+                "type": "object",
+                "required": [
+                  "title",
+                  "message",
+                  "hours"
+                ],
+                "properties": {
+                  "title": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 80
+                  },
+                  "message": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 600
+                  },
+                  "title_es": {
+                    "type": "string",
+                    "maxLength": 80
+                  },
+                  "message_es": {
+                    "type": "string",
+                    "maxLength": 600
+                  },
+                  "hours": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 168
+                  }
+                },
+                "additionalProperties": false
+              },
+              "expires_in": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 2592000
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "id",
+              "type",
+              "params",
+              "expires_in"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[0-9a-f-]{36}$"
+              },
+              "type": {
+                "const": "power_mode"
+              },
+              "params": {
+                "type": "object",
+                "required": [
+                  "mode"
+                ],
+                "properties": {
+                  "mode": {
+                    "enum": [
+                      "normal",
+                      "balanced",
+                      "saver"
+                    ]
+                  }
+                },
+                "additionalProperties": false
+              },
+              "expires_in": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 2592000
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "id",
+              "type",
+              "params",
+              "expires_in"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[0-9a-f-]{36}$"
+              },
+              "type": {
+                "const": "guest_wifi"
+              },
+              "params": {
+                "type": "object",
+                "required": [
+                  "on"
+                ],
+                "properties": {
+                  "on": {
+                    "type": "boolean"
+                  }
+                },
+                "additionalProperties": false
+              },
+              "expires_in": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 2592000
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "id",
+              "type",
+              "params",
+              "expires_in"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[0-9a-f-]{36}$"
+              },
+              "type": {
+                "const": "stage_update"
+              },
+              "params": {
+                "type": "object",
+                "required": [
+                  "release",
+                  "sha256"
+                ],
+                "properties": {
+                  "release": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 80
+                  },
+                  "sha256": {
+                    "$ref": "common.json#/$defs/sha256"
+                  }
+                },
+                "additionalProperties": false
+              },
+              "expires_in": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 2592000
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "id",
+              "type",
+              "params",
+              "expires_in"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[0-9a-f-]{36}$"
+              },
+              "type": {
+                "const": "start_update"
+              },
+              "params": {
+                "type": "object",
+                "required": [
+                  "release"
+                ],
+                "properties": {
+                  "release": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 80
+                  }
+                },
+                "additionalProperties": false
+              },
+              "expires_in": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 2592000
+              }
+            },
+            "additionalProperties": false
+          }
+        ]
+      }
+    }
+  },
+  "additionalProperties": false
+}

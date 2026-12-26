@@ -1,0 +1,75 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "liferaft:platform-content/1",
+  "title": "Optional public collection metadata",
+  "type": "object",
+  "properties": {
+    "id": {
+      "$ref": "common.json#/$defs/packageId"
+    },
+    "version": {
+      "$ref": "common.json#/$defs/version"
+    },
+    "kind": {
+      "enum": [
+        "region",
+        "lesson",
+        "language",
+        "reference",
+        "media"
+      ]
+    },
+    "language": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 35
+    },
+    "region": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 100
+    },
+    "source": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 300
+    },
+    "license": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 160
+    },
+    "review": {
+      "enum": [
+        "unreviewed",
+        "reviewed",
+        "qualified-review"
+      ]
+    },
+    "published": {
+      "$ref": "common.json#/$defs/date"
+    },
+    "priority": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 4
+    },
+    "schema": {
+      "const": "liferaft.platform-content/1"
+    }
+  },
+  "required": [
+    "id",
+    "version",
+    "kind",
+    "language",
+    "region",
+    "source",
+    "license",
+    "review",
+    "published",
+    "priority",
+    "schema"
+  ],
+  "additionalProperties": false
+}

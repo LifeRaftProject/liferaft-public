@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "liferaft:announcement/1",
+  "title": "A notice that the owner publishes",
+  "type": "object",
+  "required": ["id", "level", "title", "message", "posted", "expires"],
+  "properties": {
+    "id": { "type": "string", "pattern": "^n-[0-9a-f]{8}$" },
+    "level": { "enum": ["urgent", "important", "info"] },
+    "title": { "$ref": "common.json#/$defs/shortText" },
+    "message": { "$ref": "common.json#/$defs/longText" },
+    "source": { "$ref": "common.json#/$defs/shortText" },
+    "posted": { "$comment": "Null when the device didn't know the time.", "$ref": "common.json#/$defs/unixTimeOrNull" },
+    "starts": { "$comment": "Guests see it from this time on. Missing: at once.", "$ref": "common.json#/$defs/unixTime" },
+    "pinned": { "$comment": "Kept on the home page.", "type": "boolean" },
+    "category": { "$ref": "common.json#/$defs/category" },
+    "expires": { "$comment": "Null means until the owner removes it.", "$ref": "common.json#/$defs/unixTimeOrNull" }
+  }
+}

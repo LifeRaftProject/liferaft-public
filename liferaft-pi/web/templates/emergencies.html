@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}{{ t.emergencies_title }}{% endblock %}
+{% block main %}
+<h1 class="plate">{{ icon("alert") }}{{ t.emergencies_title }}</h1>
+{% if hazards %}
+<p class="lead">{{ t.emergencies_lead }}{% if lang == "es" %} {{ t.emergencies_older }}{% endif %}</p>
+<ul class="rows two">
+{% for h in hazards %}<li><a class="row" href="{{ h.href }}"><span><b>{{ h.title }}</b>{% if h.foreign %}<small>{{ t.english_only }}</small>{% endif %}</span></a></li>
+{% endfor %}
+</ul>
+{% else %}<p class="lead">{{ t.emergencies_off }}</p>{% endif %}
+{% endblock %}

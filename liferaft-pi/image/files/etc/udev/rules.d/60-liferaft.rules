@@ -1,0 +1,10 @@
+# LoRa radios and other serial devices on USB belong to the radio part. Nothing
+# else touches them, so no program sends them text they don't expect.
+SUBSYSTEM=="tty", SUBSYSTEMS=="usb", KERNEL=="ttyUSB[0-9]*|ttyACM[0-9]*", GROUP="liferaft-radio", MODE="0660", ENV{ID_MM_DEVICE_IGNORE}="1"
+
+# A radio that waits for new software looks like a drive of 32 or 128 MB. The
+# pattern is about sizes from 5 to 146 MB, so memory sticks stay out of reach.
+SUBSYSTEM=="block", ENV{DEVTYPE}=="disk", KERNEL=="sd[a-z]", SUBSYSTEMS=="usb", ATTR{size}=="?????|[12]?????", GROUP="liferaft-radio", MODE="0660"
+
+# A screen was plugged in, or there is one at the start.
+ACTION=="add", SUBSYSTEM=="vtconsole", KERNEL=="vtcon*", RUN+="/bin/sh /usr/lib/liferaft/console-font.sh"

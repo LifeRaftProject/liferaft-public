@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "liferaft:device-status/1",
+  "title": "The state of a device, without anything secret",
+  "type": "object",
+  "required": ["uptime_seconds", "start_reason", "time", "power", "storage", "memory"],
+  "properties": {
+    "uptime_seconds": { "type": "integer", "minimum": 0 },
+    "start_reason": { "enum": ["power", "button", "timer", "restart", "update", "rollback", "crash", "watchdog", "brownout", "unknown"] },
+    "time": {
+      "type": "object",
+      "required": ["unix", "quality"],
+      "properties": {
+        "unix": { "$ref": "common.json#/$defs/unixTimeOrNull" },
+        "quality": { "enum": ["set", "estimated", "unknown"] }
+      }
+    },
+    "power": {
+      "type": "object",
+      "required": ["battery_percent", "battery_volts", "external"],
+      "properties": {
+        "battery_percent": { "$ref": "common.json#/$defs/reading" },
+        "battery_volts": { "$ref": "common.json#/$defs/reading" },
+        "external": { "enum": ["yes", "no", "unknown"] }
+      }
+    },
+    "storage": {
+      "type": "object",
+      "required": ["state", "total_bytes", "free_bytes"],
+      "properties": {
+        "state": { "enum": ["ok", "none", "error"] },
+        "total_bytes": { "type": ["integer", "null"], "minimum": 0 },
+        "free_bytes": { "type": ["integer", "null"], "minimum": 0 }
+      }
+    },
+    "memory": {
+      "type": "object",
+      "required": ["free_bytes", "lowest_free_bytes", "psram_free_bytes"],
+      "properties": {
+        "free_bytes": { "type": ["integer", "null"], "minimum": 0 },
+        "lowest_free_bytes": { "type": ["integer", "null"], "minimum": 0 },
+        "psram_free_bytes": { "type": ["integer", "null"], "minimum": 0 }
+      }
+    }
+  }
+}

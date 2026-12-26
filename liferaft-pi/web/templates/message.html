@@ -1,0 +1,7 @@
+{% extends "base.html" %}
+{% block title %}{{ title }}{% endblock %}
+{% block main %}
+<h1>{{ title }}</h1>
+<p class="lead">{{ message }}</p>
+<p class="buttons"><a class="button" href="/{{ lang }}/">{{ t.home }}</a> <a class="button quiet" href="/{{ lang }}/search">{{ t.search_title }}</a></p>
+{% endblock %}

@@ -1,0 +1,23 @@
+# Copy this folder, copy command.env.example to command.env, change it, then: docker compose up -d
+services:
+  liferaft-command:
+    build: ..
+    image: liferaft-command:0.2.0-alpha.1
+    container_name: liferaft-command
+    restart: unless-stopped
+    env_file: command.env
+    ports:
+      - "${LR_BIND:-127.0.0.1}:4317:4317"      # people, always encrypted
+      # - "${LR_BIND:-127.0.0.1}:4318:4318"    # devices, only when a Life Raft can check in
+    volumes:
+      - ${LR_DATA:-./data}:/data
+      - ${LR_IMPORT:-./import}:/import:ro      # originals are only read
+      - ${LR_TLS:-./tls}:/tls:ro
+    read_only: true
+    tmpfs: [ "/tmp:size=64m,mode=1777" ]
+    cap_drop: [ ALL ]
+    security_opt: [ "no-new-privileges:true" ]
+    mem_limit: 512m
+    cpus: 1.5
+    pids_limit: 128
+    logging: { driver: json-file, options: { max-size: "5m", max-file: "3" } }

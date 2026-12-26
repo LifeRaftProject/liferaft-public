@@ -1,0 +1,43 @@
+# Phone numbers on the help page. "checked" is the last day somebody compared those in this file with their source.
+#
+# fill: the number is one of those that the owner types in the setup: emergency, ambulance, fire, police or poison. Without it,
+#   the line isn't there. The setup suggests a number only for countries where somebody has looked it up (locale.rs).
+# number: the same for everybody who sees the line.
+# only: the country that the line is for, such as "US".
+# local: only makes sense near the owner's home. Guests don't see it while the hub is in the mode for traveling.
+# urgent: the one that the red bar calls.
+#
+# Numbers of one town or one power company don't belong here. The owner can post them as a notice.
+
+checked = "2026-12-25"
+
+[[contact]]
+id = "emergency"
+fill = "emergency"
+en = "Immediate danger"
+es = "Peligro inmediato"
+urgent = true
+
+[[contact]]
+id = "ambulance"
+fill = "ambulance"
+en = "Ambulance"
+es = "Ambulancia"
+
+[[contact]]
+id = "fire"
+fill = "fire"
+en = "Fire"
+es = "Bomberos"
+
+[[contact]]
+id = "police"
+fill = "police"
+en = "Police"
+es = "Policía"
+
+[[contact]]
+id = "poison"
+fill = "poison"
+en = "Poison control center"
+es = "Centro de control de envenenamiento"

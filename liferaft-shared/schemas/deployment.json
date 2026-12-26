@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "liferaft:deployment/1",
+  "title": "What the installer writes for the first start. Never holds a secret.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "mode"],
+  "properties": {
+    "schema": { "const": "liferaft.deployment/1" },
+    "mode": { "$ref": "common.json#/$defs/deploymentMode" },
+    "profile": { "$ref": "common.json#/$defs/packageId" },
+    "hotspot_access": { "enum": ["password", "open"] },
+    "max_guests": { "type": "integer", "minimum": 1, "maximum": 10 },
+    "power_mode": { "$ref": "common.json#/$defs/powerMode" }
+  }
+}

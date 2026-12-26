@@ -1,0 +1,17 @@
+{% extends "owner/base.html" %}
+{% block title %}Checklists{% endblock %}
+{% block main %}
+<h1 class="plate">{{ icon("list") }}Checklists</h1>
+<p class="lead">What can't wait, what can, and who says so. They need no internet, and they print on paper.</p>
+{% for g in groups %}
+<h2>{{ g.name }}</h2>
+<ul class="rows">{% for l in g.lists %}<li><a class="row" href="/checklists/{{ l.id }}">{{ icon(l.icon) }}<span><b>{{ l.title }}</b><small>{{ l.lead }}</small></span></a></li>
+{% endfor %}</ul>
+{% endfor %}
+<section class="card">
+<h2>{{ icon("vault") }} Make them yours</h2>
+<p>In the Incident Desk, each list can hold who does what, your own notes, reminders and more steps. You can also write lists of your own there. All of that is sealed with your passphrase, so not even this hub can read it.</p>
+<a class="button" href="/incident#lists">Open the Incident Desk</a>
+</section>
+<p class="fine">The steps come from official guides and pages, which every list names at its end, and were compared with them on {{ checked }}. They are general advice: what officials tell you at the moment always comes first.</p>
+{% endblock %}

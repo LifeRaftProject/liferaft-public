@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% from "app_parts.html" import app, install, connect %}
+{% block title %}{{ t.apps }}{% endblock %}
+{% block main %}
+<h1 class="plate">{{ icon("radio") }}{{ t.apps }}</h1>
+<p class="lead">{{ t.apps_lead }}</p>
+<p>{{ t.apps_which }}</p>
+{% if asks %}<ul class="rows"><li><a class="row" href="/{{ lang }}/ask">{{ icon("chat") }}<span><b>{{ t.ask }}</b><small>{{ t.ask_note }}</small></span></a></li></ul>{% endif %}
+{% for a in apps %}{{ app(a, t, "/file/" ~ a.key) }}
+{% endfor %}
+{{ install(t, address ~ "/" ~ lang ~ "/apps") }}
+{{ connect(apps, t) }}
+{% endblock %}

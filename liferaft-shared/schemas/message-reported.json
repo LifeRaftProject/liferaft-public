@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "liferaft:message-reported/1",
+  "title": "A report of a message",
+  "type": "object",
+  "required": [
+    "schema",
+    "id"
+  ],
+  "properties": {
+    "schema": {
+      "const": "liferaft.message-reported/1"
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^m-[0-9]{1,9}$"
+    }
+  }
+}

@@ -1,0 +1,67 @@
+# Apps that connect a phone to a LoRa radio. A file in the library counts when
+# its name starts with `match`. The rest of the name is its version, so a newer
+# file needs no change here, as long as the steps below still fit.
+#
+# android, iphone: the oldest software the app works with. For Android from the
+#   app file itself, for iPhone from its page in the App Store.
+# maker: who the App Store names, because other apps there sound alike.
+# from: where the file is from, with {version} for its version.
+# steps: what to do in the app, once it is on the phone and the radio is on.
+# owner: for the dashboard only.
+
+checked = "2026-12-23"
+
+# https://apps.apple.com/us/app/meshtastic/id1586432531
+# https://github.com/meshtastic/meshtastic/blob/master/docs/software/android/user/connections.md
+# https://github.com/meshtastic/meshtastic/blob/master/docs/software/apple/user/getting-started.md
+[[app]]
+id = "meshtastic"
+match = "Meshtastic-"
+name = "Meshtastic"
+radio = { en = "For radios that run Meshtastic.", es = "Para radios que usan Meshtastic." }
+android = "8"
+iphone = "17.5"
+maker = "Meshtastic LLC"
+from = "https://github.com/meshtastic/Meshtastic-Android/releases/tag/v{version}"
+terms = { en = "Free software. You may pass it on under the GNU GPL, version 3. Its source code is at", es = "Software libre. Puede compartirlo según la GNU GPL, versión 3. Su código fuente está en" }
+license = "gpl-3.0.txt"
+owner = "Free software, so anybody may pass it on."
+[app.steps]
+en = [
+    "In the app, open Connect. On Android, tap Scan for Bluetooth devices. Then choose your radio.",
+    "Type the code that the radio's screen shows. A radio without a screen takes 123456.",
+    "If the app asks for a region, choose the one for your country. The radio can't send before that.",
+]
+es = [
+    "En la aplicación, abra Connect (Conectar). En Android, toque Scan for Bluetooth devices (Buscar dispositivos Bluetooth). Luego elija su radio.",
+    "Escriba el código que muestra la pantalla de la radio. Si la radio no tiene pantalla, el código es 123456.",
+    "Si la aplicación pide una región, elija la de su país. Antes de eso, la radio no puede enviar.",
+]
+
+# https://apps.apple.com/us/app/meshcore/id6742354151
+# https://files.liamcottle.net/MeshCore/Documentation/MeshCore_Quick_Start_Guide.pdf
+# https://github.com/meshcore-dev/MeshCore/blob/main/docs/faq.md (each country has its preset)
+[[app]]
+id = "meshcore"
+match = "MeshCore-"
+name = "MeshCore"
+radio = { en = "For radios that run MeshCore's companion software for Bluetooth.", es = "Para radios que usan el programa «companion» de MeshCore por Bluetooth." }
+android = "7"
+iphone = "15"
+maker = "Liam Cottle"
+from = "https://files.liamcottle.net/MeshCore/v{version}/"
+terms = { en = "Free of charge. It is from", es = "Gratis. Viene de" }
+owner = "Its maker gives it away and says to keep a copy for days without internet, but not whether others may pass it on."
+[app.steps]
+en = [
+    "In the app, tap Connect at the top right. Then choose the radio. Its name starts with MeshCore.",
+    "Type the code that the radio's screen shows. A radio without a screen takes 123456.",
+    "Tap the settings icon at the top right. Give the radio a name, tap Choose Preset and choose the one for your country. Tap the check mark to save.",
+    "To write to everybody in range, open the channels tab and choose Public.",
+]
+es = [
+    "En la aplicación, toque Connect (Conectar) arriba a la derecha. Luego elija la radio. Su nombre empieza con MeshCore.",
+    "Escriba el código que muestra la pantalla de la radio. Si la radio no tiene pantalla, el código es 123456.",
+    "Toque el icono de ajustes arriba a la derecha. Póngale un nombre a la radio, toque Choose Preset (Elegir ajuste) y elija el de su país. Toque la marca de verificación para guardar.",
+    "Para escribirles a todos los que estén al alcance, abra la pestaña de canales y elija Public (Público).",
+]

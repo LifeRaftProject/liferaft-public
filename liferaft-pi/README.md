@@ -1,0 +1,149 @@
+# Life Raft, the hub
+
+Life Raft turns a Raspberry Pi 4 into an offline library, street map, guest Wi-Fi page
+and LoRa radio hub for emergencies. Nothing in it needs the internet, at home or away.
+Created by Robel.
+
+This is development software. Much of it has been tried with test programs and
+pretend devices, not on real ones. It does not replace emergency services.
+
+## Try it on your computer
+
+Linux, or Windows with Ubuntu in WSL, with Rust and curl. In Ubuntu, in this folder:
+
+```bash
+cargo fetch                                   # once, with the internet
+mkdir -p library/documents library/archives   # your own documents go here; empty is fine
+bash tools/preview.sh
+```
+
+On Windows, `Try Life Raft 2.cmd` does the last step. The guest page is at
+http://localhost:8090, the dashboard at http://localhost:8443, and the page that
+says its password is in front of you when you sign in.
+
+- The Wi-Fi and the radios are pretend.
+- The library folders are only read. Set `LIFERAFT_LIBRARY` to use another place.
+- Your choices are kept in `~/.cache/liferaft/try` inside Ubuntu.
+- With the Kiwix server for this computer (`kiwix-tools_linux-x86_64-*.tar.gz`) in
+  `library/tools`, the preview can open Wikipedia and other Kiwix books.
+
+## Open it
+
+| On | Address | What opens |
+|---|---|---|
+| Guest Wi-Fi "Life Raft Guest" | `http://liferaft/` or `http://192.168.50.1/` | The guest page. Many phones open it by themselves |
+| Private Wi-Fi "Life Raft" | `http://liferaft/` or `http://192.168.51.1/` | Your dashboard. The first time, it explains the certificate |
+
+The name works because the hub answers all questions for names on its own Wi-Fi.
+No domain, no Cloudflare and no internet is involved. A phone that uses a private
+DNS or its own data connection may not find the name, but the number always works.
+
+## Put it on a memory card
+
+The card needs more than the source: the Raspberry Pi OS Lite image, the Kiwix server
+for the Pi, your library and street maps, radio software and phone apps made by the
+scripts in `tools/`, and your own update key:
+
+```bash
+cargo run --offline -p liferaft -- new-key --out keys
+sudo bash tools/make-card.sh --check --empty-card   # lists what is missing
+```
+
+Keep `keys/updates.private` to yourself and keep a copy somewhere safe: whoever has it
+can change your hub. Making and writing a card has not yet been tried from a fresh copy
+of this source, so treat it as experimental and use a card with nothing on it.
+
+Later versions come as one signed file that you give to the dashboard, under Hub. The
+hub goes back to the version before if the new one doesn't work.
+
+## If you forget a password
+
+| What is gone | What helps |
+|---|---|
+| The dashboard password | One of your recovery codes. Type it where the password goes, then choose a new password. Make and print the codes under Settings while you still know the password |
+| The recovery codes too | `tools/new-password.sh` in Ubuntu on Windows, with your `keys/updates.private`. It makes a one-time password and a small file for a USB drive named `MEDIA` that you plug into the hub |
+| The update key too | Nothing brings the dashboard back; make a new card |
+| The passphrase of the vault or of the Incident Desk notebook | Nothing. Both are encrypted with it, also in every backup |
+
+These things protect the dashboard, not the card. Somebody who takes the memory card out
+can read everything on it except the vault and the notebook.
+
+## Modes and checklists
+
+On the page "Mode" you tell the hub what is going on: normal, outage, emergency, power
+saver, travel or recovery. Each mode changes a few fixed things, and the page names all of
+them. The hub may suggest a mode, but it never changes it by itself, and no mode turns on
+guest Wi-Fi or sends a radio message. What each one does is in `crates/core/src/mode.rs`.
+
+The page "Checklists" has eleven lists, each step with the official page that it comes
+from. They are in `content/checklists.toml`. What you add to them, such as who does what,
+belongs to the notebook of the Incident Desk and is sealed with its passphrase.
+
+## Music and videos
+
+The dashboard has a page "Music and videos". It plays MP3, M4A, M4B, and MP4 with
+H.264, exactly as they are, because the hub never converts a file.
+
+- **On the memory card:** add files on the page "Your own files". They are private
+  until you tick them on the Share page.
+- **On a USB drive:** name the drive `MEDIA` (exFAT is best) and plug it in. Only the
+  dashboard shows it, and the hub only reads it. Use an SSD or a memory stick.
+- **Limits:** 3 phones with videos and 8 with sound on the private Wi-Fi, 2 and 6 on
+  the guest Wi-Fi, and a steady pace for each, so the guides stay quick. All of it is
+  off while the hub saves power.
+
+To try the drive on this PC, add `--drive FOLDER` to `tools/preview.sh`.
+
+## Answers by radio
+
+People who are miles away don't have your Wi-Fi, but their LoRa radio may still
+reach the one on the hub. The dashboard has a page for that under Messages, called
+"Automatic answers". Both parts of it are off until you turn them on, for each radio.
+
+- **For everybody:** somebody sends the hub's radio a direct message with a question
+  mark and a word, such as `?water` or `?agua`. A short form of the guides comes back,
+  or the notices that you have posted. Guests see how to do that on a page of their
+  own, with a code to scan.
+- **For one person:** they hear about it when the hub loses its power, when its battery
+  runs low, or when a part of it stops. They can send `?status` to ask how it is.
+- **Limits:** nothing ever goes to a channel, and one person gets at most 10 answers in
+  10 minutes, so the air stays free.
+
+The words and their texts are in `content/answers.toml`.
+
+## What is where
+
+| Folder | What it holds |
+|---|---|
+| `content/` | The words: guides, phone numbers, notices, titles, English and Spanish text |
+| `web/` | Page layouts, styles and the small scripts |
+| `crates/core/` | The rules, without any hardware: sharing, notices, search, street map, Wi-Fi, health, updates, backups, radio languages |
+| `crates/app/` | The program: device control, guest page, dashboard, radios, text screen, preview |
+| `image/` | How the memory card is made, and its tests in a pretend Pi |
+| `tools/` | The card tools, the preview, and what makes the files in `build/` |
+
+## Change the words
+
+Edit the files in `content/`, then start the preview again. It refuses to start
+if a page has no source, a language is missing or a number can't be dialed.
+
+For phone numbers, edit `content/contacts.toml`. The top of the file lists the
+official page for each number. Set `checked` to the day you compared them all.
+
+After adding or replacing documents, refresh the text copies in Ubuntu:
+
+```bash
+python3 tools/make_text.py "library/documents" build/text
+```
+
+After a new street map, make its lists of places again, in Ubuntu:
+
+```bash
+bash tools/dev/places.sh
+```
+
+## Check it
+
+In Ubuntu, `cargo test --offline` runs the tests of the program. `Test Life Raft.cmd`
+runs the quick tests, and `Run automated tests.cmd` adds the tests in a pretend Pi,
+which need root in Ubuntu, QEMU and the card files, and take about 45 minutes.

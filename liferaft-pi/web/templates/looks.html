@@ -1,0 +1,10 @@
+<section class="looks" id="looks" aria-label="{{ t.looks_label }}" hidden>
+{% for name, title, choices in [
+  ("text", t.looks_text, [("", t.looks_normal), ("large", t.looks_large), ("largest", t.looks_largest)]),
+  ("contrast", t.looks_contrast, [("", t.looks_phone), ("high", t.looks_high)]),
+  ("theme", t.looks_colors, [("", t.looks_phone), ("light", t.looks_light), ("dark", t.looks_dark)]),
+] %}<fieldset><legend>{{ title }}</legend>{% for value, word in choices %}<label><input type="radio" name="{{ name }}" value="{{ value }}" autocomplete="off"><span>{{ word }}</span></label>{% endfor %}</fieldset>
+{% endfor %}
+<p class="fine">{{ t.looks_kept }}</p>
+<button type="button" class="quiet">{{ t.looks_done }}</button>
+</section>

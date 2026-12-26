@@ -1,0 +1,85 @@
+{% extends "owner/base.html" %}
+{% set tab = tab | default("radios") %}
+{% block title %}New software{% endblock %}
+{% from "owner/again_link.html" import again %}
+{% macro agree(phrase, whole) %}
+<label class="pick"><input type="checkbox" name="lose" value="1">Proceed even if {% if whole %}full memory cannot be backed up first{% else %}current settings cannot be backed up first{% endif %} (existing settings would be permanently lost).</label>
+<label>Type <b class="secret">{{ phrase }}</b> to go on<input name="typed" autocomplete="off" autocapitalize="characters" spellcheck="false" required></label>
+{% endmacro %}
+{% block main %}
+{% set here = "/radios/at/" ~ r.at %}
+<p class="back-bar"><a class="back-pill" href="{{ here }}">{{ icon("back") }} Back to {{ r.name }}</a></p>
+{% if step == "look" %}
+<h1>First, a look at the chip</h1>
+<p class="lead">The hub checks this radio's processor and flash size so it only offers compatible firmware. The radio restarts once; nothing on it is erased.</p>
+<form method="post" action="{{ here }}/inspect"><input type="hidden" name="key" value="{{ key }}"><button>Inspect chip</button></form>
+
+{% elif step == "board" %}
+<h1>Which radio is it?</h1>
+<p class="lead">{% if known %}The pre-selected model is what the radio reported. {% endif %}Verify the exact board name printed on the device or its label. Flashing the wrong board can leave the screen dark until reflashed.</p>
+<form method="get" action="{{ here }}/software" id="boards">
+<label class="find-in" hidden data-find>Filter board models<input type="search" placeholder="Heltec, T-Beam, RAK…" autocomplete="off"></label>
+<ul class="picklist scroll tall card">
+{% for b in boards %}<li><label class="pick"><input type="radio" name="board" value="{{ b.key }}"{% if known and loop.first %} checked{% endif %} required><span>{{ b.name }}{% if b.note %} <small>{{ b.note }}</small>{% endif %}</span></label></li>
+{% endfor %}</ul>
+<div class="save"><button>Continue</button></div>
+</form>
+
+{% elif step == "image" %}
+<h1>Software for {{ board_name }}</h1>
+<p class="lead">Meshtastic and MeshCore are separate networks and cannot communicate with each other. Choose the protocol your group uses.</p>
+<form method="get" action="{{ here }}/software">
+<input type="hidden" name="board" value="{{ board }}">
+<ul class="picklist wide card">
+{% for i in images %}<li><label class="pick"><input type="radio" name="image" value="{{ i.key }}" required><span><b>{{ i.name }}</b><br>{{ i.purpose }}{% if not i.supported %} (Legacy — no longer upstream-maintained.){% endif %}</span></label></li>
+{% endfor %}</ul>
+<div class="save"><button>Continue</button> <a class="button quiet" href="{{ here }}/software?boards=1">Pick a different board</a></div>
+</form>
+
+{% elif step == "plan" %}
+<h1>Review &amp; install {{ new }} on {{ r.name }}</h1>
+<ol class="pad-t steps">
+<li>The hub backs up {% if whole %}the entire flash memory of the radio{% else %}the radio's settings, keys, and program where readable{% endif %}.</li>
+<li>{% if whole %}It erases flash, writes {{ new }}, and verifies every byte.{% else %}It enters bootloader mode (if a button press is required on the radio, the next screen explains which button).{% endif %}</li>
+<li>{% if whole %}The radio reboots and the hub restores your chosen settings.{% else %}It writes {{ new }}, reboots the radio, and applies your chosen settings.{% endif %}</li>
+</ol>
+<p class="fine">Keep both the hub and the radio plugged into stable power for the next few minutes.{% if clears and not whole %} Manual bootloader entry will require pressing the radio's button twice.{% endif %}</p>
+{% if not fresh %}{{ again(here ~ "/software?board=" ~ encoded(board) ~ "&image=" ~ encoded(image), "install it") }}{% else %}
+<form class="card" method="post" action="{{ here }}/software">
+<input type="hidden" name="key" value="{{ key }}"><input type="hidden" name="board" value="{{ board }}"><input type="hidden" name="image" value="{{ image }}">
+{% if alone %}
+<p>After installation, pair the MeshCore app on your phone via Bluetooth to set its name and region. <a href="/radios/phone">Get the offline app &amp; instructions</a></p>
+{% else %}
+<fieldset><legend>Settings after flashing</legend>
+{% if keeps %}<label class="pick"><input type="radio" name="then" value="keep"{% if not f.then or f.then == "keep" %} checked{% endif %}>Keep current settings on the radio</label>{% endif %}
+{% for c in copies %}<label class="pick"><input type="radio" name="then" value="copy {{ c.key }}"{% if f.then == "copy " ~ c.key or (not f.then and not keeps and loop.first) %} checked{% endif %}>Restore backup from {{ c.made }}</label>
+{% endfor %}
+<label class="pick"><input type="radio" name="then" value="first"{% if f.then == "first" or (not f.then and not keeps and not copies) %} checked{% endif %}>Start fresh with this name{% if band and (meshtastic or preset) %} (region: {{ band }}){% endif %}</label>
+<div class="sub"><label>Name<input name="name" value="{{ f.name }}" maxlength="31" autocomplete="off"></label>
+{% if meshtastic %}<label>Short callsign (up to 4 letters)<input name="short" value="{{ f.short }}" maxlength="4" autocomplete="off"></label>{% endif %}
+{% if keeper %}<label>Remote management password (8–15 characters)<input name="password" minlength="8" maxlength="15" autocomplete="off" spellcheck="false" autocapitalize="off"></label>{% endif %}
+{% if meshtastic and not band %}<p class="fine">For this, the hub has to know your radio region. <a href="/setup">Choose it first</a>.</p>{% elif not meshtastic and not (band and preset) %}<p class="fine">MeshCore doesn't tell the hub what to use where you are. Choose the settings for your region in the MeshCore app afterwards.</p>{% endif %}</div>
+<label class="pick"><input type="radio" name="then" value="nothing"{% if f.then == "nothing" %} checked{% endif %}>Leave unconfigured (I will set it up in the phone app)</label>
+</fieldset>
+{% endif %}
+{{ agree(phrase, whole) }}
+<button>Start installation</button>
+</form>{% endif %}
+
+{% elif step == "back" %}
+<h1>Restore {{ r.name }} from backup</h1>
+<p class="lead">Restores snapshot from {{ c.made }}: {{ c.software }}{% if whole %}, including full memory and keys.{% else %}, followed by its saved settings.{% endif %}</p>
+<p class="fine">The hub saves a fresh backup of what is currently on the radio before restoring. Leave power connected.</p>
+{% if not fresh %}{{ again(here ~ "/back/" ~ c.key, "restore it") }}{% else %}
+<form class="card" method="post" action="{{ here }}/back/{{ c.key }}">
+<input type="hidden" name="key" value="{{ key }}">
+{{ agree(phrase, whole) }}
+<button>Start restore</button>
+</form>{% endif %}
+
+{% else %}
+<h1>Action unavailable</h1>
+<p><a class="button quiet" href="{{ here }}">Back to radio</a></p>
+{% endif %}
+<script src="{{ static }}/owner.js" defer></script>
+{% endblock %}

@@ -1,0 +1,84 @@
+{% extends "owner/base.html" %}
+{% block title %}{% if unread %}({{ unread }}) {% endif %}Messages{% endblock %}
+{% macro chats(s) %}
+<div class="rows">
+{% for c in s.chats %}<a class="row chat{% if c.unread %} new{% endif %}" href="/messages/{{ s.id }}/{{ c.id }}#end">
+<span><b><bdi>{{ c.name }}</bdi></b><small>{% if c.at %}{% if c.from %}<bdi>{{ c.from }}</bdi>: {% endif %}<bdi>{{ c.text }}</bdi>{% elif c.alone %}Direct conversation · Nothing yet{% else %}Channel · Nothing yet{% endif %}</small></span>
+<span>{% if c.at %}<small>{{ c.at }}</small>{% endif %}{% if c.unread %}<b class="many"><span class="skip">New: </span>{{ c.unread }}</b>{% endif %}</span></a>
+{% endfor %}</div>
+{% endmacro %}
+{% block main %}
+<h1 class="plate">{{ icon("chat") }}Messages</h1>
+{% if not there %}
+<section class="card"><p>The part of the hub that looks after radios isn't answering. It starts again by itself. <a href="/messages">Try again</a> in a minute.</p></section>
+{% else %}
+<p class="lead">Read and write over a LoRa radio connected to the hub from any phone or laptop on your private Wi-Fi — without internet or an installed app.</p>
+{% if unsaved %}<p class="flash bad" role="alert">The memory card cannot save new messages, so these will be lost after a restart. Check storage under <a href="/hub">Hub</a>.</p>{% endif %}
+{% if not clock %}<p class="flash bad" role="alert">The hub clock has not been verified yet, and outgoing messages carry timestamps. <a href="/">Set the clock from your phone first</a>.</p>{% endif %}
+{% include "owner/circle.html" %}
+{% if used %}{% include "owner/watch.html" %}
+<p class="buttons"><a class="button quiet" href="/messages/group">{{ icon("meet") }} Is everyone OK?</a><a class="button quiet" href="/messages/announce">{{ icon("notice") }} Announcement</a></p>{% endif %}
+{% for r in repeats %}<p class="flash"><b>Goes out every {{ r.every }} until {{ r.until }}:</b> <bdi>{{ r.text }}</bdi> <a href="/messages/announce">See or stop it</a></p>{% endfor %}
+{% if going %}<p class="flash"><b>{% if going | length == 1 %}1 text hasn't{% else %}{{ going | length }} texts haven't{% endif %} arrived yet.</b> The hub keeps trying. <a href="#going">See more</a></p>{% endif %}
+{% for s in used %}
+<section class="station" data-again="5">
+<div class="gap-b2 bar">
+  <h2 class="flat"><bdi>{{ s.name }}</bdi></h2>
+  <span class="status-pill{% if s.connected and not s.silent %} good{% elif not s.connected %} look{% endif %}"><span class="dot-ind"></span>{{ s.kind }}. {{ s.connection }}.</span>
+</div>
+{% if not s.there %}<p class="flash">This radio isn't plugged in. Its messages stay here, and the hub connects again by itself once it's back. <a href="/radios#find">What helps if it doesn't show up</a></p>{% endif %}
+{% if s.contact %}<p class="fine">It last answered the hub {{ s.contact }}.{% if s.at %} <a href="/radios/at/{{ s.at }}/help">What helps</a>{% endif %}</p>{% endif %}
+{% if s.silent %}<p class="flash bad">This radio has no region set yet, so it cannot transmit. <a href="/radios/at/{{ s.at }}">Set its region</a>.</p>{% endif %}
+{{ chats(s) }}
+{% if s.used %}<div class="buttons">
+<a class="button quiet" href="/messages/{{ s.id }}/people">{{ icon("meet") }} People &amp; Repeaters</a>
+<a class="button quiet" href="/messages/{{ s.id }}/channels">Channels &amp; Keys</a>
+<a class="button quiet" href="/messages/{{ s.id }}/answers">Automatic Answers{% if s.answers or s.warns %}: On{% endif %}</a>
+<form class="to-end" method="post" action="/messages/{{ s.id }}/use"><input type="hidden" name="key" value="{{ key }}"><button class="quiet" name="on" value="0">Release radio</button></form>
+</div>
+{% if s.meshtastic %}<p class="fine">Note: Phones cannot connect to this radio over Bluetooth while the hub holds its USB connection. Meshtastic and MeshCore are separate networks and cannot hear each other.</p>{% endif %}{% endif %}
+</section>
+{% endfor %}
+
+{% if going %}
+<section id="going">
+<h2>Not there yet</h2>
+<p>You asked the hub to go on with these. It tries again now and then, and sooner when it hears from that person.</p>
+<ul class="entries">{% for g in going %}<li>
+<p><a href="/messages/{{ g.radio }}/{{ g.chat }}#m{{ g.id }}"><b><bdi>{{ g.name }}</bdi></b></a>: <bdi>{{ g.text }}</bdi></p>
+<p class="fine">{{ g.state }}</p>
+<form class="small buttons" method="post" action="/messages/enough"><input type="hidden" name="key" value="{{ key }}"><button class="quiet" name="id" value="{{ g.id }}">Stop trying</button></form>
+</li>{% endfor %}</ul>
+{% if going | length > 1 %}<form class="buttons" method="post" action="/messages/enough"><input type="hidden" name="key" value="{{ key }}"><button class="quiet" name="id" value="all">Stop all {{ going | length }}</button></form>{% endif %}
+</section>
+{% endif %}
+
+{% for r in idle %}
+<form class="card" method="post" action="/messages/{{ r.id }}/use"><input type="hidden" name="key" value="{{ key }}">
+<div class="bar"><h2><bdi>{{ r.name }}</bdi></h2><span class="status-pill">{{ r.software }}</span></div>
+<p>The hub can keep a live USB connection to this radio so you can read incoming messages and reply here.{% if r.id is startingwith("m") %} Phones cannot reach it over Bluetooth meanwhile.{% endif %}</p>
+<button name="on" value="1">Use it for messages</button>
+</form>
+{% endfor %}
+
+{% for r in mute %}<p class="flash bad"><b>{{ r.name }}</b> doesn't answer the hub. If it runs MeshCore phone-Bluetooth firmware, it won't talk over USB. <a href="/radios/at/{{ r.at }}">Install USB hub-compatible software</a></p>{% endfor %}
+{% if asking %}<p class="flash" data-again="3">The hub is identifying a newly connected radio…</p>{% endif %}
+
+{% if not (used or idle or mute or asking) %}
+<section class="steps" data-again="5">
+<h2>{{ icon("radio") }} Connect your first radio</h2>
+<p>Plug a Meshtastic or MeshCore radio into the Raspberry Pi. It shows up here by itself, and one button makes it ready for messages. MeshCore radios need the software “for computers, over USB”, which this hub can put on under <a href="/radios">LoRa radios</a>.</p>
+{% include "owner/finder.html" %}
+</section>
+{% endif %}
+
+{% if old %}
+<h2>Saved history from disconnected radios</h2>
+{% for s in old %}<p><b><bdi>{{ s.name }}</bdi></b> · <span class="fine">{{ s.kind }} · {{ s.connection }}</span></p>
+{{ chats(s) }}
+{% endfor %}
+{% endif %}
+{% endif %}
+<script src="{{ static }}/owner.js" defer></script>
+{% if used %}<script src="{{ static }}/watch.js" type="module"></script>{% endif %}
+{% endblock %}

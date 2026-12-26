@@ -1,0 +1,59 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "liferaft:admin-safety/1",
+  "title": "What guests answered to \"Are you OK?\", newest first",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "on",
+    "answers"
+  ],
+  "properties": {
+    "schema": {
+      "const": "liferaft.admin-safety/1"
+    },
+    "on": {
+      "type": "boolean"
+    },
+    "answers": {
+      "type": "array",
+      "maxItems": 32,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "time",
+          "status",
+          "name",
+          "note"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^s-[0-9]{1,9}$"
+          },
+          "time": {
+            "$ref": "common.json#/$defs/unixTimeOrNull"
+          },
+          "status": {
+            "enum": [
+              "ok",
+              "help"
+            ]
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 24
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 120
+          }
+        }
+      }
+    }
+  }
+}

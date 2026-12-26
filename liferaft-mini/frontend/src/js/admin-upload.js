@@ -1,0 +1,211 @@
+/* Sends a package file (.lrpack) from this phone to the card, in pieces. The Mini keeps what has arrived, so a lost
+   connection or a pause goes on where it stopped, also after a restart. */
+
+var PIECE = 524288;             /* small enough that others don't wait long for their turn */
+var toSend = null;              /* the file picked, and what its manifest says */
+var sending = null;             /* the upload in progress */
+var arriving = null;            /* sent completely, and being checked on the Mini */
+
+function looksLikeManifest(one) {
+  return Boolean(one && one.schema === 'liferaft.content-manifest/1' && typeof one.id === 'string' && typeof one.version === 'string' && one.title && typeof one.title.en === 'string' &&
+    one.compatibility && Array.isArray(one.compatibility.products) && Array.isArray(one.files) && one.files.every(function (file) { return file && typeof file.size === 'number'; }));
+}
+/* Read with FileReader, which older phones have. */
+function bytesOf(blob) {
+  return new Promise(function (resolve, reject) {
+    var reader = new FileReader();
+    reader.onload = function () { resolve(reader.result); };
+    reader.onerror = function () { reject(t('upload.not_pack')); };
+    reader.readAsArrayBuffer(blob);
+  });
+}
+/* The start of the file says what it holds, and how long it must be. A problem is named by its text. */
+function readPack(file) {
+  function no(words) { throw words; }
+  return bytesOf(file.slice(0, 16)).then(function (buffer) {
+    var head = new DataView(buffer);
+    if (buffer.byteLength < 16 || new TextDecoder().decode(new Uint8Array(buffer, 0, 8)) !== 'LRPACK01') { no(t('upload.not_pack')); }
+    var manifestLength = head.getUint32(8, true);
+    var signatureLength = head.getUint32(12, true);
+    if (manifestLength > 98304 || signatureLength > 80) { no(t('upload.not_pack')); }
+    return bytesOf(file.slice(16, 16 + manifestLength)).then(function (bytes) {
+      var manifest = null;
+      try { manifest = JSON.parse(new TextDecoder().decode(bytes)); } catch (e) { no(t('upload.not_pack')); }
+      if (!looksLikeManifest(manifest)) { no(t('upload.not_pack')); }
+      if (manifest.compatibility.products.indexOf('mini') === -1) { no(t('upload.other_product')); }
+      if (16 + manifestLength + signatureLength + manifest.files.reduce(function (sum, one) { return sum + one.size; }, 0) !== file.size) { no(t('upload.incomplete')); }
+      return manifest;
+    });
+  });
+}
+
+/* A piece of a file, with what has left the phone so far. */
+function sendPiece(offset, blob, progress) {
+  var request = new XMLHttpRequest();
+  var done = new Promise(function (resolve, reject) {
+    request.open('POST', '/api/v1/admin/incoming/' + offset);
+    request.setRequestHeader('Content-Type', 'application/octet-stream');
+    request.setRequestHeader('X-Life-Raft', '1');
+    request.setRequestHeader('X-Life-Raft-Token', owner.token);
+    request.timeout = 120000;
+    request.upload.onprogress = function (event) { if (event.lengthComputable) { progress(offset + event.loaded); } };
+    request.onerror = function () { reject(new Problem('offline')); };
+    request.ontimeout = function () { reject(new Problem('timeout')); };
+    request.onabort = function () { reject(new Problem('stopped')); };
+    request.onload = function () {
+      try { owner.state = readAnswer(request.status, request.responseText, 'admin-state.json'); resolve(); } catch (problem) { if (problem.code === 'not_signed_in') { signedOut(t('session.ended')); } reject(problem); }
+    };
+    request.send(blob);
+  });
+  return { done: done, stop: function () { request.abort(); } };
+}
+
+function uploadProblem(problem) {
+  var words = { full: t('upload.full'), conflict: t('upload.same'), damaged: t('upload.not_pack') };
+  return problem.kind === 'refused' && words[problem.code] ? words[problem.code] : explain(problem);
+}
+
+/* What the Mini already has of the picked file */
+function arrivedOf(pack) {
+  var now = owner.state.content.incoming;
+  return now && now.state === 'partial' && now.id === pack.manifest.id && now.version === pack.manifest.version && now.total === pack.file.size ? now.received : 0;
+}
+
+function startUpload() {
+  say(byId('upload-message'), '');
+  arriving = null;
+  var offset = arrivedOf(toSend);
+  if (offset >= toSend.file.size) {          /* everything is there already: the Mini checks it again */
+    press(byId('upload-message'), send('POST', 'packages/scan'), '').then(function () { fillPackages(); fillIncoming(); }, quietly);
+    return;
+  }
+  sending = { pack: toSend, offset: offset, moved: 0, since: Date.now(), tries: 0, stop: null };
+  fillIncoming();
+  sendNext();
+}
+function sendNext() {
+  var one = sending;
+  var from = one.offset;
+  var to = Math.min(one.pack.file.size, from + PIECE);
+  var piece = sendPiece(from, one.pack.file.slice(from, to), function (at) { showProgress(at, one.moved + at - from); });
+  one.stop = piece.stop;
+  piece.done.then(function () {
+    if (sending !== one) { return; }
+    var now = owner.state.content.incoming;
+    one.moved += to - from;
+    one.tries = 0;
+    if (now && now.state === 'partial' && now.received < one.pack.file.size) { one.offset = now.received; sendNext(); return; }
+    sending = null;
+    toSend = null;
+    arriving = { id: one.pack.manifest.id, title: pick(one.pack.manifest.title) };
+    fillPackages();
+    fillIncoming();
+    watchChecks();
+  }, function (problem) {
+    if (sending !== one) { return; }
+    if (problem.kind === 'offline' || problem.kind === 'timeout' || problem.code === 'changed' || problem.code === 'busy') {
+      one.tries += 1;
+      if (one.tries <= 3) {
+        setTimeout(function () {
+          if (sending !== one) { return; }
+          send('GET', 'state').then(function () { if (sending === one) { one.offset = arrivedOf(one.pack); sendNext(); } }, function (later) { if (sending === one) { stopUpload(uploadProblem(later)); } });
+        }, 2000 * one.tries);
+        return;
+      }
+    }
+    stopUpload(uploadProblem(problem));
+    if (problem.kind === 'refused' && problem.code !== 'not_signed_in') { send('GET', 'state').then(fillIncoming, quietly); }
+  });
+}
+function stopUpload(words) {
+  sending = null;
+  if (!byId('incoming')) { return; }
+  fillIncoming();
+  say(byId('upload-message'), words, 'bad');
+}
+/* At sign-out: nothing goes on, and nothing stays picked. */
+function stopSending() {
+  var one = sending;
+  sending = null;
+  toSend = null;
+  arriving = null;
+  if (one && one.stop) { one.stop(); }
+}
+
+function showProgress(at, moved) {
+  var bar = byId('upload-bar');
+  if (!bar || !sending) { return; }
+  var speed = moved / Math.max(1, (Date.now() - sending.since) / 1000);
+  var left = speed > 0 ? (sending.pack.file.size - at) / speed : 0;
+  bar.value = at;
+  byId('upload-progress').textContent = t('upload.progress', { done: formatBytes(at), total: formatBytes(sending.pack.file.size), speed: formatBytes(Math.round(speed)) }) +
+    (left ? ' ' + t('upload.left', { time: left < 60 ? t2('seconds', Math.max(1, Math.round(left))) : t2('minutes', Math.ceil(left / 60)) }) : '');
+}
+
+function pauseUpload() {
+  var one = sending;
+  sending = null;
+  if (one.stop) { one.stop(); }
+  setTimeout(function () {
+    send('GET', 'state').then(function () { fillIncoming(); say(byId('upload-message'), t('upload.paused'), 'good'); }, function (problem) { fillIncoming(); say(byId('upload-message'), explain(problem), 'bad'); });
+  }, 500);
+}
+function discardIncoming() {
+  press(byId('upload-message'), send('DELETE', 'incoming'), '').then(function () { arriving = null; fillIncoming(); }, quietly);
+}
+
+function sendingParts() {
+  var pack = sending.pack;
+  return [
+    el('p', {}, el('strong', { text: pick(pack.manifest.title) + ' ' + pack.manifest.version })),
+    el('progress', { id: 'upload-bar', max: String(pack.file.size), value: String(sending.offset), 'aria-label': t('upload.bar') }),
+    el('p', { id: 'upload-progress', 'class': 'hint', text: t('upload.progress', { done: formatBytes(sending.offset), total: formatBytes(pack.file.size), speed: formatBytes(0) }) }),
+    el('p', { 'class': 'hint', text: t('upload.keep_open') }),
+    el('p', { 'class': 'row' }, el('button', { type: 'button', 'class': 'btn quiet', id: 'upload-pause', text: t('upload.pause'), on: { click: pauseUpload } }))
+  ];
+}
+
+/* The card for adding a package, in whatever state the upload is. */
+function incomingParts() {
+  if (sending) { return sendingParts(); }
+  var now = owner.state.content.incoming;
+  var parts = [el('p', { text: t('upload.text') })];
+  if (arriving && !now && owner.state.content.packages.some(function (one) { return one.id === arriving.id; })) {
+    parts.push(el('p', { 'class': 'message good', role: 'status', id: 'upload-added', text: t('upload.added', { title: arriving.title }) }));
+  }
+  if (now && now.state === 'checking') {
+    parts.push(el('p', { id: 'upload-checking', role: 'status', text: t('upload.checking', { title: pick(now.title), n: formatNumber(now.checked_files), total: formatNumber(now.files) }) }));
+    return parts;
+  }
+  if (now) {
+    var words = now.state === 'damaged' ? t('upload.bad', { title: pick(now.title) })
+      : t('upload.partial', { title: pick(now.title) + ' ' + now.version, done: formatBytes(now.received), total: formatBytes(now.total) });
+    parts.push(el('p', { id: 'upload-unfinished', 'class': 'callout caution', text: words }));
+    parts.push(el('p', { 'class': 'row' }, el('button', { type: 'button', 'class': 'btn quiet', id: 'upload-discard', text: t('upload.discard'), on: { click: discardIncoming } })));
+  }
+  var picked = el('p', { 'class': 'hint', id: 'upload-chosen' });
+  var button = el('button', { type: 'button', 'class': 'btn', id: 'upload-send', text: t('upload.send'), disabled: true, on: { click: startUpload } });
+  function offer() {
+    if (!toSend) { return; }
+    var manifest = toSend.manifest;
+    var other = now && now.state === 'partial' && (now.id !== manifest.id || now.version !== manifest.version || now.total !== toSend.file.size);
+    var there = owner.state.content.packages.filter(function (one) { return one.id === manifest.id; })[0];
+    picked.textContent = [pick(manifest.title) + ' ' + manifest.version, formatBytes(toSend.file.size),
+      there ? t('upload.updates', { version: there.version }) : null, other ? t('upload.replaces', { title: pick(now.title) }) : null].filter(Boolean).join(' · ');
+    button.textContent = arrivedOf(toSend) ? t('upload.go_on') : t('upload.send');
+    button.disabled = false;
+  }
+  var input = el('input', { id: 'upload-file', type: 'file', on: { change: function () {
+    var file = input.files[0];
+    toSend = null;
+    button.disabled = true;
+    picked.textContent = '';
+    say(byId('upload-message'), '');
+    if (!file) { return; }
+    readPack(file).then(function (manifest) { if (input.files[0] === file) { toSend = { file: file, manifest: manifest }; offer(); } }, function (words) { if (input.files[0] === file) { say(byId('upload-message'), typeof words === 'string' ? words : t('upload.not_pack'), 'bad'); } });
+  } } });
+  offer();                                                     /* a file picked before a pause stays picked */
+  parts.push(el('div', { 'class': 'field' }, [el('label', { 'for': 'upload-file', text: t('upload.choose') }), input]), picked, el('p', { 'class': 'row' }, button));
+  return parts;
+}
+function fillIncoming() { if (byId('incoming')) { add(clear(byId('incoming')), incomingParts()); } }

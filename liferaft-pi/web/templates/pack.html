@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="{{ lang }}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Life Raft</title>
+<style>
+:root { --bg: #f6f4ee; --card: #fff; --ink: #16222c; --soft: #4c5c6b; --border: #d8d1c3; --teal: #0e5f5a; --teal-tint: #e2f2f0; }
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #0c1319; --card: #141f28; --ink: #edf2f7; --soft: #9eb1c2; --border: #273847; --teal: #45c7bd; --teal-tint: #113030; }
+}
+* { box-sizing: border-box; }
+body { font: 1.03125rem/1.52 system-ui, -apple-system, "Segoe UI", sans-serif; background: var(--bg); color: var(--ink); max-width: 46rem; margin: 0 auto; padding: 1.25rem 1rem 2.5rem; }
+body > svg { display: block; width: 4.5rem; height: 4.5rem; border-radius: 1rem; margin: 0 0 1rem; }
+h1, h2, h3 { line-height: 1.22; letter-spacing: -0.015em; }
+h1 { font-size: 1.8rem; margin: 0 0 0.5rem; }
+h2 { margin: 2rem 0 0.6rem; border-top: 3px solid var(--teal); padding-top: 0.75rem; font-size: 1.3rem; }
+li { margin: 0.35rem 0; }
+a { color: var(--teal); }
+.source { font-size: 0.9rem; color: var(--soft); word-break: break-word; }
+.calls { list-style: none; padding: 0.25rem 1rem; background: var(--card); border: 1px solid var(--border); border-radius: 16px; }
+.calls li { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.5rem 1rem; border-bottom: 1px solid var(--border); padding: 0.55rem 0; }
+.calls li:last-child { border-bottom: 0; }
+.calls small { display: block; color: var(--soft); }
+.calls a { white-space: nowrap; font-weight: 750; font-family: ui-monospace, Consolas, monospace; background: var(--teal-tint); padding: 0.3rem 0.65rem; border-radius: 8px; text-decoration: none; }
+.files { list-style: none; padding: 0.5rem 1rem; background: var(--card); border: 1px solid var(--border); border-radius: 16px; }
+.files a { display: inline-block; padding: 0.35rem 0; font-weight: 650; }
+.list { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: .4rem; }
+.list li { margin: 0; }
+.keep { white-space: nowrap; }
+.list a { display: block; border: 1px solid; padding: .4rem .65rem; line-height: 1.2; color: inherit; text-decoration: none; font-weight: 600; }
+@media print { .list { display: none; } }
+</style>
+</head>
+<body>
+{{ drawing("icon.svg") }}
+<h1>{{ t.home_title }}</h1>
+<p>{{ t.about_age }} {{ collected }}. {{ t.about_age_after }} {{ t.foot_officials }}</p>
+<nav aria-label="{{ t.on_this_page }}"><ul class="list"><li><a href="#help">{{ t.help_title }}</a></li>{% for p in pages %}<li><a href="#g{{ loop.index }}">{{ p.title }}</a></li>{% endfor %}{% if radios %}<li><a href="#ask">{{ t.ask }}</a></li>{% endif %}{% if docs %}<li><a href="#files">{{ t.guides_title }}</a></li>{% endif %}</ul></nav>
+<h2 id="help">{{ t.help_title }}</h2>
+<ul class="calls">{% for c in contacts %}<li><span>{{ c.label }}{% if c.note %}<small>{{ c.note }}</small>{% endif %}</span><a href="tel:{{ c.number }}">{{ c.number }}</a></li>{% endfor %}</ul>
+<p class="source">{{ t.help_checked }}: {{ checked }}. {{ t.help_newer }}</p>
+{% for p in pages %}
+{% set g = loop.index %}
+<h2 id="g{{ g }}">{{ p.title }}</h2>
+<p><b>{{ p.lead }}</b></p>
+{% if p.sections | length > 8 %}<ul class="list">{% for s in p.sections %}<li><a href="#g{{ g }}s{{ loop.index }}">{{ s.heading }}</a></li>{% endfor %}</ul>{% endif %}
+{% for s in p.sections %}<h3 id="g{{ g }}s{{ loop.index }}">{{ s.heading }}</h3>
+<ul>{% for step in s.steps %}<li>{{ step }}</li>{% endfor %}</ul>
+{% if s.channels %}<p>{{ t.channels }}: {{ s.channels }}</p>{% endif %}
+<p class="source">{{ t.source }}: {% for c in s.sources %}{{ c.title }}{% if c.pages %}, {% if c.pages | length == 1 %}{{ t.page }}{% else %}{{ t.pages }}{% endif %} {{ c.pages | map(attribute="page") | join(", ") }}{% endif %}{% if c.url %}, <a href="{{ c.url }}">{{ c.url }}</a>{% endif %}{% if not loop.last %}; {% endif %}{% endfor %}</p>
+{% endfor %}
+{% endfor %}
+{% if radios %}<h2 id="ask">{{ t.ask }}</h2>
+<p>{{ t.ask_lead }} <b>{{ t.ask_alone }}</b></p>
+<ul>
+{% for r in radios %}<li><b><bdi>{{ r.name }}</bdi></b> ({{ t.ask_needs | lower }} {{ r.kind }}){% if r.link %}: <a href="{{ r.link }}">{{ t.ask_add }}</a>.{% endif %}{% if r.meshcore %} {{ t.ask_advert }}{% endif %}</li>
+{% endfor %}<li>{{ t.ask_write }} <b class="keep">?{{ words[1] }}</b></li>
+<li>{{ t.ask_wait }}</li>
+</ul>
+<h3>{{ t.ask_words }}</h3>
+<p>{% for w in words %}<b class="keep">?{{ w }}</b>{% if not loop.last %}, {% endif %}{% endfor %}</p>
+<p>{{ t.ask_words_note }}</p>
+{% endif %}
+{% if docs %}<h2 id="files">{{ t.guides_title }}</h2>
+<ul class="files">{% for d in docs %}<li><a href="{% if lang == 'es' %}documentos{% else %}documents{% endif %}/{{ d.file }}">{{ d.title }}</a> <span class="keep">({{ d.size }})</span></li>{% endfor %}</ul>{% endif %}
+</body>
+</html>

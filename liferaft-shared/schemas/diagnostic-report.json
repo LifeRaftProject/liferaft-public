@@ -1,0 +1,29 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "liferaft:diagnostic-report/1",
+  "title": "A report that the owner can show to a helper. Holds no name, address, password, notice or identity.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "product", "firmware", "board", "capabilities", "status", "power_mode", "counts", "selftest"],
+  "properties": {
+    "schema": { "const": "liferaft.diagnostic-report/1" },
+    "product": { "const": "Life Raft Mini" },
+    "firmware": { "$ref": "common.json#/$defs/version" },
+    "board": { "type": "string", "pattern": "^[a-z0-9-]{1,40}$" },
+    "capabilities": { "type": "object", "additionalProperties": { "enum": ["yes", "no", "unverified"] } },
+    "status": { "$ref": "device-status.json" },
+    "power_mode": { "$ref": "common.json#/$defs/powerMode" },
+    "counts": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["announcements", "packages", "packages_public", "packages_damaged"],
+      "properties": {
+        "announcements": { "type": "integer", "minimum": 0, "maximum": 8 },
+        "packages": { "type": "integer", "minimum": 0, "maximum": 32 },
+        "packages_public": { "type": "integer", "minimum": 0, "maximum": 32 },
+        "packages_damaged": { "type": "integer", "minimum": 0, "maximum": 32 }
+      }
+    },
+    "selftest": { "$ref": "selftest.json" }
+  }
+}

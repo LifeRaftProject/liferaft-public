@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% from "parts.html" import doc_row %}
+{% block title %}{{ title }}{% endblock %}
+{% block main %}
+<h1 class="plate">{{ icon(icon_name) }}<bdi>{{ title }}</bdi></h1>
+{% if lead %}<p class="lead">{{ lead }}</p>{% endif %}
+{% if short %}<h2>{{ t.guides_short }}</h2>
+<ul class="chips">{% for p in short %}<li><a href="/{{ lang }}/guide/{{ p.id }}">{{ p.title }}</a></li>{% endfor %}</ul>{% endif %}
+{% for link_list in links %}
+<h2>{{ link_list.heading }}</h2>
+<ul class="chips">{% for l in link_list.links %}<li><a href="{{ l.href }}">{{ l.title }}</a></li>{% endfor %}</ul>
+{% endfor %}
+{% for g in groups %}
+{% if g.heading %}<h2 id="{{ g.id }}">{{ g.heading }}</h2>{% endif %}
+{% if g.id == "added" %}<p>{{ t.added_lead }}</p>{% endif %}
+<ul class="rows">{% for d in g.docs %}{{ doc_row(d, lang) }}{% endfor %}</ul>
+{% else %}
+{% if not links %}<p>{{ t.guides_empty }}</p>{% endif %}
+{% endfor %}
+{% endblock %}

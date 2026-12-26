@@ -1,0 +1,313 @@
+/* The pages behind the home page. Each one returns a title and its parts. */
+
+var TOPICS = [
+  { id: 'first_aid', icon: 'medical' }, { id: 'checklists', icon: 'checklist' }, { id: 'water', icon: 'water' }, { id: 'food', icon: 'food' }, { id: 'power', icon: 'power' },
+  { id: 'shelter', icon: 'shelter' }, { id: 'comms', icon: 'radio' }, { id: 'meet', icon: 'meet' }, { id: 'maps', icon: 'map' }, { id: 'guides', icon: 'guide' },
+  { id: 'calculators', icon: 'calc' }, { id: 'reference', icon: 'book' }, { id: 'downloads', icon: 'download' }, { id: 'games', icon: 'game' }
+];
+var GUIDE_SECTIONS = ['first_aid', 'checklists', 'water', 'food', 'power', 'shelter', 'comms', 'guides', 'reference'];
+var SHORTCUT_ICONS = { 'cpr-adult': 'heart', choking: 'medical', bleeding: 'drop', burns: 'flame', 'water-safe': 'water', 'power-outage': 'power' };
+
+function linkCard(href, title, about, iconName, extra) {
+  return el('a', { 'class': 'link-card', href: href }, [
+    iconName ? el('span', { 'class': 'tile-icon' }, icon(iconName)) : null,
+    el('span', { 'class': 'link-copy' }, [el('strong', { text: title }), about ? el('span', { text: about }) : null, extra ? el('small', { text: extra }) : null])
+  ]);
+}
+
+/* ---- Guides ---- */
+/* A checklist's ticks stay on this phone, by the list's id and the step's. */
+var ticked = null;
+function ticks() {
+  if (!ticked) { var saved = keep.get('ticks'); ticked = saved && typeof saved === 'object' ? saved : {}; }
+  return ticked;
+}
+
+function checkList(items, list) {
+  return el('ul', { 'class': 'checklist' }, items.map(function (item) {
+    var key = list + '/' + item.id;
+    var box = el('input', { type: 'checkbox', checked: ticks()[key] === 1, on: { change: function () {
+      if (box.checked) { ticks()[key] = 1; } else { delete ticks()[key]; }
+      keep.set('ticks', ticks());
+    } } });
+    return el('li', {}, el('label', {}, [box, el('span', { text: withNumber(item.text) })]));
+  }));
+}
+
+function clearTicks(list, place) {
+  Object.keys(ticks()).forEach(function (key) { if (key.indexOf(list + '/') === 0) { delete ticks()[key]; } });
+  keep.set('ticks', ticks());
+  Array.prototype.forEach.call(place.querySelectorAll('.checklist input'), function (box) { box.checked = false; });
+}
+
+/* The drawing for a step. It's part of this page, so it's there without the Mini. A moving one can be
+   paused. On a phone that asks for less movement it starts stopped, and plays only when asked. */
+function stepPicture(picture) {
+  var body = CONFIG.pictures[picture.id];
+  if (!body) { return null; }
+  var parsed = new DOMParser().parseFromString('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 200" class="pic" role="img"><rect class="bg" width="320" height="200" rx="12"/>' + body + '</svg>', 'image/svg+xml');
+  var svg = document.importNode(parsed.documentElement, true);
+  svg.setAttribute('aria-label', picture.alt);
+  var pause = null;
+  if (svg.querySelector('animate, animateTransform')) {
+    var still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (still) { svg.pauseAnimations(); }
+    pause = el('button', { type: 'button', 'class': 'btn quiet no-print', text: t(still ? 'guide.picture.play' : 'guide.picture.pause'), on: { click: function () {
+      var stopped = svg.animationsPaused();
+      if (stopped) { svg.unpauseAnimations(); } else { svg.pauseAnimations(); }
+      pause.textContent = t(stopped ? 'guide.picture.pause' : 'guide.picture.play');
+    } } });
+  }
+  return el('figure', { 'class': 'step-picture' }, [svg, pause]);
+}
+
+function guideBlock(block, list) {
+  if (block.type === 'checks') { return checkList(block.items, list); }
+  if (block.type === 'heading') { return el('h2', { text: withNumber(block.text) }); }
+  if (block.type === 'text') { return el('p', { text: withNumber(block.text) }); }
+  if (block.type === 'warning' || block.type === 'note') {
+    return el('div', { 'class': 'callout ' + block.type }, [el('strong', { text: t('guide.' + block.type) }), el('p', { text: withNumber(block.text) })]);
+  }
+  if (block.type === 'steps' || block.type === 'list') {
+    return el(block.type === 'steps' ? 'ol' : 'ul', { 'class': block.type }, block.items.map(function (item, at) {
+      var picture = block.pictures && block.pictures[at];
+      return picture ? el('li', {}, [withNumber(item), stepPicture(picture)]) : el('li', { text: withNumber(item) });
+    }));
+  }
+  return el('div', { 'class': 'table-box', tabindex: '0', role: 'region', 'aria-label': t('guide.table') }, el('table', {}, [
+    el('thead', {}, el('tr', {}, block.columns.map(function (name) { return el('th', { scope: 'col', text: name }); }))),
+    el('tbody', {}, block.rows.map(function (row) { return el('tr', {}, row.map(function (cell) { return el('td', { text: withNumber(cell) }); })); }))
+  ]));
+}
+
+function sourceList(sources, verified) {
+  return el('section', { 'class': 'sources' }, [
+    el('h2', { text: t('guide.sources') }),
+    el('ul', { 'class': 'list' }, sources.map(function (source) {
+      return el('li', {}, [
+        source.url ? el('a', { href: source.url, rel: 'noopener noreferrer', target: '_blank', text: source.name }) : source.name,
+        source.date ? ' (' + t('guide.read', { day: formatDay(source.date) }) + ')' : null
+      ]);
+    })),
+    el('p', { 'class': 'hint', text: t('guide.checked', { day: formatDay(verified) }) + ' ' + t('guide.links') })
+  ]);
+}
+
+function guideBody(guide, language) {
+  return el('div', { 'class': 'guide', lang: language }, guide.blocks.map(function (block) { return guideBlock(block, guide.id); }));
+}
+
+function isChecklist(guide) { return guide.blocks.some(function (block) { return block.type === 'checks'; }); }
+
+function guideParts(guide, verified) {
+  var related = (guide.related || []).map(findGuide).filter(Boolean);
+  var body = guideBody(guide);
+  var checklist = isChecklist(guide);
+  return [
+    el('p', { 'class': 'lead', text: withNumber(guide.summary) }),
+    checklist ? el('p', { 'class': 'hint no-print', text: t('checks.note') }) : null,
+    body,
+    checklist ? el('p', {}, el('button', { type: 'button', 'class': 'btn quiet no-print', 'data-testid': 'clear-ticks', text: t('checks.clear'), on: { click: function () { clearTicks(guide.id, body); } } })) : null,
+    related.length ? el('section', {}, [el('h2', { text: t('guide.related') }), el('div', { 'class': 'link-list' }, related.map(guideCard))]) : null,
+    sourceList(guide.sources, guide.verified || verified),
+    el('button', { type: 'button', 'class': 'btn quiet no-print', text: t('guide.print'), on: { click: function () { window.print(); } } })
+  ];
+}
+
+function guideCard(guide) { return linkCard('#guide=' + guide.id, guide.title, withNumber(guide.summary)); }
+
+function guidesMissing() {
+  if (!known.guidesProblem) { return el('p', { 'class': 'card', role: 'status', text: t('loading') }); }
+  return el('div', { 'class': 'card', role: 'alert' }, [
+    el('p', { text: t('guide.missing') }),
+    el('p', { 'class': 'row' }, [
+      el('button', { type: 'button', 'class': 'btn', text: t('again'), on: { click: retryGuides } }),
+      el('a', { 'class': 'btn quiet', href: 'offline.html', text: t('offline.open') })
+    ])
+  ]);
+}
+
+function guideView(id) {
+  var document = currentGuides();
+  if (!document) { return { title: t('topic.guides'), parts: [guidesMissing()] }; }
+  var guide = findGuide(id);
+  if (!guide) { return missingView(); }
+  return { title: guide.title, topic: guide.section, parts: guideParts(guide, document.verified) };
+}
+
+function missingView() { return { title: t('missing.title'), parts: [el('p', { 'class': 'card', text: t('missing.text') })] }; }
+
+/* ---- Published items ---- */
+function itemCard(found) {
+  var item = found.item;
+  var file = itemFile(item);
+  var about = [t('item.' + item.kind), file && item.kind !== 'guide' ? formatBytes(file.size) : null].filter(Boolean).join(' · ');
+  return linkCard('#item=' + found.entry.id + '/' + item.id, pick(item.title), pick(item.summary), { map: 'map', download: 'download', document: 'guide' }[item.kind] || 'book', about);
+}
+
+function itemFacts(found) {
+  var item = found.item;
+  var source = item.source;
+  return el('section', { 'class': 'sources' }, [
+    el('h2', { text: t('item.facts') }),
+    el('dl', { 'class': 'facts' }, [
+      el('dt', { text: t('item.source') }), el('dd', {}, source.url ? el('a', { href: source.url, rel: 'noopener noreferrer', target: '_blank', text: source.name }) : source.name),
+      source.date ? el('dt', { text: t('item.dated') }) : null, source.date ? el('dd', { text: formatDay(source.date) }) : null,
+      el('dt', { text: t('item.verified') }), el('dd', { text: formatDay(item.verified) }),
+      item.expires ? el('dt', { text: t('item.expires') }) : null, item.expires ? el('dd', { text: formatDay(item.expires) }) : null,
+      el('dt', { text: t('item.license') }), el('dd', { text: item.license }),
+      el('dt', { text: t('item.package') }), el('dd', { text: pick(found.entry.title) + ' ' + found.entry.version }),
+      el('dt', { text: t('item.signature') }), el('dd', { text: found.entry.signed ? t('item.signed') : t('item.unsigned') })
+    ])
+  ]);
+}
+
+function itemView(value) {
+  var parts = value.split('/');
+  var found = findItem(parts[0], parts[1] || '');
+  if (!found) {
+    var waiting = known.state === 'loading' || (known.catalog && known.catalog.packages.some(function (entry) { return entry.id === parts[0] && !known.packages[packageKey(entry)]; }));
+    return waiting ? { title: t('loading'), parts: [] } : missingView();
+  }
+  var item = found.item;
+  var file = itemFile(item);
+  var address = contentPath(found.entry.id, file.path);
+  var body = null;
+  if (item.kind === 'map') { body = mapViewer(item, address); }
+  else if (item.kind === 'guide') { body = remoteGuide(address); }
+  else {
+    var download = item.kind === 'download';
+    body = el('div', { 'class': 'card' }, [
+      el('a', { 'class': 'btn', href: address, download: download ? file.path.split('/').pop() : null, text: (download ? t('item.save') : t('item.read')) + ' (' + formatBytes(file.size) + ')' }),
+      item.kind === 'article' ? el('p', { 'class': 'hint', text: t('item.leaves') }) : null
+    ]);
+  }
+  return { title: pick(item.title), topic: item.section, parts: [item.summary ? el('p', { 'class': 'lead', text: pick(item.summary) }) : null, body, itemFacts(found)] };
+}
+
+/* A guide document from a package. Same checks and same look as the built-in guides. */
+function remoteGuide(address) {
+  var place = el('div', { role: 'status', text: t('loading') });
+  call('GET', address, { answer: 'guide-document.json', timeout: 30000 }).then(function (document) {
+    clear(place).removeAttribute('role');
+    document.guides.forEach(function (guide) {
+      if (document.guides.length > 1) { place.appendChild(el('h2', { text: guide.title })); }
+      add(place, [el('p', { 'class': 'lead', text: withNumber(guide.summary) }), guideBody(guide, document.language), sourceList(guide.sources, guide.verified || document.verified)]);
+    });
+  }, function (problem) { add(clear(place), el('p', { 'class': 'card', role: 'alert', text: explain(problem) })); });
+  return place;
+}
+
+/* A map is a picture. Zoom changes its size, and the frame scrolls. */
+function mapViewer(item, address) {
+  var map = item.map || null;
+  var sizes = [100, 150, 220, 320];
+  var at = 0;
+  var marker = el('span', { 'class': 'map-marker', hidden: true, 'aria-hidden': 'true' });
+  var picture = el('img', { src: address, alt: t('map.alt', { title: pick(item.title) }), 'data-testid': 'map-picture' });
+  var sheet = el('div', { 'class': 'map-sheet' }, [picture, marker]);
+  var frame = el('div', { 'class': 'map-frame', tabindex: '0', role: 'region', 'aria-label': pick(item.title) }, sheet);
+  var problem = el('p', { 'class': 'card', role: 'alert', hidden: true, text: t('map.failed') });
+  picture.addEventListener('error', function () { frame.hidden = true; problem.hidden = false; });
+  function zoom(step) {
+    at = step === 0 ? 0 : Math.max(0, Math.min(sizes.length - 1, at + step));
+    sheet.style.width = sizes[at] + '%';
+    out.disabled = at === 0;
+    into.disabled = at === sizes.length - 1;
+  }
+  function button(text, step) { return el('button', { type: 'button', 'class': 'btn quiet', text: text, on: { click: function () { zoom(step); } } }); }
+  var out = button(t('map.out'), -1);
+  var into = button(t('map.in'), 1);
+  zoom(0);
+  return el('div', {}, [
+    el('div', { 'class': 'row no-print' }, [into, out, button(t('map.whole'), 0), el('button', { type: 'button', 'class': 'btn quiet', text: t('guide.print'), on: { click: function () { window.print(); } } })]),
+    problem, frame,
+    map ? el('p', { 'class': 'hint', text: [pick(map.area), map.scale, t('map.north.' + map.north), t('map.drawn', { day: formatDay(map.drawn) })].filter(Boolean).join(' · ') }) : null,
+    map && map.places && map.places.length ? el('section', {}, [el('h2', { text: t('map.places') }), el('ol', { 'class': 'places' }, map.places.map(function (place) {
+      return el('li', {}, el('button', {
+        type: 'button', 'class': 'link-card', on: {
+          click: function () {
+            marker.hidden = false;
+            marker.style.left = place.x + '%';
+            marker.style.top = place.y + '%';
+            marker.scrollIntoView({ block: 'center', inline: 'center' });
+          }
+        }
+      }, el('span', { 'class': 'link-copy' }, [el('strong', { text: pick(place.name) }), place.detail ? el('span', { text: pick(place.detail) }) : null])));
+    }))]) : null
+  ]);
+}
+
+/* ---- Topics ---- */
+function topicView(id) {
+  if (id === 'notices') { return noticesView(); }
+  if (id === 'messages') { return boardView(); }
+  if (id === 'safety') { return safetyView(); }
+  if (id === 'meet') { return meetView(); }
+  if (id === 'bookmark') { return bookmarkView(); }
+  if (id === 'calculators') { return { title: t('topic.calculators'), parts: calculators() }; }
+  if (id === 'games') { return { title: t('topic.games'), parts: games() }; }
+  if (!TOPICS.some(function (topic) { return topic.id === id; })) { return missingView(); }
+
+  var parts = [];
+  if (GUIDE_SECTIONS.indexOf(id) !== -1) {
+    var document = currentGuides();
+    if (!document) { parts.push(guidesMissing()); } else {
+      parts.push(el('div', { 'class': 'link-list' }, document.guides.filter(function (guide) { return guide.section === id; }).map(guideCard)));
+      if (id === 'guides') {
+        GUIDE_SECTIONS.filter(function (section) { return section !== 'guides'; }).forEach(function (section) {
+          var list = document.guides.filter(function (guide) { return guide.section === section; });
+          if (list.length) { parts.push(el('details', { 'class': 'card' }, [el('summary', { text: t('topic.' + section) + ' (' + list.length + ')' }), el('div', { 'class': 'link-list' }, list.map(guideCard))])); }
+        });
+      }
+    }
+  }
+  if (id === 'downloads') {
+    parts.push(el('div', { 'class': 'card' }, [
+      el('h2', { text: t('offline.title') }), el('p', { text: t('offline.about') }),
+      el('p', { 'class': 'row' }, [el('a', { 'class': 'btn', href: 'offline.html', download: 'life-raft-essentials.html', text: t('offline.save') }), el('a', { 'class': 'btn quiet', href: 'offline.html', text: t('offline.open') })])
+    ]));
+  }
+  var items = packageItems(function (item) { return id === 'maps' ? item.kind === 'map' || item.section === 'maps' : item.section === id || (id === 'downloads' && item.kind === 'download'); });
+  if (items.length) { parts.push(el('h2', { text: t('item.card') }), el('div', { 'class': 'link-list' }, items.map(itemCard))); }
+  if (id === 'maps' && !items.length) {
+    var noCard = known.catalog && known.catalog.content && known.catalog.content.storage === 'none';
+    parts.push(el('p', { 'class': 'card', 'data-testid': 'no-maps', text: known.state === 'none' ? t('maps.unreachable') : t(noCard ? 'maps.nocard' : 'maps.none') }));
+  }
+  return { title: t('topic.' + id), parts: parts };
+}
+
+function noticesView() {
+  var list = orderNotices(currentNotices());
+  var empty = known.state === 'none' ? t('notice.unreachable') : t('notice.none');
+  return { title: t('topic.notices'), parts: [known.state === 'loading' ? el('p', { 'class': 'card', text: t('loading') }) : list.length ? el('div', { 'class': 'notices' }, list.map(function (notice) { return noticeCard(notice, false); })) : el('p', { 'class': 'card', text: empty })] };
+}
+
+function bookmarkView() {
+  return {
+    title: t('topic.bookmark'), parts: [
+      el('section', { 'class': 'card' }, [
+        el('ol', { 'class': 'steps' }, ['1', '2', '3', '4'].map(function (n) { return el('li', { text: t('bookmark.step' + n) }); })),
+        el('p', { 'class': 'addresses' }, [el('strong', { text: 'http://liferaft/' }), el('strong', { text: 'http://{{address}}/' })])
+      ]),
+      el('section', { 'class': 'card qr-card' }, [
+        el('h2', { text: t('bookmark.other') }), el('p', { text: t('bookmark.other.text') }),
+        el('img', { 'class': 'qr', src: CONFIG.portalCode, width: '200', height: '200', alt: t('bookmark.code') })
+      ]),
+      el('section', { 'class': 'card' }, [
+        el('h2', { text: t('bookmark.problems') }),
+        el('ul', { 'class': 'list' }, ['1', '2', '3', '4'].map(function (n) { return el('li', { text: t('bookmark.problem' + n) }); })),
+        el('h2', { text: t('how.title') }),
+        el('ul', { 'class': 'list', id: 'how' }, [t('how.what'), t('how.internet'), t('how.notices'), t('how.back'), t('how.leave')].map(function (words) { return el('li', { text: words }); }))
+      ])
+    ]
+  };
+}
+
+function searchView(query) {
+  var hits = search(query);
+  var parts = [el('p', { role: 'status', 'data-testid': 'search-count', text: hits.length ? t2('search.found', hits.length) : t('search.nothing', { query: query }) })];
+  if (hits.length) { parts.push(el('div', { 'class': 'link-list', 'data-testid': 'search-results-list' }, hits.map(function (hit) { return linkCard(hit.href, hit.title, withNumber(hit.summary), null, hit.kind); }))); }
+  if (!currentGuides()) { parts.push(guidesMissing()); }
+  return { title: t('search.title', { query: query }), parts: parts, search: true };
+}

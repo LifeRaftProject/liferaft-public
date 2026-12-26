@@ -1,0 +1,11 @@
+# Turns the Wi-Fi radios off and on again. The device part starts it when
+# nothing else brings the Wi-Fi back.
+[Unit]
+Description=Life Raft: Wi-Fi radios off and on again
+
+[Service]
+Type=oneshot
+ExecStart=/bin/sh /usr/lib/liferaft/wifi.sh
+# Also when that took too long.
+ExecStopPost=/usr/bin/systemctl --no-block start wpa_supplicant.service NetworkManager.service
+TimeoutStartSec=120

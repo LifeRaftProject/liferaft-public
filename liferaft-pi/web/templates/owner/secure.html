@@ -1,0 +1,40 @@
+{% extends "owner/base.html" %}
+{% set tab = tab | default("settings") %}
+{% block title %}Certificate & HTTPS{% endblock %}
+{% block main %}
+{% if key %}
+<p class="back-bar"><a class="back-pill" href="/settings">{{ icon("back") }} Back to Settings</a></p>
+<h1>Hub HTTPS certificate</h1>
+{% else %}
+<h1>Open your encrypted dashboard</h1>
+<p class="lead">Dashboard sign-in uses HTTPS encryption so nobody nearby over Wi-Fi can intercept your password.</p>
+<p class="buttons"><a class="button" href="/go">Continue to encrypted dashboard</a></p>
+<p class="fine">It is at <b class="keep">{{ secure }}</b>. From the next time on, <b class="keep">{{ short }}</b> takes this phone straight there. The steps below stay at <b class="keep">{{ short }}help</b>.</p>
+{% if apps %}<p class="fine">Offline LoRa phone apps are available here without signing in: <a href="/apps">Meshtastic and MeshCore</a>.</p>{% endif %}
+<h2>If your browser shows a certificate warning</h2>
+{% endif %}
+<p>Because Life Raft operates completely offline without internet authorities, the hub signs its own certificate. You can proceed past your browser's warning, or install the hub's certificate once on your own phone/laptop (valid strictly for this hub's local address and no external websites).</p>
+<p class="buttons"><a class="button quiet" href="/life-raft-hub.crt">{{ icon("save") }} Download hub certificate (.crt)</a></p>
+
+<details><summary><b>iPhone or iPad (Safari)</b></summary><ol class="bare steps">
+<li>Download the certificate in Safari and tap Allow.</li>
+<li>Open <b>Settings → General → VPN &amp; Device Management</b>, select the Life Raft profile, and install it.</li>
+<li>Open <b>Settings → General → About → Certificate Trust Settings</b> and switch Life Raft on.</li>
+</ol></details>
+
+<details><summary><b>Android</b></summary><ol class="bare steps">
+<li>Download the certificate file.</li>
+<li>Search <b>Settings</b> for “CA certificate”, tap <b>Install anyway</b>, and select the downloaded file.</li>
+<li>Android displays a standard notice that network traffic may be monitored whenever any custom CA is installed.</li>
+</ol></details>
+
+<details><summary><b>Windows / Desktop</b></summary><ol class="bare steps">
+<li>Download and open the certificate. Choose <b>Install Certificate → Current User</b>.</li>
+<li>Select “Place all certificates in the following store” and choose <b>Trusted Root Certification Authorities</b>.</li>
+</ol></details>
+
+{% if fingerprint %}<section class="card">
+  <h2>Verify SHA-256 fingerprint</h2>
+  <p class="fine">Compare against the fingerprint shown on a monitor attached directly to the Raspberry Pi:<br><code>{{ fingerprint }}</code></p>
+</section>{% endif %}
+{% endblock %}

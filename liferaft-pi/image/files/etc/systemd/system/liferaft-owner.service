@@ -1,0 +1,49 @@
+[Unit]
+Description=Life Raft: the dashboard
+After=liferaft-control.service systemd-tmpfiles-setup.service
+StartLimitIntervalSec=0
+
+[Service]
+Type=notify
+User=liferaft-owner
+Group=liferaft-owner
+SupplementaryGroups=liferaft
+ExecStart=/usr/bin/liferaft owner
+WatchdogSec=90
+TimeoutStartSec=300
+Restart=always
+RestartSec=2
+# The guest shelf has to be readable for the guest part. Everything private is
+# in folders that only this user can enter.
+UMask=0022
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+ProtectHome=yes
+ProtectSystem=strict
+# One path for all of it. Files can't have a second name across two of them,
+# and sharing would then copy whole archives.
+ReadWritePaths=/var/lib/liferaft /run/liferaft/owner
+InaccessiblePaths=/var/lib/liferaft/device /var/lib/liferaft/system
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectKernelLogs=yes
+ProtectKernelModules=yes
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+ProtectProc=invisible
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+RestrictNamespaces=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources
+SystemCallErrorNumber=EPERM
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+MemoryMax=1200M
+
+[Install]
+WantedBy=multi-user.target

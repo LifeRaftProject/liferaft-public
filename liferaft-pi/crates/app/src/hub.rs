@@ -1,0 +1,661 @@
+//! What the owner's side knows and may change: what is shared, the notices
+//! and who is signed in. Networks, clock and power are asked for over the
+//! [`Line`].
+
+use crate::check::{Checker, Extras};
+use crate::guest::{Posted, Power, is_file};
+use crate::line::Line;
+use crate::map::{Maps, Start};
+use crate::tls;
+use crate::web::{LOCALE, Site, Texts};
+use liferaft_core::access::{Limiter, Proof, Recovery, Sessions};
+use liferaft_core::backup::Parts;
+use liferaft_core::bulletin::{Board, Clock, Draft, Problem};
+use liferaft_core::catalog::{Catalog, Folders, Item, Kind};
+use liferaft_core::check;
+use liferaft_core::content::Group;
+use liferaft_core::control::{Answer, Ask, FirstOwner, Keepsake, No};
+use liferaft_core::health;
+use liferaft_core::keep::{self, Found};
+use liferaft_core::locale::Locale;
+use liferaft_core::mode::Mode;
+use liferaft_core::notebook;
+use liferaft_core::own::{self, Own};
+use liferaft_core::radios::Asked;
+use liferaft_core::search::{Entry, Index};
+use liferaft_core::shelf::{Selection, Store, read_pages};
+use liferaft_core::supplies::Supplies;
+use liferaft_core::vault;
+use serde::{Deserialize, Serialize};
+use std::io;
+use std::net::IpAddr;
+use std::path::PathBuf;
+use std::sync::{Arc, Mutex, MutexGuard, OnceLock, RwLock};
+use std::time::{Duration, Instant};
+
+/// Kept between restarts. The password isn't in here, only what is needed to
+/// check it. New fields need a default, because an update that fails goes back
+/// to the version before.
+#[derive(Clone, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Saved {
+    pub selection: Selection,
+    pub board: Board,
+    pub owner: Option<Proof>,
+    /// Codes on paper for a forgotten password.
+    pub recovery: Recovery,
+    /// Minutes without use until the dashboard signs a browser out. Zero is
+    /// the usual time.
+    idle: u32,
+    /// Where distances on the map count from.
+    pub start: Option<Start>,
+    /// Whether they do for guests too.
+    pub start_for_guests: bool,
+    /// What the owner said in the setup. Nothing before that, and nothing if
+    /// the texts are about one place anyway.
+    pub locale: Option<Locale>,
+    /// Where the hub is, in the owner's words. Only the dashboard has it.
+    pub region: String,
+    /// The setup has to wait.
+    pub later: bool,
+    /// Guests usually need no password.
+    pub open_guests: bool,
+}
+
+/// The times that the owner can choose from, the usual one first.
+pub const IDLE: [u32; 3] = [15, 60, 240];
+/// Nobody stays signed in for longer, however busy they are.
+const LONGEST_SESSION: Duration = Duration::from_secs(12 * 3600);
+
+impl Saved {
+    pub fn idle(&self) -> u32 {
+        *IDLE.iter().find(|m| **m == self.idle).unwrap_or(&IDLE[0])
+    }
+
+    fn sessions(&self) -> Sessions {
+        Sessions::new(Duration::from_secs(60 * u64::from(self.idle())), LONGEST_SESSION)
+    }
+}
+
+/// Where everything is.
+#[derive(Clone, Debug)]
+pub struct Places {
+    /// The saved state. Only the owner's side may read it.
+    pub state: PathBuf,
+    /// The guest shelf and the notices.
+    pub share: PathBuf,
+    /// Text copies of the documents.
+    pub text: PathBuf,
+    pub extras: Extras,
+}
+
+/// The library as it is now. When the owner adds a file, a new one takes its
+/// place, and pages that are being made meanwhile go on with the old one.
+pub struct Library {
+    pub catalog: Catalog,
+    site: Arc<Site>,
+    text: PathBuf,
+    index: OnceLock<Index>,
+    /// Always the same ones, because maps only come with the card.
+    maps: Arc<OnceLock<Maps>>,
+}
+
+impl Library {
+    /// All maps, for the owner only.
+    pub fn maps(&self) -> &Maps {
+        self.maps.get_or_init(|| {
+            let list = |key: &str| Some(self.text.join(format!("{key}.txt"))).filter(|p| p.is_file());
+            Maps::open(self.catalog.iter().filter(|i| i.kind == Kind::Map).map(|i| (i.path.clone(), list(&i.key))))
+        })
+    }
+
+    /// A search index of everything, for the owner only.
+    pub fn index(&self) -> &Index {
+        self.index.get_or_init(|| {
+            let guides = self.catalog.iter().filter(|i| is_file(i.kind) || i.kind == Kind::App);
+            let entry = |i: &Item| Entry {
+                key: i.key.clone(),
+                language: i.language.clone(),
+                title: i.title.clone(),
+                pages: read_pages(&self.text.join(format!("{}.txt", i.key))),
+                headings: vec![],
+            };
+            Index::build(guides.map(entry).collect(), &self.site.content.synonyms)
+        })
+    }
+}
+
+pub struct Hub {
+    texts: Texts,
+    folders: Folders,
+    library: RwLock<Arc<Library>>,
+    /// Files that the owner adds, one step at a time.
+    own: Option<Mutex<Own>>,
+    pub places: Places,
+    pub line: Line,
+    store: Store,
+    /// What the owner keeps at home.
+    supplies: Mutex<Supplies>,
+    /// Whether the card still has everything as it was.
+    pub check: Checker,
+    /// One new shelf at a time.
+    publishing: Mutex<()>,
+    inner: Mutex<Inner>,
+    /// Checking a password takes 128 MB, so one at a time.
+    pub password_check: tokio::sync::Semaphore,
+    started: Instant,
+}
+
+pub struct Inner {
+    pub saved: Saved,
+    pub clock: Clock,
+    power: Power,
+    mode: Mode,
+    crowded: bool,
+    /// LoRa radios that answer people.
+    radios: Vec<Asked>,
+    pub sessions: Sessions,
+    pub limiter: Limiter<IpAddr>,
+    /// What went wrong at the start, for the owner.
+    pub notes: Vec<String>,
+    /// Wall clock minus steady clock, to notice when the date is set.
+    offset: i64,
+}
+
+const SUPPLIES: &str = "supplies.json";
+pub const VAULT: &str = "vault.kdbx";
+pub const NOTEBOOK: &str = "incident.lrf";
+/// Files of their own that go into a backup as they are.
+const BESIDES: [&str; 4] = ["certificates.json", VAULT, NOTEBOOK, SUPPLIES];
+
+/// What the owner has to know about the vault's file. The hub can't open it,
+/// but every copy carries its checksum.
+fn vault_trouble(places: &Places) -> Option<&'static str> {
+    match keep::load(&places.state.join(VAULT)) {
+        Ok(Found::Newest(_) | Found::Nothing) => None,
+        Ok(Found::Older(_)) => Some(
+            "The newest copy of your vault was damaged on the memory card. The vault is as it was before your last change to it.",
+        ),
+        Ok(Found::Damaged) | Err(_) => Some(
+            "Your vault could not be read from the memory card. Restore a backup, or bring a copy of the vault that you saved.",
+        ),
+    }
+}
+
+/// Folders of the library under the names that the check has for them.
+fn library_folders(folders: &Folders, places: &Places) -> Vec<(String, PathBuf)> {
+    let all = [
+        ("documents", Some(&folders.documents)),
+        ("text", Some(&places.text)),
+        ("archives", folders.archives.as_ref()),
+        ("books", folders.books.as_ref()),
+        ("maps", folders.maps.as_ref()),
+        ("apps", folders.apps.as_ref()),
+        ("own", folders.own.as_ref()),
+    ];
+    all.into_iter().filter_map(|(name, path)| Some((name.to_string(), path?.clone()))).collect()
+}
+
+/// Puts back the most important guides that the card has lost, and says so.
+fn bring_back(folders: &Folders, places: &Places) -> Option<String> {
+    let (second, library) = (places.extras.second.as_ref()?, folders.documents.parent()?);
+    let back = check::bring_back(second, library)
+        .inspect_err(|e| eprintln!("the most important guides could not be put back: {e}"))
+        .ok()
+        .filter(|many| *many > 0)?;
+    eprintln!("{back} guides were gone and are back from the second copy");
+    Some(match back {
+        1 => "One of the most important guides was gone from the memory card. The hub put it back from its second copy. Make a spare card soon, because a card that loses files usually gets worse.".into(),
+        many => format!("{many} of the most important guides were gone from the memory card. The hub put them back from its second copy. Make a spare card soon, because a card that loses files usually gets worse."),
+    })
+}
+
+impl Hub {
+    /// Always opens. A dashboard that says what is wrong is worth more than
+    /// one that refuses to start.
+    pub fn open(texts: Texts, folders: Folders, places: Places, store: Store, line: Line, first: FirstOwner) -> Hub {
+        let site = texts.now();
+        let mut notes = Vec::new();
+        notes.extend(bring_back(&folders, &places));
+        let catalog = Catalog::scan(&site.content, &folders).unwrap_or_else(|e| {
+            eprintln!("the library could not be read: {e}");
+            notes.push(
+                "The library could not be read from the memory card. Guests still have the built-in guides.".into(),
+            );
+            Catalog::default()
+        });
+        // What guests could read before, or else the essentials. Version 1 had
+        // no street maps, so nobody has decided against them.
+        let first_day = |i: &&Item| {
+            let before = first.selection.as_ref().map(|chosen| chosen.contains(&i.key));
+            i.kind == Kind::Map || before.unwrap_or(i.group == Group::Essentials)
+        };
+        let new = || Saved {
+            selection: catalog.iter().filter(first_day).map(|i| i.key.clone()).collect(),
+            owner: first.owner.clone(),
+            ..Saved::default()
+        };
+        let mut saved = match keep::load_json::<Saved>(&places.state.join("hub.json")) {
+            Ok(Found::Newest(saved)) => saved,
+            Ok(Found::Nothing) => new(),
+            Ok(Found::Older(saved)) => {
+                notes.push("Your last change was damaged on the memory card, so the hub went back to the one before it. Check what is shared and your notices.".into());
+                saved
+            }
+            Ok(Found::Damaged) | Err(_) => {
+                notes.push("What you had chosen could not be read from the memory card, so the hub is back to its first day. Choose what to share and a new password again, or restore a backup.".into());
+                new()
+            }
+        };
+        // A later version may have written what this one doesn't know.
+        saved.locale = saved.locale.take().map(Locale::checked);
+        let supplies = match keep::load_json(&places.state.join(SUPPLIES)) {
+            Ok(Found::Newest(list)) => list,
+            Ok(Found::Nothing) => Supplies::default(),
+            Ok(Found::Older(list)) => {
+                notes.push("Your last change to the supplies was damaged on the memory card, so the hub went back to the list before it.".into());
+                list
+            }
+            Ok(Found::Damaged) | Err(_) => {
+                notes.push(
+                    "Your list of supplies could not be read from the memory card. A backup still has it.".into(),
+                );
+                Supplies::default()
+            }
+        };
+        notes.extend(vault_trouble(&places).map(String::from));
+        // Files can leave the library while the hub is off.
+        saved.selection.retain(|key| catalog.get(key).is_some());
+        let inner = Inner {
+            sessions: saved.sessions(),
+            saved,
+            clock: Clock::Unchecked,
+            power: Power::default(),
+            mode: Mode::default(),
+            crowded: false,
+            radios: vec![],
+            limiter: Limiter::new(5, 20, Duration::from_secs(60)),
+            notes,
+            offset: jiff::Timestamp::now().as_second(),
+        };
+        let library =
+            Library { catalog, site, text: places.text.clone(), index: OnceLock::new(), maps: Arc::default() };
+        let check = Checker::open(library_folders(&folders, &places), places.extras.clone(), &places.state);
+        let own = folders.own.clone().map(Own::new);
+        own.iter().for_each(Own::tidy);
+        Hub {
+            texts,
+            library: RwLock::new(Arc::new(library)),
+            own: own.map(Mutex::new),
+            folders,
+            places,
+            line,
+            store,
+            supplies: Mutex::new(supplies),
+            check,
+            publishing: Mutex::new(()),
+            inner: Mutex::new(inner),
+            password_check: tokio::sync::Semaphore::new(1),
+            started: Instant::now(),
+        }
+    }
+
+    /// The words and guides, as the owner wants them now.
+    pub fn site(&self) -> Arc<Site> {
+        self.texts.now()
+    }
+
+    /// Whether nobody has said yet where this hub is.
+    pub fn is_new_here(&self) -> bool {
+        self.site().content.region.usual.is_none() && self.lock().saved.locale.is_none()
+    }
+
+    /// Reads the library once a month, beginning some time after the start,
+    /// and at once when the owner asks for it. Never comes back.
+    pub fn watch_the_library(&self, start: Option<Duration>) {
+        const PAUSE: Duration = Duration::from_secs(600);
+        // Without a start it only happens when it is asked for.
+        let mut wait = start.unwrap_or(Duration::MAX);
+        loop {
+            let asked = self.check.rest(wait.min(Duration::from_secs(86_400 * 365)));
+            wait = start.map_or(Duration::MAX, |_| PAUSE);
+            self.look_at_the_library(asked);
+        }
+    }
+
+    /// By itself the hub takes its time, and leaves it when the power is low.
+    pub fn look_at_the_library(&self, asked: bool) -> Vec<String> {
+        let rest = || match asked || self.check.wanted() {
+            true => Some(0.3),
+            false => {
+                let power = self.lock().power;
+                (!power.saving && !power.low).then_some(2.0)
+            }
+        };
+        let named = self.check.round(crate::pi::now, rest);
+        // The vault is read at every start, and now that the hub is at it.
+        if let Some(words) = vault_trouble(&self.places) {
+            let mut inner = self.lock();
+            if !inner.notes.iter().any(|n| n == words) {
+                inner.notes.push(words.into());
+            }
+        }
+        named
+    }
+
+    /// The hub is short of power, so whatever can wait has to.
+    #[cfg(test)]
+    pub fn saving(&self) -> bool {
+        self.lock().power.saving
+    }
+
+    /// Music and videos have to wait for more power.
+    pub fn quiet(&self) -> bool {
+        self.lock().power.quiet
+    }
+
+    pub fn supplies(&self) -> Supplies {
+        self.supplies.lock().unwrap_or_else(|e| e.into_inner()).clone()
+    }
+
+    /// Changes the list of supplies. It only counts once it is saved.
+    pub fn change_supplies<E>(&self, change: impl FnOnce(&mut Supplies) -> Result<(), E>) -> io::Result<Result<(), E>> {
+        let mut list = self.supplies.lock().unwrap_or_else(|e| e.into_inner());
+        let mut next = list.clone();
+        if let Err(why) = change(&mut next) {
+            return Ok(Err(why));
+        }
+        keep::save_json(&self.places.state.join(SUPPLIES), &next, true)?;
+        *list = next;
+        Ok(Ok(()))
+    }
+
+    pub fn library(&self) -> Arc<Library> {
+        Arc::clone(&self.library.read().unwrap_or_else(|e| e.into_inner()))
+    }
+
+    /// Looks through the folders again, after a file has come or gone.
+    fn look_again(&self) -> io::Result<()> {
+        let site = self.site();
+        let catalog = Catalog::scan(&site.content, &self.folders)?;
+        let old = self.library();
+        let new =
+            Library { catalog, site, text: old.text.clone(), index: OnceLock::new(), maps: Arc::clone(&old.maps) };
+        *self.library.write().unwrap_or_else(|e| e.into_inner()) = Arc::new(new);
+        Ok(())
+    }
+
+    /// The owner's own files, or nothing if this hub has no place for them.
+    pub fn own(&self) -> Option<MutexGuard<'_, Own>> {
+        self.own.as_ref().map(|own| own.lock().unwrap_or_else(|e| e.into_inner()))
+    }
+
+    /// Bytes that are free for the owner's own files.
+    pub fn room(&self) -> u64 {
+        let folder = self.folders.own.as_deref().filter(|f| f.is_dir()).unwrap_or(&self.places.state);
+        rustix::fs::statvfs(folder).map_or(0, |s| s.f_bavail * s.f_frsize)
+    }
+
+    /// Begins to take a file, or goes on with one.
+    pub fn begin_own(&self, name: &str, size: u64, title: &str, language: &str) -> Result<own::Coming, own::Refused> {
+        let taken = |name: &str| self.has_file(name);
+        let about = |name: &str| own::About::new(title, language, name, jiff::Timestamp::now().as_second());
+        let own = self.own().ok_or(own::Refused::Save)?;
+        own.begin(name, size, about, self.room(), taken)
+    }
+
+    /// Whether the library has a file with this name, or one that would get the
+    /// same address.
+    pub fn has_file(&self, name: &str) -> bool {
+        let (library, key) = (self.library(), own::key(name).unwrap_or_default());
+        library.catalog.get(&key).is_some() || library.catalog.iter().any(|i| i.file == name)
+    }
+
+    /// Changes something about the owner's own files, and then looks again.
+    pub fn change_own<T>(&self, change: impl FnOnce(&Own) -> Result<T, own::Refused>) -> Result<T, own::Refused> {
+        let done = change(&*self.own().ok_or(own::Refused::Save)?)?;
+        self.look_again().map_err(|_| own::Refused::Save)?;
+        Ok(done)
+    }
+
+    /// Another title or language for a file, for guests too.
+    pub fn describe_own(&self, name: &str, about: own::About) -> Result<(), own::Refused> {
+        self.change_own(|own| own.describe(name, about))?;
+        let selection = self.lock().saved.selection.clone();
+        match own::key(name) {
+            Some(key) if selection.contains(&key) => self.publish(selection).map_err(|_| own::Refused::Save),
+            _ => Ok(()),
+        }
+    }
+
+    /// Takes a file out of the library. Guests lose it first.
+    pub fn remove_own(&self, name: &str) -> Result<(), own::Refused> {
+        let key = own::key(name).ok_or(own::Refused::Unknown)?;
+        let mut selection = self.lock().saved.selection.clone();
+        if selection.remove(&key) {
+            self.publish(selection).map_err(|_| own::Refused::Save)?;
+        }
+        self.store.forget(&key);
+        self.change_own(|own| own.remove(name))
+    }
+
+    /// Makes sure that guests see what was chosen, even if the shelf was
+    /// damaged. Reading a large library for the first time takes a while, so
+    /// the dashboard doesn't wait for this.
+    pub fn prepare(&self) {
+        let _one = self.publishing.lock();
+        let selection = self.lock().saved.selection.clone();
+        if let Err(e) = self.store.publish(&self.library().catalog, &selection, Some(&self.places.text)) {
+            eprintln!("could not make the guest shelf: {e}");
+            let note = "The guides for guests could not be prepared, so guests see the ones from before. The memory card may be full or worn out.";
+            self.lock().notes.push(note.into());
+        }
+        self.keep(&self.lock());
+    }
+
+    pub fn lock(&self) -> MutexGuard<'_, Inner> {
+        // A fault may have left a change half done. The safe way back is to
+        // start again from what is saved.
+        self.inner.lock().unwrap_or_else(|_| {
+            eprintln!("a change stopped halfway, so the dashboard starts again");
+            std::process::exit(70)
+        })
+    }
+
+    /// Saves the state, and tells the guest side what it should know.
+    pub fn save(&self, inner: &Inner) -> io::Result<()> {
+        keep::save_json(&self.places.state.join("hub.json"), &inner.saved, true)?;
+        let saved = &inner.saved;
+        // What stays private doesn't even get to the part for guests.
+        let home = !inner.mode.hides_home();
+        let posted = Posted {
+            clock: inner.clock,
+            board: saved.board.clone(),
+            mode: inner.mode,
+            power: inner.power,
+            crowded: inner.crowded,
+            start: saved.start.clone().filter(|_| home && saved.start_for_guests),
+            radios: if home { inner.radios.clone() } else { vec![] },
+        };
+        keep::save_json(&self.places.share.join("notices.json"), &posted, false)?;
+        // Every part takes new texts when this file changes, so it only does
+        // when there is something new in it.
+        let file = self.places.share.join(LOCALE);
+        if saved.locale == Texts::chosen(&file) {
+            return Ok(());
+        }
+        keep::save_json(&file, &saved.locale, false)
+    }
+
+    /// Makes a new guest shelf. Guests keep the old one if anything fails.
+    pub fn publish(&self, selection: Selection) -> io::Result<()> {
+        let _one = self.publishing.lock();
+        self.store.publish(&self.library().catalog, &selection, Some(&self.places.text))?;
+        let mut inner = self.lock();
+        inner.saved.selection = selection;
+        self.save(&inner)
+    }
+
+    pub fn post(&self, draft: Draft) -> Result<(), Vec<Problem>> {
+        let mut inner = self.lock();
+        let clock = inner.clock;
+        inner.saved.board.post(draft, jiff::Timestamp::now(), clock)?;
+        self.keep(&inner);
+        Ok(())
+    }
+
+    pub fn remove_notice(&self, id: &str) {
+        let mut inner = self.lock();
+        if inner.saved.board.remove(id) {
+            self.keep(&inner);
+        }
+    }
+
+    /// Everything the owner would miss, for a backup.
+    pub fn pack(&self) -> Option<Parts> {
+        let Answer::Keepsake(device) = self.line.ask(Ask::Keepsake) else { return None };
+        let about = serde_json::json!({ "made": jiff::Timestamp::now(), "version": env!("CARGO_PKG_VERSION") });
+        let mut parts = Parts::new();
+        parts.insert("about.json".into(), serde_json::to_vec(&about).ok()?);
+        parts.insert("device.json".into(), serde_json::to_vec(&device).ok()?);
+        parts.insert("hub.json".into(), serde_json::to_vec(&self.lock().saved).ok()?);
+        for name in BESIDES {
+            if let Some(bytes) = keep::load(&self.places.state.join(name)).ok()?.into_option() {
+                parts.insert(name.into(), bytes);
+            }
+        }
+        Some(parts)
+    }
+
+    /// Puts a backup back. Everything is checked before anything is replaced,
+    /// and it counts from the next start on.
+    pub fn unpack(&self, parts: Parts) -> Result<(), &'static str> {
+        fn part<T: serde::de::DeserializeOwned>(parts: &Parts, name: &str) -> Result<T, &'static str> {
+            parts.get(name).and_then(|b| serde_json::from_slice(b).ok()).ok_or("not-a-backup")
+        }
+        let kept: Keepsake = part(&parts, "device.json")?;
+        let mut saved: Saved = part(&parts, "hub.json")?;
+        if parts.get("certificates.json").is_some_and(|b| !tls::usable(b))
+            || parts.get(VAULT).is_some_and(|b| vault::check(b).is_err())
+            || parts.get(NOTEBOOK).is_some_and(|b| notebook::check(b).is_err())
+        {
+            return Err("not-a-backup");
+        }
+        // Backups from before there was a list don't have it.
+        let supplies = parts.contains_key(SUPPLIES).then(|| part::<Supplies>(&parts, SUPPLIES)).transpose()?;
+        let library = self.library();
+        saved.selection.retain(|key| library.catalog.get(key).is_some());
+        saved.locale = saved.locale.take().map(Locale::checked);
+        for name in BESIDES {
+            if let Some(bytes) = parts.get(name) {
+                keep::save(&self.places.state.join(name), bytes, true).map_err(|_| "save")?;
+            }
+        }
+        if let Some(list) = supplies {
+            *self.supplies.lock().unwrap_or_else(|e| e.into_inner()) = list;
+        }
+        if let Answer::No { why } = self.line.ask(Ask::TakeBack { kept }) {
+            eprintln!("the device part did not take the backup: {}", why.code());
+            return Err(if why == No::Silent { "silent" } else { "save" });
+        }
+        let mut inner = self.lock();
+        // The codes on paper are the ones that were made last, and a code that
+        // was used stays used.
+        if inner.saved.recovery.made >= saved.recovery.made {
+            saved.recovery = inner.saved.recovery.clone();
+        }
+        inner.saved = saved;
+        self.save(&inner).map_err(|_| "save")?;
+        inner.sessions.end_all();
+        Ok(())
+    }
+
+    /// Changes something about the way in. It only counts once it is saved.
+    pub fn change_access<T>(&self, change: impl FnOnce(&mut Saved) -> T) -> Option<T> {
+        let mut inner = self.lock();
+        let before = inner.saved.clone();
+        let done = change(&mut inner.saved);
+        if let Err(e) = self.save(&inner) {
+            eprintln!("could not save: {e}");
+            inner.saved = before;
+            return None;
+        }
+        Some(done)
+    }
+
+    /// Minutes without use until a browser is signed out.
+    pub fn set_idle(&self, minutes: u32) -> bool {
+        let done = IDLE.contains(&minutes) && self.change_access(|saved| saved.idle = minutes).is_some();
+        if done {
+            self.lock().sessions.idle = Duration::from_secs(60 * u64::from(minutes));
+        }
+        done
+    }
+
+    /// Takes the time from the owner's phone, in seconds since 1970.
+    pub fn set_clock(&self, seconds: i64) -> Result<(), No> {
+        let answer = self.line.ask(Ask::SetClock { seconds });
+        self.tick();
+        match answer {
+            Answer::No { why } => Err(why),
+            _ => Ok(()),
+        }
+    }
+
+    fn keep(&self, inner: &Inner) {
+        if let Err(e) = self.save(inner) {
+            eprintln!("could not save: {e}");
+        }
+    }
+
+    /// Runs every few seconds. Notices whether the clock was set or checked,
+    /// how the power is, which mode the hub is in, and whether the guest Wi-Fi
+    /// is full.
+    pub fn tick(&self) {
+        let status = self.line.status();
+        let power = status.as_ref().map(|s| {
+            let quiet = s.modes.quiet(s.saving);
+            Power { saving: s.saving, quiet, low: !health::lasts(&s.health) }
+        });
+        let mode = status.as_ref().map(|s| s.modes.now);
+        let clock = status.as_ref().map(|s| s.clock);
+        let crowd = status.and_then(|s| s.network.guest?.crowd);
+        let mut inner = self.lock();
+        let power = power.unwrap_or(inner.power);
+        let mode = mode.unwrap_or(inner.mode);
+        let crowded = crowd.is_some_and(|c| c.nearly_full(inner.crowded));
+        let offset = jiff::Timestamp::now().as_second() - self.started.elapsed().as_secs() as i64;
+        let moved = offset - inner.offset;
+        let clock = clock.unwrap_or(inner.clock);
+        let same = clock == inner.clock && power == inner.power && mode == inner.mode && crowded == inner.crowded;
+        if moved.abs() <= 90 && same {
+            return;
+        }
+        inner.power = power;
+        inner.mode = mode;
+        inner.crowded = crowded;
+        let checked = clock.checked() && !inner.clock.checked();
+        inner.clock = clock;
+        if moved.abs() > 90 || checked {
+            inner.offset = offset;
+            inner.saved.board.clock_moved(jiff::SignedDuration::from_secs(moved));
+        }
+        self.keep(&inner);
+    }
+
+    /// Guests learn which radios answer people right now.
+    pub fn answering(&self, radios: Vec<Asked>) {
+        let mut inner = self.lock();
+        if inner.radios != radios {
+            inner.radios = radios;
+            self.keep(&inner);
+        }
+    }
+
+    pub fn set_start(&self, start: Option<Start>, for_guests: bool) {
+        let mut inner = self.lock();
+        inner.saved.start_for_guests = for_guests && start.is_some();
+        inner.saved.start = start;
+        self.keep(&inner);
+    }
+}

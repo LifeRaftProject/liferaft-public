@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "liferaft:message-posted/1",
+  "title": "A posted message, visible or waiting for the owner",
+  "type": "object",
+  "required": [
+    "schema",
+    "id",
+    "state"
+  ],
+  "properties": {
+    "schema": {
+      "const": "liferaft.message-posted/1"
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^m-[0-9]{1,9}$"
+    },
+    "state": {
+      "enum": [
+        "visible",
+        "waiting"
+      ]
+    }
+  }
+}

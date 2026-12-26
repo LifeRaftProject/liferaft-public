@@ -1,0 +1,3 @@
+<ol class="ladder">
+{% for s in r.steps %}<li class="{{ s.mood }}{% if r.snag and r.snag.step == loop.index %} here{% endif %}"><b>{{ s.about }}</b> <span>{{ s.text }}</span></li>
+{% endfor %}</ol>

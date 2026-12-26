@@ -1,0 +1,29 @@
+{% extends "owner/base.html" %}
+{% block title %}Check the files{% endblock %}
+{% block main %}
+<p><a href="/library">Library</a></p>
+<h1>Check the files</h1>
+{% if damaged %}<div class="flash bad"><p><b>The memory card has damaged {{ damaged | length }} file{% if damaged | length != 1 %}s{% endif %}.</b> They may still open, but something in them is wrong.</p>
+<ul class="points">{% for name in damaged %}<li>{{ name }}</li>{% endfor %}</ul>
+<p>A card that loses data usually gets worse. <a href="/hub/spare">Make a spare card</a> soon, and use a new card. Files that you have added yourself can also be removed and added again.</p></div>{% endif %}
+{% if missing %}<div class="flash bad"><p><b>{{ missing | length }} file{% if missing | length != 1 %}s are{% else %} is{% endif %} gone from the memory card.</b></p>
+<ul class="points">{% for name in missing %}<li>{{ name }}</li>{% endfor %}</ul>
+<form method="post" action="/library/check/noted"><input type="hidden" name="key" value="{{ key }}"><button class="quiet">Take {% if missing | length != 1 %}them{% else %}it{% endif %} off this list</button></form></div>{% endif %}
+{% if progress or waiting %}
+<div data-again="3">
+<p class="lead">The hub is reading every file and comparing it with how it was.</p>
+{% if progress %}<p><progress max="100" value="{{ progress.percent }}">{{ progress.percent }}%</progress>{% if progress.left %}<br>{% endif %} {{ progress.percent }}%{% if progress.left %}, {{ progress.left }}{% endif %}</p>{% endif %}
+</div>
+<p class="fine">You can leave this page. The hub goes on by itself, and everything else works as usual.</p>
+<noscript><p><a href="/library/check">Look again</a></p></noscript>
+{% else %}
+<p class="lead">{% if not files %}The hub hasn't read the files yet.{% elif not read %}The hub hasn't read all of the {{ files }} files yet.{% elif damaged or missing %}Last checked {{ read }}.{% else %}All {{ files }} files are as they should be. Last checked {{ read }}.{% endif %}</p>
+<p>Memory cards can lose data without saying so, and then a guide is broken on the day you need it. So the hub reads the whole library once a month{% if files %}, {{ size }},{% endif %} and compares it with how it was when it was new.</p>
+<form method="post" action="/library/check"><input type="hidden" name="key" value="{{ key }}"><button>Check now</button></form>
+<p class="fine">Everything else works meanwhile. By itself, the hub waits until it isn't short of power.</p>
+{% endif %}
+{% if mended %}<h2>Put right</h2>
+<p>The most important guides are on the card twice. These were damaged, and the hub took the second copy:</p>
+<ul class="picklist">{% for m in mended %}<li>{{ m.title }}, {{ m.day }}</li>{% endfor %}</ul>{% endif %}
+<script src="{{ static }}/owner.js" defer></script>
+{% endblock %}

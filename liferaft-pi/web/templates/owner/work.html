@@ -1,0 +1,27 @@
+{% extends "owner/base.html" %}
+{% set tab = tab | default("radios") %}
+{% block title %}{{ name }}{% endblock %}
+{% block main %}
+{% if end %}
+<section class="card">
+<h1>{{ end.title }}</h1>
+<p class="lead">{{ end.text }}</p>
+<form class="buttons" method="post" action="/radios/work/noted"><input type="hidden" name="key" value="{{ key }}">
+{% if work == "inspect" and end.good %}<button name="next" value="/radios/at/{{ at }}/software">Choose software</button>
+{% elif end.changed %}<button name="next" value="/radios/at/{{ at }}/software">Try flashing again</button>{% if end.copy %} <button class="quiet" name="next" value="/radios/at/{{ at }}/back/{{ end.copy }}">Restore backup</button>{% endif %}
+{% elif end.phones %}<button name="next" value="/radios/phone">Connect a phone</button>
+{% endif %} <button class="quiet" name="next" value="/radios/at/{{ at }}">Back to radio</button></form>
+</section>
+{% else %}
+<section class="card" data-again="2">
+<p class="overline fine">{{ name }}</p>
+<h1>{{ title }}</h1>
+<p class="lead">{{ text }}</p>
+{% if percent is not none %}<p><progress max="100" value="{{ percent }}">{{ percent }}%</progress> <b class="count">{{ percent }}%</b></p>{% endif %}
+</section>
+{% if harmless %}<form method="post" action="/radios/work/stop"><input type="hidden" name="key" value="{{ key }}"><button class="quiet">Cancel operation</button></form>{% endif %}
+<p class="fine">You can safely leave this page — the hub finishes the operation on its own.</p>
+<noscript><p><a class="button quiet" href="/radios/work">Refresh progress</a></p></noscript>
+{% endif %}
+<script src="{{ static }}/owner.js" defer></script>
+{% endblock %}

@@ -1,0 +1,23 @@
+{% extends "owner/base.html" %}
+{% block title %}What Guests See{% endblock %}
+{% block main %}
+<h1 class="plate">{{ icon("share") }}What guests can see</h1>
+<p class="lead">Only what you tick here reaches the guest page. Everything else — your vault, private notebook, and messages — stays completely isolated, even if you forget about it.</p>
+<form method="post" action="/share" id="share">
+<input type="hidden" name="key" value="{{ key }}">
+<input type="hidden" name="rev" value="{{ rev }}">
+{% for g in groups %}
+<details{% if loop.first %} open{% endif %} data-group>
+<summary><b>{{ g.name }}</b> <span data-tally>{{ g.on }} of {{ g.total }} shared</span></summary>
+<p class="buttons small" hidden data-all><button type="button" class="quiet" data-set="1">Tick all</button> <button type="button" class="quiet" data-set="">Untick all</button></p>
+<ul class="picklist">
+{% for d in g.docs %}<li><span><b>{{ d.title }}</b>{% if d.note %}<small>{{ d.note }}</small>{% endif %}</span>
+<div class="choices">{% for e in d.editions %}<label class="pick"><input type="checkbox" name="item" value="{{ e.key }}"{% if e.on %} checked{% endif %}><span><bdi>{{ e.name }}</bdi> <small>{{ e.size }}</small></span></label>{% endfor %}</div></li>
+{% endfor %}
+</ul>
+</details>
+{% endfor %}
+<div class="save"><button>Save what guests see</button> <span class="fine" data-count></span> <a class="button quiet" href="{{ guest_link }}" target="_blank" rel="noopener">Preview guest page</a></div>
+</form>
+<script src="{{ static }}/owner.js" defer></script>
+{% endblock %}

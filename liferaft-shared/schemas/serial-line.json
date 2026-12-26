@@ -1,0 +1,47 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "liferaft:serial-line/1",
+  "title": "One line from a Mini on USB, after the word LIFERAFT",
+  "anyOf": [
+    {
+      "type": "object",
+      "required": ["type", "protocol", "product", "firmware", "board", "label", "provisioned", "network"],
+      "properties": {
+        "type": { "const": "hello" },
+        "protocol": { "const": 1 },
+        "product": { "const": "Life Raft Mini" },
+        "firmware": { "$ref": "common.json#/$defs/version" },
+        "board": { "type": "string", "pattern": "^[a-z0-9-]{1,40}$" },
+        "label": { "type": "string", "pattern": "^[0-9A-F]{4}$" },
+        "address": { "$comment": "Missing before the address moved: then it is 192.168.50.1.", "type": "string", "pattern": "^(10|172|192)(\\.[0-9]{1,3}){3}$" },
+        "provisioned": { "type": "boolean" },
+        "network": { "enum": ["guest", "owner", "off"] }
+      }
+    },
+    {
+      "type": "object",
+      "required": ["type", "ssid", "password"],
+      "properties": {
+        "type": { "const": "owner-network" },
+        "ssid": { "$ref": "common.json#/$defs/wifiName" },
+        "password": { "$ref": "common.json#/$defs/wifiPassword" }
+      }
+    },
+    {
+      "type": "object",
+      "required": ["type", "error"],
+      "properties": {
+        "type": { "const": "error" },
+        "error": { "enum": ["unknown_command", "owner_network_closed", "busy"] }
+      }
+    },
+    {
+      "type": "object",
+      "required": ["type", "action"],
+      "properties": {
+        "type": { "const": "ok" },
+        "action": { "enum": ["open-owner-network"] }
+      }
+    }
+  ]
+}

@@ -1,0 +1,164 @@
+# What to keep at home, for the Supplies page of the dashboard. It offers what
+# isn't on the owner's list yet.
+#
+# Everything here is on the list at https://www.ready.gov/kit, in other words.
+# An entry counts as there when something on the owner's list has one of its
+# "words" in its name, and entries without words when there is anything of the
+# same kind. A set of words with a saved document as its source can give the
+# "page" of each entry.
+
+source = { online = "ready-kit" }
+# Sentences for the page. "title" and "water" become links if the source is a
+# saved document.
+title = "Ready.gov, “Build A Kit” (www.ready.gov/kit)"
+water = "as Ready.gov advises"
+days = "Ready.gov advises to have enough for several days."
+home = "Ready.gov advises to have these at home too."
+dates = "Look at the dates on food, water and medicine, and at the batteries in flashlights and radios, twice a year."
+
+[[supply]]
+name = "Drinking water"
+kind = "water"
+unit = "liters"
+words = []
+
+[[supply]]
+name = "Food that needs no cooking"
+kind = "food"
+unit = "meals"
+words = []
+
+[[supply]]
+name = "Manual can opener"
+kind = "gear"
+words = ["can opener", "multi-tool", "multitool"]
+
+[[supply]]
+name = "Paper plates, cups and utensils"
+kind = "gear"
+words = ["plates", "cups", "utensil", "kitchenware"]
+
+[[supply]]
+name = "Wet wipes, garbage bags and ties"
+kind = "gear"
+words = ["wipes", "trash bag", "garbage bag", "plastic bag", "bin bag"]
+
+[[supply]]
+name = "Flashlight"
+kind = "gear"
+words = ["flashlight", "torch", "lantern", "headlamp", "crank light"]
+
+[[supply]]
+name = "Batteries"
+kind = "gear"
+words = ["batter"]
+
+[[supply]]
+name = "Radio with batteries or a crank"
+kind = "gear"
+words = ["weather radio", "crank radio", "battery radio", "emergency radio", "noaa"]
+
+[[supply]]
+name = "Phone charger that works without power"
+kind = "gear"
+words = ["charger", "power bank", "power station"]
+
+[[supply]]
+name = "Whistle"
+kind = "gear"
+words = ["whistle"]
+
+[[supply]]
+name = "Matches in a waterproof container"
+kind = "gear"
+words = ["matches", "lighter"]
+
+[[supply]]
+name = "Plastic sheeting, scissors and duct tape"
+kind = "gear"
+words = ["plastic sheeting", "duct tape"]
+
+[[supply]]
+name = "Wrench or pliers to turn off gas and water"
+kind = "gear"
+words = ["wrench", "spanner", "pliers", "multi-tool", "multitool"]
+
+[[supply]]
+name = "Local maps on paper"
+kind = "gear"
+words = ["map"]
+
+[[supply]]
+name = "Fire extinguisher"
+kind = "gear"
+words = ["extinguisher"]
+
+[[supply]]
+name = "Paper and pencil"
+kind = "other"
+words = ["paper and pencil", "notebook"]
+
+[[supply]]
+name = "Blankets or sleeping bags"
+kind = "other"
+words = ["blanket", "sleeping bag"]
+
+[[supply]]
+name = "Change of clothes and sturdy shoes"
+kind = "other"
+words = ["clothes", "clothing", "shoes", "boots"]
+
+[[supply]]
+name = "Soap and hand sanitizer"
+kind = "other"
+words = ["soap", "sanitizer"]
+
+[[supply]]
+name = "Things for periods and hygiene"
+kind = "other"
+words = ["hygiene", "pads", "tampon"]
+
+[[supply]]
+name = "First aid kit"
+kind = "medicine"
+words = ["first aid", "first-aid"]
+
+[[supply]]
+name = "Common medicines from the pharmacy"
+kind = "medicine"
+words = ["medicine", "ibuprofen", "acetaminophen", "paracetamol", "aspirin"]
+
+[[supply]]
+name = "Prescription medicines"
+kind = "medicine"
+words = ["prescription"]
+
+[[supply]]
+name = "Spare glasses"
+kind = "other"
+words = ["glasses"]
+
+[[supply]]
+name = "Dust masks"
+kind = "gear"
+words = ["mask", "n95", "ffp2"]
+
+[[supply]]
+name = "Copies of important papers"
+kind = "other"
+words = ["important papers", "documents", "passport", "insurance"]
+
+[[supply]]
+name = "Cash"
+kind = "other"
+words = ["cash", "money"]
+
+[[supply]]
+name = "Diapers and formula"
+kind = "other"
+words = ["diaper", "nappies", "formula"]
+
+[[supply]]
+name = "Pet food and water for pets"
+kind = "other"
+words = ["pet food", "dog food", "cat food", "kibble"]

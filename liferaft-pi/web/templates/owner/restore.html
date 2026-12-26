@@ -1,0 +1,10 @@
+{% macro restore(key) %}
+<form class="card narrow" method="post" action="/hub/restore" enctype="multipart/form-data">
+<h2>Restore a backup</h2>
+<input type="hidden" name="key" value="{{ key }}">
+<label>Dashboard password from the day it was made<input type="password" name="password" autocomplete="off" required></label>
+<label>Backup file<input type="file" name="file" accept=".backup" required></label>
+<button>Restore</button>
+<p class="fine">Replaces your passwords, <span class="keep">Wi-Fi</span>, choices, notices and vault with the ones in the backup. The hub starts again afterwards.</p>
+</form>
+{% endmacro %}

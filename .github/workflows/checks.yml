@@ -1,0 +1,14 @@
+name: Offline checks
+on: [pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: node tools/check-workspace.mjs
+      - run: node --test liferaft-installer/browser/coordinator.test.js liferaft-installer/browser/ota.test.js liferaft-installer/remote-release.test.js tools/public-ref-gate.test.mjs

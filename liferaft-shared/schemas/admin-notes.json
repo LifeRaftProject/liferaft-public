@@ -1,0 +1,51 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "liferaft:admin-notes/1",
+  "title": "The owner's notes, newest first",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "notes",
+    "older"
+  ],
+  "properties": {
+    "schema": {
+      "const": "liferaft.admin-notes/1"
+    },
+    "notes": {
+      "type": "array",
+      "maxItems": 10,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "time",
+          "text"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^n-[0-9]{1,9}$"
+          },
+          "time": {
+            "$ref": "common.json#/$defs/unixTimeOrNull"
+          },
+          "text": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160
+          }
+        }
+      }
+    },
+    "older": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 1
+    }
+  }
+}

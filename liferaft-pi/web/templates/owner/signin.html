@@ -1,0 +1,20 @@
+{% extends "owner/base.html" %}
+{% block title %}Sign in{% endblock %}
+{% block main %}
+{% if ready %}<p class="flash" role="status"><b>The one-time password from your computer works now.</b> Type it here instead of your password. It works once, within a day.</p>
+{% elif refused %}<p class="flash bad" role="alert">The file for a new password on the USB drive doesn't fit. It was used before, or another computer made it. Make a new one with <b>Forgot the password</b> in the Life Raft folder on the computer that made this hub's card.</p>{% endif %}
+<section class="centred card narrow">
+  <h1 class="flat">{{ icon("vault") }} Owner sign in</h1>
+  <p class="fine">Sign in to manage household readiness, LoRa radios, private records, and neighbor Wi-Fi sharing.</p>
+  <form class="stack" method="post" action="/signin">
+    {% if to %}<input type="hidden" name="to" value="{{ to }}">{% endif %}
+    <label>Dashboard password<input type="password" name="password" autocomplete="current-password" required autofocus></label>
+    <button>Sign in</button>
+  </form>
+  {% if hint %}<p class="fine">Preview password: <code>{{ hint }}</code></p>{% endif %}
+  <details class="fine"><summary>Forgot your password?</summary>
+    <p>Type one of your <b>recovery codes</b> in the field above instead. Each works once, and then you choose a new password.</p>
+    {% if helper %}<p>No codes? On the computer that made this hub's card, open <b>Forgot the password</b> in the Life Raft folder. It puts a file on a USB drive that this hub takes.</p>{% else %}<p>No codes? Without the password and without codes nobody can open this hub, also not the person who made its card. Then only writing the card again helps, and everything that was saved on it is lost.</p>{% endif %}
+  </details>
+</section>
+{% endblock %}

@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}{{ t.ask }}{% endblock %}
+{% block main %}
+<h1 class="plate">{{ icon("chat") }}{{ t.ask }}</h1>
+<p class="lead">{{ t.ask_lead }}</p>
+<p><b>{{ t.ask_alone }}</b></p>
+{% if not radios %}<section class="notice"><p>{{ t.ask_none }}</p></section>{% endif %}
+{% for r in radios %}
+<section class="steps">
+<h2><bdi>{{ r.name }}</bdi></h2>
+<p>{{ t.ask_needs }} <b>{{ r.kind }}</b>.</p>
+<ul>
+{% if r.link %}<li>{{ t.ask_first }}</li>{% endif %}
+{% if r.meshcore %}<li>{{ t.ask_advert }}</li>{% endif %}
+<li>{{ t.ask_write }} <b class="keep">?{{ words[1] }}</b></li>
+<li>{{ t.ask_wait }}</li>
+</ul>
+{% if r.link %}<div class="code">{{ r.qr | safe if r.qr }}<div><p><a class="button" href="{{ r.link }}">{{ t.ask_add }}</a></p></div></div>{% endif %}
+</section>
+{% endfor %}
+{% if radios %}
+<h2>{{ t.ask_words }}</h2>
+<p>{{ t.ask_words_note }}</p>
+<ul class="chips">{% for w in words %}<li><a href="/{{ lang }}/{% if not loop.first %}search?q={{ w }}{% endif %}">?{{ w }}</a></li>{% endfor %}</ul>
+{% endif %}
+{% if has_apps %}<p><a href="/{{ lang }}/apps">{{ t.apps }}</a></p>{% endif %}
+{% endblock %}

@@ -1,0 +1,34 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "liferaft:setup-status/1",
+  "title": "What a Mini without an owner tells the setup page",
+  "type": "object",
+  "required": ["schema", "provisioned", "device", "deployment", "suggested", "storage"],
+  "properties": {
+    "schema": { "const": "liferaft.setup-status/1" },
+    "provisioned": { "const": false },
+    "device": {
+      "type": "object",
+      "required": ["label", "firmware", "board"],
+      "properties": {
+        "label": { "type": "string", "pattern": "^[0-9A-F]{4}$" },
+        "firmware": { "$ref": "common.json#/$defs/version" },
+        "board": { "type": "string", "pattern": "^[a-z0-9-]{1,40}$" }
+      }
+    },
+    "deployment": { "$ref": "common.json#/$defs/deploymentMode" },
+    "suggested": {
+      "type": "object",
+      "required": ["ssid", "password", "access", "session_minutes", "max_guests", "power_mode"],
+      "properties": {
+        "ssid": { "$ref": "common.json#/$defs/wifiName" },
+        "password": { "$ref": "common.json#/$defs/wifiPassword" },
+        "access": { "enum": ["password", "open"] },
+        "session_minutes": { "type": "integer", "minimum": 0, "maximum": 1440 },
+        "max_guests": { "type": "integer", "minimum": 1, "maximum": 10 },
+        "power_mode": { "$ref": "common.json#/$defs/powerMode" }
+      }
+    },
+    "storage": { "enum": ["ok", "none", "error"] }
+  }
+}

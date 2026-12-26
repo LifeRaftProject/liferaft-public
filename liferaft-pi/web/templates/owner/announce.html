@@ -1,0 +1,48 @@
+{% extends "owner/base.html" %}
+{% block title %}Announcement by radio{% endblock %}
+{% block main %}
+<p class="back-bar"><a class="back-pill" href="/messages">{{ icon("back") }} All messages</a></p>
+<h1 class="plate">{{ icon("notice") }}Announcement by radio</h1>
+{% if not there %}
+<section class="card"><p>The part of the hub that looks after radios isn't answering. It starts again by itself. <a href="/messages/announce">Try again</a> in a minute.</p></section>
+{% else %}
+<p class="lead">One text for everybody on a channel, once or again and again. The hub only sends what you confirm here, word for word.</p>
+{% if repeats %}<section id="repeats" data-again="20">
+<h2>Going out again and again</h2>
+<ul class="entries group">{% for r in repeats %}<li>
+<p class="said" dir="auto">{{ r.text }}</p>
+<p class="fine">Every {{ r.every }} until {{ r.until }} on <bdi>{{ r.channel }}</bdi>{% if r.radio %} with <bdi>{{ r.radio }}</bdi>{% endif %}. {{ r.state }}</p>
+<form class="small buttons" method="post" action="/messages/announce/stop"><input type="hidden" name="key" value="{{ key }}"><button class="quiet" name="id" value="{{ r.id }}">Stop it now</button></form>
+</li>{% endfor %}</ul>
+</section>{% endif %}
+{% if talkers %}
+<form class="card" method="post" action="/messages/announce"><input type="hidden" name="key" value="{{ key }}">
+<h2>{% if repeats %}Another announcement{% else %}What everybody should know{% endif %}</h2>
+<label>Channel<select name="to" required>
+{% for r in talkers %}{% for c in r.channels %}{% set value = r.at ~ " " ~ c.chat %}<option value="{{ value }}"{% if value == to %} selected{% endif %}>{{ c.name }} ({% if c.open %}open to anybody{% else %}private{% endif %}){% if talkers | length > 1 %}, {{ r.name }}{% endif %}</option>
+{% endfor %}{% endfor %}</select></label>
+<label>Message<textarea name="text" rows="4" maxlength="{{ room }}" data-room="{{ room }}" placeholder="Water at the school until 5 PM" required>{{ text }}</textarea></label>
+<div class="small buttons">{% for r in ready %}<button type="button" class="quiet" data-words="{{ r.text }}" hidden>{{ r.lang }}</button>{% endfor %}<span class="fine" data-left></span></div>
+{% if talkers | selectattr("used") | list %}
+<div class="pair">
+<label>Send it<select name="every" autocomplete="off"><option value="">Only this once</option>{% for e in every %}<option value="{{ e.value }}"{% if e.value == picked.every %} selected{% endif %}>Now, and then every {{ e.words }}</option>{% endfor %}</select></label>
+<label class="until">For how long<select name="hours" autocomplete="off">{% for h in hours %}<option value="{{ h.value }}"{% if h.value == picked.hours %} selected{% endif %}>{{ h.words }}</option>{% endfor %}</select></label>
+</div>
+{% endif %}
+<label class="pick"><input type="checkbox" name="sure" value="1" autocomplete="off" required>Yes, send exactly this to everybody on the channel. They can read it for miles around, and nobody can take it back.</label>
+<div class="buttons"><button>{{ icon("radio") }} Send over radio</button></div>
+</form>
+<h2>Good to know</h2>
+<ul class="points">
+<li>On an open channel, strangers read along. Leave out who lives where, and what you have at home.</li>
+<li>Say until when it counts, because some people read it hours later.</li>
+<li>An announcement that repeats stops by itself at its end, and here you can stop it earlier. After a power cut it goes on once the hub knows what time it is.</li>
+<li>The hub never starts one by itself, also not when the power or the internet is out.</li>
+<li>For your own people, <a href="/messages/group">write to your group</a> instead. Then you see who has it.</li>
+</ul>
+{% else %}
+<section class="card"><p>No radio that can send is plugged in right now. <a href="/radios">See your radios</a></p></section>
+{% endif %}
+{% endif %}
+<script src="{{ static }}/owner.js" defer></script>
+{% endblock %}

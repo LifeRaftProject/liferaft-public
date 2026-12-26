@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% from "parts.html" import number %}
+{% block title %}{{ t.help_title }}{% endblock %}
+{% block main %}
+<h1 class="plate">{{ icon("phone") }}{{ t.help_title }}</h1>
+<p class="lead">{{ t.help_lead }}</p>
+<ul class="calls">{% for c in contacts %}{{ number(c, t) }}{% endfor %}</ul>
+{% if places %}<h2>{{ t.help_places }}</h2>
+<p>{{ t.help_places_note }}</p>
+<ul class="calls">{% for c in places %}<li class="call"><span>{{ c.label }}<small>{{ c.address }}</small></span><a href="tel:{{ c.number }}">{{ c.number }}</a></li>{% endfor %}</ul>
+{% endif %}
+{% if radios %}<h2>{{ t.help_radio }}</h2>
+<ul class="calls">{% for r in radios %}<li class="call"><span>{{ r.label }}</span><b>{{ r.frequency }}</b></li>{% endfor %}</ul>
+{% endif %}
+<p><a href="/{{ lang }}/guide/radio">{{ t.help_channels }}</a></p>
+<p class="fine">{{ t.help_checked }}: {{ checked }}. {{ t.help_newer }}</p>
+{% endblock %}

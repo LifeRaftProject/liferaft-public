@@ -1,0 +1,8 @@
+{% extends "owner/base.html" %}
+{% from "map_parts.html" import paper_map %}
+{% set tab = tab | default("map") %}
+{% block title %}Street map{% if m.what %}: {{ m.what }}{% endif %}{% endblock %}
+{% block main %}
+<p class="buttons"><a class="button quiet" href="{{ m.base }}{{ m.again }}">{{ icon("back") }} {{ t.map_back }}</a> <button type="button" data-print>{{ t.map_print }}</button></p>
+{% if radio %}{{ paper_map(m, t, "Who " ~ radio.name ~ " hears") }}{% else %}{{ paper_map(m, t, m.what or t.map_title) }}{% endif %}
+{% endblock %}

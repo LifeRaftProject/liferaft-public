@@ -1,0 +1,22 @@
+{
+  "schema": "liferaft.board-profile/1",
+  "id": "xiao-esp32s3-sense",
+  "name": "Seeed Studio XIAO ESP32S3 Sense",
+  "chip": "esp32s3",
+  "flash_bytes": 8388608,
+  "psram_bytes": 8388608,
+  "psram_mode": "unverified",
+  "pins": { "card": { "bus": "spi", "cs": 21, "sck": 7, "miso": 8, "mosi": 9 }, "button": 0, "status_light": null, "battery_adc": null },
+  "status": "offered",
+  "hardware_verified": null,
+  "sources": [
+    { "name": "Seeed Studio, Getting started with XIAO ESP32S3 Series", "url": "https://wiki.seeedstudio.com/xiao_esp32s3_getting_started/", "date": "2026-12-24" },
+    { "name": "Seeed Studio, XIAO ESP32S3 pin multiplexing", "url": "https://wiki.seeedstudio.com/xiao_esp32s3_pin_multiplexing/", "date": "2026-12-24" }
+  ],
+  "notes": [
+    "The user light uses the same pin as the card's chip select, so the Mini doesn't use the light.",
+    "Software can't read the battery voltage on this board.",
+    "The button is the small BOOT button. Holding it while power is connected starts the chip's own loader, not the Mini.",
+    "The maker names memory cards up to 32 GB with FAT."
+  ]
+}

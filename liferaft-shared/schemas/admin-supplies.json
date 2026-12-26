@@ -1,0 +1,60 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "liferaft:admin-supplies/1",
+  "title": "What the owner has, and how much goes in a day",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "supplies"
+  ],
+  "properties": {
+    "schema": {
+      "const": "liferaft.admin-supplies/1"
+    },
+    "supplies": {
+      "type": "array",
+      "maxItems": 16,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "name",
+          "unit",
+          "have",
+          "use",
+          "counted"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^u-[0-9]{1,9}$"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40
+          },
+          "unit": {
+            "type": "string",
+            "maxLength": 12
+          },
+          "have": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9999999
+          },
+          "use": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9999999
+          },
+          "counted": {
+            "$ref": "common.json#/$defs/unixTimeOrNull"
+          }
+        }
+      }
+    }
+  }
+}

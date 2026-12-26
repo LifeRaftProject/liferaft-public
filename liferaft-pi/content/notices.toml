@@ -1,0 +1,236 @@
+# Ready-made notices for the Notices page of the dashboard. Every notice has to
+# be in both languages, and without internet nobody can look up a translation,
+# so the common ones are written here. The owner picks one, says when, where and
+# who says so, and can still change every word.
+#
+# {when} becomes " on Thursday from 2 PM to 6 PM" in each language, or nothing
+# if no time was picked. {at} is the same for something that begins: " at 7 PM".
+# "hours" is how long the notice is shown if no time was picked. "group" is the
+# part of the list it stands in: "here" for what people can find, "news" for
+# warnings and what has changed.
+#
+# A notice that tells people what to do names the pages its advice comes from,
+# the way pages.toml does. "sources = []" means that it gives no advice.
+#
+# {emergency} and {ambulance}, in Spanish {emergencia} and {ambulancia}, become
+# the owner's numbers. A notice with only = "US" is for that country, and stands
+# in for the general one with the same id.
+
+# What people can find
+
+[[notice]]
+id = "water-here"
+name = "Drinking water here"
+group = "here"
+message.en = "Free drinking water here{when}. Bring clean containers with lids."
+message.es = "Agua potable gratis aquí{when}. Traiga recipientes limpios con tapa."
+hours = 12
+sources = []
+
+[[notice]]
+id = "food-here"
+name = "Food here"
+group = "here"
+message.en = "Free food here{when}. Everyone is welcome."
+message.es = "Comida gratis aquí{when}. Todas las personas son bienvenidas."
+hours = 6
+sources = []
+
+[[notice]]
+id = "shelter"
+name = "Shelter open"
+group = "here"
+message.en = "A shelter is open here{when}. Bring your medicine and your emergency bag."
+message.es = "Hay un refugio abierto aquí{when}. Traiga sus medicamentos y su bolso de emergencia."
+hours = 24
+sources = [{ online = "ready-evacuation" }]
+
+[[notice]]
+id = "warm-up"
+name = "Warm room"
+group = "here"
+message.en = "Come in and warm up here{when}."
+message.es = "Pase a calentarse aquí{when}."
+hours = 12
+sources = []
+
+[[notice]]
+id = "cool-down"
+name = "Cool room"
+group = "here"
+message.en = "Come in and cool down here{when}."
+message.es = "Pase a refrescarse aquí{when}."
+hours = 12
+sources = []
+
+[[notice]]
+id = "charging"
+name = "Phone charging"
+group = "here"
+message.en = "Charge your phone here{when}. Bring your own cable."
+message.es = "Cargue su teléfono aquí{when}. Traiga su propio cable."
+hours = 12
+sources = []
+
+[[notice]]
+id = "first-aid"
+name = "First aid"
+group = "here"
+message.en = "First aid here{when}. If someone's life is in danger, call {ambulance}."
+message.es = "Primeros auxilios aquí{when}. Si la vida de alguien corre peligro, llame al {ambulancia}."
+hours = 12
+sources = []
+
+[[notice]]
+id = "toilets"
+name = "Toilets"
+group = "here"
+message.en = "Toilets and hand washing here{when}."
+message.es = "Baños y lavamanos aquí{when}."
+hours = 24
+sources = []
+
+[[notice]]
+id = "store-open"
+name = "Store open"
+group = "here"
+message.en = "This store is open{when}. Bring cash in case cards don't work."
+message.es = "Esta tienda está abierta{when}. Traiga efectivo por si no funcionan las tarjetas."
+hours = 12
+sources = []
+
+[[notice]]
+id = "meeting"
+name = "Neighborhood meeting"
+group = "here"
+message.en = "Neighborhood meeting here{at}. Everyone is welcome."
+message.es = "Reunión de vecinos aquí{at}. Todas las personas son bienvenidas."
+hours = 12
+sources = []
+
+[[notice]]
+id = "helpers"
+name = "Volunteers needed"
+group = "here"
+message.en = "Volunteers are needed here{when}. Ask at the entrance what you can do."
+message.es = "Se necesitan voluntarios aquí{when}. Pregunte en la entrada en qué puede ayudar."
+hours = 12
+sources = []
+
+# Warnings and news
+
+[[notice]]
+id = "boil-water"
+name = "Boil the tap water"
+group = "news"
+message.en = "Boil-water advisory. Bring tap water to a rolling boil for 1 minute before you drink it, cook with it or brush your teeth, or use bottled water. Let it cool first."
+message.es = "Aviso de hervir el agua. Hierva el agua del grifo a borbotones durante 1 minuto antes de beberla, cocinar o cepillarse los dientes, o use agua embotellada. Déjela enfriar primero."
+hours = 24
+urgent = true
+sources = [{ document = "water", en = [1], es = [1] }, { online = "cdc-advisories" }]
+
+[[notice]]
+id = "do-not-drink"
+name = "Don't drink the tap water"
+group = "news"
+message.en = "Don't drink the tap water. Boiling it, bleach and filters can't make it safe. Use only bottled water for drinking, cooking and brushing teeth."
+message.es = "No beba el agua del grifo. Hervirla, agregarle cloro o filtrarla no la hace segura. Use solo agua embotellada para beber, cocinar y cepillarse los dientes."
+hours = 24
+urgent = true
+sources = [{ document = "water", en = [1], es = [1] }, { online = "cdc-advisories" }]
+
+[[notice]]
+id = "do-not-use"
+name = "Don't use the tap water at all"
+group = "news"
+message.en = "Don't use the tap water for anything. Any contact with it could be dangerous. Use only bottled water."
+message.es = "No use el agua del grifo para nada. Cualquier contacto con ella podría ser peligroso. Use solo agua embotellada."
+hours = 24
+urgent = true
+sources = [{ online = "cdc-advisories" }]
+
+[[notice]]
+id = "water-ok"
+name = "Water advisory is over"
+group = "news"
+message.en = "The water advisory is over. The water company says the tap water is safe again."
+message.es = "El aviso sobre el agua terminó. La empresa de agua dice que el agua del grifo es segura otra vez."
+hours = 24
+sources = []
+
+[[notice]]
+id = "power-out"
+name = "Power is out"
+group = "news"
+message.en = "The power is out in this area. Run a generator only outside and away from homes, never inside a house or garage."
+message.es = "No hay luz en esta zona. Use el generador solo afuera y lejos de las casas, nunca dentro de una casa o garaje."
+hours = 12
+sources = [{ online = "ready-evacuation" }, { online = "ready-power" }]
+
+[[notice]]
+id = "power-back"
+name = "Power is back"
+group = "news"
+message.en = "The power is back in this area."
+message.es = "Ya volvió la luz en esta zona."
+hours = 6
+sources = []
+
+[[notice]]
+id = "road-closed"
+name = "Road closed"
+group = "news"
+message.en = "This road is closed{when}. Please go another way."
+message.es = "Esta calle está cerrada{when}. Tome otro camino."
+hours = 12
+sources = []
+
+[[notice]]
+id = "road-flooded"
+name = "Road flooded"
+group = "news"
+message.en = "This road is flooded. Don't walk or drive through it. Turn around, don't drown."
+message.es = "Esta calle está inundada. No la cruce a pie ni en su vehículo. Dé la vuelta, no se ahogue."
+hours = 12
+urgent = true
+sources = [{ online = "ready-floods" }]
+
+[[notice]]
+id = "power-line"
+name = "Power line down"
+group = "news"
+message.en = "A power line is down here. Stay away from it. It can electrocute you."
+message.es = "Aquí hay una línea eléctrica caída. Aléjese de ella. Puede electrocutarse."
+hours = 12
+urgent = true
+sources = [{ online = "ready-evacuation" }]
+
+[[notice]]
+id = "gas"
+name = "Smell of gas"
+group = "news"
+message.en = "It smells of gas here. Leave the area first, and then call {emergency}."
+message.es = "Aquí huele a gas. Primero salga de la zona y luego llame al {emergencia}."
+hours = 6
+urgent = true
+sources = [{ online = "ready-skills" }, { document = "cert", en = [177], es = [] }]
+
+[[notice]]
+id = "stay-inside"
+name = "Stay inside"
+group = "news"
+message.en = "Stay inside, with your pets. Close all windows and vents, and turn off fans, heating and air conditioning. Wait until officials say it is safe to go out."
+message.es = "Quédese adentro, con sus mascotas. Cierre todas las ventanas y ventilaciones, y apague los ventiladores, la calefacción y el aire acondicionado. Espere a que las autoridades digan que es seguro salir."
+hours = 6
+urgent = true
+sources = [{ online = "ready-shelter" }]
+
+[[notice]]
+id = "leave"
+name = "Leave the area"
+group = "news"
+message.en = "Officials say to leave this area now. Take your emergency bag, medicine, keys and pets."
+message.es = "Las autoridades piden salir de esta zona ahora. Lleve su bolso de emergencia, medicamentos, llaves y mascotas."
+hours = 12
+urgent = true
+sources = [{ online = "ready-evacuation" }]

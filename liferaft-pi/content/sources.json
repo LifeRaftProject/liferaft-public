@@ -1,0 +1,16 @@
+[
+ {"id": "water", "lang": "en", "publisher": "CDC", "url": "https://www.cdc.gov/water-emergency/media/pdfs/make-water-safe-during-emergency-p.pdf"},
+ {"id": "water", "lang": "es", "publisher": "CDC", "url": "https://www.cdc.gov/water-emergency/media/pdfs/make-water-safe-during-emergency-spanish-p.pdf"},
+ {"id": "water", "lang": "vi", "publisher": "CDC", "url": "https://www.cdc.gov/water-emergency/media/pdfs/make-water-safe-vietnamese.pdf"},
+ {"id": "food", "lang": "en", "publisher": "FDA", "url": "https://www.fda.gov/media/72124/download"},
+ {"id": "food", "lang": "es", "publisher": "FDA", "url": "https://www.fda.gov/media/72126/download"},
+ {"id": "recovery", "lang": "en", "publisher": "FEMA", "url": "https://www.fema.gov/sites/default/files/documents/fema_effak-toolkit.pdf"},
+ {"id": "recovery", "lang": "es", "publisher": "FEMA", "url": "https://www.fema.gov/sites/default/files/documents/fema_effak-toolkit_spanish.pdf"},
+ {"id": "recovery", "lang": "ko", "publisher": "FEMA", "url": "https://www.fema.gov/sites/default/files/documents/fema_effak-toolkit-korean.pdf"},
+ {"id": "recovery", "lang": "zh", "publisher": "FEMA", "url": "https://www.fema.gov/sites/default/files/documents/fema_effak-toolkit_chinese-sim.pdf"},
+ {"id": "recovery", "lang": "vi", "publisher": "FEMA", "url": "https://www.fema.gov/sites/default/files/documents/fema_effak-toolkit-vietnamese.pdf"},
+ {"id": "recovery-forms", "lang": "en", "publisher": "FEMA", "url": "https://www.fema.gov/sites/default/files/documents/fema_effak-toolkit-checklists-forms.pdf"},
+ {"id": "first-response", "lang": "en", "publisher": "FEMA", "url": "https://www.ready.gov/sites/default/files/2020-07/until-help-arrives-web-tutorial.pdf"},
+ {"id": "cert", "lang": "en", "publisher": "FEMA", "url": "https://www.ready.gov/sites/default/files/2019.CERT_.Basic_.PM_FINAL_508c.pdf"},
+ {"id": "cert", "lang": "es", "publisher": "FEMA", "url": "https://www.ready.gov/sites/default/files/2019.CERT_.Basic_.PM_.FINAL_.Spanish.508c.pdf"}
+]

@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "liferaft:power-profile/1",
+  "title": "Power mode and its times",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["mode", "conservation_on_minutes", "conservation_period_minutes", "standby_checkin_minutes", "storage_checkin_hours"],
+  "properties": {
+    "mode": { "$ref": "common.json#/$defs/powerMode" },
+    "conservation_on_minutes": { "type": "integer", "minimum": 5, "maximum": 720 },
+    "conservation_period_minutes": { "type": "integer", "minimum": 10, "maximum": 1440 },
+    "standby_checkin_minutes": { "$comment": "Used only by a device that is enrolled with Command.", "type": "integer", "minimum": 5, "maximum": 1440 },
+    "storage_checkin_hours": { "$comment": "Used only by a device that is enrolled with Command.", "type": "integer", "minimum": 1, "maximum": 168 },
+    "schedule_start_minute": { "$comment": "Minutes after midnight UTC. Needed with SCHEDULED.", "type": "integer", "minimum": 0, "maximum": 1439 },
+    "schedule_minutes": { "type": "integer", "minimum": 5, "maximum": 1440 },
+    "maintenance_start_minute": { "$comment": "Minutes after midnight UTC when the owner network opens by itself. Missing: never.", "type": "integer", "minimum": 0, "maximum": 1439 }
+  }
+}

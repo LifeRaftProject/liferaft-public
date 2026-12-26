@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}{{ t.about_title }}{% endblock %}
+{% block main %}
+<h1>{{ t.about_title }}</h1>
+<p>{{ t.about_what }}</p>
+<section class="steps" id="back">
+<h2>{{ t.back_title }}</h2>
+<ol class="numbered">
+<li>{{ t.back_stay }}</li>
+<li>{{ t.back_open }} <b>{{ short }}</b>. {{ t.back_number }} <b>http://{{ address }}</b>.</li>
+<li>{{ t.back_keep }}</li>
+<li>{{ t.back_save }} <a href="/{{ lang }}/save">{{ t.tile_save }}</a></li>
+</ol>
+</section>
+<p>{{ t.about_internet }}</p>
+<p>{{ t.about_privacy }}</p>
+<p>{{ t.about_open }}</p>
+<p>{{ t.about_age }} {{ collected }}. {{ t.about_age_after }}</p>
+<details class="about"><summary>{{ t.about_sources }}</summary>
+<ul class="sources">{% for s in sources %}<li><b>{{ s.title }}</b> ({{ s.publisher }}) <span>{{ s.url }}</span></li>{% endfor %}</ul></details>
+{% if credits %}<details class="about"><summary>{{ t.about_map }}</summary>
+<ul class="sources">{% for c in credits %}<li><a href="{{ c.href }}">{{ c.name }}</a> ({{ c.by }})</li>{% endfor %}</ul></details>
+{% endif %}
+{% endblock %}

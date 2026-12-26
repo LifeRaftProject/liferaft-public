@@ -1,0 +1,117 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "liferaft:admin-messages/1",
+  "title": "The message board as the owner sees it, newest first",
+  "type": "object",
+  "required": [
+    "schema",
+    "mode",
+    "approve",
+    "letters",
+    "messages",
+    "older"
+  ],
+  "properties": {
+    "schema": {
+      "const": "liferaft.admin-messages/1"
+    },
+    "mode": {
+      "enum": [
+        "off",
+        "read_only",
+        "on"
+      ]
+    },
+    "approve": {
+      "type": "boolean"
+    },
+    "letters": {
+      "type": "integer",
+      "minimum": 80,
+      "maximum": 400
+    },
+    "messages": {
+      "type": "array",
+      "maxItems": 10,
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "posted",
+          "name",
+          "text",
+          "category",
+          "reply_to",
+          "state",
+          "reports",
+          "sender"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^m-[0-9]{1,9}$"
+          },
+          "posted": {
+            "$ref": "common.json#/$defs/unixTimeOrNull"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 24
+          },
+          "text": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 400
+          },
+          "category": {
+            "enum": [
+              "general",
+              "information",
+              "supplies",
+              "looking_for",
+              "help",
+              "safety",
+              "community"
+            ]
+          },
+          "reply_to": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^m-[0-9]{1,9}$"
+          },
+          "state": {
+            "enum": [
+              "visible",
+              "waiting",
+              "hidden"
+            ]
+          },
+          "reports": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 255
+          },
+          "sender": {
+            "$comment": "Never says which phone, only whether it can still be stopped.",
+            "enum": [
+              "known",
+              "stopped",
+              "unknown"
+            ]
+          }
+        }
+      }
+    },
+    "older": {
+      "$comment": "Ask for messages before this number to see older ones.",
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 1
+    }
+  }
+}

@@ -1,0 +1,9 @@
+<h3>What the hub sees on USB right now</h3>
+<ul>
+{% if usb.stuck %}<li><b>Something is plugged in that doesn't say what it is.</b> That is usually a damaged cable or plug, so try another cable first.</li>{% endif %}
+{% if usb.overloads %}<li><b>A USB socket has switched itself off because something took too much power.</b> Unplug what the hub doesn't need, and use the power supply made for the Raspberry Pi.</li>{% endif %}
+{% if usb.empty %}<li><b>{% if usb.empty == 1 %}One USB socket gets{% else %}{{ usb.empty }} USB sockets get{% endif %} no data.</b> If your radio is in {% if usb.empty == 1 %}it{% else %}one of them{% endif %}, its cable only carries power, or the radio is off or asleep.</li>
+{% elif not usb.stuck %}<li>Every USB socket that the hub knows about is in use.</li>{% endif %}
+{% if usb.lineless %}<li><b>Plugged in, with a chip that is also in radios, but without a line to talk over: {{ usb.lineless }}.</b> If that is your radio, its loader may help: hold the button marked PRG, BOOT or USER while you plug it in, count to three, and let go.</li>{% endif %}
+{% if usb.others %}<li>Also plugged in, and not a radio: {{ usb.others }}.</li>{% endif %}
+</ul>

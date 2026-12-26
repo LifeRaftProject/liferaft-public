@@ -1,0 +1,172 @@
+#!/bin/busybox sh
+# Starts Life Raft. It runs from memory, before the system on the card.
+#
+# The card has three parts: the boot files, the system, and the data. The first
+# two are never written to. An update is a layer in the data part that is laid
+# over the system here. If it doesn't work, the next start leaves it out.
+# crates/core/src/update.rs is the other half of this.
+
+TRIES=2          # starts that a layer on trial gets, the same as in update.rs
+BAD_STARTS=4     # bad starts in a row before the system runs without any layer
+
+# One line that is there completely or not at all.
+put() { echo "$2" > ".$1.new" && sync ".$1.new" && mv ".$1.new" "$1" && sync .; }
+
+number() { case $1 in '' | *[!0-9]*) echo 0 ;; *) echo "$1" ;; esac; }
+
+whole() { # NAME: whether this layer is there and undamaged
+    case $1 in '' | .* | -* | *[!A-Za-z0-9.+-]*) return 1 ;; esac
+    [ -s "$1.layer" ] && [ "$(sha256sum < "$1.layer" | cut -c1-64)" = "$(cat "$1.sum" 2>/dev/null)" ]
+}
+
+# Prints the layer that should run in the folder $1, and counts this start.
+pick() {
+    cd "$1" 2>/dev/null || return
+    starts=$(($(number "$(cat starts 2>/dev/null)") + 1))
+    put starts $starts
+    [ $starts -gt $BAD_STARTS ] && return
+    if [ -f next ]; then
+        read -r name tried < next
+        tried=$(number "$tried")
+        if [ "$tried" -lt $TRIES ] && whole "$name"; then
+            put next "$name $((tried + 1))"
+            echo "$name"
+            return
+        fi
+        put failed "$name"
+        rm -f next
+        sync .
+    fi
+    name=$(cat current 2>/dev/null)
+    if whole "$name"; then echo "$name"; elif [ -n "$name" ]; then put failed "$name"; fi
+}
+
+[ "$1" = pick ] && { pick "$2"; exit; }   # for the tests
+
+say() { echo "Life Raft: $*" > /dev/kmsg; echo "$*" > /dev/tty1 2>/dev/null; }
+
+# The first lines of a text file on the boot part that any computer can read,
+# for people without a screen. image/build.py has put it at this place, and
+# crates/core/src/label.rs is the other half. Nothing else there is written.
+LABEL=262144     # sectors from the start of that part
+label() { # PART WORDS
+    now=$(dd if="$1" bs=512 skip=$LABEL count=2 2>/dev/null)
+    case $now in "Life Raft: what happened"*) ;; *) return ;; esac
+    new=$(printf 'Life Raft: what happened\r\n\r\nThe hub tried to start. %s\r\nUse your spare card, or write this one again.\r\n\r\nIf something follows here, it is from before:' "$2")
+    case $now in "$new"*) return ;; esac
+    printf '%-1022s\r\n' "$new" | dd of="$1" bs=512 seek=$LABEL conv=notrunc 2>/dev/null
+    printf '%-478s\r\n%-30s\r\n' "" "End of this file (trouble)." | dd of="$1" bs=512 seek=$((LABEL + 511)) conv=notrunc 2>/dev/null
+    sync
+}
+
+[ "$1" = label ] && { label "$2" "$3"; exit; }   # for the tests
+
+stop() {
+    say "$1"
+    [ -n "$p" ] && label "${p}1" "$1"
+    say "Trying again in 30 seconds. If this keeps happening, use the spare card or write this one again."
+    sleep 30
+    echo b > /proc/sysrq-trigger
+    sleep 60
+}
+
+/bin/busybox --install -s /bin
+export PATH=/bin
+mkdir -p /proc /sys /run /factory /layer /memory /data /boot /new
+mount -t proc proc /proc
+mount -t sysfs sys /sys
+mount -t devtmpfs dev /dev
+mount -t tmpfs -o mode=755,nosuid,nodev run /run
+for m in /modules/*.ko; do insmod "$m"; done
+# A Pi has no clock of its own. This is late enough for the checks below.
+[ "$(date +%s)" -lt "$(cat /built)" ] && date -s "@$(cat /built)" > /dev/null
+
+# The boot files name the card they belong to, so another card in a reader is
+# never taken by mistake.
+card=$(sed -n 's/.*liferaft\.card=\([0-9a-f]*\).*/\1/p' /proc/cmdline)
+disk=
+p=
+for i in $(seq 150); do
+    for d in $(ls /sys/block | grep -vE '^(loop|ram|zram)'); do
+        id=$(dd if="/dev/$d" bs=4 skip=110 count=1 2>/dev/null | hexdump -v -e '1/4 "%08x"')
+        [ "$id" = "$card" ] && disk=$d
+    done
+    [ -n "$disk" ] && break
+    sleep 0.2
+done
+[ -n "$disk" ] || stop "The memory card could not be read."
+case $disk in *[0-9]) p=/dev/${disk}p ;; *) p=/dev/$disk ;; esac
+for i in $(seq 50); do [ -b "${p}3" ] && break; sleep 0.1; done
+
+mount -t squashfs -o ro,nodev "${p}2" /factory || stop "The system on this memory card is damaged."
+
+# What the first start needs: the owner's own settings, only as hashes.
+if mount -t vfat -o ro,nosuid,nodev,noexec "${p}1" /boot; then
+    for part in device owner; do
+        [ -s "/boot/setup-$part.json" ] || continue
+        (umask 077 && cp "/boot/setup-$part.json" "/run/liferaft-setup-$part.json")
+    done
+    [ -f /run/liferaft-setup-owner.json ] && chown 971:971 /run/liferaft-setup-owner.json
+    umount /boot
+fi
+
+# After a power cut the data part puts itself in order. If that isn't enough,
+# everything that can be repaired is repaired without asking.
+data=good
+mount -o bind /dev /factory/dev
+chroot /factory /sbin/e2fsck -p "${p}3" > /run/liferaft-fsck 2>&1
+if [ $? -gt 3 ]; then
+    say "Repairing the memory card. This can take a few minutes."
+    data=repaired
+    chroot /factory /sbin/e2fsck -y "${p}3" >> /run/liferaft-fsck 2>&1
+    if [ $? -gt 3 ]; then
+        # The list of contents itself is gone. There are copies of it further in.
+        for copy in 98304 163840 229376 294912 819200 884736; do
+            chroot /factory /sbin/e2fsck -y -B 4096 -b $copy "${p}3" >> /run/liferaft-fsck 2>&1
+            [ $? -le 3 ] && break
+        done
+    fi
+fi
+umount /factory/dev
+options=noatime,nosuid,nodev,noexec,errors=remount-ro
+if ! mount -t ext4 -o $options "${p}3" /data; then
+    # Better a hub that forgets everything when it goes off than none.
+    say "The library on this memory card is damaged. Starting without it."
+    data=lost
+    mount -t tmpfs -o mode=755,nosuid,nodev,noexec,size=400m lost /data
+    mkdir -p /data/device /data/state /data/share /data/library /data/system
+    chmod 700 /data/device /data/state /data/library /data/system
+    chown 971:971 /data/state /data/share /data/library
+fi
+# Nothing is left of the library. The dashboard's part brings back the most
+# important guides, because those are in the system too.
+[ $data = repaired ] && [ -z "$(ls /data/library/documents 2>/dev/null)" ] && data=emptied
+
+base=$(cat /factory/usr/lib/liferaft/base)
+layer=$(pick /data/system)
+if [ -n "$layer" ]; then
+    if mount -t squashfs -o ro,nodev,loop "/data/system/$layer.layer" /layer &&
+        [ "$(cat /layer/usr/lib/liferaft/fits)" = "$base" ]; then
+        say "Starting with update $layer."
+    else
+        umount /layer 2>/dev/null
+        layer=
+    fi
+fi
+
+mount -t tmpfs -o mode=755,size=256m memory /memory
+mkdir /memory/up /memory/work
+mount -t overlay -o "lowerdir=${layer:+/layer:}/factory,upperdir=/memory/up,workdir=/memory/work" overlay /new ||
+    stop "The system could not be put together."
+
+printf 'base=%s\nlayer=%s\ndata=%s\ndisk=%s\n' "$base" "$layer" "$data" "$disk" > /run/liferaft-start
+mkdir -p /run/liferaft-parts/factory /run/liferaft-parts/layer /run/liferaft-parts/memory
+chmod 700 /run/liferaft-parts
+mount --move /factory /run/liferaft-parts/factory
+[ -n "$layer" ] && mount --move /layer /run/liferaft-parts/layer
+mount --move /memory /run/liferaft-parts/memory
+mount --move /data /new/var/lib/liferaft
+mount --move /run /new/run
+mount --move /dev /new/dev
+umount /sys /proc
+exec switch_root /new /sbin/init

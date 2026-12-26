@@ -1,0 +1,88 @@
+{% extends "owner/base.html" %}
+{% block title %}{% if help %}! {% endif %}Is everyone OK?{% endblock %}
+{% macro about(p, action, label) %}<form method="post" action="/messages/group/{{ action }}"><input type="hidden" name="key" value="{{ key }}"><input type="hidden" name="radio" value="{{ p.radio }}"><input type="hidden" name="chat" value="{{ p.chat }}"><button class="quiet">{{ label }}</button></form>{% endmacro %}
+{% block main %}
+<p class="back-bar"><a class="back-pill" href="/messages">{{ icon("back") }} All messages</a></p>
+<h1 class="plate">{{ icon("meet") }}Is everyone OK?</h1>
+<p class="lead">Ask your family or neighbors over LoRa, all at once. Each of them gets a text and answers with <b>1</b> if they are OK, <b>2</b> if they need help or <b>3</b> if they are on their way, or in their own words.</p>
+
+{% if people %}
+{% if used %}{% include "owner/watch.html" %}{% endif %}
+<div data-again="{% if on %}5{% else %}20{% endif %}" id="now">
+<section class="card">
+<div class="tally">
+{% if help %}<span class="status-pill bad">{{ help }} need{% if help == 1 %}s{% endif %} help</span>{% endif %}
+<span class="status-pill{% if well %} good{% endif %}">{{ well }} OK</span>
+{% if way %}<span class="status-pill good">{{ way }} on the way</span>{% endif %}
+{% if left %}<span class="status-pill">{{ left }} not known yet</span>{% endif %}
+</div>
+{% if on %}<p>The hub has been asking since {{ began }}. Whoever has the question is reminded twice, and whoever can't be reached is asked again later and later, for one day.</p>
+{% elif began %}<p>You last asked at {{ began }}. The hub doesn't ask anybody right now.</p>
+{% else %}<p>Nobody has been asked yet.</p>{% endif %}
+<form class="stack" method="post" action="/messages/group/ask"><input type="hidden" name="key" value="{{ key }}">
+<label class="pick"><input type="checkbox" name="sure" value="1" autocomplete="off" required>{% if people | length == 1 %}Yes, send them a text{% else %}Yes, send a text to all {{ people | length }} of them{% endif %}</label>
+<div class="buttons"><button>{% if on or began %}Ask everybody again{% else %}Ask everybody now{% endif %}</button></div></form>
+{% if on %}<div class="buttons"><form method="post" action="/messages/group/stop"><input type="hidden" name="key" value="{{ key }}"><button class="quiet">Stop asking</button></form></div>{% endif %}
+</section>
+{% if told %}<section class="card group" id="told">
+<h2>What you last told everybody</h2>
+<p class="said" dir="auto">{{ told.text }}<small>{{ told.at }}</small></p>
+<div class="tally"><span class="status-pill{% if told.there %} good{% endif %}">{{ told.there }} {% if told.there == 1 %}has{% else %}have{% endif %} it</span>{% if told.left %}<span class="status-pill look">{{ told.left }} not yet</span>{% endif %}</div>
+<details id="told-who"><summary>Who has it</summary><ul class="points">{% for p in told.who %}<li><b><bdi>{{ p.name }}</bdi></b>: {{ p.state }}</li>{% endfor %}</ul></details>
+{% if told.going %}<form class="small buttons" method="post" action="/messages/enough"><input type="hidden" name="key" value="{{ key }}"><button class="quiet" name="id" value="lot-{{ told.lot }}">Stop trying</button></form>{% endif %}
+</section>{% endif %}
+
+<ul class="entries group">
+{% for p in people %}<li{% if p.trouble %} class="urgent"{% endif %}>
+<div class="bar"><span><b><bdi>{{ p.name }}</bdi></b>{% if used | length > 1 and p.by %} <small><bdi>{{ p.by }}</bdi></small>{% endif %}</span><span class="status-pill {{ p.level }}">{{ p.word }}</span></div>
+{% if p.since %}<p class="fine">{% if p.marked %}You marked them as OK {{ p.since }}.{% else %}They said so {{ p.since }}.{% endif %}</p>{% endif %}
+{% for s in p.said %}<p class="said" dir="auto">{{ s.text }}<small>{{ s.at }}</small></p>{% endfor %}
+{% if p.asking %}<p class="fine">{{ p.asking }}</p>{% endif %}
+<div class="small buttons"><a class="button quiet" href="/messages/{{ p.radio }}/{{ p.chat }}#end">{{ icon("chat") }} Write</a>
+{% if p.trouble %}{{ about(p, "safe", "Mark as OK") }}{% endif %}
+<details id="more-{{ p.radio }}-{{ p.chat }}"><summary>More</summary><div class="buttons">
+{{ about(p, "ask", "Ask only them") }}
+{% if not p.well and not p.trouble %}{{ about(p, "safe", "Mark as OK") }}{% endif %}
+{{ about(p, "remove", "Remove from the group") }}</div></details></div>
+</li>
+{% endfor %}</ul>
+</div>
+{% if room %}<form class="card" id="tell" method="post" action="/messages/group/tell"><input type="hidden" name="key" value="{{ key }}">
+<h2>Tell everybody something</h2>
+<label>Message<textarea name="text" rows="3" maxlength="{{ room }}" data-room="{{ room }}" placeholder="We leave at noon. Meet at the school." required>{{ text }}</textarea></label>
+<div class="small buttons">{% if place %}<button type="button" class="quiet" data-put="{{ place }}" hidden>+ Where the hub is</button>{% endif %}<button type="button" class="quiet" data-here hidden>+ Where I am</button><span class="fine" data-left></span></div>
+<label>If it doesn't arrive<select name="care" autocomplete="off">{% for value, words in [("", "Leave it at the usual few tries"), ("1", "Keep trying for 1 hour"), ("6", "Keep trying for 6 hours"), ("24", "Keep trying for 1 day")] %}<option value="{{ value }}"{% if value == care %} selected{% endif %}>{{ words }}</option>{% endfor %}</select></label>
+<label class="pick"><input type="checkbox" name="sure" value="1" autocomplete="off" required>{% if people | length == 1 %}Yes, send exactly this to them{% else %}Yes, send exactly this to all {{ people | length }} of them, each on their own{% endif %}</label>
+<div class="buttons"><button>{{ icon("radio") }} Send to everybody</button></div>
+</form>{% endif %}
+{% endif %}
+
+<form class="card narrow" method="post" action="/messages/group/add"><input type="hidden" name="key" value="{{ key }}">
+<h2>{% if people %}Add somebody{% else %}Who belongs to your group?{% endif %}</h2>
+{% if others %}
+<label>Person<select name="who" required><option value="">Choose…</option>{% for p in others %}<option value="{{ p.at }}">{{ p.name }}{% if p.by %} ({{ p.by }}){% endif %}</option>{% endfor %}</select></label>
+<label>Language<select name="lang"><option value="en">English</option><option value="es">Español</option></select></label>
+<button>Add to the group</button>
+<p class="fine">They get a text at once that says what this is, so you see whether something can reach them. Somebody missing? {% for s in used %}<a href="/messages/{{ s.id }}/people">See who {{ s.name }} hears</a>{% if not loop.last %}, {% endif %}{% endfor %}.</p>
+{% elif used %}
+<p>{% if people %}There is nobody else whom your radio can write to yet.{% else %}Your radio doesn't know anybody yet whom it can write to.{% endif %} {% for s in used %}<a href="/messages/{{ s.id }}/people">See who {{ s.name }} hears</a>{% if not loop.last %}, {% endif %}{% endfor %}.</p>
+{% else %}
+<p>First plug a radio into the hub and <a href="/messages">use it for messages</a>.</p>
+{% endif %}
+</form>
+
+<h2>Good to know</h2>
+<ul class="points">
+<li>People in the group can write to the hub at any time, also when nobody has asked: <b class="keep">?ok</b> and <b class="keep">?sos</b> say how they are, and <b class="keep">?who</b> tells them how the others are. They see names and who is OK, but not what anybody wrote.</li>
+<li>{% if used | selectattr("warns") | list %}When somebody needs help, the hub also tells {% for s in used | selectattr("warns") %}<b><bdi>{{ s.warns }}</bdi></b> (<a href="/messages/{{ s.id }}/answers">change</a>){% if not loop.last %} and {% endif %}{% endfor %}, with what they wrote.{% else %}The hub can also tell one person by radio when somebody needs help. Choose them under {% for s in used %}<a href="/messages/{{ s.id }}/answers">Automatic Answers</a>{% if not loop.last %} or {% endif %}{% else %}Automatic Answers{% endfor %}.{% endif %}</li>
+<li>With the beep turned on, this page sounds longer when somebody needs help than for other messages.</li>
+<li>This doesn't call {{ urgent or "an emergency number" }}, and nobody outside the group sees it. “Arrived” means that their radio has the text, not that somebody has read it.</li>
+</ul>
+<details class="gap-t3"><summary>The texts that they get</summary>
+<div class="pair">
+<div>{% for text in said.en %}<p class="said">{{ text }}</p>{% endfor %}</div>
+<div lang="es">{% for text in said.es %}<p class="said">{{ text }}</p>{% endfor %}</div>
+</div></details>
+<script src="{{ static }}/owner.js" defer></script>
+{% if people and used %}<script src="{{ static }}/watch.js" type="module"></script>{% endif %}
+{% endblock %}

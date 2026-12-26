@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "liferaft:event-log/1",
+  "title": "The owner's private log. Says what happened, never the contents.",
+  "type": "object",
+  "required": ["schema", "entries"],
+  "properties": {
+    "schema": { "const": "liferaft.event-log/1" },
+    "entries": {
+      "type": "array",
+      "maxItems": 64,
+      "items": {
+        "type": "object",
+        "required": ["seq", "time", "event"],
+        "properties": {
+          "seq": { "type": "integer", "minimum": 1 },
+          "time": { "$ref": "common.json#/$defs/unixTimeOrNull" },
+          "event": {
+            "enum": [
+              "started", "setup_done", "signed_in", "sign_in_failed", "signed_out", "recovered", "recovery_failed",
+              "passphrase_changed", "recovery_code_changed", "hotspot_changed", "power_changed", "notice_added",
+              "notice_changed", "notice_removed", "package_published", "package_withdrawn", "package_damaged",
+              "update_stored", "update_refused", "update_started", "update_confirmed", "update_returned",
+              "backup_made", "backup_restored", "owner_network_opened", "owner_wifi_changed", "board_changed", "board_cleared", "home_changed", "package_deleted", "package_received", "safety_changed", "safety_cleared",
+              "log_full"
+            ]
+          }
+        }
+      }
+    }
+  }
+}

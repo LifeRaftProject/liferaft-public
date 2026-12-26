@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "liferaft:hotspot-settings/1",
+  "title": "Guest hotspot settings as the owner's page sends them",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["ssid", "access", "session_minutes", "max_guests", "channel"],
+  "properties": {
+    "ssid": { "$ref": "common.json#/$defs/wifiName" },
+    "access": { "enum": ["password", "open"] },
+    "password": { "$comment": "Left out to keep the stored one.", "$ref": "common.json#/$defs/wifiPassword" },
+    "session_minutes": { "$comment": "0 means no limit.", "type": "integer", "minimum": 0, "maximum": 1440 },
+    "max_guests": { "type": "integer", "minimum": 1, "maximum": 10 },
+    "channel": { "enum": [1, 6, 11] }
+  }
+}

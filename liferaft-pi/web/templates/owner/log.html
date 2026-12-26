@@ -1,0 +1,19 @@
+{% extends "owner/base.html" %}
+{% from "owner/log_lines.html" import lines %}
+{% block title %}What happened{% endblock %}
+{% block main %}
+<h1>What happened</h1>
+<p class="lead">The hub keeps this list on its memory card, so it also knows what was before a power cut. There are no passwords, messages or names of phones in it.</p>
+{% if not there %}
+<p>The part that keeps the list isn't answering. It starts again by itself. <a href="/hub/log">Try again</a> in a minute.</p>
+{% elif entries %}
+{{ lines(entries) }}
+{% else %}
+<p>Nothing yet.</p>
+{% endif %}
+<h2>If something doesn't work</h2>
+<p>Save a problem report and give the file to whoever helps you. It holds this list, the hub's condition and what its programs said since the last start. Passwords, messages, the names of your radios and what people read stay on the hub.</p>
+<p><a class="button" href="/hub/report">Save a problem report</a></p>
+<p class="fine">This can take half a minute. The file is plain text, so you can read it first.</p>
+<p><a href="/hub">Back to the hub</a></p>
+{% endblock %}

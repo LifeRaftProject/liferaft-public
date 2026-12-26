@@ -1,0 +1,55 @@
+[Unit]
+Description=Life Raft: LoRa radios
+After=liferaft-control.service systemd-tmpfiles-setup.service systemd-modules-load.service
+StartLimitIntervalSec=0
+
+[Service]
+Type=notify
+User=liferaft-radio
+Group=liferaft-radio
+SupplementaryGroups=liferaft
+ExecStart=/usr/bin/liferaft radio
+# A radio that is half written gets the rest before the hub goes off.
+ExecStop=/usr/bin/liferaft radio-wait
+TimeoutStopSec=12min
+TimeoutAbortSec=20s
+WatchdogSec=180
+Restart=always
+RestartSec=2
+# The dashboard, which is in the group of these folders, offers the copies.
+UMask=0027
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+ProtectHome=yes
+ProtectSystem=strict
+ReadWritePaths=/var/lib/liferaft/radio /run/liferaft/radio
+InaccessiblePaths=/var/lib/liferaft/device /var/lib/liferaft/library /var/lib/liferaft/state /var/lib/liferaft/system
+PrivateTmp=yes
+PrivateNetwork=yes
+# Serial lines, and the small drives that radios pretend to be. The rules for
+# devices keep all other drives away from this user.
+DevicePolicy=closed
+DeviceAllow=char-ttyACM rw
+DeviceAllow=char-ttyUSB rw
+DeviceAllow=block-sd rw
+ProtectClock=yes
+ProtectHostname=yes
+ProtectKernelLogs=yes
+ProtectKernelModules=yes
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+ProtectProc=invisible
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+RestrictNamespaces=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources
+SystemCallErrorNumber=EPERM
+RestrictAddressFamilies=AF_UNIX
+MemoryMax=300M
+
+[Install]
+WantedBy=multi-user.target
