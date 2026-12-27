@@ -3,6 +3,7 @@ const drawHub=(()=>{
  const state={name:'Harbor Point',notice:'Water pickup at 4 PM in the school courtyard.',map:true,document:true,mode:'Normal',radio:'Disconnected',log:[],stock:18}
  const lists={guest:{lang:'en',done:new Set()},admin:{lang:'en',done:new Set()}}
  const board={mode:'Moderated',posts:[{name:'River',message:'The hall has charging outlets.',visible:true}]}
+ const worksheet=document.createElement('lr-field')
  const household={people:3,meals:27}
  const radios={Meshtastic:{stage:'Disconnected',published:false},MeshCore:{stage:'Disconnected',published:false}}
  let active='Meshtastic',backup=null,pairing='Off'
@@ -37,7 +38,7 @@ const drawHub=(()=>{
  const q=id=>root.querySelector('#'+id), body=q('body')
  function heading(){q('name').textContent=state.name;q('mode').textContent=(admin?'OWNER DASHBOARD':'GUEST LIBRARY')+'  /  '+state.mode.toUpperCase()}
  heading()
- const pages=admin?['Dashboard','Announcements','Board','Library','Checklists','Supplies','Incident log','Radio','Recovery']:['Home','Library','Checklists',...(board.mode==='Off'?[]:['Board']),...(state.map?['Map']:[]),'Radio']
+ const pages=admin?['Dashboard','Announcements','Board','Library','Checklists','Supplies','Readiness','Incident log','Radio','Recovery']:['Home','Library','Checklists',...(board.mode==='Off'?[]:['Board']),...(state.map?['Map']:[]),'Radio']
  pages.splice(2,0,'Power planner')
  pages.splice(1,0,admin?'Pi supplies':'Pi home')
  if(admin)pages.splice(1,0,'Pi dashboard')
@@ -134,7 +135,7 @@ const drawHub=(()=>{
     const edit=doc.createElement('button')
     edit.textContent='Edit inventory'
     edit.onclick=()=>render('Supplies')
-    main.replaceChildren(main.querySelector('h1'),stock,food,edit,panel)
+    main.replaceChildren(main.querySelector('h1'),stock,food,edit,panel,doc.querySelector('lr-field')||'')
     remove('header,.owner-rail,.owner-tabs,footer')
    }
    doc.querySelectorAll('[data-destination]').forEach(a=>{
@@ -331,6 +332,8 @@ const drawHub=(()=>{
    result.textContent='Water · '+waterDays().toFixed(1)+' days   /   Food · '+foodDays().toFixed(1)+' days'
   }
   refreshStock()
+ }else if(tab==='Readiness'){
+  body.append(worksheet);worksheet.shadowRoot.querySelector('details').open=true
  }else if(tab==='Incident log'){
   const el=card('Private incident notes','Use fictional notes only.')
   const i=input(el,'Add an entry','')

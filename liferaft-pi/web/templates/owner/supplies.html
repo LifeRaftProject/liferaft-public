@@ -14,7 +14,7 @@
 <datalist id="units">{% for u in (["liters", "gallons"] if metric else ["gallons", "liters"]) + ["bottles", "meals", "cans", "boxes", "packs", "pairs"] %}<option value="{{ u }}">{% endfor %}</datalist>
 <datalist id="places">{% for p in places %}<option value="{{ p }}">{% endfor %}</datalist>
 <h1>Supplies</h1>
-<lr-energy lang="en"></lr-energy>
+<lr-energy lang="en"></lr-energy><lr-field></lr-field>
 {% if stopped %}<div class="flash bad" role="alert"><p>{{ stopped }}</p></div>{% endif %}
 <p class="lead">What you keep at home, how long it lasts, and what is past its date. Only you see this list.</p>
 {% if not checked and groups %}<p>The hub isn't sure what day it is, so the dates below may be judged wrong. You can set its clock on the <a href="/">first page</a>.</p>{% endif %}
