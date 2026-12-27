@@ -20,5 +20,5 @@ module.exports=function bundle(demo,read){
   }
  }
  const data=JSON.stringify({docs,pictures}).replaceAll('<','\\u003c')
- return {css,script:';('+read('reader.js')+')('+data+')'}
+ return {css,script:';(()=>{const content='+data+';('+read('reader.js')+')(content);('+read('panel.js')+')(content)})()'}
 }

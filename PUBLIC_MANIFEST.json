@@ -2,8 +2,8 @@
  "name": "Life Raft",
  "attribution": "Created by Robel",
  "about": "Every file of this source snapshot. Run node tools/verify-source.mjs before building.",
- "count": 970,
- "bytes": 10823424,
+ "count": 973,
+ "bytes": 10837434,
  "files": [
   {
    "path": ".github/ISSUE_TEMPLATE/problem.yml",
@@ -57,8 +57,8 @@
   },
   {
    "path": "PREVIEW.md",
-   "bytes": 1253,
-   "sha256": "f166b8eece7f19ca6b7f341f508239030caca1f721a929aaae20d377b206c585"
+   "bytes": 1140,
+   "sha256": "00c1f828858979da48f205510328adea87290daeeb659361dd9dc29dce64eb6d"
   },
   {
    "path": "README.md",
@@ -3802,8 +3802,8 @@
   },
   {
    "path": "liferaft-preview/kit/build.cjs",
-   "bytes": 3412,
-   "sha256": "cbef75b3ef3018127b960ae0978993ac2357548a040167931277ee99c93f1685"
+   "bytes": 3445,
+   "sha256": "200f6ec96a43992a4199e33582870145f817e28903654fc41e566e859089b0c6"
   },
   {
    "path": "liferaft-preview/kit/checks.test.cjs",
@@ -3832,8 +3832,8 @@
   },
   {
    "path": "liferaft-preview/kit/kit.css",
-   "bytes": 2101,
-   "sha256": "c7c854b31075c305a9ef852d15deee0c45c0d3515a1a926cd7f15125176fb073"
+   "bytes": 2621,
+   "sha256": "94483c0d0bdffe0d7111cd990ace76a511098615c65005bd829fe3aa489613c2"
   },
   {
    "path": "liferaft-preview/kit/kit.html",
@@ -3846,9 +3846,24 @@
    "sha256": "6fbaaabb27b62ea5b4bd03d25848a3aa999af41caebf1ca10f30e2230b188730"
   },
   {
+   "path": "liferaft-preview/kit/panel.html",
+   "bytes": 976,
+   "sha256": "d323a5f4110249723f35d5f80951023bd4154eda81091aecd4d6f49e921e8db0"
+  },
+  {
+   "path": "liferaft-preview/kit/panel.js",
+   "bytes": 9694,
+   "sha256": "fbe24ceb1748ee25a7df21ad62d579d76885d7b2cc06f0496719017e6590bdf7"
+  },
+  {
+   "path": "liferaft-preview/kit/panel.test.cjs",
+   "bytes": 2836,
+   "sha256": "99f6352f9891ae5039992ae4c95fbcd91448cdd9c0075620feb8ed63c68b138e"
+  },
+  {
    "path": "liferaft-preview/kit/reader.cjs",
-   "bytes": 1363,
-   "sha256": "f8dd0fce935c3a0d940dc4ef70bea7e448f4636f37feac7e2b05ed6de008728c"
+   "bytes": 1427,
+   "sha256": "ed6a0ef04618c9d0f2569c0b73e7a14cc6b915dcdc70879a30be99ba7d032cc4"
   },
   {
    "path": "liferaft-preview/kit/reader.html",

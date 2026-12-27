@@ -13,6 +13,12 @@ header{flex-wrap:wrap}
 #guideBody td,#guideBody th{padding:4px;border-bottom:1px solid #aaa}
 #guideBody li{margin:10px 0}
 #guideMenu{width:100%}
+#glass{position:relative;width:100%;max-width:640px;aspect-ratio:4/3;margin:22px auto;box-shadow:0 0 0 6px #152929,0 0 0 10px #eeb936}
+#lcd,#keys{position:absolute;inset:0;width:100%;height:100%}
+#plan #keys button{position:absolute;min-height:0;margin:0;padding:0;border:0;background:transparent;touch-action:none}
+#keys button:focus-visible{outline:3px solid #258be1;outline-offset:-3px}
+#plan #keys button:active{background:#1495bb44}
+#phoneControls input[type=checkbox]{width:24px;height:24px;vertical-align:middle}
 #power,#ready,#tools{scroll-margin-top:70px}
 #power{margin:32px 0 6px;font-size:clamp(1.65rem,4vw,2.3rem)}
 #quick{display:flex;gap:6px;margin:14px 0;flex-wrap:wrap}
