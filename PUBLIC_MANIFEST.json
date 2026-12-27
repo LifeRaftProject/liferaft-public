@@ -3,7 +3,7 @@
  "attribution": "Created by Robel",
  "about": "Every file of this source snapshot. Run node tools/verify-source.mjs before building.",
  "count": 929,
- "bytes": 10607729,
+ "bytes": 10612164,
  "files": [
   {
    "path": ".github/ISSUE_TEMPLATE/problem.yml",
@@ -57,8 +57,8 @@
   },
   {
    "path": "PREVIEW.md",
-   "bytes": 2284,
-   "sha256": "2afcc594fcb8a95bade05aa57a28c97c33579bcbd14edbcd7edb24053c716f42"
+   "bytes": 2682,
+   "sha256": "fad24b74c60f0ce721a08178b840d1e97536a5038963c0a2501b1bff26a3b96b"
   },
   {
    "path": "README.md",
@@ -3767,8 +3767,8 @@
   },
   {
    "path": "liferaft-preview/public/demo/hub.js",
-   "bytes": 18866,
-   "sha256": "6b8c8ec56a54bc23332ae2dd29a674b4859c0a514831ac6eca6cbe50d8cc4ad6"
+   "bytes": 22903,
+   "sha256": "05159e12eac467e08c9f52043328705d65ba44482a0af60c14f8ef775e5dc314"
   },
   {
    "path": "liferaft-preview/public/demo/hub/index.html",

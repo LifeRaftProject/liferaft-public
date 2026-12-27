@@ -1,4 +1,6 @@
-# Life Raft · Power and simulator preview 1
+# Life Raft · Power and simulator preview 2
+
+In [Full hub Admin](https://liferaft.page/demo/#hub/admin), try changing household size, meals and water, then open Pi supplies. Practice backing up and restoring the sample household or pairing a fictional Command server. Radio contacts start hidden. Share each independently and switch to Guest to check visibility. Delivery outcomes stay in the owner view. All these exercises reset on reload.
 
 [Try the simulator](https://liferaft.page/demo/) · [Power planner](https://liferaft.page/demo/planner) · [Mini installation and releases](https://liferaft.page/releases/)
 

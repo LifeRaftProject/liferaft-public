@@ -3,6 +3,21 @@ const drawHub=(()=>{
  const state={name:'Harbor Point',notice:'Water pickup at 4 PM in the school courtyard.',map:true,document:true,mode:'Normal',radio:'Disconnected',log:[],stock:18}
  const lists={guest:{lang:'en',done:new Set()},admin:{lang:'en',done:new Set()}}
  const board={mode:'Moderated',posts:[{name:'River',message:'The hall has charging outlets.',visible:true}]}
+ const household={people:3,meals:27}
+ const radios={Meshtastic:{stage:'Disconnected',published:false},MeshCore:{stage:'Disconnected',published:false}}
+ let active='Meshtastic',backup=null,pairing='Off'
+ const station=()=>radios[active]
+ const waterDays=()=>state.stock/(4*household.people)
+ const foodDays=()=>household.meals/(3*household.people)
+ function changeRadio(stage){
+  station().stage=stage
+  if(['Disconnected','Detected'].includes(stage))station().published=false
+  if(stage==='Disconnected'){
+   const other=Object.keys(radios).find(k=>radios[k].stage!=='Disconnected')
+   if(other){active=other;stage=station().stage}
+  }
+  state.radio=stage==='Disconnected'?'Disconnected':active+' · '+stage
+ }
  const resources=[
  ['Local directory','Community hall · Oak Street. The library is across the pedestrian bridge.'],
  ['Meeting checklist','Choose a meeting place. Write down who will collect supplies. Agree on the next check-in time.'],
@@ -26,6 +41,7 @@ const drawHub=(()=>{
  pages.splice(2,0,'Power planner')
  pages.splice(1,0,admin?'Pi supplies':'Pi home')
  if(admin)pages.splice(1,0,'Pi dashboard')
+ if(!admin&&!Object.values(radios).some(r=>r.published))pages.splice(pages.indexOf('Radio'),1)
  function bindPlan(view){
   if(!view)return
   view.restorePreview(plans[role])
@@ -79,7 +95,7 @@ const drawHub=(()=>{
     main.querySelector('.state p b').textContent=state.name
     const tiles=vitals.querySelectorAll('.vital-val')
     tiles[0].textContent='All clear'
-    tiles[1].textContent=state.stock+' L · '+(state.stock/12).toFixed(1)+' days'
+    tiles[1].textContent=state.stock+' L · '+waterDays().toFixed(1)+' days'
     tiles[2].textContent=state.radio==='Disconnected'?'Offline':state.radio.split(' · ')[0]
     tiles[2].nextElementSibling.textContent=state.radio.split(' · ')[1]||'No radio connected'
     tiles[3].textContent=[state.map,state.media,state.document,state.book].filter(Boolean).length+' shared'
@@ -112,8 +128,13 @@ const drawHub=(()=>{
     const panel=doc.querySelector('lr-energy')
     const main=doc.querySelector('main')
     const stock=doc.createElement('p')
-    stock.textContent=state.stock+' L · '+(state.stock/12).toFixed(1)+' days for 3 people'
-    main.replaceChildren(main.querySelector('h1'),stock,panel)
+    stock.textContent=state.stock+' L · '+waterDays().toFixed(1)+' days for '+household.people+' '+(household.people===1?'person':'people')
+    const food=doc.createElement('p')
+    food.textContent=household.meals+' meals · '+foodDays().toFixed(1)+' days'
+    const edit=doc.createElement('button')
+    edit.textContent='Edit inventory'
+    edit.onclick=()=>render('Supplies')
+    main.replaceChildren(main.querySelector('h1'),stock,food,edit,panel)
     remove('header,.owner-rail,.owner-tabs,footer')
    }
    doc.querySelectorAll('[data-destination]').forEach(a=>{
@@ -260,15 +281,30 @@ const drawHub=(()=>{
   el.insertAdjacentHTML('beforeend','<svg viewBox="0 0 320 155" role="img" aria-label="Park west of the river, library and hall to the east"><rect width="320" height="155" fill="#e0eee4"/><path stroke="#94d1df" stroke-width="22" fill="none" d="M140 0Q180 80 130 160"/><path stroke="white" stroke-width="12" d="M0 75H320M230 0V155"/><g fill="#083f42" font-size="14"><text x="22" y="62">1 · Park</text><text x="238" y="42">2 · Library</text><text x="238" y="121">3 · Hall</text></g></svg>')
   for(const [i,t] of ['Park · West trailhead','Library · Footbridge entrance','Hall · Oak Street'].entries())button(el,String(i+1)+' '+t.split(' · ')[0],()=>demoNote(t))
  }else if(tab==='Radio'){
-  const el=card('Radio status',state.radio)
-  if(admin){
-   for(const kind of ['Meshtastic','MeshCore'])button(el,'Simulate '+kind,()=>{state.radio=kind+' · Detected';render(tab)})
-   if(state.radio!=='Disconnected'){
-    const name=state.radio.split(' · ')[0]
-    if(state.radio.endsWith('Detected'))button(el,'Check messaging',()=>{state.radio=name+' · Ready';render(tab)})
-    else for(const outcome of ['Acknowledged','Failed','Expired'])button(el,'Sample · '+outcome,()=>{state.radio=name+' · Queued → Sent → '+outcome;render(tab)})
-    button(el,'Disconnect',()=>{state.radio='Disconnected';render(tab)})
+  if(!admin){
+   for(const [kind,r] of Object.entries(radios))if(r.published)
+    card('Ask by radio · '+kind,'Sample contact · Harbor Point. A compatible radio is required. This preview cannot send messages.')
+  }else{
+   const el=card('Radio status',state.radio)
+   for(const kind of Object.keys(radios))button(el,'Simulate '+kind,()=>{
+    active=kind;changeRadio(station().stage==='Disconnected'?'Detected':station().stage);render(tab)
+   }).setAttribute('aria-pressed',String(kind===active&&station().stage!=='Disconnected'))
+   const stage=station().stage
+   if(stage==='Detected')button(el,'Check messaging',()=>{changeRadio('Ready');render(tab)})
+   if(!['Detected','Disconnected'].includes(stage)){
+    const share=card('Guest permissions','Publish only a fictional radio contact. Delivery history stays with the owner.')
+    const pub=input(share,'Publish '+active+' contact','','checkbox')
+    pub.checked=station().published
+    pub.onchange=()=>{station().published=pub.checked;demoNote('Guest access updated.')}
+    const msg=card('Practice a delivery','Sample only · “Supplies arrived at the hall.” No radio transmission occurs.')
+    if(stage==='Queued'){
+     button(msg,'Simulate sent',()=>{changeRadio('Queued → Sent');render(tab)})
+     button(msg,'Simulate failure',()=>{changeRadio('Queued → Failed');render(tab)})
+    }else if(stage==='Queued → Sent'){
+     for(const outcome of ['Acknowledged','Expired'])button(msg,'Simulate '+outcome.toLowerCase(),()=>{changeRadio('Queued → Sent → '+outcome);render(tab)})
+    }else button(msg,'Queue sample',()=>{changeRadio('Queued');render(tab)})
    }
+   if(stage!=='Disconnected')button(el,'Disconnect',()=>{changeRadio('Disconnected');render(tab)})
   }
  }else if(tab==='Power planner'){
   const el=card('Power planner','Proposed tool · Separate guest and owner examples. No device readings.')
@@ -283,17 +319,44 @@ const drawHub=(()=>{
   button(el,'Español',()=>showPlan('es'))
   showPlan('en')
  }else if(tab==='Supplies'){
-  const el=card('Water inventory','For 3 people at 4 L per person per day.')
-  const i=input(el,'Liters available',state.stock,'number'),result=document.createElement('output');el.append(result)
-  i.min=0;i.oninput=()=>{result.textContent=i.value!==''&&+i.value>=0?((state.stock=+i.value)/12).toFixed(1)+' days':'Enter a positive quantity.'};i.oninput()
+  const el=card('Household supplies','Example rates from the Pi screen · 4 L of water and 3 meals per person per day. Adjust the sample inventory below.')
+  const result=document.createElement('output');el.append(result)
+  const fields=[['People',household.people,1,999,1],['Liters available',state.stock,0,1000000,'any'],['Meals available',household.meals,0,1000000,1]].map(([label,value,min,max,step])=>{
+   const field=input(el,label,value,'number')
+   Object.assign(field,{min,max,step,required:true,oninput:refreshStock});return field
+  })
+  function refreshStock(){
+   if(!fields.every(f=>f.validity.valid)){result.textContent='Check the highlighted quantities. Last valid values retained.';return}
+   ;[household.people,state.stock,household.meals]=fields.map(f=>f.valueAsNumber)
+   result.textContent='Water · '+waterDays().toFixed(1)+' days   /   Food · '+foodDays().toFixed(1)+' days'
+  }
+  refreshStock()
  }else if(tab==='Incident log'){
   const el=card('Private incident notes','Use fictional notes only.')
   const i=input(el,'Add an entry','')
   button(el,'Save entry',()=>{if(i.value.trim()){state.log.unshift(i.value);render(tab)}})
   state.log.forEach(t=>card('Owner note',t))
  }else if(tab==='Recovery'){
-  const el=card('Practice recovery','Preview only. No files, device actions or pairing requests.')
-  for(const s of ['Backup','Restore','Command pairing'])button(el,s,()=>demoNote(s+' preview · No device connected.'))
+  const el=card('Practice recovery','A sample copy holds the hub name, announcement, inventory and incident notes in this tab. It excludes radios, sharing permissions and plan codes. Reload clears everything.')
+  function capture(){
+   backup={name:state.name,notice:state.notice,stock:state.stock,log:[...state.log],...household}
+   render(tab);demoNote('Sample backup created in this tab.')
+  }
+  button(el,backup?'Replace backup':'Create backup',()=>{if(!backup||confirm('Replace the sample backup?'))capture()})
+  if(backup){
+   const saved=card('Saved sample',backup.name+' · '+backup.stock+' L · '+backup.meals+' meals · '+backup.log.length+' notes')
+   button(saved,'Restore backup',()=>{
+    if(!confirm('Replace the current sample name, announcement, inventory and notes with the saved copy?'))return
+    const {people,meals,name,notice,stock,log}=backup
+    Object.assign(household,{people,meals});Object.assign(state,{name,notice,stock,log:[...log]})
+    heading();render(tab);demoNote('Sample restored. Review Supplies and Incident log.')
+   })
+  }
+  const pair=card('Command pairing · '+pairing,'Practice only. No codes, keys, network requests or actual server connections.')
+  const step=(title,next)=>button(pair,title,()=>{pairing=next;render(tab)})
+  if(pairing==='Off')step('Start sample pairing','Waiting for approval')
+  else if(pairing==='Waiting for approval'){step('Simulate approval','Joined');step('Cancel','Off')}
+  else step('Forget sample server','Off')
  }
  }
  for(const page of pages){const b=document.createElement('button');b.textContent=page;b.onclick=()=>{demoNote('');render(page)};q('tabs').append(b)}
