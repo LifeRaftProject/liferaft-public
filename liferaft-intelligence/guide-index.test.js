@@ -25,3 +25,22 @@ test('review age is distinct from validity of the advice',()=>{
  assert.equal(review('2026-12-27'),'within review window')
  assert.equal(review('2000-01-01'),'date unknown')
 })
+test('all public pointers reopen the exact complete guide and preserve per-guide dates',()=>{
+ const {openGuide}=require('./guide-index')
+ for(const lang of ['en','es']){
+  const doc=require('../liferaft-preview/public/demo/mini/released/'+require('./guide-pins.json')[lang].file)
+  for(const hit of catalog(lang)){
+   const source=openGuide({...hit,sourceFile:'private.json',guide:{blocks:[]}})
+   const i=Number(source.pointer.split('/').pop())
+   assert.deepEqual(source.guide,doc.guides[i])
+   assert.equal(source.guide.id,hit.id)
+   assert.equal(hit.verified,source.guide.verified||doc.verified)
+   assert.equal(hit.pointer,source.pointer)
+  }
+ }
+ const hit=lookup('power outage')[0]
+ assert.throws(()=>openGuide({...hit,id:'private'}),/missing/)
+ assert.throws(()=>openGuide({...hit,language:'es'}),/revision/)
+ assert.equal(openGuide(hit,Date.parse('2026-12-24')).review,'date unknown')
+ assert.equal(openGuide(hit,Date.parse('2027-12-25')).review,'review due')
+})

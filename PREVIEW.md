@@ -1,4 +1,10 @@
-# Life Raft · Guest setup and panel navigation preview 10
+# Life Raft · Offline review and guide references preview 11
+
+- [Depot review](https://github.com/LifeRaftProject/liferaft-public/blob/p0-preview.11/liferaft-depot/README.md) checks approved, signed LRPACK01 archives against their signed catalog, inner manifests and individual file hashes. Owners can record and roll back a reviewed selection. This is separate from installing or serving files.
+- [Guide lookup](https://github.com/LifeRaftProject/liferaft-public/blob/p0-preview.11/liferaft-intelligence/README.md) reopens complete pinned source sections in English or Spanish. All 122 references matched their original guides. No network, generated advice or inference required.
+- The advisory.js worksheet accepts owner-supplied battery thresholds. Unknown, old or invalid samples and manual override clear suggestions. A fresh sample between thresholds can retain a prior suggestion during the same boot. No automatic action is taken.
+
+## Included from preview 10
 
 [Guest Wi-Fi help for existing devices](https://github.com/LifeRaftProject/liferaft-public/blob/p0-preview.10/liferaft-preview/GUEST-WIFI.md) · New classic Mini setup profiles for [open Wi-Fi](https://raw.githubusercontent.com/LifeRaftProject/liferaft-public/p0-preview.10/liferaft-preview/mini-open.yaml) or [generated guest password](https://raw.githubusercontent.com/LifeRaftProject/liferaft-public/p0-preview.10/liferaft-preview/mini-password.yaml). Both import through Mini 0.1.3 setup in simulation. Leave private owner networks protected. Open guest access lets anyone nearby read shared content.
 

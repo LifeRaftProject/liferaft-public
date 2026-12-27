@@ -2,8 +2,8 @@
  "name": "Life Raft",
  "attribution": "Created by Robel",
  "about": "Every file of this source snapshot. Run node tools/verify-source.mjs before building.",
- "count": 953,
- "bytes": 10769209,
+ "count": 957,
+ "bytes": 10785868,
  "files": [
   {
    "path": ".github/ISSUE_TEMPLATE/problem.yml",
@@ -57,8 +57,8 @@
   },
   {
    "path": "PREVIEW.md",
-   "bytes": 7864,
-   "sha256": "490f8c5da2f3a893a45e66df26c45ecfe738a048f1c2055f267a9220eddc988e"
+   "bytes": 8774,
+   "sha256": "deb641e00d64a86362db06d8d40e84920e67dd65f731b6acff7c28964aa7522e"
   },
   {
    "path": "README.md",
@@ -292,8 +292,8 @@
   },
   {
    "path": "liferaft-depot/README.md",
-   "bytes": 1282,
-   "sha256": "924017bcac78f7ac8f3166b5fc2f5f01988521896e76562c2f2120dfe125a9f9"
+   "bytes": 2857,
+   "sha256": "85e85e98bc8cd7c1f7130cd0eb258c3038ab8eda933c08ee9d26228286e00356"
   },
   {
    "path": "liferaft-depot/catalog.js",
@@ -304,6 +304,16 @@
    "path": "liferaft-depot/catalog.test.js",
    "bytes": 2262,
    "sha256": "89efde80147113dd3f02c5cd5e686054d6d8912b204522f2551d813e38874ad4"
+  },
+  {
+   "path": "liferaft-depot/review.js",
+   "bytes": 4664,
+   "sha256": "37b5df726f05ef7d2c964373126d9046f233ccc467b4900792987dc2206f33ae"
+  },
+  {
+   "path": "liferaft-depot/review.test.js",
+   "bytes": 4645,
+   "sha256": "ba849331b48afd91e6babf6039b4afba5ca09335356e7210b634bc5c153edfcd"
   },
   {
    "path": "liferaft-depot/transfer.js",
@@ -697,18 +707,18 @@
   },
   {
    "path": "liferaft-intelligence/README.md",
-   "bytes": 152,
-   "sha256": "f99419dd212c3bf13aa4150bee1cf1ea7c16bbf811f7ae63178bf4feb0a98d08"
+   "bytes": 680,
+   "sha256": "c639e9339ae7146cec3376c5877240760142e360e5bde8120757d2e55c152d58"
   },
   {
    "path": "liferaft-intelligence/guide-index.js",
-   "bytes": 2330,
-   "sha256": "787acd8de982cb3c5858ca2469d8e2ef5d1ee45f54e338c9aa8fa02d0e20a037"
+   "bytes": 3584,
+   "sha256": "599209e3a46b3f495b57aa5da68b2e266003bb920012469ba6353ac4a833ffa3"
   },
   {
    "path": "liferaft-intelligence/guide-index.test.js",
-   "bytes": 1376,
-   "sha256": "f3a17413f6f61677bdb7411ca0c0889d18e070795877a8a9f06562fc3d7f8978"
+   "bytes": 2349,
+   "sha256": "2fb5aad8da15d83f6ee3e8855bf23d4aab574c62d68bb2647e7bd60db606d7ee"
   },
   {
    "path": "liferaft-intelligence/guide-pins.json",
@@ -3749,6 +3759,16 @@
    "path": "liferaft-preview/OFFLINE.md",
    "bytes": 3555,
    "sha256": "ad9d6d00d1e7d3138b3f709474d7cd1686c28c530a886cc2b1214c579eb46f2b"
+  },
+  {
+   "path": "liferaft-preview/advisory.js",
+   "bytes": 1179,
+   "sha256": "b8709d25c345ca9d309f6d2b991b21903ad58f07d518af4f16f60b2d1fabae76"
+  },
+  {
+   "path": "liferaft-preview/advisory.test.js",
+   "bytes": 931,
+   "sha256": "4b2db5685c68513ea8d6159db9d53aa317cda147020951031f04f0d5c52adeb8"
   },
   {
    "path": "liferaft-preview/comparisons.test.js",

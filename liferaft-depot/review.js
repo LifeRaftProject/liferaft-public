@@ -1,0 +1,101 @@
+'use strict'
+// Owner process, one serialized writer per private publisher directory.
+// Review immutable archives in place. No extraction, web routes or device writes.
+const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto')
+const {isDeepStrictEqual}=require('node:util')
+const {readCatalog,select}=require('./catalog')
+const hash=data=>crypto.createHash('sha256').update(data).digest('hex')
+const rootOf=root=>{
+ const dir=path.resolve(root)
+ if(fs.realpathSync(dir)!==dir)throw Error('directory')
+ return dir
+}
+function regular(file){
+ const st=fs.lstatSync(file)
+ if(!st.isFile()||st.nlink!==1||st.isSymbolicLink())throw Error('unsafe file')
+ return st.size
+}
+function inspect(dir,e,key){
+ const source=path.join(dir,e.media_hash+'.lrpack')
+ if(regular(source)!==e.download_bytes)throw Error('size')
+ const fd=fs.openSync(source,'r')
+ try{
+  const outer=crypto.createHash('sha256')
+  let offset=0
+  function read(n){
+   const buf=Buffer.alloc(n)
+   let used=0
+   while(used<n){
+    const got=fs.readSync(fd,buf,used,n-used,offset)
+    if(!got)throw Error('incomplete')
+    used+=got;offset+=got
+   }
+   outer.update(buf)
+   return buf
+  }
+  const header=read(16),length=header.readUInt32LE(8),signed=header.readUInt32LE(12)
+  if(!header.subarray(0,8).equals(Buffer.from('LRPACK01'))||!length||length>98304||signed>80)throw Error('header')
+  const raw=read(length),sig=read(signed)
+  if(!signed||key?.type!=='public'||key.asymmetricKeyType!=='ec'||key.asymmetricKeyDetails.namedCurve!=='prime256v1'||
+     !crypto.verify('sha256',raw,key,sig))throw Error('publisher')
+  const m=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(raw))
+  if(!isDeepStrictEqual(m,e.manifest))throw Error('manifest')
+  for(const item of m.files){
+   const fileHash=crypto.createHash('sha256')
+   for(let left=item.size;left;){
+    const n=Math.min(left,65536)
+    fileHash.update(read(n));left-=n
+   }
+   if(fileHash.digest('hex')!==item.sha256)throw Error('file integrity')
+  }
+  if(offset!==e.download_bytes||outer.digest('hex')!==e.media_hash)throw Error('archive integrity')
+ }finally{fs.closeSync(fd)}
+}
+function review(root,request){
+ const dir=rootOf(root)
+ const {catalogBytes,signature,trustedKey,minimumRevision=0,approvedIds,profile,device,publishers}=request
+ const catalog=readCatalog(catalogBytes,signature,trustedKey,{minimumRevision})
+ const selection=select(catalog,profile,device,{approvedIds})
+ if(!selection.ids.length||selection.skipped.length)throw Error('incomplete selection')
+ const packages=selection.ids.map(id=>{
+  const e=catalog.entries.find(entry=>entry.manifest.id===id)
+  const m=e.manifest
+  inspect(dir,e,publishers.get(m.publisher))
+  return {id,version:m.version,created:m.created,origin:e.source,publisher:m.publisher,region:e.region,
+   languages:e.languages,license:e.license,bytes:e.installed_bytes,archive:e.media_hash,files:m.files.length}
+ })
+ const result={catalog:hash(catalogBytes),revision:catalog.revision,product:device.product,packages}
+ return {...result,approval:hash(JSON.stringify(result))}
+}
+function current(root){
+ const file=path.join(rootOf(root),'reviewed.json')
+ try{
+  if(regular(file)>1024)throw Error('record')
+  const entry=JSON.parse(fs.readFileSync(file,'utf8'))
+  if(!/^[0-9a-f]{64}$/.test(entry.active)||!(entry.previous===null||/^[0-9a-f]{64}$/.test(entry.previous))||
+     !Number.isSafeInteger(entry.high)||entry.high<0||!/^[0-9a-f]{64}$/.test(entry.catalog))throw Error('record')
+  return entry
+ }catch(e){if(e.code==='ENOENT')return null;throw e}
+}
+function commit(root,request,{approval,expected,rollback=false}){
+ const dir=rootOf(root),before=current(dir)
+ if((before?.active??null)!==expected)throw Error('changed')
+ const next=review(dir,request)
+ if(next.approval!==approval)throw Error('approval')
+ if(before?.active===approval)return before
+ if(rollback){
+  if(before?.previous!==approval)throw Error('rollback')
+ }else{
+  const fence=path.join(dir,'catalog-revision.json')
+  if(regular(fence)>512)throw Error('revision')
+  const checkpoint=JSON.parse(fs.readFileSync(fence,'utf8'))
+  if(next.revision!==checkpoint.revision||next.catalog!==checkpoint.fingerprint||
+     next.revision<before?.high||(next.revision===before?.high&&next.catalog!==before.catalog))throw Error('revision')
+ }
+ const record={active:approval,previous:expected,high:rollback?before.high:next.revision,catalog:rollback?before.catalog:next.catalog}
+ const tmp=path.join(dir,crypto.randomUUID()+'.pending')
+ fs.writeFileSync(tmp,JSON.stringify(record),{flag:'wx',mode:0o600,flush:true})
+ fs.renameSync(tmp,path.join(dir,'reviewed.json'))
+ return record
+}
+module.exports={review,current,commit}
