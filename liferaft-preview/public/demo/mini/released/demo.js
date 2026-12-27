@@ -10,13 +10,50 @@
  }})
  window.startFresh=/\/setup(?:\.html)?\/?$/.test(location.pathname) && !memory.has('lrdemo_state')
  function demoCredentials(){
-  for(const id of ['wiz-pass','wiz-pass2','sign-in-pass']){
+  for(const id of ['wiz-pass','wiz-pass2','sign-in-pass','restore-pass','backup-pass','code-pass']){
    const input=document.getElementById(id)
    if(!input||input.readOnly)continue
-   input.value='demonstration only'
+   input.value=input.defaultValue='demonstration only'
    input.readOnly=true
    input.autocomplete='off'
    input.dispatchEvent(new Event('input',{bubbles:true}))
+  }
+  const es=document.documentElement.lang==='es'
+  const sample=document.getElementById('setup-profile')
+  if(sample&&!document.getElementById('sample-profile')){
+   const button=document.createElement('button')
+   button.type='button';button.id='sample-profile';button.className='btn quiet'
+   button.textContent=es?'Ejemplo sin contraseña de invitados':'Try an open guest profile'
+   button.onclick=()=>{
+    sample.value='schema_version: 2\nowner:\n  password_mode: generate\nguest:\n  access: "open"\n  ssid: "Harbor Practice"\n  max_guests: 8\n  session_minutes: 120\n'
+    sample.focus()
+   }
+   sample.closest('label').before(button)
+   for(const input of document.querySelectorAll('#wizard input[type=file]'))input.closest('label')?.setAttribute('hidden','')
+  }
+  const privateCopy=document.getElementById('setup-save-private')
+  if(privateCopy&&!privateCopy.hidden){
+   privateCopy.hidden=true
+   const note=document.createElement('p')
+   note.textContent=es?'Solo práctica. Los códigos son ficticios y no se guardan en un archivo.':'Practice only. These codes are fictional. No private file is saved.'
+   privateCopy.before(note)
+  }
+  const practices=[
+   ['backup','Save a fictional copy in this tab. Reset or reload clears it. No file is downloaded.','Guarda una copia ficticia en esta pestaña. Al reiniciar o recargar se borra. No se descarga ningún archivo.'],
+   ['restore','Save a practice copy first. Restore replaces this fictional Mini’s settings with that copy.','Primero guarda una copia de práctica. Restaurar reemplaza los ajustes de esta Mini ficticia con esa copia.'],
+   ['update','Try a damaged sample update. The simulator will reject it. No real firmware or device is used.','Prueba una actualización dañada de ejemplo. El simulador la rechazará. No se usa firmware ni dispositivo real.']
+  ]
+  for(const [id,en,spanish] of practices){
+   const form=document.getElementById(id+'-form')
+   if(!form||form.dataset.practice)continue
+   form.dataset.practice='true'
+   const note=form.parentElement.querySelector('p')
+   if(note)note.textContent=es?spanish:en
+   else{const desc=document.createElement('p');desc.textContent=es?spanish:en;form.prepend(desc)}
+   const label=form.querySelector('label[for="'+id+'-file"]')
+   if(label)label.textContent=id==='restore'?'practice-settings.json':'practice-update.bin'
+   if(id==='update')form.querySelector('[type=submit]').textContent=es?'Probar archivo dañado':'Test damaged sample'
+   if(id==='backup')form.querySelector('[type=submit]').textContent=es?'Guardar copia de práctica':'Save practice copy'
   }
  }
  document.addEventListener('click',event=>{

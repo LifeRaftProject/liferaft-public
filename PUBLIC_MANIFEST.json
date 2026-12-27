@@ -3,7 +3,7 @@
  "attribution": "Created by Robel",
  "about": "Every file of this source snapshot. Run node tools/verify-source.mjs before building.",
  "count": 957,
- "bytes": 10785868,
+ "bytes": 10785089,
  "files": [
   {
    "path": ".github/ISSUE_TEMPLATE/problem.yml",
@@ -57,8 +57,8 @@
   },
   {
    "path": "PREVIEW.md",
-   "bytes": 8774,
-   "sha256": "deb641e00d64a86362db06d8d40e84920e67dd65f731b6acff7c28964aa7522e"
+   "bytes": 2281,
+   "sha256": "526481e89fe7575852dd883f49d07cce68c254e3852855d03f7c5c706395ec37"
   },
   {
    "path": "README.md",
@@ -3916,14 +3916,14 @@
    "sha256": "5207ef2a2b569276b94c5a167cf31b06e872a76130eb20de76c38946cb6d6ee0"
   },
   {
-   "path": "liferaft-preview/public/demo/mini/app/admin.e68b86cbc8.js",
-   "bytes": 220870,
-   "sha256": "e68b86cbc8c1b042eacd65c93eaf606ac93ec5d09d368811fe7b399963a4b78c"
+   "path": "liferaft-preview/public/demo/mini/app/admin.bad6d21a5d.js",
+   "bytes": 221075,
+   "sha256": "bad6d21a5d75dd7f4df79b78f2aeee20ea8ef234a21f4c4f515139854b2c14a4"
   },
   {
    "path": "liferaft-preview/public/demo/mini/app/admin.html",
    "bytes": 3320,
-   "sha256": "704efe5684b22501ae9b88ed9bf7ed3b80eb6a7dc4ed0e2a0e31ab3bc312d10c"
+   "sha256": "abab0bafad543857c8140de65ba2fc242706d239c9b4c1c6c7c9047160c1d5f7"
   },
   {
    "path": "liferaft-preview/public/demo/mini/app/assets/apple-touch-icon.png",
@@ -3982,8 +3982,8 @@
   },
   {
    "path": "liferaft-preview/public/demo/mini/app/demo.js",
-   "bytes": 352921,
-   "sha256": "539ac1d0f4357dbdf57aad1f2ae60229338442f68d9458db1777b1c95bb715de"
+   "bytes": 355573,
+   "sha256": "11f73af7c1ea51f59f6d22f98ae3caf0b19c5d046c682cd901a7208a1e30712e"
   },
   {
    "path": "liferaft-preview/public/demo/mini/app/favicon.ico",
@@ -4013,7 +4013,7 @@
   {
    "path": "liferaft-preview/public/demo/mini/app/index.html",
    "bytes": 6599,
-   "sha256": "151869dc1a17d38482516dcb7dec9d950d48792c667679924c98183995ee86ba"
+   "sha256": "f8609f1831b12041ce72eb850ad411bfd968e85838c39a76641f2878f2a26c6f"
   },
   {
    "path": "liferaft-preview/public/demo/mini/app/manifest.webmanifest",
@@ -4043,7 +4043,7 @@
   {
    "path": "liferaft-preview/public/demo/mini/app/setup.html",
    "bytes": 3223,
-   "sha256": "f2088cfd49ba61452660078d9598575cedbf7d6f0ab6ce19121b11f5fa9fef95"
+   "sha256": "3b73f082c97f4776d4a9d42e27b0c5ddd1b50be6b7e1827dde45c7b11b9b2882"
   },
   {
    "path": "liferaft-preview/public/demo/mini/index.html",
@@ -4051,14 +4051,14 @@
    "sha256": "82c92576b0debf9475bf5188d367ea32eee793aa4d541c6d8d6295b36b90e6e3"
   },
   {
-   "path": "liferaft-preview/public/demo/mini/released/admin.16b6941dc0.js",
-   "bytes": 218506,
-   "sha256": "16b6941dc0c405ab7b8b96585aa79166b9cfec1cccb2b6bc1e8e7a379081bfa3"
+   "path": "liferaft-preview/public/demo/mini/released/admin.9097b13a62.js",
+   "bytes": 218711,
+   "sha256": "9097b13a62f1791a7f0ac01f15a51d2ea6174169567088954c5206d6a56b1416"
   },
   {
    "path": "liferaft-preview/public/demo/mini/released/admin.html",
    "bytes": 3320,
-   "sha256": "904f5a9a6210e276e84d4e57c2c12d25947b4eb1879cb596e649c9b0e82cd7a7"
+   "sha256": "39a431b353e2b81afae66c82e6887fa89b72f829a12fb0a08aea5065eb487036"
   },
   {
    "path": "liferaft-preview/public/demo/mini/released/assets/apple-touch-icon.png",
@@ -4117,8 +4117,8 @@
   },
   {
    "path": "liferaft-preview/public/demo/mini/released/demo.js",
-   "bytes": 352925,
-   "sha256": "a5664fe7495f4d3360a82c795580487d3f6ee0b9fec2c9b18a59f2abf8e108cf"
+   "bytes": 355577,
+   "sha256": "3e4daca1e0e844d9c19c6183dc178892aff2576bcc4f684bbd75dd99b97d38f0"
   },
   {
    "path": "liferaft-preview/public/demo/mini/released/favicon.ico",
@@ -4148,7 +4148,7 @@
   {
    "path": "liferaft-preview/public/demo/mini/released/index.html",
    "bytes": 6482,
-   "sha256": "c8536c9e814da2733490cb959bd265701de084a9bc261c3404791263e86937c2"
+   "sha256": "258a97c920e364260df8f12297492c040645dc27a1a5664e1d46324f4ec83c24"
   },
   {
    "path": "liferaft-preview/public/demo/mini/released/manifest.webmanifest",
@@ -4178,7 +4178,7 @@
   {
    "path": "liferaft-preview/public/demo/mini/released/setup.html",
    "bytes": 3223,
-   "sha256": "3e23bcb7b41a27ffdc8783fdd9cfb64e31f6782f8ad537df4432f2a5ae097c87"
+   "sha256": "22d3dd1e44aa4b0374c119fb0965135e2bc7e24246d9b4a13960457e50bc1f99"
   },
   {
    "path": "liferaft-preview/public/demo/pi/brand/logo-dark.svg",
