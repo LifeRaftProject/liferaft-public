@@ -1,0 +1,72 @@
+name: Command Unraid image
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/command-unraid.yml']
+permissions:
+  contents: read
+  packages: write
+jobs:
+  build:
+    if: github.repository == 'LifeRaftProject/liferaft-public' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      IMAGE: ghcr.io/liferaftproject/liferaft-command:0.2.0-alpha.1-unraid1
+    steps:
+      - name: Verify public source and build the non-root image
+        run: |
+          set -euo pipefail
+          curl -fsSL --proto '=https' --proto-redir '=https' --retry 3 https://github.com/LifeRaftProject/liferaft-public/releases/download/command-container-v0.2.0-alpha.1-2/LifeRaft-Command-0.2.0-alpha.1-container2.zip -o command.zip
+          echo '0b5d694728f76d5164d00cc31c05c97dbed126863c5c34c7758158d4a43dfdb1  command.zip' | sha256sum -c -
+          unzip -q command.zip
+          cd liferaft-command
+          cat > start.sh <<'SH'
+          #!/bin/sh
+          set -eu
+          umask 077
+          ip="$LR_SERVER_IP"
+          node -e 'const ip=process.env.LR_SERVER_IP; const [a,b]=ip.split(".").map(Number); if(!require("net").isIPv4(ip)||!(a===10||a===172&&b>=16&&b<=31||a===192&&b===168))throw Error("Enter the private IPv4 address of the server")'
+          export LR_COMMAND_ORIGIN="https://$ip:4317"
+          mkdir -p /data/private
+          if [ ! -e "$LR_COMMAND_TLS_KEY" ] && [ ! -e "$LR_COMMAND_TLS_CERT" ]; then
+            openssl req -x509 -newkey rsa:3072 -sha256 -days 365 -nodes -subj '/CN=Life Raft Command' -addext "subjectAltName=IP:$ip" -keyout "$LR_COMMAND_TLS_KEY" -out "$LR_COMMAND_TLS_CERT"
+          fi
+          openssl x509 -in "$LR_COMMAND_TLS_CERT" -checkip "$ip" -noout | grep -F 'does match certificate' || { echo 'Server address changed. Check the certificate.'; exit 1; }
+          openssl x509 -in "$LR_COMMAND_TLS_CERT" -noout -fingerprint -sha256
+          exec node server.mjs
+          SH
+          printf '\n!start.sh\n' >> .dockerignore
+          printf '\nCOPY --chmod=0555 start.sh /app/start.sh\n' >> Dockerfile
+          cat >> Dockerfile <<'BUILD'
+          USER root
+          RUN apk add --no-cache openssl
+          USER 99:100
+          ENV LR_COMMAND_TLS_CERT=/data/private/cert.pem LR_COMMAND_TLS_KEY=/data/private/key.pem
+          HEALTHCHECK --interval=60s --timeout=8s --start-period=20s --retries=3 CMD LR_COMMAND_ORIGIN=https://$LR_SERVER_IP:4317 node server.mjs health
+          LABEL org.opencontainers.image.source=https://github.com/LifeRaftProject/liferaft-public org.opencontainers.image.licenses=Apache-2.0
+          CMD ["/app/start.sh"]
+          BUILD
+          docker build -t "$IMAGE" .
+      - name: Test HTTPS, restart persistence and private defaults
+        run: |
+          set -euo pipefail
+          mkdir data import
+          sudo chown 99:100 data import
+          docker run -d --name check --read-only --cap-drop ALL --security-opt no-new-privileges --tmpfs /tmp:size=64m --memory 512m -v "$PWD/data:/data" -v "$PWD/import:/import:ro" -e LR_SERVER_IP=10.10.10.10 -p 127.0.0.1:4317:4317 "$IMAGE"
+          for run in 1 2; do
+            curl -fsS --retry 8 --retry-all-errors --retry-delay 1 -k https://127.0.0.1:4317/healthz >/dev/null
+            sudo cp data/private/cert.pem /tmp/server.crt
+            sudo chmod 644 /tmp/server.crt
+            curl --noproxy '*' --connect-to 10.10.10.10:4317:127.0.0.1:4317 --cacert /tmp/server.crt -fsS https://10.10.10.10:4317/ >/dev/null
+            docker exec -e LR_COMMAND_ORIGIN=https://10.10.10.10:4317 check node server.mjs health
+            docker exec check sh -c 'test "$(id -u)" = 99 && test -z "$LR_COMMAND_DEVICE_PORT"'
+            if [ "$run" = 1 ]; then sha256sum /tmp/server.crt > cert.sha; docker restart check; else sha256sum -c cert.sha; fi
+          done
+      - name: Publish only after tests pass
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker push "$IMAGE"
