@@ -1,0 +1,103 @@
+diff --git a/flash/index.html b/flash/index.html
+--- a/flash/index.html
++++ b/flash/index.html
+@@ -1,7 +1,8 @@
+ <!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Deploy Life Raft Mini • USB installer</title>
+ <link rel="stylesheet" href="/site.css">
+ <main class="wrap section usb-install"><div class="eyebrow">Life Raft Mini / Experimental 0.1.3</div>
+-<h1>Deploy via USB</h1><p class="lr-dates">Released <time datetime="2026-12-27T12:30:00Z">Dec 27, 2026</time> · <a href="https://github.com/LifeRaftProject/liferaft-public/releases/tag/mini-0.1.3">Release notes</a></p>
++<h1>Deploy via USB</h1>
++<p class="notice"><strong>Using a V3 radio board?</strong> <a href="radio/">Check the ESP32-S3 over USB</a>. The separate check restarts the board without writing. The installer below is only for a blank classic ESP32.</p><p class="lr-dates">Released <time datetime="2026-12-27T12:30:00Z">Dec 27, 2026</time> · <a href="https://github.com/LifeRaftProject/liferaft-public/releases/tag/mini-0.1.3">Release notes</a></p>
+ <p>Use desktop Chrome or Edge, a data cable and a spare, blank original ESP32 with 4 MB flash, revision 3. Disconnect accessories and close serial monitors. Allow about 10 minutes. Keep this tab open and your computer awake.</p>
+ <section class="route-card kit"><h2>1. Check your board</h2>
+ <p>Never use a radio, display board, S3 or C3. Reading restarts the board. Boards with existing data will stop before installation. <a href="https://liferaft.page/releases/">Already running Mini? Get an update instead.</a></p>
+diff --git a/flash/radio/index.html b/flash/radio/index.html
+new file mode 100644
+--- /dev/null
++++ b/flash/radio/index.html
+@@ -0,0 +1,13 @@
++<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
++<title>Check a Mini radio board | Life Raft</title><link rel="stylesheet" href="/site.css">
++<script type="module" src="../radio.js"></script></head>
++<body><main class="wrap section usb-install"><div class="eyebrow">Life Raft Mini · experimental</div>
++<h1>Check a radio board</h1>
++<p>Use this check on a spare V3-style board with a CP210x USB connection. It restarts the board and interrupts messages. It never installs firmware, erases flash or sends radio messages.</p>
++<section class="route-card kit"><h2>Check before installing</h2>
++<p>Close serial monitors. Plug in one board using a data cable. In desktop Chrome or Edge, choose the matching USB port. Results stay on this computer.</p>
++<button class="btn orange" id="identify" disabled>Restart and check USB board</button>
++<p role="status" id="result">Web Serial requires desktop Chrome or Edge and permission to use the port.</p></section>
++<h2>What the check can tell you</h2>
++<p>The lab boards use an ESP32-S3 with 8 MB of flash. USB alone cannot confirm the radio wiring, frequency band, antenna or exact board revision. The classic 4 MB installer is incompatible.</p>
++<a href="https://liferaft.page/mesh/">See the radio experiment and source</a></main></body></html>
+diff --git a/flash/radio-check.js b/flash/radio-check.js
+new file mode 100644
+--- /dev/null
++++ b/flash/radio-check.js
+@@ -0,0 +1,16 @@
++// Inspection only. A USB identity is insufficient to authorize radio firmware.
++export async function inspectRadio(loader) {
++  await loader.detectChip('default_reset', 3)
++  if (loader.chip?.CHIP_NAME !== 'ESP32-S3' || loader.secureDownloadMode !== false || loader.IS_STUB || loader.syncStubDetected)
++    throw Error('Unrecognized chip or boot mode')
++  const sec = await loader.getSecurityInfo()
++  if (sec?.chipId !== 9 || sec.flashCryptCnt !== 0 ||
++      !Number.isInteger(sec.flags) || sec.flags !== 0 ||
++      sec.parsedFlags?.SECURE_BOOT_EN !== false || sec.parsedFlags?.SECURE_DOWNLOAD_ENABLE !== false)
++    throw Error('Protected or unknown settings')
++  // ROM SPI_ATTACH takes an extra four reserved bytes compared to the RAM stub.
++  await loader.checkCommand('attach SPI flash', loader.ESP_SPI_ATTACH, new Uint8Array(8))
++  const capacity = await loader.detectFlashSize()
++  if (capacity !== '8MB') throw Error('Unexpected capacity')
++  return 'ESP32-S3 · 8 MB detected. This matches the lab capacity. Check the V3 marking and antenna separately. No installer is available for this board yet.'
++}
+diff --git a/flash/radio.js b/flash/radio.js
+new file mode 100644
+--- /dev/null
++++ b/flash/radio.js
+@@ -0,0 +1,28 @@
++import {ESPLoader,Transport} from './loader.js'
++import {inspectRadio} from './radio-check.js'
++const button = document.querySelector('#identify')
++const state = document.querySelector('#result')
++if (navigator.serial) {
++  button.disabled = false
++  state.textContent = 'Ready to check a spare board.'
++}
++button.onclick = async () => {
++  button.disabled = true
++  let transport, loader
++  try {
++    const port = await navigator.serial.requestPort({filters:[{usbVendorId:0x10c4,usbProductId:0xea60}]})
++    state.textContent = 'Checking the chip, protection settings and flash size…'
++    transport = new Transport(port,false)
++    loader = new ESPLoader({transport,baudrate:115200,romBaudrate:115200,terminal:{clean(){},write(){},writeLine(){}},debugLogging:false})
++    state.textContent = await inspectRadio(loader)
++  } catch (err) {
++    state.textContent = err.name === 'NotFoundError' ? 'Cancelled.' : 'Could not confirm an unprotected 8 MB ESP32-S3. Check the cable, model and port. Do not use the classic installer.'
++  } finally {
++    if (loader?.chip) {
++      try { await loader.after('hard_reset',false) }
++      catch { state.textContent += ' Restart the board manually.' }
++    }
++    if (transport) await transport.disconnect().catch(()=>{})
++    button.disabled = false
++  }
++}
+diff --git a/mesh/index.html b/mesh/index.html
+--- a/mesh/index.html
++++ b/mesh/index.html
+@@ -2,8 +2,13 @@
+ <p>Join the nearest Mini over Wi-Fi. Someone on another Mini can reply when both owners open the public channel and choose the same path. Ordinary posts stay on your own Mini.</p>
+ <p><strong>Tested on a bench.</strong> A Samsung phone sent a short post through Mini A. A Fire tablet on Mini B received it and replied. The two V3-style boards used direct 915 MHz LoRa with Wi-Fi forwarding disabled. Both recorded one send and one receive. Distance and outdoor reliability remain untested.</p>
+ <p>Choose Wi-Fi mesh for shared guides. The LoRa trial carries public text only, up to 120 bytes once a minute per board, one hop. Anyone nearby could read or impersonate a sender. Delivery is never guaranteed.</p>
+-<p><a class="btn small" href="../demo/#cross">Simulate a conversation</a> <a href="https://github.com/LifeRaftProject/liferaft-public/releases/tag/mini-mesh-lab.25">Read the lab notes and get the source</a></p>
++<p><a class="btn small" href="../demo/#cross">Simulate a conversation</a> <a href="https://github.com/LifeRaftProject/liferaft-public/releases/tag/mini-mesh-lab.26">Read the lab notes and get the source</a></p>
+ <p>This trial needs a special build. The standard Mini 0.1.3 installer does not include it.</p></section>
++<section class="route-card"><h2>Have a V3 board?</h2>
++<p><a class="btn small" href="https://liferaft-aop.pages.dev/flash/radio/">Check the board over USB</a> This restarts the board and checks the chip and flash size without writing. Use desktop Chrome or Edge. No radio firmware is installed.</p>
++<p>The experimental build asks the owner to confirm US operation with a 915 MHz antenna attached. The guest page shows how long to wait between posts. Both boards switched from LoRa back to Wi-Fi messaging without reflashing. <a href="https://github.com/LifeRaftProject/liferaft-public/releases/tag/mini-mesh-lab.26">Lab 26 source and test notes</a></p></section>
++<h2>One device for several networks?</h2>
++<p>Today, Mini speaks Life Raft’s own protocol. A future selector could switch a single radio between networks. A radio tuned to one set of settings can miss messages on the others. For simultaneous use, our proposed setup is one hub with independent radios for Meshtastic, MeshCore and a Reticulum RNode. Each network would have a separate inbox. Forwarding between them would stay off by default.</p>
+ <div class="hw-callout"><h2>Keep your mesh network working.</h2><p>Life Raft is a local Wi-Fi information hub. Meshtastic and MeshCore are separate radio networks. Prefer an independent companion radio instead of replacing working radio firmware.</p></div>
+ <div class="resource-grid"><article class="route-card"><h3>Life Raft + dedicated radio</h3><p>Connect a compatible radio over USB on a full hub. Keep its native firmware and existing mesh configuration. Read-only detection and diagnostics come first; sending messages requires owner permission.</p></article><article class="route-card"><h3>Mini + dedicated radio</h3><p>Planned companion integration over a validated serial or BLE interface. Mini and the radio remain independently useful, including when either is asleep or powered off.</p></article><article class="route-card"><h3>One board running both</h3><p>Not a supported deployment. Two independent firmware images cannot run concurrently on the same ESP32 under the current architecture. Never flash a working radio to experiment with Life Raft.</p></article></div>
+ <h2>Planned forwarding to other radio networks</h2><div class="route-card"><ul><li>Owner enables the specific channel and direction; off by default.</li><li>Optional public display name prefix, for example “Life Raft User Alex:”. Names are not verified identities.</li><li>Short messages, rate limits, explicit consent and clear public visibility.</li><li>Queue, deduplicate and report send status without promising delivery.</li><li>No automatic bridging between Meshtastic and MeshCore. Do not forward private notes, owner data or credentials.</li><li>Respect region-specific radio settings, native airtime limits and the existing network.</li></ul></div>

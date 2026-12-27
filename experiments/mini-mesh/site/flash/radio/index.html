@@ -1,0 +1,13 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Check a Mini radio board | Life Raft</title><link rel="stylesheet" href="/site.css">
+<script type="module" src="../radio.js"></script></head>
+<body><main class="wrap section usb-install"><div class="eyebrow">Life Raft Mini · experimental</div>
+<h1>Check a radio board</h1>
+<p>Use this check on a spare V3-style board with a CP210x USB connection. It restarts the board and interrupts messages. It never installs firmware, erases flash or sends radio messages.</p>
+<section class="route-card kit"><h2>Check before installing</h2>
+<p>Close serial monitors. Plug in one board using a data cable. In desktop Chrome or Edge, choose the matching USB port. Results stay on this computer.</p>
+<button class="btn orange" id="identify" disabled>Restart and check USB board</button>
+<p role="status" id="result">Web Serial requires desktop Chrome or Edge and permission to use the port.</p></section>
+<h2>What the check can tell you</h2>
+<p>The lab boards use an ESP32-S3 with 8 MB of flash. USB alone cannot confirm the radio wiring, frequency band, antenna or exact board revision. The classic 4 MB installer is incompatible.</p>
+<a href="https://liferaft.page/mesh/">See the radio experiment and source</a></main></body></html>
