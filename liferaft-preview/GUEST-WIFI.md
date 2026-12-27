@@ -7,6 +7,7 @@ Look for the guest network listed on the device or its guest card. If you see **
 | Mini 0.1.3 | Life Raft Guest unless renamed | `http://liferaft/` or `http://192.168.219.1/` |
 | Full hub Pi | Life Raft Guest | `http://liferaft/` or `http://192.168.50.1/` |
 | Android alpha.5 | On the sharing phone choose **Show codes to guests** | Use the second code or the complete address with the port |
+| Windows Host alpha.1 | The owner starts **Share Windows Host** on a trusted private network. No hotspot is created. | Join that network separately and open the printed Guest address including its port. The Admin address remains local. |
 | Command | Management software, no guest hotspot | Join the managed node instead |
 
 If two hubs are nearby, check the guest card. Give Mini a distinct guest name in Admin so phones can tell them apart. If the phone remembers an old password, forget just that guest network and join again. Choose **Stay connected** if prompted about internet. If Wi-Fi joins but the page does not appear, type the address in the browser including `http://`. An offline hotspot does not supply internet access.
@@ -20,6 +21,8 @@ If two hubs are nearby, check the guest card. Give Mini a distinct guest name in
 Open access means anyone nearby can join while the session is active and view shared content. Use a guest password when access should be limited. Never post a private setup or recovery sheet.
 
 ## New classic Mini setups only
+
+After first flashing, close the flasher. For an unconfigured Mini only, the owner can download the [USB setup helper](https://liferaft.page/releases/mini-setup.html) and open it privately in desktop Chrome or Edge. The helper reads first-time Wi-Fi details locally with an explicitly selected USB port. There is no universal password. Do not share its output. An existing configured Mini should use its saved owner credentials.
 
 Download [open guest Wi-Fi](mini-open.yaml) or [generated guest password](mini-password.yaml). These are v2 setup profiles for the original 4 MB ESP32. Both request a separate generated owner passphrase, 8 guest slots and a 120-minute session. Use advanced setup → **Import setup YAML**, review every field, store the owner details privately and finish setup. Neither file contains a credential. Existing owners can use Admin without resetting or flashing anything.
 

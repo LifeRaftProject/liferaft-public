@@ -1,18 +1,13 @@
-# Life Raft · Offline tools and simulator preview 18
+# Life Raft · Guest Wi-Fi help preview 19
 
-Choose one download.
+**If you cannot join a hub**, download **Life-Raft-Field-Kit.html**. Open the saved file and choose **Trouble joining Wi-Fi?** Leave it on **I’m not sure** for both guest addresses or select your device. Choose **Español** to read the same steps in Spanish.
 
-- **Life-Raft-Field-Kit.html** opens directly in a browser. Includes the Mini touchscreen design, bilingual guide reader, power planner, household readiness, private plan export and maintenance calendar.
-- **Life-Raft-Offline.zip** includes the same HTML plus the Mini and Full hub simulator, Command and Android practice. Extract the entire folder. With Node.js 22 installed, run `node start.cjs` there and open the printed address on this computer. Press Ctrl+C to stop.
+For a new original 4 MB classic Mini, choose **New Mini setup**. Download the open guest YAML profile or switch to a generated guest password. Use the profile during advanced setup. Both profiles keep the owner password separate. Anyone nearby can see shared guest content while open. Existing owners can use Admin without a reset. The file does not change installed devices. Mini 0.1.3 Quick Setup itself still starts protected.
 
-The Full hub side-by-side board now delivers new guest posts and reports to the open moderation screen. Approval refreshes the guest board while retaining a draft. The field kit adds manual environmental readings with a private guest preview, an optional local equipment report, four reversible example load groups and a fictional weather alert exercise.
+**Life-Raft-Offline.zip** includes this HTML plus [the preview 18 simulator](https://github.com/LifeRaftProject/liferaft-public/releases/tag/p0-preview.18). Extract the whole folder. Open the HTML directly or, with Node.js 22 installed, run `node start.cjs` in that folder to use the simulator. Keep exports private. No firmware, Windows installer, or radio changes.
 
-No live sensors, telemetry, automatic alerts, radio access or device controls. Keep downloads private. Reloading clears unsaved entries. Read aloud requires a browser-reported local voice. The simulator uses fictional data. This download is separate from the hosted demo and hardware releases.
+[Device connection instructions](https://github.com/LifeRaftProject/liferaft-public/blob/p0-preview.19/liferaft-preview/GUEST-WIFI.md) · [Windows release](https://liferaft.page/releases/#desktop)
 
-All 18 automated tests passed on this build. See [radio trial decisions](https://github.com/LifeRaftProject/liferaft-public/blob/p0-preview.18/liferaft-preview/RADIO-TRIALS.md) and [launch instructions](https://github.com/LifeRaftProject/liferaft-public/blob/p0-preview.18/liferaft-preview/offline/README.txt).
+ZIP SHA-256 `e52e2d75b087d7e54af1e9f194c2302120877c0c90bcbdbd65b4ed7ea2c32de1`
 
-Build from the source root with `node liferaft-preview/kit/build.cjs` and `python liferaft-preview/offline/package.py`.
-
-ZIP SHA-256 `abf207e60d17421be015e8b604c6aae212a56e56267560478e3e63e83603f01f`
-
-HTML SHA-256 `3baddd4f960ce36ecf52eab5dc723cdaa8c8efa73e641c40b8e0c468bf610cad`
+HTML SHA-256 `7ded8ceab04487706e2c1c848a933e5d629807fc0f76df459d893d43b5c600a9`

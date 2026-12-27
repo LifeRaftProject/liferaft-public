@@ -20,6 +20,8 @@ const field=read('../field.js').replace("Object.assign(make(root,'link'),{rel:'s
 const planner=demo('planner.js').replace('function update(){',"function update(){document.querySelector('lr-field')?.recalculate?.()")
 const extra=fs.existsSync(path.join(__dirname,'extras.html'))
 const reader=require('./reader.cjs')(demo,read)
+const profiles={open:read('../mini-open.yaml'),password:read('../mini-password.yaml')}
+reader.script+=';('+read('join.js')+')('+JSON.stringify(profiles).replaceAll('<','\\u003c')+')'
 const html=demo('planner.html').replace(/<link rel="stylesheet".*?<\/head>/,'<style>'+demo('style.css')+reader.css+read('kit.css')+'</style></head>')
  .replace("style-src 'self';script-src 'self';img-src 'self'", "style-src 'unsafe-inline';script-src 'unsafe-inline';img-src data:;base-uri 'none';object-src 'none'")
  .replace(/<header>.*?<\/header>/,'<header><a class="brand" href="#plan">Life Raft</a><b>OFFLINE KIT</b><a href="#ready">Readiness</a></header>')

@@ -2,8 +2,8 @@
  "name": "Life Raft",
  "attribution": "Created by Robel",
  "about": "Every file of this source snapshot. Run node tools/verify-source.mjs before building.",
- "count": 982,
- "bytes": 10867467,
+ "count": 984,
+ "bytes": 10875733,
  "files": [
   {
    "path": ".github/ISSUE_TEMPLATE/problem.yml",
@@ -57,8 +57,8 @@
   },
   {
    "path": "PREVIEW.md",
-   "bytes": 1795,
-   "sha256": "82050825294c144b79669fcedd49f367a23810a7a3fe50be3ce2d264006a9873"
+   "bytes": 1463,
+   "sha256": "1b3c7cbcf5e624adc3e332ecc8bec9bb8220cb2e1b1940157efdbe388375824d"
   },
   {
    "path": "README.md",
@@ -3752,8 +3752,8 @@
   },
   {
    "path": "liferaft-preview/GUEST-WIFI.md",
-   "bytes": 3291,
-   "sha256": "5c55305aaf9e6fc6e20bd454072482a4d1d2209e846be343d94c0857d18a9fd6"
+   "bytes": 3959,
+   "sha256": "8e9a969b4337af99e8bda3b4f0d5603b67ce826a864faeb068b65dc8116793f4"
   },
   {
    "path": "liferaft-preview/OFFLINE.md",
@@ -3807,8 +3807,8 @@
   },
   {
    "path": "liferaft-preview/kit/build.cjs",
-   "bytes": 3530,
-   "sha256": "a0ff1d63f8aefa44fde75d8c3fdbaf5cc4a865e6131588fde47aed1953e879d1"
+   "bytes": 3713,
+   "sha256": "f96751c6d1c000ee7a42eab2a5fee97b0ba861ccd7363064e21ab909d3e196a9"
   },
   {
    "path": "liferaft-preview/kit/checks.test.cjs",
@@ -3836,14 +3836,24 @@
    "sha256": "c3a3e1f9338419231c8a99c332dc586c6bca2fdf62dfc1943f9aba513ed0f1a1"
   },
   {
+   "path": "liferaft-preview/kit/join.js",
+   "bytes": 5509,
+   "sha256": "567f3ebff5d29f46c35145b67f9797e375e4854842f4cd5f15849117f1a0dff7"
+  },
+  {
+   "path": "liferaft-preview/kit/join.test.cjs",
+   "bytes": 1738,
+   "sha256": "83df07af82953185290bb0975cade3eecb1fa45aa6601bbb3a0e760cfa3d61aa"
+  },
+  {
    "path": "liferaft-preview/kit/kit.css",
    "bytes": 2621,
    "sha256": "94483c0d0bdffe0d7111cd990ace76a511098615c65005bd829fe3aa489613c2"
   },
   {
    "path": "liferaft-preview/kit/kit.html",
-   "bytes": 788,
-   "sha256": "afcdb6f63bae6322876284b7a1779179a3922f34e7e352942229c31fe9af5f16"
+   "bytes": 1288,
+   "sha256": "1d6f1ddf02105847d4905b7c01291839b18c99bf9b2bcd56797c4bd794cb7860"
   },
   {
    "path": "liferaft-preview/kit/kit.js",
