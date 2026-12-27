@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="en">
+<head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self' data:; form-action 'none'; base-uri 'none'">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>Home · Life Raft dashboard</title>
+<link rel="stylesheet" href="./style.css">
+<link rel="stylesheet" href="./owner.css">
+
+<link rel="stylesheet" href="./contrast.css" id="contrast" media="screen and (prefers-contrast: more)">
+
+<meta name="theme-color" content="#083F42">
+
+
+
+
+</head>
+<body class="owner">
+<a class="skip" href="#" data-destination="#main">Skip to the content</a>
+<div class="owner-shell">
+
+
+<div class="owner-col">
+  <header class="mast">
+    <a class="brand" href="#" data-destination="/"><img class="logo day" src="./brand/logo-light.svg" alt="Life Raft" width="172" height="48"><img class="logo night" src="./brand/logo-dark.svg" alt="Life Raft" width="172" height="48"><span class="brand-badge">Owner Hub · Offline</span></a>
+    <div class="mast-actions">
+      <button type="button" class="theme-btn" id="looks-button" aria-label="Text size, contrast and colors" aria-controls="looks" aria-expanded="false" hidden><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 18 7.75 5 13 18M4.4 13.5h6.7"/><circle cx="17.6" cy="14.9" r="3.1"/><path d="M20.7 11.4V18"/></svg></button>
+      
+    </div>
+  </header>
+  <section class="looks" id="looks" aria-label="Text size, contrast and colors" hidden>
+<fieldset><legend>Text</legend><label><input type="radio" name="text" value="" autocomplete="off"><span>Normal</span></label><label><input type="radio" name="text" value="large" autocomplete="off"><span>Large</span></label><label><input type="radio" name="text" value="largest" autocomplete="off"><span>Very large</span></label></fieldset>
+<fieldset><legend>Contrast</legend><label><input type="radio" name="contrast" value="" autocomplete="off"><span>Like this device</span></label><label><input type="radio" name="contrast" value="high" autocomplete="off"><span>High</span></label></fieldset>
+<fieldset><legend>Colors</legend><label><input type="radio" name="theme" value="" autocomplete="off"><span>Like this device</span></label><label><input type="radio" name="theme" value="light" autocomplete="off"><span>Light</span></label><label><input type="radio" name="theme" value="dark" autocomplete="off"><span>Dark</span></label></fieldset>
+
+<p class="fine">This browser remembers it. Nothing is sent.</p>
+<button type="button" class="quiet">Done</button>
+</section>
+
+  
+
+  
+
+  <main id="main">
+    
+    
+    
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<a class="desk-link" href="#" data-destination="/incident"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><path d="M12 3v4M12 17v4M3 12h4M17 12h4"/></svg><span><b>Something happening?</b> Open the Incident Desk: who is safe, what lasts, what to do first</span></a>
+<p class="mode-line"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20a9.5 9.5 0 1 1 16 0"/><path d="m12 14 4-5.5"/><circle cx="12" cy="14.5" r="1.3" fill="currentColor"/></svg><span>Mode: <b>Normal</b>. <a href="#" data-destination="/mode">Is the power out, or are you on the road?</a></span></p>
+
+
+<section class="harbor-vitals" aria-label="Situational summary">
+  <a class="vital-tile" href="#" data-destination="#condition">
+    <span class="vital-top">Hub Health
+      <span class="status-pill good">✓ Healthy</span>
+    </span>
+    <strong class="vital-val">0 clear</strong>
+    <span class="vital-sub">Local offline hub</span>
+  </a>
+
+  <a class="vital-tile" href="#" data-destination="/supplies">
+    <span class="vital-top">Supplies
+      
+    </span>
+    <strong class="vital-val">Food &amp; water</strong>
+    <span class="vital-sub">What you have, and how long it lasts</span>
+  </a>
+
+  <a class="vital-tile" href="#" data-destination="/messages">
+    <span class="vital-top">Mesh Comms
+      
+    </span>
+    <strong class="vital-val">0 radios</strong>
+    <span class="vital-sub">LoRa offline messaging</span>
+  </a>
+
+  <a class="vital-tile" href="#" data-destination="/share">
+    <span class="vital-top">Shared Content
+      <span class="status-pill coral"><span class="dot-ind"></span>Live</span>
+    </span>
+    <strong class="vital-val">4 items</strong>
+    <span class="vital-sub">Sample files</span>
+  </a>
+</section>
+
+<section class="state on">
+<div>
+  <p class="kicker fine">Neighbor Information Network</p>
+  <h1>Guest <span class="keep">Wi-Fi</span> is on</h1>
+  
+  <p>Anyone nearby can join <b>Harbor Point</b> without a password. 
+  It stays on until you turn it off. 
+  
+  </p>
+  
+  
+</div>
+<form inert><input type="hidden" name="key" value=""><button class="solid">Turn off now</button></form>
+</section>
+
+
+<div class="neighbor-showcase">
+  <div class="neighbor-banner">
+    <div><strong>Card for neighbors</strong><small>The dashboard is hidden, not locked. Keep the phone in your hand.</small></div>
+    <button type="button" class="quiet" data-neighbor-card>Back to Dashboard</button>
+  </div>
+  <section class="join">
+    <div class="on-paper"><h1>Free emergency guides and maps</h1><p>A neighbor shares them over this Wi-Fi. It has no internet.</p>
+    <h1 lang="es">Guías y mapas de emergencia gratis</h1><p lang="es">Los comparte un vecino por esta red Wi-Fi. No tiene internet.</p></div>
+    <div><h2>1. Join the Wi-Fi <span lang="es">Conéctese al Wi-Fi</span></h2><p><b>Harbor Point</b></p></div>
+    <div><h2>2. Open the page <span lang="es">Abra la página</span></h2><p>If it doesn't open by itself, go to <b>Harbor Point</b> or <b>http://</b><br><span lang="es">Si no se abre sola, vaya a <b>Harbor Point</b> o <b>http://</b></span></p></div>
+    <div class="on-paper"><p>Can't join? Too many phones may be connected. Try again in a few minutes. When you have what you need, please leave the Wi-Fi to make room.</p>
+<p lang="es">¿No puede conectarse? Quizá haya demasiados teléfonos conectados. Inténtelo otra vez en unos minutos. Cuando tenga lo que necesita, desconéctese para dejar lugar a otros.</p></div>
+  </section>
+</div>
+<p class="buttons">
+  <button type="button" data-neighbor-card hidden><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM18 18h3v3h-3zM18 14h3M14 19h2"/></svg> Full-screen card for neighbor</button>
+  <button type="button" class="quiet" data-print>Print this card</button>
+  <a class="button quiet" href="#" data-destination="/label">Label for the case</a>
+  <a class="button quiet" href="#" data-destination="/notices"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 4v13l-8-3H5a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h6l8-3Z"/><path d="M7.5 14v5.5"/></svg> Post a local notice</a>
+  <a class="button quiet" href="#" data-destination="#guest" target="_blank" rel="noopener">Preview guest page</a>
+</p>
+
+
+<h2 id="condition">Hub Condition &amp; Quick Access</h2>
+
+<dl class="facts">
+</dl>
+<p class="buttons">
+  <a class="button quiet" href="#" data-destination="/vault"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="10.5" width="16" height="10.5" rx="2"/><path d="M8 10.5V7a4 4 0 0 1 8 0v3.5"/><circle cx="12" cy="15.8" r="1.2" fill="currentColor"/></svg> Open Password Vault</a>
+  <a class="button quiet" href="#" data-destination="/map"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21"/><line x1="9" y1="3" x2="9" y2="18"/><line x1="15" y1="6" x2="15" y2="21"/></svg> Open Street Map</a>
+  <a class="button quiet" href="#" data-destination="/notices"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 4v13l-8-3H5a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h6l8-3Z"/><path d="M7.5 14v5.5"/></svg> Local Notices</a>
+  <a class="button quiet" href="#" data-destination="/hub"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="6.5" rx="1.8"/><rect x="3" y="13.5" width="18" height="6.5" rx="1.8"/><circle cx="7" cy="7.2" r=".9" fill="currentColor"/><circle cx="7" cy="16.8" r=".9" fill="currentColor"/></svg> Backups &amp; Power Saver</a>
+</p>
+
+
+
+    <p class="fine">Life Raft 2.0.0-beta.8</p>
+  </main>
+</div>
+</div>
+
+
+
+
+</body>
+</html>

@@ -1,0 +1,14 @@
+# Life Raft · Power and simulator preview 1
+
+[Try the simulator](https://liferaft.page/demo/) · [Power planner](https://liferaft.page/demo/planner) · [Mini installation and releases](https://liferaft.page/releases/)
+
+This is a **source and website preview**. It does not include a new signed firmware, Pi image, APK or Command installer. Existing hardware releases remain unchanged.
+
+- Full hub adds an offline planner in guest Tools and owner Supplies. Command adds it on the Power screen alongside measured device status. Compare loads, solar and charging for 24 hours, three days or seven days. Plan codes let you transfer estimates manually. No automatic upload or browser storage.
+- The browser simulator uses fictional households. Try guest and administrator views, checklists, a moderated board, library permissions, maps, sample media and the Pi template views. Some management screens and device responses are simulated. Use made-up data only.
+- Mini starts on the released 0.1.3 interface. Choose the proposed changes link for the separate preview with guest layouts, local privacy controls and solar estimates. The [Mini frontend patch](liferaft-preview/mini.patch) applies to the [named 0.1.3 source archive](https://github.com/LifeRaftProject/liferaft-public/releases/download/mini-0.1.3/LifeRaft-Mini-0.1.3-source.zip) from its source root. The historical Mini tree in this repository predates that archive. Do not flash a preview as 0.1.3.
+- To try the included demo from a source archive, serve the liferaft-preview/public directory on loopback and open /demo/. The setup links lead to the public website. For example, from that directory run `python -m http.server 8765 --bind 127.0.0.1` and open [the local simulator](http://127.0.0.1:8765/demo/).
+
+The calculator is a manual planning estimate. Check measured consumption, reserve assumptions and hardware ratings separately. It cannot establish electrical compatibility.
+
+Verified with a disposable Command server, browser tests, rendered Pi templates, simulated Mini interfaces and numerical checks. A Pi Rust build, device field tests, signing and physical installation are still pending for these changes. Read [BUILDING.md](BUILDING.md) before building. Existing version numbers identify the upstream bases.

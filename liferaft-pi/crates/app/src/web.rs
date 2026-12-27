@@ -347,6 +347,8 @@ pub fn for_guests(name: &str) -> bool {
         "style.css",
         "contrast.css",
         "theme.js",
+        "energy.js",
+        "energy.css",
         "icon.svg",
         "beat.js",
         "drawings.js",

@@ -1,5 +1,6 @@
 {% extends "owner/base.html" %}
 {% block title %}Supplies{% endblock %}
+{% block head %}<script defer src="{{ static }}/energy.js"></script>{% endblock %}
 {% macro fields(f) %}<div class="pair few"><label>What is it?<input name="name" value="{{ f.name }}" maxlength="80" autocomplete="off" required></label>
 <label>How many<input name="amount" value="{{ f.amount }}" inputmode="decimal" autocomplete="off" maxlength="12"></label>
 <label>Unit<input name="unit" value="{{ f.unit }}" list="units" autocomplete="off" autocapitalize="off" maxlength="20"></label>
@@ -13,6 +14,7 @@
 <datalist id="units">{% for u in (["liters", "gallons"] if metric else ["gallons", "liters"]) + ["bottles", "meals", "cans", "boxes", "packs", "pairs"] %}<option value="{{ u }}">{% endfor %}</datalist>
 <datalist id="places">{% for p in places %}<option value="{{ p }}">{% endfor %}</datalist>
 <h1>Supplies</h1>
+<lr-energy lang="en"></lr-energy>
 {% if stopped %}<div class="flash bad" role="alert"><p>{{ stopped }}</p></div>{% endif %}
 <p class="lead">What you keep at home, how long it lasts, and what is past its date. Only you see this list.</p>
 {% if not checked and groups %}<p>The hub isn't sure what day it is, so the dates below may be judged wrong. You can set its clock on the <a href="/">first page</a>.</p>{% endif %}

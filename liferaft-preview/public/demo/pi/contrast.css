@@ -1,0 +1,99 @@
+/* More contrast than usual. It counts on phones that ask for it in their own
+   settings, and wherever somebody chose it on the page. Every text has at
+   least 7 to 1 here; `tests/looks.rs` checks that. */
+
+:root, html[data-theme="light"] {
+  --ground: #ffffff;
+  --panel: #ffffff;
+  --panel-2: #f0f0f0;
+  --ink: #000000;
+  --soft: #1f1f1f;
+  --line: #000000;
+  --border: #000000;
+  --hair: #4d4d4d;
+  --field: #ffffff;
+  --primary: #003b37;
+  --primary-ink: #ffffff;
+  --primary-tint: #e3f7f4;
+  --coral: #8a2a00;
+  --orange: #8a2a00;
+  --coral-tint: #fff1e9;
+  --ok: #00431f;
+  --ok-tint: #e9f9ef;
+  --warn: #5c3200;
+  --warn-tint: #fff5e0;
+  --crit: #7d0008;
+  --crit-tint: #ffeeef;
+  --link: #003b37;
+  --solid: #000000;
+  --on-solid: #ffffff;
+  --mark: #ffe100;
+  --shadow: none;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --ground: #000000;
+    --panel: #000000;
+    --panel-2: #1c1c1c;
+    --ink: #ffffff;
+    --soft: #e6e6e6;
+    --line: #ffffff;
+    --border: #ffffff;
+    --hair: #b3b3b3;
+    --field: #000000;
+    --primary: #7ff5ea;
+    --primary-ink: #000000;
+    --primary-tint: #00211f;
+    --coral: #ffb08c;
+    --orange: #ffb08c;
+    --coral-tint: #2a0d00;
+    --ok: #8dffbd;
+    --ok-tint: #001f0e;
+    --warn: #ffd68a;
+    --warn-tint: #2b1a00;
+    --crit: #ffb3b7;
+    --crit-tint: #2e0004;
+    --link: #8ff8ee;
+    --solid: #ffffff;
+    --on-solid: #000000;
+    --mark: #6b2c00;
+    --shadow: none;
+  }
+}
+html[data-theme="dark"] {
+  --ground: #000000;
+  --panel: #000000;
+  --panel-2: #1c1c1c;
+  --ink: #ffffff;
+  --soft: #e6e6e6;
+  --line: #ffffff;
+  --border: #ffffff;
+  --hair: #b3b3b3;
+  --field: #000000;
+  --primary: #7ff5ea;
+  --primary-ink: #000000;
+  --primary-tint: #00211f;
+  --coral: #ffb08c;
+  --orange: #ffb08c;
+  --coral-tint: #2a0d00;
+  --ok: #8dffbd;
+  --ok-tint: #001f0e;
+  --warn: #ffd68a;
+  --warn-tint: #2b1a00;
+  --crit: #ffb3b7;
+  --crit-tint: #2e0004;
+  --link: #8ff8ee;
+  --solid: #ffffff;
+  --on-solid: #000000;
+  --mark: #6b2c00;
+  --shadow: none;
+}
+
+:focus-visible { outline-width: 4px; }
+/* Text that is otherwise a little fainter */
+input::placeholder, .tile span, .talk .fate, .start [name="password"] { opacity: 1 !important; }
+/* What is chosen has a frame too, not only another color. */
+[aria-current], [aria-pressed="true"] { outline: 2px solid currentColor; outline-offset: -4px; }
+.status-pill, .nav-pill-badge, .rail-badge, .check-part .tick small { border: 1.5px solid currentColor; }
+input, select, textarea { border-width: 2px !important; }
+input:is([type="checkbox"], [type="radio"]):not(:focus-visible) { outline: 2px solid var(--border); outline-offset: 1px; }

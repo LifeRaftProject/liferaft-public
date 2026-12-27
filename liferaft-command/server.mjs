@@ -19,6 +19,8 @@ export const VERSION = JSON.parse(readFileSync(new URL('./package.json', import.
 const TYPES = { html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8', png: 'image/png', json: 'application/json' }
 const PAGES = new Map([['/', 'index.html'], ...['app.js', 'pages.js', 'texts.js', 'qr.js', 'tokens.css', 'style.css', 'icon.png'].map(f => ['/' + f, f])])
 const KEY = /^[0-9a-f-]{36}$/
+PAGES.set('/energy.js', 'energy.js')
+PAGES.set('/energy.css', 'energy.css')
 
 // options: data (folder for everything that is kept), origins (the exact addresses people use), secure (they are https), fetcher (for tests)
 export function createCommand(filename, now = Date.now, options = {}) {

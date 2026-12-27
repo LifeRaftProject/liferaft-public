@@ -1,0 +1,104 @@
+--- a/public/index.html
++++ b/public/index.html
+@@ -5,13 +5,13 @@
+ <meta name="description" content="Turn a Raspberry Pi, compatible Linux computer or ESP32 into a local Wi-Fi hub for neighborhood updates, check-ins and offline resources. Explore the interactive demo and prepare a Mini setup profile.">
+ <meta name="theme-color" content="#083f42">
+ <link rel="icon" href="assets/favicon.svg"><link rel="stylesheet" href="site.css?v=8b6cbe956106">
+-<script defer src="assets/setup-config.js?v=de36f36ab607"></script><script defer src="assets/deployment.js?v=3647d40487da"></script><script defer src="assets/deployment-packages.js?v=18e11e651aea"></script><script defer src="site.js?v=323907db5621"></script>
++<script defer src="assets/setup-config.js?v=de36f36ab607"></script><script defer src="assets/deployment.js?v=3647d40487da"></script><script defer src="assets/deployment-packages.js?v=18e11e651aea"></script><script defer src="site.js?v=p0-review"></script>
+ </head><body>
+ <a class="skip" href="#main">Skip to content</a>
+ <header><div class="wrap bar">
+ <a class="brand" href="#top"><img src="assets/mark.svg" alt="">Life Raft</a>
+ <nav id="nav"><a href="#how">How it works</a><a href="#hardware">Hardware</a><a href="#demo">Live demo</a><a href="#explore">Explore</a><a href="#faq">FAQ</a></nav>
+-<a class="btn small" href="deploy/">Deploy <i data-icon="arrow"></i></a>
++<a class="btn small" href="#setup">Get Life Raft <i data-icon="arrow"></i></a>
+ <button class="menu" aria-expanded="false" aria-controls="nav" aria-label="Toggle navigation"><i data-icon="menu"></i></button>
+ </div></header>
+ <dialog id="film" aria-labelledby="film-title">
+@@ -24,7 +24,7 @@
+ <div class="eyebrow"><i data-icon="signal"></i> Local Wi-Fi for emergencies</div>
+ <h1>Stay connected.<br><em>Even offline.</em></h1>
+ <p>Run a local Wi-Fi hub on a Raspberry Pi or battery-powered ESP32; compatible Linux mini PCs are planned. Share updates and guides with nearby phones, from an apartment building to a campsite.</p>
+-<div class="actions"><a href="#demo" class="btn orange">Try the demo <i data-icon="arrow"></i></a><a id="watch" href="assets/life-raft-film.mp4" class="btn outline" aria-haspopup="dialog"><i data-icon="play"></i> Watch film (0:47)</a></div>
++<div class="actions"><a href="demo/" class="btn orange">Try Life Raft <i data-icon="arrow"></i></a><a id="watch" href="assets/life-raft-film.mp4" class="btn outline" aria-haspopup="dialog"><i data-icon="play"></i> Watch film (0:47)</a></div>
+ </div><div class="switch" aria-label="Illustration"><button aria-pressed="true" data-view="block">Neighborhood</button><button aria-pressed="false" data-view="lookout">Outdoors</button></div></section>
+ <div class="ribbon"><div class="wrap">
+ <span><i data-icon="wifi"></i>Works without internet</span><span><i data-icon="phone"></i>No app required</span><span><i data-icon="lock"></i>Local by default</span><span><i data-icon="code"></i>Built for open source</span>
+@@ -42,7 +42,7 @@
+ <label for="scene">Try a scenario</label>
+ <select id="scene"><option>Apartment building</option><option>Cul-de-sac</option><option>Community center</option><option>Campsite</option></select>
+ <p class="fine">This simulation uses fictional data. Please use made-up names and messages. Changes stay in this tab until you reset or reload. Features vary by device and firmware.</p>
+-<p><a class="btn" href="demo/" target="_blank" rel="noopener">Open full demo ↗</a></p><button id="reset" class="textbtn">Reset demo</button></div>
++<p><a class="btn" href="demo/" target="_blank" rel="noopener">Try Mini and Full hub ↗</a></p><button id="reset" class="textbtn">Reset demo</button></div>
+ <div class="console"><div class="consoleHead"><img src="assets/mark.svg" alt=""><strong id="hub"></strong><small>Demo</small></div>
+ <div class="tabs" aria-label="Demo views"><button data-tab="Board">Message Board</button><button data-tab="Check in">Check in</button><button data-tab="Library">Library</button><button data-tab="Owner">Admin</button></div>
+ <div id="panel"></div><div class="sr" id="status" role="status"></div></div>
+@@ -54,8 +54,8 @@
+ <article><img src="assets/command.webp" alt="A self-hosted server and laptop" loading="lazy"><h3>Life Raft Command</h3><b>Optional · Self-hosted</b><p>For organizers looking after several hubs. Command is designed for fleet status and content management. Each hub can still work independently.</p><a href="#setup" data-select="command">Explore Command <i data-icon="arrow"></i></a></article>
+ </div></section>
+ <section id="setup"><div class="wrap section"><div class="eyebrow">Get started</div><h2>Prepare your hub.</h2>
+-<div class="choices"><button data-kind="mini">Mini</button><button data-kind="pi">Full hub</button><button data-kind="command">Command</button></div>
+-<div id="mini" class="split"><div>
++<div class="choices" role="group" aria-label="Choose your product"><button data-kind="mini">Mini</button><button data-kind="pi">Full hub</button><button data-kind="command">Command</button></div>
++<p id="choose-product" role="status">Choose your product to see matching setup options. Enable JavaScript to switch products.</p><div id="mini" class="split" hidden><div>
+ <h3>Deploy a Life Raft Mini from GitHub</h3>
+ <p>This YAML configures a Mini with compatible firmware already installed. It won’t flash a board or compile in ESPHome. Each Mini generates its own passwords during setup.</p>
+ <form id="profile">
+@@ -66,12 +66,12 @@
+ <p class="fine">0 minutes means no time limit. Choose a public Wi-Fi name without personal details.</p>
+ </form></div>
+ <div><div class="code"><strong>liferaft-deployment.yaml</strong><pre id="yaml"></pre><div class="actions"><button class="btn orange" id="save">Download YAML</button><button id="copy" class="btn">Copy YAML</button></div><div id="result" role="status"></div></div>
+-<p class="fine">Join the Mini’s private Wi-Fi, open setup, choose <b>Import setup YAML</b> and review the settings before saving. For a reusable link, use the <a href="profiles/v2/auto.yaml">standard v2 profile</a>. Custom settings stay in your browser.</p></div></div>
+-<div id="pi" hidden><h3>Full hub setup (Raspberry Pi 4)</h3><p>Pi 4 is the current physical prototype. Other Linux mini PCs are planned; do not use a Pi image on them.</p><ol><li>Prepare a Pi 4, reliable power and a spare microSD card. Back up anything on the card.</li><li>Once a verified public card image is available, use its included writer and verify the result.</li><li>Boot the Pi and join the private Wi-Fi using the owner setup sheet. Set your country and credentials, then select resources and test guest access on a second phone.</li></ol></div>
+-<div id="command" hidden><h3>Managing multiple hubs</h3><p>Plan for a private Docker host with persistent storage and backups. After a verified release, follow its deployment guide, create an owner account and enroll each supported hub individually. Keep the dashboard off the public internet.</p></div>
+-<p class="notice"><strong>Experimental Mini 0.1.3</strong> is available for the original 4 MB ESP32. <a class="btn orange" href="https://liferaft-aop.pages.dev/flash/">Deploy via USB</a> <a href="releases/">Download for first install or update</a>. Pi images and Command builds are pending release. Setup profiles and <a href="https://github.com/LifeRaftProject/liferaft-public">public source</a> are available now.</p>
++<p class="fine">Join the Mini’s private Wi-Fi, open setup, choose <b>Import setup YAML</b> and review the settings before saving. For a reusable link, use the <a href="profiles/v2/auto.yaml">standard v2 profile</a>. Custom settings stay in your browser.</p></div><p class="notice"><strong>Experimental Mini 0.1.3</strong> is available for the original 4 MB ESP32. <a class="btn orange" href="https://liferaft-aop.pages.dev/flash/">Deploy via USB</a> <a href="releases/">Download for first install or update</a>. Display boards and S3 are excluded. <a href="https://github.com/LifeRaftProject/liferaft-public/releases/download/mini-0.1.3/LifeRaft-Mini-0.1.3-source.zip">Mini 0.1.3 source ZIP</a></p></div>
++<div id="pi" hidden><h3>Full hub setup (Raspberry Pi 4)</h3><p>Pi 4 is the current physical prototype. Other Linux mini PCs are planned; do not use a Pi image on them.</p><ol><li>Prepare a Pi 4, reliable power and a spare microSD card. Back up anything on the card.</li><li>Once a verified public card image is available, use its included writer and verify the result.</li><li>Boot the Pi and join the private Wi-Fi using the owner setup sheet. Set your country and credentials, then select resources and test guest access on a second phone.</li></ol><p class="notice"><strong>Raspberry Pi image pending release.</strong> Preparation guide only.</p></div>
++<div id="command" hidden><h3>Managing multiple hubs</h3><p>Plan for a private Docker host with persistent storage and backups. After a verified release, follow its deployment guide, create an owner account and enroll each supported hub individually. Keep the dashboard off the public internet.</p><p class="notice"><strong>Command build pending release.</strong> Deployment guide only.</p></div>
++<p class="fine"><a href="https://github.com/LifeRaftProject/liferaft-public">Public source</a> · Choose a product above to see its release status.</p>
+ </div></section>
+-<section class="wrap section explore" id="explore"><div class="eyebrow">Explore Life Raft</div><h2>Knowledge, communication and community.</h2><div class="resource-grid"><a class="route-card" href="choose/"><h3>Choose your Life Raft</h3><p>Find the smallest hub that meets your community’s needs.</p><strong>Explore</strong></a><a class="route-card" href="prints/"><h3>Checklists, QR signs and 3D prints</h3><p>Make it easy for neighbors to join your hub, without sharing owner credentials.</p><strong>Explore</strong></a><a class="route-card" href="mesh/"><h3>Life Raft and mesh radio</h3><p>Plan a hub that works alongside your existing radio network.</p><strong>Explore</strong></a><a class="route-card" href="deploy/"><h3>Deploy Life Raft</h3><p>Choose your board and generate a reusable deployment profile.</p><strong>Explore</strong></a><a class="route-card" href="demo/"><h3>Try the hub</h3><p>Switch between guest and Admin views. Changes stay in this tab and disappear when you reload.</p><strong>Explore</strong></a><a class="route-card" href="library/"><h3>Your knowledge, offline</h3><p>Build a collection around safety, learning and practical skills.</p><strong>Explore</strong></a><a class="route-card" href="maps/"><h3>Download a local map</h3><p>Search by postal code, landmark, city or coordinates. Save local streets, water features and services to explore offline.</p><strong>Explore</strong></a><a class="route-card" href="configure/"><h3>Configure a Mini</h3><p>Prepare a reusable configuration for compatible Mini firmware.</p><strong>Explore</strong></a><a class="route-card" href="android/"><h3>Android host preview</h3><p>The Android host is a source prototype. No signed APK is available yet. You can try the browser demo on your phone today.</p><strong>Explore</strong></a><a class="route-card" href="hardware/"><h3>Compare hardware</h3><p>Find the smallest device that fits your community.</p><strong>Explore</strong></a><a class="route-card" href="docs/"><h3>Install and learn</h3><p>Use approved signed releases for physical installations.</p><strong>Explore</strong></a><a class="route-card" href="releases/"><h3>Mini downloads</h3><p>Experimental firmware for the original ESP32 with 4 MB of flash, revision 3 or newer.</p><strong>Explore</strong></a><a class="route-card" href="contribute/"><h3>Help your community stay connected</h3><p>Contribute languages, accessibility, hardware, education, maps or code.</p><strong>Explore</strong></a></div><p><a href="https://github.com/LifeRaftProject/liferaft-public">LifeRaftProject on GitHub</a> — Public source is available. Signed installable downloads are pending release review.</p></section><section id="faq" class="wrap section"><div class="eyebrow">FAQ</div><h2>Before you set up.</h2>
++<section class="wrap section explore" id="explore"><div class="eyebrow">Explore Life Raft</div><h2>Knowledge, communication and community.</h2><div class="resource-grid"><a class="route-card" href="choose/"><h3>Choose your Life Raft</h3><p>Find the smallest hub that meets your community’s needs.</p><strong>Explore</strong></a><a class="route-card" href="prints/"><h3>Checklists, QR signs and 3D prints</h3><p>Make it easy for neighbors to join your hub, without sharing owner credentials.</p><strong>Explore</strong></a><a class="route-card" href="mesh/"><h3>Life Raft and mesh radio</h3><p>Plan a hub that works alongside your existing radio network.</p><strong>Explore</strong></a><a class="route-card" href="deploy/"><h3>Deploy Life Raft</h3><p>Choose your board and generate a reusable deployment profile.</p><strong>Explore</strong></a><a class="route-card" href="demo/"><h3>Try the hub</h3><p>Switch between guest and Admin views. Changes stay in this tab and disappear when you reload.</p><strong>Explore</strong></a><a class="route-card" href="library/"><h3>Your knowledge, offline</h3><p>Build a collection around safety, learning and practical skills.</p><strong>Explore</strong></a><a class="route-card" href="maps/"><h3>Download a local map</h3><p>Search by postal code, landmark, city or coordinates. Save local streets, water features and services to explore offline.</p><strong>Explore</strong></a><a class="route-card" href="configure/"><h3>Configure a Mini</h3><p>Prepare a reusable configuration for compatible Mini firmware.</p><strong>Explore</strong></a><a class="route-card" href="android/"><h3>Android host preview</h3><p>The Android host is a source prototype. No signed APK is available yet. You can try the browser demo on your phone today.</p><strong>Explore</strong></a><a class="route-card" href="hardware/"><h3>Compare hardware</h3><p>Find the smallest device that fits your community.</p><strong>Explore</strong></a><a class="route-card" href="docs/"><h3>Install and learn</h3><p>Use approved signed releases for physical installations.</p><strong>Explore</strong></a><a class="route-card" href="releases/"><h3>Mini downloads</h3><p>Experimental firmware for the original ESP32 with 4 MB of flash, revision 3 or newer.</p><strong>Explore</strong></a><a class="route-card" href="contribute/"><h3>Help your community stay connected</h3><p>Contribute languages, accessibility, hardware, education, maps or code.</p><strong>Explore</strong></a></div><p><a href="https://github.com/LifeRaftProject/liferaft-public">LifeRaftProject on GitHub</a> — Public source is available. Check each product for installation availability.</p></section><section id="faq" class="wrap section"><div class="eyebrow">FAQ</div><h2>Before you set up.</h2>
+ <details><summary>How long can Mini run on a battery pack?</summary><p>The ESP32 is designed for low power use. Runtime depends on the board, battery capacity, Wi-Fi activity and power mode. Test your own pack under load and check that it stays on when current draw drops. Conservation mode limits when guests can connect.</p></details>
+ <details><summary>Will one hub cover my whole building?</summary><p>Range depends on the board, walls, floor plan and interference. Test from the places people will actually use it, including stairwells and the far side of the street. Separate hubs don’t automatically share posts.</p></details>
+ <details><summary>Does this give me internet access?</summary><p>No. The hub serves information over nearby Wi-Fi. Save resources ahead of time. A post or check-in does not contact emergency services.</p></details>
+--- a/public/site.js
++++ b/public/site.js
+@@ -71,10 +71,18 @@
+ }
+ if($('#deployment-home')||$('#setup')){
+ function choose(kind){
+- for(const b of all('[data-kind]')){const on=b.dataset.kind===kind;b.setAttribute('aria-pressed',String(on));$('#'+b.dataset.kind).hidden=!on}
++ for(const b of all('[data-kind]')){const on=b.dataset.kind===kind;b.setAttribute('aria-pressed',String(on));b.setAttribute('aria-controls',b.dataset.kind);$('#'+b.dataset.kind).hidden=!on}
+ }
+-for(const b of all('[data-kind],[data-select]'))b.onclick=()=>choose(b.dataset.kind||b.dataset.select);
+-choose('mini');
++const restore=()=>{
++ const values=new URLSearchParams(location.search).getAll('product');
++ const requested=values.length>1?'':values[0]??'mini';
++ const key=['hub','full-hub'].includes(requested)?'pi':requested;
++ const valid=['pi','mini','command'].includes(key);
++ document.getElementById('choose-product').hidden=valid;
++ choose(valid?key:null);
++};
++for(const b of all('[data-kind],[data-select]'))b.onclick=e=>{e.preventDefault();const k=b.dataset.kind||b.dataset.select;const u=new URL(location.href);u.searchParams.set('product',k);u.hash='setup';if(u.href!==location.href)history.pushState(null,'',u);restore();if(b.dataset.select){document.getElementById('setup').scrollIntoView();document.querySelector('[data-kind='+k+']').focus({preventScroll:true})}};
++window.addEventListener('popstate',restore);restore();
+ const form=$('#profile'),out=$('#yaml'),result=$('#result');
+ function generate(){
+  result.textContent='';out.textContent='';
+@@ -114,3 +122,14 @@
+     watch.focus({preventScroll:true});
+   });
+ }
++
++const productButtons=Array.from(all('[data-kind]'));
++productButtons.forEach((button,i)=>button.addEventListener('keydown',event=>{
++ if(event.altKey||event.ctrlKey||event.metaKey)return;
++ const n=productButtons.length;
++ const dest={ArrowLeft:(i+n-1)%n,ArrowRight:(i+1)%n,Home:0,End:n-1}[event.key];
++ if(!Number.isInteger(dest))return;
++ event.preventDefault();
++ productButtons[dest].focus();
++ productButtons[dest].click();
++}));

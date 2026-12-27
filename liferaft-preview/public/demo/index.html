@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self'; media-src 'self'; frame-src 'self'; connect-src 'none'; form-action 'none'; base-uri 'self'">
+<title>Try Life Raft · Offline simulator</title><link rel="stylesheet" href="style.css">
+<script defer src="lists.js"></script><script defer src="energy.js"></script><script defer src="hub.js"></script><script defer src="shell.js"></script></head><body>
+<header><a href="./" class="brand"><img src="../assets/mark.svg" alt="">Life Raft</a><b>SIMULATOR</b><a href="../#setup" id="get">Get Life Raft</a></header>
+<main id="chooser">
+<small>INTERACTIVE DEMO</small><h1>Try Life Raft.</h1>
+<p class="lead">Your neighborhood is offline. Explore the guest page, then switch to Admin to share an update.</p>
+<section class="products">
+<article><img src="../assets/mini.webp" alt="Mini on battery power"><div><small>ESP32 · 4 MiB · 0.1.3</small><h2>Mini</h2><p>Check in, share notices and find illustrated guides on a pocket-sized hotspot.</p><div class="row"><button data-go="mini/guest">Try as Guest</button><button data-go="mini/admin">Try as Admin</button></div><p><a id="edition" href="./?review=1#mini/guest">Preview proposed Mini changes</a></p></div></article>
+<article><img src="../assets/pi.webp" alt="Pi 4 hub"><div><small>PI 4 · BETA.8 · SAMPLE INTERFACE</small><h2>Full hub</h2><p>Explore a larger library, local map and supply list. Try a simulated radio exchange.</p><div class="row"><button data-go="hub/guest">Try as Guest</button><button data-go="hub/admin">Try as Admin</button></div></div></article>
+</section>
+<details><summary>Compare features</summary><p>Mini uses the original ESP32 guest and owner screens with simulated responses and proposed guest refinements. No SD card, maps or radio. Full hub uses a representative Pi dashboard with sample data. Its controls illustrate a subset of the source build.</p></details>
+<p>All data is fictional. Use made-up names and messages. Changes stay in this tab until reset or reload.</p><a href="planner.html">Preview the new offline power planner →</a>
+</main>
+<section id="sim" hidden>
+<nav id="bar" aria-label="Simulation controls"><button id="exit">‹ Products</button><select id="product" aria-label="Product"><option value="mini">Mini</option><option value="hub">Full hub</option></select>
+<button data-role="guest">Guest</button><button data-role="admin">Admin</button><button data-role="setup">Setup</button><button id="reset">Reset</button><button id="help">Help</button><button id="full">Full screen</button></nav>
+<div id="label"></div><div id="note" role="status"></div>
+<iframe title="Life Raft Mini simulated device" id="phone" hidden></iframe>
+<main id="hub" hidden></main></section></body></html>
+

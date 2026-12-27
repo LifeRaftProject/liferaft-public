@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% from "parts.html" import sources %}
 {% block title %}{{ t.tools_title }}{% endblock %}
+{% block head %}<script defer src="{{ static }}/energy.js"></script>{% endblock %}
 {% block main %}
 <h1 class="plate">{{ icon("tools") }}{{ t.tools_title }}</h1>
 <section class="steps" id="bleach">
@@ -24,6 +25,7 @@
 </section>
 <section class="steps" id="battery">
 <h2>{{ t.battery_title }}</h2>
+<lr-energy lang="{{ lang }}"></lr-energy>
 <form action="#battery"><div class="fields"><label>{{ t.battery_wh }}<input name="wh" inputmode="decimal" value="{{ f.wh }}" required></label><label>{{ t.battery_watts }}<input name="w" inputmode="decimal" value="{{ f.w }}" required></label><button>{{ t.tools_show }}</button></div></form>
 {% if battery %}<p class="answer"><b>{{ t.battery_result }} {{ battery }} {{ t.hours }}</b></p>{% elif f.wh %}<p class="answer">{{ t.tools_bad }}</p>{% endif %}
 <p class="fine">{{ t.battery_note }}</p>

@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self' data:; form-action 'none'; base-uri 'none'">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>Supplies · Life Raft dashboard</title>
+<link rel="stylesheet" href="./style.css">
+<link rel="stylesheet" href="./owner.css">
+<script defer src="./energy.js"></script>
+<link rel="stylesheet" href="./contrast.css" id="contrast" media="screen and (prefers-contrast: more)">
+
+<meta name="theme-color" content="#083F42">
+
+
+
+
+</head>
+<body class="owner">
+<a class="skip" href="#" data-destination="#main">Skip to the content</a>
+<div class="owner-shell">
+
+
+<div class="owner-col">
+  <header class="mast">
+    <a class="brand" href="#" data-destination="/"><img class="logo day" src="./brand/logo-light.svg" alt="Life Raft" width="172" height="48"><img class="logo night" src="./brand/logo-dark.svg" alt="Life Raft" width="172" height="48"><span class="brand-badge">Owner Hub · Offline</span></a>
+    <div class="mast-actions">
+      <button type="button" class="theme-btn" id="looks-button" aria-label="Text size, contrast and colors" aria-controls="looks" aria-expanded="false" hidden><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 18 7.75 5 13 18M4.4 13.5h6.7"/><circle cx="17.6" cy="14.9" r="3.1"/><path d="M20.7 11.4V18"/></svg></button>
+      
+    </div>
+  </header>
+  <section class="looks" id="looks" aria-label="Text size, contrast and colors" hidden>
+<fieldset><legend>Text</legend><label><input type="radio" name="text" value="" autocomplete="off"><span>Normal</span></label><label><input type="radio" name="text" value="large" autocomplete="off"><span>Large</span></label><label><input type="radio" name="text" value="largest" autocomplete="off"><span>Very large</span></label></fieldset>
+<fieldset><legend>Contrast</legend><label><input type="radio" name="contrast" value="" autocomplete="off"><span>Like this device</span></label><label><input type="radio" name="contrast" value="high" autocomplete="off"><span>High</span></label></fieldset>
+<fieldset><legend>Colors</legend><label><input type="radio" name="theme" value="" autocomplete="off"><span>Like this device</span></label><label><input type="radio" name="theme" value="light" autocomplete="off"><span>Light</span></label><label><input type="radio" name="theme" value="dark" autocomplete="off"><span>Dark</span></label></fieldset>
+
+<p class="fine">This browser remembers it. Nothing is sent.</p>
+<button type="button" class="quiet">Done</button>
+</section>
+
+  
+
+  
+
+  <main id="main">
+    
+    
+    
+
+<datalist id="units"><option value="liters"><option value="gallons"><option value="bottles"><option value="meals"><option value="cans"><option value="boxes"><option value="packs"><option value="pairs"></datalist>
+<datalist id="places"></datalist>
+<h1>Supplies</h1>
+<lr-energy lang="en"></lr-energy>
+
+<p class="lead">What you keep at home, how long it lasts, and what is past its date. Only you see this list.</p>
+
+
+<form inert class="find"><input type="hidden" name="key" value="">
+<label for="people">For how many people</label>
+<div><input id="people" name="people" type="number" min="1" max="999" value="3" required><button class="quiet">Save</button></div></form>
+<p class="fine">Counted with 4 liters (about one gallon) of water for each person and day, , and with three meals a day.</p>
+
+
+
+<form inert><input type="hidden" name="key" value="">
+<h2>Add something</h2>
+<div class="pair few"><label>What is it?<input name="name" value="" maxlength="80" autocomplete="off" required></label>
+<label>How many<input name="amount" value="" inputmode="decimal" autocomplete="off" maxlength="12"></label>
+<label>Unit<input name="unit" value="" list="units" autocomplete="off" autocapitalize="off" maxlength="20"></label>
+<label class="wide">Kind<select name="kind"></select></label>
+<label>Good until<input type="date" name="until" value=""></label>
+<label>Where it is<input name="place" value="" list="places" autocomplete="off" maxlength="60"></label></div>
+<button>Add it</button>
+<p class="fine">Things that are used up can stay with “0”. Then the list also says what to buy.</p>
+</form>
+
+
+
+
+    <p class="fine">Life Raft 2.0.0-beta.8</p>
+  </main>
+</div>
+</div>
+
+
+
+
+</body>
+</html>

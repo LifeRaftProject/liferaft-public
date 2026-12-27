@@ -1,0 +1,315 @@
+--- a/liferaft-mini/content/changes.js
++++ b/liferaft-mini/content/changes.js
+@@ -6,6 +6,7 @@
+   /* Where the project will be published. */
+   project: 'https://liferaft.page/',
+   changes: [
++    { version: '0.1.3', date: '2026-12-27', items: [['Experimental public release for original ESP32 revision 3 or newer with 4 MiB of flash. Display boards are excluded.', 'Versión pública experimental para ESP32 original de revisión 3 o posterior con 4 MiB de memoria flash. No incluye placas con pantalla.']] },
+     { version: '0.1.2', date: '2026-12-26', items: [['Private acceptance candidate: one-screen initial setup, optional advanced YAML and recovery download.', 'Candidato privado: configuracion inicial en una pantalla, YAML avanzado y descarga de recuperacion opcionales.']] },
+     { version: '0.1.1', date: '2026-12-26', items: [['Signed update candidate for hardware acceptance; not released.', 'Candidato de actualización firmada para validación del equipo; no publicado.']] },
+     { version: '0.1.0', date: '2026-12-26', items: [['Signed installation candidate for hardware acceptance; not released.', 'Candidato de instalación firmada para validación del equipo; no publicado.']] },
+--- a/liferaft-mini/frontend/src/css/guest.css
++++ b/liferaft-mini/frontend/src/css/guest.css
+@@ -82,3 +82,6 @@
+ .pic .g, .pic .pl, .pic .hl, .pic .al, .pic .dl, .pic .wj, .pic .wl { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+ .pic .g { stroke: var(--border); } .pic .pl { stroke: var(--pic-p); } .pic .hl { stroke: var(--pic-h); } .pic .al { stroke: var(--crit); } .pic .wl { stroke: var(--pic-w); } .pic .dl { stroke: var(--ink); } .pic .wj { stroke: var(--ink); opacity: .45; stroke-width: 3; }
+ @media print { .sos, .search, .back { display: none !important; } .card, .link-card { border-color: #999; } .map-frame { max-height: none; overflow: visible; } .map-sheet { width: 100% !important; } }
++
++.info-line span { white-space: normal; overflow-wrap: anywhere; }
++#safety-form .btn { min-height: 46px; }
+--- a/liferaft-mini/frontend/src/js/admin-home.js
++++ b/liferaft-mini/frontend/src/js/admin-home.js
+@@ -64,6 +64,7 @@
+   var featured = el('div', { 'class': 'fields', id: 'home-featured' }, featuredSelects(null, home.featured));
+   loadGuideTitles().then(function (guides) { fillFeatured(featured, guides, home.featured); }, function () { return; });
+   return [el('p', { 'class': 'message', id: 'home-message', role: 'status', hidden: true }), card(t('home.title.admin'), [sendForm('home-form', [
++    guestLayouts(featured),
+     field({ id: 'home-name', name: 'name', label: t('home.name'), value: home.name || '', hint: t('home.name.hint'), attrs: { maxlength: '40' } }),
+     field({ id: 'home-welcome-en', name: 'welcome', label: t('home.welcome.en'), type: 'textarea', value: welcome.en, hint: t('home.welcome.hint'), attrs: { maxlength: '280' } }),
+     field({ id: 'home-welcome-es', label: t('home.welcome.es'), type: 'textarea', value: welcome.es, attrs: { maxlength: '280', lang: 'es' } }),
+@@ -81,3 +82,24 @@
+     return send('PUT', 'home', body).then(function () { showTab('home', true); say(byId('home-message'), t('home.saved'), 'good'); });
+   }, el('a', { 'class': 'btn quiet', href: CONFIG.pages.guest, target: '_blank', rel: 'noopener', id: 'home-see', text: t('home.see') }))])];
+ };
++
++function guestLayouts(place) {
++  var presets = [["household",["guide:family-plan","guide:water-store","guide:food-outage"],[""]],["community",["guide:messages","guide:water-safe","guide:weather-radio"],["games"]],["shelter",["guide:shelter-in-place","guide:water-safe","guide:food-store"],["games","reference"]],["travel",["guide:evacuate","guide:phone-battery","guide:messages"],["games","reference","shelter"]],["info",["guide:water-advisory","guide:weather-radio","guide:power-outage"],["games","meet","calculators"]]];
++  var names = { household: t('layout.household'), community: t('layout.community'), shelter: t('layout.shelter'), travel: t('layout.travel'), info: t('layout.info') };
++  var status = el('p', { role: 'status' });
++  return el('fieldset', { 'class': 'choices' }, [
++    el('legend', { text: t('layout.title') }),
++    el('p', { 'class': 'hint', text: t('layout.help') }),
++    el('div', { 'class': 'fields' }, presets.map(function (preset) {
++      return el('button', { type: 'button', 'class': 'btn quiet', id: 'layout-' + preset[0], text: names[preset[0]], on: { click: function () {
++        var form = byId('home-form');
++        Array.prototype.forEach.call(form.querySelectorAll('input[name="topic"]'), function (input) {
++          if (input.value !== 'maps' && input.value !== 'downloads') { input.checked = preset[2].indexOf(input.value) === -1; }
++        });
++        add(clear(place), featuredSelects(guideTitles[CONFIG.guides[language] ? language : 'en'] || [], preset[1]));
++        status.textContent = t('layout.ready');
++      } } });
++    })),
++    status
++  ]);
++}
+--- a/liferaft-mini/frontend/src/js/guest-main.js
++++ b/liferaft-mini/frontend/src/js/guest-main.js
+@@ -263,3 +263,17 @@
+ }
+ 
+ if (document.readyState === 'loading') { document.addEventListener('DOMContentLoaded', start); } else { start(); }
++
++document.addEventListener('click', function (event) {
++  if (event.target.id !== 'forget-guest') { return; }
++  if (safetySending) { window.alert(t('guest.wait')); return; }
++  if (!window.confirm(t('guest.confirm'))) { return; }
++  var keys = ['safety', 'meet', 'board_name', 'ticks'];
++  keys.forEach(function (key) { keep.remove(key); });
++  try {
++    if (keys.some(function (key) { return localStorage.getItem('lrm_' + key) !== null; })) {
++      window.alert(t('guest.failed')); return;
++    }
++  } catch (err) { window.alert(t('guest.failed')); return; }
++  window.location.replace(window.location.pathname);
++});
+--- a/liferaft-mini/frontend/src/js/guest-people.js
++++ b/liferaft-mini/frontend/src/js/guest-people.js
+@@ -7,7 +7,7 @@
+ function safetyMine() {
+   if (!mySafety) {
+     var saved = keep.get('safety');
+-    mySafety = saved && typeof saved === 'object' ? saved : { name: keep.get('board_name') || '', note: '', status: null, time: null };
++    mySafety = saved && typeof saved === 'object' ? saved : { name: '', note: '', status: null, time: null };
+   }
+   return mySafety;
+ }
+@@ -70,13 +70,28 @@
+   }
+   var mine = safetyMine();
+   function field(id, label, key, most) {
+-    var input = el('input', { id: id, type: 'text', maxlength: most, autocomplete: key === 'name' ? 'nickname' : 'off', value: mine[key] || '', on: { input: function (event) { mine[key] = event.target.value; keep.set('safety', mine); } } });
++    var input = el('input', { id: id, type: 'text', maxlength: most, autocomplete: 'off', value: mine[key] || '', on: { input: function (event) { mine[key] = event.target.value; keep.set('safety', mine); } } });
+     return el('div', { 'class': 'field' }, [el('label', { 'for': id, text: label }), input]);
+   }
+   return { title: title, parts: [
+     el('p', { 'class': 'callout warning', text: t('safety.warning', { number: emergencyNumber() || t('emergency.unknown') }) }),
+     el('form', { 'class': 'card', id: 'safety-form', 'data-safety': state, 'data-testid': 'safety-form', novalidate: true, on: { submit: function (event) { event.preventDefault(); } } }, [
+       el('p', { text: t('safety.intro') }),
++el('button', { type: 'button', 'class': 'btn quiet', id: 'clear-checkin',
++        text: t('safety.clear'),
++        on: { click: function () {
++          if (safetySending) { return; }
++          if (!window.confirm(t('safety.clearConfirm'))) { return; }
++          keep.remove('safety');
++          mySafety = null;
++          window.location.replace(window.location.pathname);
++        } }
++      }),
++      el('button', { type: 'button', 'class': 'btn quiet', id: 'alias-checkin', text: t('board.nickname'), on: { click: function () {
++        var alias = byId('safety-name');
++        alias.value = makeNickname();
++        alias.dispatchEvent(new Event('input'));
++      } } }),
+       field('safety-name', t('board.name'), 'name', '24'),
+       field('safety-note', t('safety.note'), 'note', '120'),
+       el('p', { 'class': 'row' }, [
+--- a/liferaft-mini/frontend/src/js/guest-tools.js
++++ b/liferaft-mini/frontend/src/js/guest-tools.js
+@@ -19,7 +19,61 @@
+   return fine ? value : null;
+ }
+ 
++/* Compact daily balance for the guest calculator. All estimates stay on the phone. */
++function dailyBalance() {
++  var result = el('p', { role: 'status', 'class': 'result', id: 'solar-result' });
++  var rows = el('div', { id: 'energy-items' });
++  var plus = el('button', { type: 'button', 'class': 'btn quiet', id: 'add-load', text: t('solar.add'), on: { click: addLoad } });
++  var next = 0;
++  function addLoad() {
++    var id = 'daily-' + next++;
++    var row = el('fieldset', { 'class': 'fields', 'data-load': id }, [
++      el('legend', { text: t('solar.device') }),
++      numberField(id + '-watts', t('solar.watts'), 50, [0, 100000, 'any']),
++      numberField(id + '-hours', t('calc.hoursDaily'), 4, [0, 24, 'any']),
++      el('button', { type: 'button', 'class': 'btn quiet', text: t('solar.remove'), on: { click: function () {
++        rows.removeChild(row);
++        plus.disabled = false;
++        update();
++      } } })
++    ]);
++    rows.appendChild(row);
++    plus.disabled = rows.children.length >= 12;
++    if (document.getElementById('energy-items')) { update(); }
++  }
++  function update() {
++    var values = ['count', 'watts', 'sun', 'yield', 'cap'].map(function (key) { return readNumber('solar-' + key); });
++    var valid = values.indexOf(null) === -1 && Number.isInteger(values[0]);
++    byId('solar-count').setAttribute('aria-invalid', Number.isInteger(values[0]) ? 'false' : 'true');
++    var use = 0;
++    Array.prototype.forEach.call(rows.children, function (row) {
++      var id = row.getAttribute('data-load');
++      var watts = readNumber(id + '-watts');
++      var hours = readNumber(id + '-hours');
++      if (watts === null || hours === null) { valid = false; }
++      else { use += watts * hours; }
++    });
++    if (!valid) { result.textContent = t('calc.check'); return; }
++    var incoming = Math.min(values[4], values[0] * values[1] * values[3] / 100) * values[2];
++    result.textContent = t('solar.result', { input: formatNumber(incoming, 1), use: formatNumber(use, 1), balance: formatNumber(incoming - use, 1) });
++  }
++  addLoad();
++  var panel = el('section', { 'class': 'card', on: { input: update } }, [
++    el('h2', { text: t('solar.title') }),
++    el('div', { 'class': 'fields' }, [
++      numberField('solar-count', t('solar.count'), 1, [0, 100, 1]),
++      numberField('solar-watts', t('solar.panel'), 200, [0, 5000, 'any']),
++      numberField('solar-sun', t('solar.sun'), 5, [0, 12, 'any']),
++      numberField('solar-yield', t('solar.yield'), 75, [0, 100, 'any']),
++      numberField('solar-cap', t('solar.cap'), 800, [0, 100000, 'any'])
++    ]),
++    rows, plus, result, el('p', { 'class': 'hint', text: t('solar.hint') })
++  ]);
++  return { panel: panel, update: update };
++}
++
+ function calculators() {
++  var energy = dailyBalance();
+   var water = el('p', { 'class': 'result', role: 'status', 'data-testid': 'water-result' });
+   var battery = el('p', { 'class': 'result', role: 'status', 'data-testid': 'battery-result' });
+ 
+@@ -37,8 +91,7 @@
+     if (size === null || load === null || share === null) { battery.textContent = t('calc.check'); return; }
+     var wattHours = byId('battery-unit').value === 'mah' ? size * 3.7 / 1000 : size;
+     var minutes = Math.floor(wattHours * share / 100 / load * 60);
+-    var hours = Math.floor(minutes / 60);
+-    battery.textContent = t('calc.battery.result', { time: hours >= 48 ? t2('hours', hours) : formatMinutes(Math.max(1, hours >= 10 ? hours * 60 : minutes)), energy: formatNumber(wattHours, 1) });
++    battery.textContent = t('calc.battery.result', { time: minutes < 1 ? t('solar.under') : formatMinutes(minutes), energy: formatNumber(wattHours, 1) });
+   }
+ 
+   return [
+@@ -65,7 +118,8 @@
+       battery,
+       el('p', { 'class': 'hint', text: t('calc.battery.basis') })
+     ]),
+-    function () { showWater(); showBattery(); }
++    energy.panel,
++    function () { showWater(); showBattery(); energy.update(); }
+   ];
+ }
+ 
+--- a/liferaft-mini/frontend/src/locales/admin.en.json
++++ b/liferaft-mini/frontend/src/locales/admin.en.json
+@@ -475,5 +475,13 @@
+   "plan.saved": "Copy saved.",
+   "plan.clear": "Delete all notes",
+   "plan.clear.ask": "Delete every note?",
+-  "plan.cleared": "All notes deleted."
++  "plan.cleared": "All notes deleted.",
++  "layout.title": "Start with a guest layout",
++  "layout.help": "Replaces featured guides and topic choices only. Review before saving. Information only does not disable posts or check-ins. Set those separately in Messages.",
++  "layout.ready": "Layout applied. Review the choices below and save.",
++  "layout.household": "Household",
++  "layout.community": "Community",
++  "layout.shelter": "Shelter",
++  "layout.travel": "Travel",
++  "layout.info": "Information only"
+ }
+--- a/liferaft-mini/frontend/src/locales/admin.es.json
++++ b/liferaft-mini/frontend/src/locales/admin.es.json
+@@ -475,5 +475,13 @@
+   "plan.saved": "Copia guardada.",
+   "plan.clear": "Borrar todas las notas",
+   "plan.clear.ask": "¿Borrar todas las notas?",
+-  "plan.cleared": "Se borraron todas las notas."
++  "plan.cleared": "Se borraron todas las notas.",
++  "layout.title": "Elige un diseño para visitantes",
++  "layout.help": "Cambia solo las guías destacadas y los temas. Revisa antes de guardar. Solo información no desactiva mensajes ni avisos personales. Configúralos en Mensajes.",
++  "layout.ready": "Diseño aplicado. Revisa las opciones y guarda.",
++  "layout.household": "Hogar",
++  "layout.community": "Comunidad",
++  "layout.shelter": "Refugio",
++  "layout.travel": "Viaje",
++  "layout.info": "Solo información"
+ }
+--- a/liferaft-mini/frontend/src/locales/guest.en.json
++++ b/liferaft-mini/frontend/src/locales/guest.en.json
+@@ -1,4 +1,24 @@
+ {
++  "safety.clear": "Clear check-in on this phone",
++  "safety.clearConfirm": "Clear this local copy? The owner keeps any answer already sent.",
++  "guest.forget": "Clear my guest details",
++  "guest.confirm": "Clear this phone’s check-in, meeting card, board nickname and checklist progress? You will lose access to the check-in reply. Sent posts and owner records remain. Close other tabs first.",
++  "guest.failed": "Could not clear all saved details. Check browser storage before sharing this phone.",
++  "guest.wait": "Wait for your check-in to finish.",
++  "solar.title": "Daily solar and device use",
++  "solar.count": "Number of panels",
++  "solar.panel": "Watts per panel",
++  "solar.sun": "Peak sun hours per day",
++  "solar.yield": "Yield after shade and losses (%)",
++  "solar.cap": "Solar input limit (W)",
++  "solar.device": "Device",
++  "solar.watts": "Average watts",
++  "calc.hoursDaily": "Hours per day",
++  "solar.add": "Add device",
++  "solar.remove": "Remove device",
++  "solar.under": "less than one minute",
++  "solar.result": "Solar {input} Wh · Use {use} Wh · Net {balance} Wh per day",
++  "solar.hint": "Estimate only. A daily surplus does not guarantee overnight power. Check panel and charger compatibility separately.",
+   "home": "Home",
+   "back": "Back",
+   "home.title": "Emergency information",
+--- a/liferaft-mini/frontend/src/locales/guest.es.json
++++ b/liferaft-mini/frontend/src/locales/guest.es.json
+@@ -1,4 +1,24 @@
+ {
++  "safety.clear": "Borrar mi copia local",
++  "safety.clearConfirm": "Esto borra la copia local. El administrador conserva la respuesta enviada.",
++  "guest.forget": "Borrar mis datos de visitante",
++  "guest.confirm": "¿Borrar de este teléfono tu aviso, tarjeta de encuentro, apodo y progreso en las listas? Perderás acceso a la respuesta. Los mensajes enviados y registros del administrador se conservan. Cierra antes las otras pestañas.",
++  "guest.failed": "No se pudieron borrar todos los datos. Revisa el almacenamiento del navegador antes de compartir el teléfono.",
++  "guest.wait": "Espera a que termine el envío.",
++  "solar.title": "Energía solar y consumo diario",
++  "solar.count": "Número de paneles",
++  "solar.panel": "Vatios por panel",
++  "solar.sun": "Horas de sol pico al día",
++  "solar.yield": "Rendimiento tras sombra y pérdidas (%)",
++  "solar.cap": "Límite de entrada solar (W)",
++  "solar.device": "Dispositivo",
++  "solar.watts": "Vatios medios",
++  "calc.hoursDaily": "Horas por día",
++  "solar.add": "Añadir dispositivo",
++  "solar.remove": "Quitar dispositivo",
++  "solar.under": "menos de un minuto",
++  "solar.result": "Solar {input} Wh · Consumo {use} Wh · Saldo {balance} Wh al día",
++  "solar.hint": "Estimación diaria. Un saldo positivo no garantiza energía toda la noche. Compruebe por separado la compatibilidad del panel y del cargador.",
+   "home": "Inicio",
+   "back": "Volver",
+   "home.title": "Información de emergencia",
+--- a/liferaft-mini/frontend/src/pages/guest.html
++++ b/liferaft-mini/frontend/src/pages/guest.html
+@@ -54,8 +54,6 @@
+     <p class="welcome" id="welcome-text" data-testid="welcome-text" hidden></p>
+     <h2 class="visually-hidden" data-i18n="home.first">First help</h2>
+     <nav class="shortcuts" id="shortcuts" data-i18n-label="home.first" aria-label="First help"></nav>
+-    <div id="pinned" data-testid="pinned-notices"></div>
+-    <a class="info-line" id="info-line" href="#view=notices" hidden></a>
+     <a class="info-line" id="safety-line" href="#view=safety" data-testid="safety-link" hidden></a>
+     <a class="info-line" id="board-line" href="#view=messages" data-testid="board-link" hidden></a>
+     <section id="featured" data-testid="featured" hidden>
+@@ -64,6 +62,8 @@
+     </section>
+     <h2 id="topics-title" data-i18n="home.topics">Topics</h2>
+     <nav class="tiles" id="topics" data-testid="topic-grid" data-i18n-label="home.topics" aria-label="Topics"></nav>
++    <div id="pinned" data-testid="pinned-notices"></div>
++    <a class="info-line" id="info-line" href="#view=notices" hidden></a>
+     <section class="card" id="hotspot">
+       <h2 data-i18n="hotspot.title">This Wi-Fi</h2>
+       <p class="led-line"><span class="led" id="hotspot-led" data-testid="hotspot-led" data-state="loading" aria-hidden="true"></span><span id="hotspot-status" data-testid="hotspot-status-text"></span></p>
+@@ -76,6 +76,7 @@
+   <div id="page" data-testid="sub-view" hidden></div>
+ </main>
+ <footer class="foot">
++  <button type="button" class="btn quiet" id="forget-guest" data-i18n="guest.forget">Clear my guest details</button>
+   <p data-i18n="foot.note">No internet, no account, no tracking.</p>
+   <p><a href="offline.html" data-i18n="offline.open">Open the essential guides</a></p>
+   <p>Life Raft Mini {{version}} · <a href="changes.html" data-i18n="foot.changes">What’s new</a></p>

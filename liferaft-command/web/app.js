@@ -169,6 +169,15 @@ export async function show(quiet = false) {
   // A slower answer for a page that was left, or for an older question, is dropped.
   if (mine !== turn || !session) return
   const spot = quiet ? scrollY : 0
+  // Keep the in-progress estimate across background device refreshes only.
+  if (quiet && page === 'power' && Array.isArray(body)) {
+    const previous = main.querySelector('lr-energy')
+    const index = body.findIndex(item => item?.localName === 'lr-energy')
+    if (previous && index !== -1 && previous.lang === body[index].lang) {
+      if (previous.shadowRoot?.activeElement) return
+      body[index] = previous
+    }
+  }
   main.replaceChildren(...[body].flat(9).filter(Boolean)); main.removeAttribute('aria-busy'); document.title = `${t(PAGES[page].title)} · Life Raft Command`
   for (const a of document.querySelectorAll('[data-page]')) { const on = a.dataset.page === (PAGES[page].under ?? page); if (on) a.setAttribute('aria-current', a.classList.contains('mob-nav-btn') ? 'true' : 'page'); else a.removeAttribute('aria-current') }
   if (quiet) scrollTo(0, spot); else { scrollTo(0, 0); document.body.classList.remove('mobile-nav-open'); if (moved) main.querySelector('h1')?.focus({ preventScroll: true }) }

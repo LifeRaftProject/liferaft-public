@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="es">
+<head><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self' data:; form-action 'none'; base-uri 'none'">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>Calculadoras · Life Raft</title>
+<script defer src="./energy.js"></script>
+<link rel="stylesheet" href="./style.css">
+<link rel="stylesheet" href="./contrast.css" id="contrast" media="screen and (prefers-contrast: more)">
+
+<meta name="theme-color" content="#083F42">
+
+
+
+
+</head>
+<body>
+<a class="skip" href="#" data-destination="#main">Ir al contenido</a>
+<header class="mast">
+<a class="brand" href="#" data-destination="/es/"><img class="logo day" src="./brand/logo-light.svg" alt="Life Raft" width="172" height="48"><img class="logo night" src="./brand/logo-dark.svg" alt="Life Raft" width="172" height="48"><span class="brand-badge">Local · Sin internet</span></a>
+<div class="mast-actions">
+<a class="switch" href="#" data-destination="#language" lang="en" hreflang="en"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.5"/><line x1="2.5" y1="12" x2="21.5" y2="12"/><path d="M12 2.5a14.5 14.5 0 0 1 0 19 14.5 14.5 0 0 1 0-19Z"/></svg> English</a>
+<button type="button" class="theme-btn" id="looks-button" aria-label="Tamaño del texto, contraste y colores" aria-controls="looks" aria-expanded="false" hidden><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 18 7.75 5 13 18M4.4 13.5h6.7"/><circle cx="17.6" cy="14.9" r="3.1"/><path d="M20.7 11.4V18"/></svg></button>
+</div>
+</header>
+<section class="looks" id="looks" aria-label="Tamaño del texto, contraste y colores" hidden>
+<fieldset><legend>Texto</legend><label><input type="radio" name="text" value="" autocomplete="off"><span>Normal</span></label><label><input type="radio" name="text" value="large" autocomplete="off"><span>Grande</span></label><label><input type="radio" name="text" value="largest" autocomplete="off"><span>Muy grande</span></label></fieldset>
+<fieldset><legend>Contraste</legend><label><input type="radio" name="contrast" value="" autocomplete="off"><span>Como este aparato</span></label><label><input type="radio" name="contrast" value="high" autocomplete="off"><span>Alto</span></label></fieldset>
+<fieldset><legend>Colores</legend><label><input type="radio" name="theme" value="" autocomplete="off"><span>Como este aparato</span></label><label><input type="radio" name="theme" value="light" autocomplete="off"><span>Claros</span></label><label><input type="radio" name="theme" value="dark" autocomplete="off"><span>Oscuros</span></label></fieldset>
+
+<p class="fine">Este navegador lo recuerda. No se envía nada.</p>
+<button type="button" class="quiet">Listo</button>
+</section>
+<div class="sos"><div class="sos-copy"><p>¿Alguien corre peligro?</p><small>Las llamadas usan la señal celular de su teléfono, no este Wi-Fi.</small></div></div>
+<main id="main">
+<nav class="back-bar" aria-label="Inicio"><a class="back-pill" href="#" data-destination="/es/"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5"/><path d="m11 18-6-6 6-6"/></svg> Volver al inicio</a></nav>
+
+<h1 class="plate"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="2.5" width="16" height="19" rx="2.5"/><line x1="8" y1="6.5" x2="16" y2="6.5"/><circle cx="8.5" cy="11.5" r=".8" fill="currentColor"/><circle cx="12" cy="11.5" r=".8" fill="currentColor"/><circle cx="15.5" cy="11.5" r=".8" fill="currentColor"/><circle cx="8.5" cy="16" r=".8" fill="currentColor"/><circle cx="12" cy="16" r=".8" fill="currentColor"/><circle cx="15.5" cy="16" r=".8" fill="currentColor"/></svg>Calculadoras</h1>
+<section class="steps" id="bleach">
+<h2>Cloro para el agua de beber</h2>
+<p>Use solo blanqueador con cloro de uso doméstico, sin aroma, al 5 a 9 %. Hervir es mejor, si puede. El cloro no elimina las sustancias químicas.</p>
+<form inert>
+<div class="fields"><label>Cantidad de agua<input name="water" inputmode="decimal" value="" required></label>
+<span class="picks"><label class="pick"><input type="radio" name="unit" value="l">litros</label>
+<label class="pick"><input type="radio" name="unit" value="gal">galones de EE. UU.</label>
+</span></div>
+<label class="pick"><input type="checkbox" name="cloudy" value="1">El agua está turbia</label>
+<button>Calcular</button>
+</form>
+
+<p class="source">Fuente: </p>
+</section>
+<section class="steps" id="food">
+<h2>Alimentos después de un apagón</h2>
+<form inert><div class="fields"><label>Horas sin luz<input name="hours" inputmode="decimal" value="" required></label><button>Calcular</button></div></form>
+
+<p class="source">Fuente: </p>
+</section>
+<section class="steps" id="battery">
+<h2>Cuánto dura una batería</h2>
+<lr-energy lang="es"></lr-energy>
+<form inert><div class="fields"><label>Capacidad de la batería (Wh)<input name="wh" inputmode="decimal" value="" required></label><label>Consumo del aparato (W)<input name="w" inputmode="decimal" value="" required></label><button>Calcular</button></div></form>
+
+<p class="fine">Se calcula con el 80 % de la batería, porque una parte se pierde.</p>
+</section>
+<section class="steps" id="feels">
+<h2>Cuánto frío o calor se siente</h2>
+<p>Sensación térmica e índice de calor. Los informes del tiempo dan los números, y muchos termómetros muestran la humedad.</p>
+<form inert>
+<div class="fields"><label>Temperatura afuera<input name="temp" value="" autocomplete="off" required></label>
+<span class="picks"><label class="pick"><input type="radio" name="deg" value="c">°C</label>
+<label class="pick"><input type="radio" name="deg" value="f">°F</label>
+</span></div>
+<label>Viento, si hace frío<select name="wind"></select></label>
+<div class="fields"><label>Humedad (%), si hace calor<input name="humidity" inputmode="decimal" value="" autocomplete="off"></label><button>Calcular</button></div>
+</form>
+
+<p class="source">Fuente: </p>
+</section>
+
+
+</main>
+<footer class="foot">
+<p>Esta página viene de una computadora pequeña cerca de usted. No tiene internet y no guarda registro de lo que usted lee. Si las autoridades le indican otra cosa, siga a las autoridades.</p>
+<p><a href="#" data-destination="/es/">Inicio</a> <a href="#" data-destination="/es/about">Sobre esta red Wi-Fi</a></p>
+<p>Creado por Robel · Life Raft 2.0.0-beta.8</p>
+</footer>
+</body>
+</html>
