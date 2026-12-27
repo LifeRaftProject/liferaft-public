@@ -29,6 +29,8 @@ require('node:test')('disconnected field kit',async t=>{
  assert.match(await water.innerText(),/4 days/)
  const wh=page.getByLabel('Total capacity (Wh)')
  await wh.fill('2500')
+ const files=()=>page.getByText('Save or open a household plan').click()
+ await files()
  const [file]=await Promise.all([page.waitForEvent('download'),click('#download')])
  const data=JSON.parse(fs.readFileSync(await file.path()))
  assert.equal(data.energy.wh,2500)
@@ -37,6 +39,7 @@ require('node:test')('disconnected field kit',async t=>{
   await page.waitForFunction(()=>/Invalid|loads/.test(document.querySelector('#review').textContent))
  }
  await page.reload()
+ await files()
  for(const mutate of [d=>d.energy.wh=-1,d=>d.units[0]='gal',d=>d.worksheet[0]='0',d=>d.worksheet[5]='2027-02-30',d=>d.worksheet[22]='BAD',d=>d.energy.loads[0].name='<b>load',d=>d.notes='x'.repeat(33000)]){
   const bad=structuredClone(data);mutate(bad);await load(bad)
   assert.match(await q('#review').innerText(),/Invalid/)

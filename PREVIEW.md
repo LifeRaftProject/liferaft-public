@@ -1,13 +1,11 @@
-# Life Raft · Field checks preview 14
+# Life Raft · Bilingual guide reader preview 15
 
-Download **Life-Raft-Field-Kit.html** and open it locally. Choose **Connectivity, Starlink and maintenance** near the top.
+Save **Life-Raft-Field-Kit.html** and open the file in a browser. Select **Offline guides** to search 61 Mini guides in English and Spanish. Switching languages preserves the selected guide and checklist marks for this session. The reader uses the bundled Mini 0.1.3 text, illustrations, revision dates and source references. It does not fetch updates, place calls or know the local emergency number.
 
-- Record eight paths independently. Equipment reachability, intentional isolation and internet success are separate. Observations expire at 15 minutes. No probes run.
-- Compare satellite operation for 1, 4, 8, 12 or 24 hours per day using one manual or measured input. This replaces named Starlink entries only in the comparison. Remove duplicate custom loads yourself. No live terminal access.
-- Schedule battery, generator, backup and expiry reviews. Confirm the date, snooze or record completed work. Download a separate calendar to retain dates and the last 24 completions per task. Review before replacing. There are no background reminders or automatic equipment actions.
+**Read aloud** is available only when the browser reports a matching local voice. Playback controls were tested with a simulated local voice. The test browser had no local voices available for audible verification. Text remains available. The rest of the planning interface is in English.
 
-Includes [offline planning from preview 13](https://github.com/LifeRaftProject/liferaft-public/releases/tag/p0-preview.13). Downloads are unencrypted. Only use them on a private computer. Device builds are unchanged.
+Includes [preview 14](https://github.com/LifeRaftProject/liferaft-public/releases/tag/p0-preview.14) with the power planner, private plan export, maintenance calendar and link checks. Keep exported files private. No changes to the signed installers, website or installed devices.
 
-Build with Node 22 using `node liferaft-preview/kit/build.cjs`. Test with Playwright and Chrome using `node --test liferaft-preview/kit/*.test.cjs` from the archive root.
+Build using Node 22 with `node liferaft-preview/kit/build.cjs`. Test with Chrome and Playwright using `node --test liferaft-preview/kit/*.test.cjs`.
 
-HTML SHA-256 `7a5e1b84a3ed6fb3c5bfe2dba0966166773503b1139132f421ce5ed52e70622f`
+HTML SHA-256 `d38b0aa1200fc5f04ef4cee1fd94643ab2daf8a26304d8908513d121214e4336`

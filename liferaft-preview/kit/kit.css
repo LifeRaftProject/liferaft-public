@@ -6,3 +6,26 @@ header{flex-wrap:wrap}
 #plan summary{cursor:pointer;padding:10px 0}
 #plan a{color:#075d57;text-decoration:underline}
 @media(max-width:550px){#plan .grid{grid-template-columns:minmax(0,1fr)}#plan .row>*{max-width:100%}}
+#guideBody {--ink:#16222c;--border:#877f70;--line:#d5cec0;--panel-2:#f3f0ea;--crit:#a61c23;line-height:1.6}
+#guideBody .pic{display:block;width:100%;max-width:320px;margin:12px 0}
+#guideBody .caution{border-left:5px solid #a61c23;background:#fde8ea;color:#681222;padding:12px}
+#guideBody table{width:100%;table-layout:fixed;text-align:left}
+#guideBody td,#guideBody th{padding:4px;border-bottom:1px solid #aaa}
+#guideBody li{margin:10px 0}
+#guideMenu{width:100%}
+#power,#ready,#tools{scroll-margin-top:70px}
+#power{margin:32px 0 6px;font-size:clamp(1.65rem,4vw,2.3rem)}
+#quick{display:flex;gap:6px;margin:14px 0;flex-wrap:wrap}
+#plan #quick a{flex:auto;text-align:center;background:#d6eae2;color:#053f41;padding:14px 8px;font-weight:bold;border-radius:10px;text-decoration:none}
+#plan #quick a:hover,#plan #quick a:focus-visible{background:#ffb18d}
+#plan #guides{background:#083f42;color:white;border:none}
+#guides[open] #guideTitle{margin-bottom:16px;border-bottom:1px solid #679291}
+#guides #guideTitle{color:white}
+#guides #guideTitle:after{content:"EN / ES";float:right;font-size:.8rem;color:#ffb18d}
+#guideBody{background:#fffdf5;color:#083f42;padding:14px;border-radius:12px;margin-top:12px}
+#guides #guideBody p,#guides #guideBody h2,#guides #guideBody h3,#guides #guideBody label{color:#083f42}
+#guides #guideNote,#guides #guidePrompt,#guides #voiceStatus{color:white}
+#tasks fieldset{border:1px solid #b4cfca;margin:14px 0;border-radius:12px}
+#tools summary{border-top:1px solid #b4cfca;padding:17px 0}
+#tools input[type=checkbox]{display:inline-block;margin-right:8px}
+#guideBody input[type=checkbox],#clock{width:24px;height:24px;vertical-align:middle}
