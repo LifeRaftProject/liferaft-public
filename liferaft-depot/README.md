@@ -20,3 +20,9 @@ Use one private directory per catalog publisher and target. Keep all writers ser
 Present the result before accepting an approval. Supply the returned approval digest and the expected current digest (null on first use) to commit. These are consistency checks, never authentication. The caller must enforce owner permissions. A commit repeats validation before replacing reviewed.json. Only the last approved selection can be restored with rollback true, subject to the same checks and current trust floor. Retain the signed catalog, profile and approved archives to repeat review. Ignore .pending files after interruption.
 
 This is a review record only. It does not extract or serve files, check content quality, approve regional rights, replace an installed library or provide hardware power-loss guarantees. Never use a record alone as permission to serve content.
+
+## Approved guide reader
+
+In a serialized private owner process, call readGuide(root, request, {packageId, itemId, language, today}) with the same trusted request used for review. Supply a confirmed local YYYY-MM-DD date. The active selection must match and both the index and language-specific guide must be signed archive members of at most 512 KiB each. The reader checks package and version, reference hashes, language, license and review dates. It returns metadata only for expired content, unknown expiry or an uncertain clock. Read text as data. Do not render untrusted markup or follow embedded links automatically.
+
+This preview reads two JSON documents without extracting files. No device activation, automatic updates or public serving are included. Rechecking archives on each read favors correctness over throughput. Measure on target storage before deployment.

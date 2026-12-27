@@ -15,7 +15,7 @@ function regular(file){
  if(!st.isFile()||st.nlink!==1||st.isSymbolicLink())throw Error('unsafe file')
  return st.size
 }
-function inspect(dir,e,key){
+function inspect(dir,e,key,capture){
  const source=path.join(dir,e.media_hash+'.lrpack')
  if(regular(source)!==e.download_bytes)throw Error('size')
  const fd=fs.openSync(source,'r')
@@ -40,11 +40,16 @@ function inspect(dir,e,key){
      !crypto.verify('sha256',raw,key,sig))throw Error('publisher')
   const m=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(raw))
   if(!isDeepStrictEqual(m,e.manifest))throw Error('manifest')
+  const paths=new Set()
   for(const item of m.files){
+   if(paths.has(item.path))throw Error('duplicate file')
+   paths.add(item.path)
    const fileHash=crypto.createHash('sha256')
    for(let left=item.size;left;){
     const n=Math.min(left,65536)
-    fileHash.update(read(n));left-=n
+    const chunk=read(n)
+    fileHash.update(chunk);left-=n
+    if(capture)capture(item,chunk)
    }
    if(fileHash.digest('hex')!==item.sha256)throw Error('file integrity')
   }
@@ -98,4 +103,45 @@ function commit(root,request,{approval,expected,rollback=false}){
  fs.renameSync(tmp,path.join(dir,'reviewed.json'))
  return record
 }
-module.exports={review,current,commit}
+// Private owner process only. Read the same bytes we verify and never extract paths.
+function readGuide(root,request,{packageId,itemId,language,today}){
+ const before=current(root)
+ if(!before)throw Error('inactive')
+ const active=review(root,request)
+ if(active.approval!==before.active)throw Error('inactive')
+ const catalog=readCatalog(request.catalogBytes,request.signature,request.trustedKey)
+ const e=catalog.entries.find(entry=>entry.manifest.id===packageId)
+ if(!e||!active.packages.some(p=>p.id===packageId))throw Error('unapproved')
+ const m=e.manifest
+ const checker=require('../liferaft-shared/js/schema').create(require('../liferaft-shared/js/load-schemas').readAll())
+ function document(name,schema){
+  const chunks=[]
+  inspect(rootOf(root),e,request.publishers.get(m.publisher),(file,chunk)=>{
+   if(file.path!==name)return
+   if(file.size>512*1024)throw Error('document too large')
+   chunks.push(chunk)
+  })
+  if(!chunks.length)throw Error('missing document')
+  const data=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(Buffer.concat(chunks)))
+  if(checker.validate(schema+'.json',data).length)throw Error(schema)
+  return data
+ }
+ const index=document(m.index,'content-index')
+ const entries=index.items.filter(i=>i.id===itemId)
+ if(index.package!==m.id||index.version!==m.version||entries.length!==1)throw Error('index mismatch')
+ const item=entries[0]
+ if(item.kind!=='guide'||!item.languages.includes(language)||!e.languages.includes(language)||
+    !Object.hasOwn(item.files,language)||item.license!==e.license)throw Error('unsupported guide')
+ const ref=item.files[language],file=m.files.find(f=>f.path===ref.path)
+ if(!file||file.size!==ref.size||file.sha256!==ref.sha256)throw Error('reference mismatch')
+ const guide=document(ref.path,'guide-document')
+ if(guide.language!==language||guide.verified!==item.verified)throw Error('guide mismatch')
+ const valid=d=>typeof d==='string'&&/^\d{4}-\d\d-\d\d$/.test(d)&&Number.isFinite(Date.parse(d))&&new Date(d).toISOString().slice(0,10)===d
+ if(!valid(item.verified)||item.expires!==undefined&&(!valid(item.expires)||item.expires<item.verified))throw Error('review dates')
+ if(current(root)?.active!==before.active)throw Error('changed')
+ const status=!valid(today)||today<item.verified?'clock unknown':!item.expires?'expiry unknown':today>item.expires?'expired':'within review period'
+ const metadata={packageId,itemId,language,region:e.region,version:m.version,source:item.source,
+  license:item.license,verified:item.verified,expires:item.expires,bytes:file.size,status}
+ return status==='within review period'?{...metadata,guide}:metadata
+}
+module.exports={review,current,commit,readGuide}

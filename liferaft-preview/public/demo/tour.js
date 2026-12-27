@@ -58,6 +58,6 @@
  find('#skipTour').onclick=()=>{delete tours[product()];paint()}
  find('#nextStep').onclick=()=>{const t=tours[product()];if(++t.pos>=t.steps.length)delete tours[product()];paint()}
  find('#size').onchange=e=>find('#sim').dataset.size=e.target.value
- window.addEventListener('hashchange',()=>{find('#options').open=false;paint()})
+ window.addEventListener('hashchange',paint)
  paint()
 })()

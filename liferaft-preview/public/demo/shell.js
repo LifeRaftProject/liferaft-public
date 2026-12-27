@@ -34,7 +34,15 @@ window.refreshGuest=()=>{
  clearTimeout(updateTimer)
  updateTimer=setTimeout(()=>compare(true),120)
 }
-for(const type of ['click','change'])find('#hub').addEventListener(type,()=>{if(!guestHub.hidden)window.refreshGuest()})
+for(const type of ['click','change']){
+ const before=new WeakMap()
+ find('#hub').addEventListener(type,event=>{
+  if(!guestHub.hidden)before.set(event,drawHub.guestState())
+ },true)
+ find('#hub').addEventListener(type,event=>{
+  if(before.has(event)&&before.get(event)!==drawHub.guestState())compare(true)
+ })
+}
 const review=new URLSearchParams(location.search).get('review')==='1'
 if(review)find('[data-go="mini/guest"]').closest('article').querySelector('small').textContent='ESP32 · UNRELEASED PREVIEW'
 const switchBuild=find('#edition')

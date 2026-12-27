@@ -33,7 +33,7 @@ function createHub(seed={}){
  state.media=true
  const plans={guest:null,admin:null}
  let piLanguage='en'
- return function display(root,role,requested,mirror=false){
+ function display(root,role,requested,mirror=false){
  const admin=role==='admin'
  root.innerHTML='<small id="mode"></small><h1 id="name"></h1><div id="tabs" class="row"></div><section id="body"></section>'
  const prefix=mirror?'compare-':''
@@ -394,5 +394,10 @@ function createHub(seed={}){
   else{render('Home');demoNote('This resource is unavailable. Other guides remain available.')}
  }else render(pages[0])
  }
+ // Only changes to shared content should interrupt a guest using the second pane.
+ display.guestState=()=>JSON.stringify([state.name,state.notice,state.mode,state.map,state.document,
+  state.book,state.media,board.mode,board.posts.filter(post=>post.visible).map(post=>[post.name,post.message]),
+  Object.keys(radios).filter(kind=>radios[kind].published)])
+ return display
 }
 let drawHub=createHub()

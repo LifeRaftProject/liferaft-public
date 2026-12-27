@@ -10,7 +10,10 @@
 <div class="grid"><label>Reading source<select id="meter"><option>Manual estimate</option><option>Plug reading</option><option>Terminal reading</option></select></label>
 <label>Satellite watts<input type="number" min="0.01" step="any" max="1000000" id="sat"></label>
 <label>Minutes since reading<input type="number" min="0" max="525600" step="1" id="age"></label></div>
-<button id="satCompare">Compare hours</button><div id="satResults" role="status"></div></details>
+<button id="satCompare">Compare hours</button><div id="satResults" role="status"></div>
+<label>Hours per day<select id="satHours"><option>1</option><option selected>4</option><option>8</option><option>12</option><option>24</option></select></label>
+<button id="satApply" disabled>Replace Starlink loads in plan</button>
+<p>The plan keeps the watts and schedule only. Check custom loads for duplicates. An applied load stays in the plan after the reading expires.</p></details>
 <details><summary>Equipment calendar</summary>
 <p>Set a due date and repeat interval. Only mark a task complete after doing the work. The next due date uses the completion date. Snoozing changes only the reminder.</p>
 <label><input id="clock" type="checkbox"> I checked the device date</label><p id="today"></p>

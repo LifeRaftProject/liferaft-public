@@ -15,28 +15,73 @@ function temp(t){
 }
 async function stage(root,n,fault=''){
  const manifest=structuredClone(examples['content-manifest.json'].good[0])
- const data=Buffer.from(JSON.stringify({example:n}))
+ let data=Buffer.from(JSON.stringify({example:n}))
+ const files={}
  manifest.version='1.0.'+n
  manifest.files=[{path:'index.json',size:data.length,sha256:hash(data)}]
+ if(fault.startsWith('guide')){
+  const index=structuredClone(examples['content-index.json'].good[0])
+  index.version=manifest.version
+  const item=index.items[0],doc=examples['guide-document.json'].good[0]
+  const text=Buffer.from(JSON.stringify(doc))
+  const file={path:'guide.json',size:text.length,sha256:hash(text)}
+  files[file.path]=text
+  delete item.map
+  Object.assign(item,{id:'sample',kind:'guide',section:'water',languages:['en'],files:{en:{...file}},expires:'2027-01-01'})
+  if(fault==='guide mismatch')item.files.en.size++
+  if(fault==='guide stale')index.version='0.0.1'
+  if(fault==='guide duplicate')index.items.push(item)
+  data=Buffer.from(JSON.stringify(index))
+  manifest.files=[{path:'index.json',size:data.length,sha256:hash(data)},file]
+ }
  const raw=JSON.stringify(manifest)
  const sig=crypto.sign('sha256',Buffer.from(raw),publisher.privateKey)
  if(fault==='bad file')data[0]^=1
  if(fault==='bad signature')sig[5]^=1
- let payload=pack(raw,{'index.json':data},fault==='unsigned'?null:sig)
+ let payload=pack(raw,{'index.json':data,...files},fault==='unsigned'?null:sig)
  if(fault==='extra')payload=Buffer.concat([payload,Buffer.from('x')])
  if(fault==='header')payload[0]=0
  if(fault==='mismatch')manifest.version='2.0.0'
  const entry={manifest,category:'safety',priority:0,license:'CC0-1.0',rights:'redistributable',source:'Example publisher',
-  download_bytes:payload.length,installed_bytes:data.length,media_hash:hash(payload),storage:'disk',languages:['en'],region:'Example'}
+  download_bytes:payload.length,installed_bytes:manifest.files.reduce((sum,f)=>sum+f.size,0),media_hash:hash(payload),storage:'disk',languages:['en'],region:'Example'}
  const catalogBytes=Buffer.from(JSON.stringify({schema:'liferaft.depot-catalog/1',revision:n,created:'2026-12-26',entries:[entry]}))
  const request={catalogBytes,signature:crypto.sign(null,catalogBytes,authority.privateKey),trustedKey:authority.publicKey,
   publishers:new Map([[manifest.publisher,publisher.publicKey]]),device:{product:'mini',storage:'disk',version:'0.1.3',freeBytes:1024},
   id:manifest.id,approvedIds:[manifest.id],availableBytes:1000000,profile:examples['content-profile.json'].good[0]}
+ if(fault.startsWith('guide'))request.device.freeBytes=50000
  const transfer=session(root,request)
  transfer.append(0,payload)
  await transfer.finish()
  return request
 }
+test('read only approved guide bytes within review dates, including after rollback',async t=>{
+ const {readGuide}=require('./review')
+ const root=temp(t),a=await stage(root,1,'guide')
+ const get=(r,options)=>readGuide(root,r,{packageId:r.id,itemId:'sample',language:'en',today:'2027-01-01',...options})
+ assert.throws(()=>get(a),/inactive/)
+ const first=review(root,a).approval
+ commit(root,a,{approval:first,expected:null})
+ assert.equal(get(a).guide.guides[0].id,'example-guide')
+ assert.equal(get(a,{today:'2027-01-02'}).status,'expired')
+ for(const today of ['2027-01-02','2026-12-01','2026-02-30',undefined])assert.equal(get(a,{today}).guide,undefined)
+ assert.throws(()=>get(a,{language:'es'}),/unsupported/)
+ assert.throws(()=>get({...a,approvedIds:[]}))
+ assert.throws(()=>get(a,{packageId:'other'}),/unapproved/)
+ const b=await stage(root,2,'guide'),second=review(root,b).approval
+ commit(root,b,{approval:second,expected:first})
+ assert.throws(()=>get(a),/inactive/)
+ assert.equal(get(b).version,'1.0.2')
+ commit(root,a,{approval:first,expected:second,rollback:true})
+ assert.equal(get(a).version,'1.0.1')
+ const file=path.join(root,review(root,a).packages[0].archive+'.lrpack')
+ const buf=fs.readFileSync(file);buf[buf.length-1]^=1;fs.writeFileSync(file,buf)
+ assert.throws(()=>get(a),/integrity/)
+})
+for(const fault of ['guide mismatch','guide duplicate','guide stale'])test(fault,async t=>{
+ const root=temp(t),a=await stage(root,1,fault)
+ commit(root,a,{approval:review(root,a).approval,expected:null})
+ assert.throws(()=>require('./review').readGuide(root,a,{packageId:a.id,itemId:'sample',language:'en',today:'2027-01-01'}),/mismatch/)
+})
 test('packer to store to approved review, interruption, rollback and revision floor',async t=>{
  const dir=temp(t),a=await stage(dir,1)
  const first=review(dir,a).approval

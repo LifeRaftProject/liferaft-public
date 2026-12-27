@@ -43,6 +43,7 @@
  const result=$('satResults')
  let reading
  function satellite(){
+  $('satApply').disabled=true
   result.replaceChildren()
   if(!reading)return
   const age=Math.floor((Date.now()-reading.at)/60000)
@@ -55,6 +56,7 @@
    })
    el(result,'p',reading.source+' · '+reading.w+' W · '+age+' min ago · '+(p.loads.length-loads.length)+' named loads replaced. Starts at the plan start hour. Startup draw unknown.')
    for(const line of rows)el(result,'p',line)
+   $('satApply').disabled=loads.length>=100
   }catch{result.textContent='Correct the power plan first.'}
  }
  for(const id of ['sat','age','meter'])$(id).oninput=()=>{reading=null;satellite()}
@@ -64,6 +66,14 @@
   satellite()
  }
  new MutationObserver(satellite).observe($('result'),{childList:true})
+ $('satApply').onclick=()=>{
+  satellite()
+  if($('satApply').disabled)return
+  const hours=Number($('satHours').value)
+  if(![1,4,8,12,24].includes(hours))return
+  const source=reading.source+' · '+Math.floor((Date.now()-reading.at)/60000)+' min old when applied'
+  $('satApply').dispatchEvent(new CustomEvent('use-reading',{detail:{w:reading.w,hours,source}}))
+ }
  setInterval(()=>{refresh();satellite();updateDates()},30000)
  document.addEventListener('visibilitychange',()=>{refresh();satellite();updateDates()})
 const labels=['Battery check','Generator maintenance','Backup restore test','Supply expiry review']
