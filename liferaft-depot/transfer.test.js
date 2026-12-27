@@ -14,3 +14,26 @@ test('resume from exact offset and verify before atomic store',async()=>{const r
 test('corrupted payload does not promote',async()=>{const root=dir(),s=make(root);s.append(0,Buffer.alloc(payload.length));await a.rejects(s.finish(),/integrity/);a.equal(fs.existsSync(path.join(root,entry.media_hash+'.lrpack')),false)});
 test('unapproved, insufficient budget, offset, oversize and incomplete fail closed',async()=>{const root=dir();a.throws(()=>make(root,{approvedIds:[]}),/approval/);a.throws(()=>make(root,{minimumRevision:3}),/catalog/);a.throws(()=>make(root,{availableBytes:0}).append(0,payload),/budget/);const s=make(root);a.throws(()=>s.append(1,payload),/chunk/);a.throws(()=>s.append(0,Buffer.alloc(MAX_CHUNK+1)),/chunk/);await a.rejects(s.finish(),/incomplete/)});
 test('completed file reverified, modified payload rejected',async()=>{const root=dir(),s=make(root);s.append(0,payload);await s.finish();fs.writeFileSync(path.join(root,entry.media_hash+'.lrpack'),Buffer.alloc(payload.length));await a.rejects(s.finish(),/integrity/)});
+
+function revision(n,source='Example publisher'){
+ const bytes=Buffer.from(JSON.stringify({schema:'liferaft.depot-catalog/1',revision:n,created:'2026-12-26',entries:[{...entry,source}]}));
+ return {catalogBytes:bytes,signature:crypto.sign(null,bytes,privateKey)};
+}
+test('catalog advance survives reopen and stops an older transfer',async()=>{
+ const root=dir(),old=make(root);
+ old.append(0,payload.subarray(0,3));
+ const next=make(root,revision(3));
+ a.throws(()=>old.append(3,payload.subarray(3)),/superseded/);
+ a.throws(()=>make(root),/superseded/);
+ a.throws(()=>make(root,revision(3,'Other source')),/conflict/);
+ next.append(3,payload.subarray(3));
+ a.equal((await next.finish()).state,'verified');
+ await a.rejects(old.finish(),/superseded/);
+});
+test('preserves disk reserve and rejects unreadable revision state',()=>{
+ const root=dir(),s=make(root,{reserveBytes:1});
+ a.throws(()=>s.append(0,payload),/budget/);
+ a.equal(s.status().received,0);
+ fs.writeFileSync(path.join(root,'catalog-revision.json'),'{}');
+ a.throws(()=>make(root),/revision/);
+});

@@ -91,20 +91,29 @@ export function integrations(store, now, keys, dirs, fetcher = fetch) {
   const { get, run, tx } = store
   const row = id => get('SELECT * FROM integrations WHERE id=?', id) ?? { id, enabled: 0, config: '{}', secret: null, tested: null, result: '' }
   const ferretFile = () => join(dirs.import, 'ferret', 'inventory.json')
-  async function states(config, secret) {
+  let settings = new AbortController()
+  async function states(config, secret, signal) {
     const out = []
-    for (const e of config.entities) {
+    for (const e of new Set(config.entities)) {
+      signal.throwIfAborted()
       if (!ENTITY.test(e)) refuse(400, 'invalid_entity')
-      let r; try { r = await fetcher(`${config.url}/api/states/${e}`, { headers: { Authorization: `Bearer ${secret}` }, redirect: 'error', signal: AbortSignal.timeout(5000) }) } catch { refuse(502, 'home_assistant_unreachable') }
+      let r; try { r = await fetcher(`${config.url}/api/states/${e}`, { headers: { Authorization: `Bearer ${secret}` }, redirect: 'error', signal: AbortSignal.any([signal, AbortSignal.timeout(5000)]) }) } catch { refuse(502, 'home_assistant_unreachable') }
       if (r.status === 401) refuse(502, 'home_assistant_refused_token')
       if (r.status === 404) { out.push({ entity: e, state: null, why: 'not_found' }); continue }
       if (!r.ok) refuse(502, 'home_assistant_unreachable')
       const body = await r.text(); if (body.length > 65536) refuse(502, 'answer_too_large')
       let j; try { j = JSON.parse(body) } catch { refuse(502, 'answer_not_understood') }
-      if (typeof j.state !== 'string') refuse(502, 'answer_not_understood')
-      out.push({ entity: e, state: j.state.slice(0, 120), unit: String(j.attributes?.unit_of_measurement ?? '').slice(0, 20), name: String(j.attributes?.friendly_name ?? e).slice(0, 80), at: Date.parse(j.last_updated) || null })
+      if (typeof j?.state !== 'string') refuse(502, 'answer_not_understood')
+      const stamp = typeof j.last_updated === 'string' && /T.*(?:Z|[+-]\d\d:\d\d)$/.test(j.last_updated) ? Date.parse(j.last_updated) : NaN
+      out.push({ entity: e, state: j.state.slice(0, 120), unit: String(j.attributes?.unit_of_measurement ?? '').slice(0, 20), name: String(j.attributes?.friendly_name ?? e).slice(0, 80), at: Number.isFinite(stamp) ? stamp : null })
     }
-    return out
+    const checked = now()
+    return out.map(item => {
+      const age = item.at == null ? null : checked - item.at
+      const freshness = item.state === null || ['unavailable', 'unknown', ''].includes(item.state.trim().toLowerCase()) ? 'unavailable'
+        : age === null || age < 0 ? 'unknown' : age >= 900000 ? 'stale' : 'recent'
+      return { ...item, checked, freshness }
+    })
   }
   function readFerretSnapshot(c) {
     const file = ferretFile()
@@ -146,16 +155,23 @@ export function integrations(store, now, keys, dirs, fetcher = fetch) {
       const kept = secret === undefined ? moved ? null : old.secret : secret === '' ? null : keys.hide(secret)
       if (id === 'home_assistant') { let u; try { u = new URL(config.url) } catch { refuse(400, 'check_these_fields', { url: 'invalid' }) } if (!['http:', 'https:'].includes(u.protocol) || u.username || u.search || u.hash || u.pathname !== '/') refuse(400, 'check_these_fields', { url: 'invalid' }); config = { ...config, url: u.origin }; if (enabled && !kept) refuse(400, 'check_these_fields', { secret: 'missing' }) }
       run('INSERT INTO integrations(id,enabled,config,secret) VALUES(?,?,?,?) ON CONFLICT(id) DO UPDATE SET enabled=excluded.enabled, config=excluded.config, secret=excluded.secret, tested=NULL, result=\'\'', id, +enabled, JSON.stringify(config), kept)
+      if (id === 'home_assistant') { settings.abort(); settings = new AbortController() }
       return this.shown(id)
     },
     async read(id) {
       const r = row(id), c = JSON.parse(r.config)
       if (!r.enabled) refuse(409, 'integration_off')
+      const signal = id === 'home_assistant' ? settings.signal : null
       try {
-        const got = id === 'home_assistant' ? await states(c, keys.show(r.secret)) : this.snapshot(c)
+        const got = signal ? await states(c, keys.show(r.secret), signal) : this.snapshot(c)
+        signal?.throwIfAborted()
         run("UPDATE integrations SET tested=?, result='good' WHERE id=?", now(), id)
         return got
-      } catch (e) { run('UPDATE integrations SET tested=?, result=? WHERE id=?', now(), e.status ? e.message : 'local_error', id); throw e }
+      } catch (e) {
+        if (signal?.aborted) refuse(409, 'integration_off')
+        run('UPDATE integrations SET tested=?, result=? WHERE id=?', now(), e.status ? e.message : 'local_error', id)
+        throw e
+      }
     },
     snapshot(c) {
       return readFerretSnapshot(c).items

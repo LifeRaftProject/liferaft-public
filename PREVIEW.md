@@ -1,4 +1,6 @@
-# Life Raft · Power and simulator preview 5
+# Life Raft · Power and simulator preview 6
+
+[Offline tools and limits](https://github.com/LifeRaftProject/liferaft-public/blob/p0-preview.6/liferaft-preview/OFFLINE.md) · Command now identifies stale readings and cancels pending reads when settings change. Depot checks reserves and remembers catalog revisions. Source examples add bilingual guide lookup, matched power comparisons and CYD touch tests. The website remains on preview 5. No new firmware, executable or live integration is deployed.
 
 Simulator pages now reference versioned scripts and styles to avoid mixing cached assets across website releases.
 

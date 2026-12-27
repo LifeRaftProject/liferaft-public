@@ -1,0 +1,12 @@
+{
+  "en": {
+    "file": "guides-en.726bcf2060.json",
+    "size": 94268,
+    "sha256": "726bcf2060949d8d94d7a3ac12dbca51558591cc5ff59e7e01704911e3e0ad6f"
+  },
+  "es": {
+    "file": "guides-es.7857b9054a.json",
+    "size": 101588,
+    "sha256": "7857b9054ad0dbd31f4db200ff15221c4328d955127390e648a46acb862b40de"
+  }
+}

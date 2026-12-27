@@ -1,5 +1,9 @@
 // Spanish for every text, and both languages for every code the server uses.
 export const ES = {
+  "Updated under 15 minutes ago": "Actualizado hace menos de 15 minutos",
+  "Last update at least 15 minutes ago": "Última actualización hace 15 minutos o más",
+  "Reading unavailable": "Lectura no disponible",
+  "Update time unknown": "Hora de actualización desconocida",
   "never": "nunca",
   "That did not work ({code}).": "Eso no funcionó ({code}).",
   "Your password, please": "Tu contraseña, por favor",
