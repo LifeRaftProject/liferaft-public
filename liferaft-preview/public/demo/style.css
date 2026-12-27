@@ -33,3 +33,12 @@ video{display:block;width:100%;max-width:640px;aspect-ratio:16/9;border-radius:1
 #sim #phone,#sim #hub{max-width:var(--preview,100%);align-self:center}
 #sim{min-height:460px}#hub{min-height:240px}#screen .card h2{font-size:1.5rem}
 @media(max-width:500px){#prompt .row{gap:4px}#prompt button{font-size:14px;padding:5px}#prompt{font-size:14px}}
+#panes{display:flex;flex:1;min-height:240px;gap:1rem}
+#panes>#hub,#panes>#phone{min-width:0;height:100%}
+#mirror{display:flex;flex-direction:column;width:42%;min-width:0;border-left:1px solid #b3ccc5;background:white}
+#mirror>strong{background:#074744;color:white;padding:.7rem 1rem}
+#guestPhone,#guestHub{border:0;flex:1;width:100%;min-height:0;overflow:auto}
+#guestHub{padding:1rem;overflow-wrap:anywhere}
+#guestHub h1{font-size:2rem}#guestHub h2{font-size:1.4rem}
+#guestHub .grid,#panes:has(#mirror:not([hidden])) #hub .grid{grid-template-columns:1fr}
+#panes:has(#mirror:not([hidden])) #hub{padding-inline:1rem;overflow-wrap:anywhere}

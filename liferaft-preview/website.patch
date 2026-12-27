@@ -5,7 +5,7 @@
  <meta name="theme-color" content="#083f42">
  <link rel="icon" href="assets/favicon.svg"><link rel="stylesheet" href="site.css?v=8b6cbe956106">
 -<script defer src="assets/setup-config.js?v=de36f36ab607"></script><script defer src="assets/deployment.js?v=3647d40487da"></script><script defer src="assets/deployment-packages.js?v=18e11e651aea"></script><script defer src="site.js?v=323907db5621"></script>
-+<script defer src="assets/setup-config.js?v=de36f36ab607"></script><script defer src="assets/deployment.js?v=3647d40487da"></script><script defer src="assets/deployment-packages.js?v=18e11e651aea"></script><script defer src="site.js?v=p0-review"></script>
++<script defer src="assets/setup-config.js?v=de36f36ab607"></script><script defer src="assets/deployment.js?v=3647d40487da"></script><script defer src="assets/deployment-packages.js?v=18e11e651aea"></script><script defer src="site.js?v=caabeeb45ec1"></script>
  </head><body>
  <a class="skip" href="#main">Skip to content</a>
  <header><div class="wrap bar">
@@ -34,7 +34,7 @@
  <div class="console"><div class="consoleHead"><img src="assets/mark.svg" alt=""><strong id="hub"></strong><small>Demo</small></div>
  <div class="tabs" aria-label="Demo views"><button data-tab="Board">Message Board</button><button data-tab="Check in">Check in</button><button data-tab="Library">Library</button><button data-tab="Owner">Admin</button></div>
  <div id="panel"></div><div class="sr" id="status" role="status"></div></div>
-@@ -54,8 +54,8 @@
+@@ -54,24 +54,27 @@
  <article><img src="assets/command.webp" alt="A self-hosted server and laptop" loading="lazy"><h3>Life Raft Command</h3><b>Optional · Self-hosted</b><p>For organizers looking after several hubs. Command is designed for fleet status and content management. Each hub can still work independently.</p><a href="#setup" data-select="command">Explore Command <i data-icon="arrow"></i></a></article>
  </div></section>
  <section id="setup"><div class="wrap section"><div class="eyebrow">Get started</div><h2>Prepare your hub.</h2>
@@ -44,17 +44,25 @@
 +<p id="choose-product" role="status">Choose your product to see matching setup options. Enable JavaScript to switch products.</p><div id="mini" class="split" hidden><div>
  <h3>Deploy a Life Raft Mini from GitHub</h3>
  <p>This YAML configures a Mini with compatible firmware already installed. It won’t flash a board or compile in ESPHome. Each Mini generates its own passwords during setup.</p>
++<details><summary>Already have a Mini? Change guest access</summary><p>On the private owner network, open Admin → Wi-Fi and power → Guest Wi-Fi. Select “Open for everybody nearby” or “With a password” and save. Restart guest Wi-Fi for the change to take effect. On your phone, forget the saved guest network and join it again. Stay connected if asked about no internet.</p><a href="demo/?review=1#mini/setup">Try the proposed Quick Setup</a></details>
  <form id="profile">
-@@ -66,12 +66,12 @@
+-<label>Hardware<select id="board"><option value="auto">Auto / portable profile</option><option value="esp32-classic-4mb">Classic ESP32 · 4 MB (experimental)</option><option value="xiao-esp32s3-sense">XIAO ESP32S3 Sense</option></select></label>
++<label>File for<select id="profile-format"><option value="2">Mini 0.1.3 · setup profile (v2)</option><option value="4">Deployment package (v4)</option></select></label><label>Hardware<select id="board"><option value="auto">Auto / portable profile</option><option value="esp32-classic-4mb">Classic ESP32 · 4 MB (experimental)</option><option value="xiao-esp32s3-sense">XIAO ESP32S3 Sense</option></select></label>
++<label>Guest access<select id="guest-access"><option value="open">Open · no guest password</option><option value="password">Require a generated guest password</option></select></label>
++<p class="fine">With open access, anyone nearby can join and see shared content while guest Wi-Fi is on. Your private setup network and Admin still require passwords.</p>
+ <label>Guest Wi-Fi name (optional)<input id="ssid" placeholder="Use the device suggestion" maxlength="32" autocomplete="off"></label>
+ <div class="pair"><label>Max guests<input id="guests" type="number" required min="1" max="10" value="4"></label><label>Minutes per session<input id="minutes" type="number" min="0" max="1440" required value="60"></label></div>
+ <label>Power mode<select id="power"><option value="EMERGENCY">Always available</option><option value="CONSERVATION">Part of each hour</option><option value="TRAVEL">Travel · 30-minute window</option></select></label>
  <p class="fine">0 minutes means no time limit. Choose a public Wi-Fi name without personal details.</p>
  </form></div>
- <div><div class="code"><strong>liferaft-deployment.yaml</strong><pre id="yaml"></pre><div class="actions"><button class="btn orange" id="save">Download YAML</button><button id="copy" class="btn">Copy YAML</button></div><div id="result" role="status"></div></div>
+-<div><div class="code"><strong>liferaft-deployment.yaml</strong><pre id="yaml"></pre><div class="actions"><button class="btn orange" id="save">Download YAML</button><button id="copy" class="btn">Copy YAML</button></div><div id="result" role="status"></div></div>
 -<p class="fine">Join the Mini’s private Wi-Fi, open setup, choose <b>Import setup YAML</b> and review the settings before saving. For a reusable link, use the <a href="profiles/v2/auto.yaml">standard v2 profile</a>. Custom settings stay in your browser.</p></div></div>
 -<div id="pi" hidden><h3>Full hub setup (Raspberry Pi 4)</h3><p>Pi 4 is the current physical prototype. Other Linux mini PCs are planned; do not use a Pi image on them.</p><ol><li>Prepare a Pi 4, reliable power and a spare microSD card. Back up anything on the card.</li><li>Once a verified public card image is available, use its included writer and verify the result.</li><li>Boot the Pi and join the private Wi-Fi using the owner setup sheet. Set your country and credentials, then select resources and test guest access on a second phone.</li></ol></div>
 -<div id="command" hidden><h3>Managing multiple hubs</h3><p>Plan for a private Docker host with persistent storage and backups. After a verified release, follow its deployment guide, create an owner account and enroll each supported hub individually. Keep the dashboard off the public internet.</p></div>
 -<p class="notice"><strong>Experimental Mini 0.1.3</strong> is available for the original 4 MB ESP32. <a class="btn orange" href="https://liferaft-aop.pages.dev/flash/">Deploy via USB</a> <a href="releases/">Download for first install or update</a>. Pi images and Command builds are pending release. Setup profiles and <a href="https://github.com/LifeRaftProject/liferaft-public">public source</a> are available now.</p>
-+<p class="fine">Join the Mini’s private Wi-Fi, open setup, choose <b>Import setup YAML</b> and review the settings before saving. For a reusable link, use the <a href="profiles/v2/auto.yaml">standard v2 profile</a>. Custom settings stay in your browser.</p></div><p class="notice"><strong>Experimental Mini 0.1.3</strong> is available for the original 4 MB ESP32. <a class="btn orange" href="https://liferaft-aop.pages.dev/flash/">Deploy via USB</a> <a href="releases/">Download for first install or update</a>. Display boards and S3 are excluded. <a href="https://github.com/LifeRaftProject/liferaft-public/releases/download/mini-0.1.3/LifeRaft-Mini-0.1.3-source.zip">Mini 0.1.3 source ZIP</a></p></div>
-+<div id="pi" hidden><h3>Full hub setup (Raspberry Pi 4)</h3><p>Pi 4 is the current physical prototype. Other Linux mini PCs are planned; do not use a Pi image on them.</p><ol><li>Prepare a Pi 4, reliable power and a spare microSD card. Back up anything on the card.</li><li>Once a verified public card image is available, use its included writer and verify the result.</li><li>Boot the Pi and join the private Wi-Fi using the owner setup sheet. Set your country and credentials, then select resources and test guest access on a second phone.</li></ol><p class="notice"><strong>Raspberry Pi image pending release.</strong> Preparation guide only.</p></div>
++<div><div class="code"><strong id="profile-name">liferaft-setup.yaml</strong><pre id="yaml"></pre><div class="actions"><button class="btn orange" id="save">Download YAML</button><button id="copy" class="btn">Copy YAML</button></div><div id="result" role="status"></div></div>
++<p class="fine">For Mini 0.1.3, download the v2 profile. Join the Mini’s private Wi-Fi, open advanced setup, choose <b>Import setup YAML</b> and review the settings before saving. For a reusable link, use the <a href="profiles/v2/auto.yaml">password-protected v2 profile</a>. Custom settings stay in your browser.</p></div><p class="notice"><strong>Experimental Mini 0.1.3</strong> is available for the original 4 MB ESP32. <a class="btn orange" href="https://liferaft-aop.pages.dev/flash/">Deploy via USB</a> <a href="releases/">Download for first install or update</a>. Display boards and S3 are excluded. <a href="https://github.com/LifeRaftProject/liferaft-public/releases/download/mini-0.1.3/LifeRaft-Mini-0.1.3-source.zip">Mini 0.1.3 source ZIP</a></p></div>
++<div id="pi" hidden><h3>Full hub setup (Raspberry Pi 4)</h3><p>Pi 4 is the current physical prototype. Other Linux mini PCs are planned; do not use a Pi image on them.</p><ol><li>Prepare a Pi 4, reliable power and a spare microSD card. Back up anything on the card.</li><li>Once a verified public card image is available, use its included writer and verify the result.</li><li>Boot the Pi and join the private Wi-Fi using the owner setup sheet. Set your country and credentials, then select resources and test guest access on a second phone. Under Turn on guest Wi-Fi, choose anyone nearby for open access or require a password before starting the session.</li></ol><p class="notice"><strong>Raspberry Pi image pending release.</strong> Preparation guide only.</p></div>
 +<div id="command" hidden><h3>Managing multiple hubs</h3><p>Plan for a private Docker host with persistent storage and backups. After a verified release, follow its deployment guide, create an owner account and enroll each supported hub individually. Keep the dashboard off the public internet.</p><p class="notice"><strong>Command build pending release.</strong> Deployment guide only.</p></div>
 +<p class="fine"><a href="https://github.com/LifeRaftProject/liferaft-public">Public source</a> · Choose a product above to see its release status.</p>
  </div></section>
@@ -65,7 +73,7 @@
  <details><summary>Does this give me internet access?</summary><p>No. The hub serves information over nearby Wi-Fi. Save resources ahead of time. A post or check-in does not contact emergency services.</p></details>
 --- a/public/site.js
 +++ b/public/site.js
-@@ -71,10 +71,18 @@
+@@ -71,24 +71,34 @@
  }
  if($('#deployment-home')||$('#setup')){
  function choose(kind){
@@ -87,7 +95,26 @@
  const form=$('#profile'),out=$('#yaml'),result=$('#result');
  function generate(){
   result.textContent='';out.textContent='';
-@@ -114,3 +122,14 @@
+  try{
+  if(!form.checkValidity())throw Error('Choose 1–10 guests and 0–1440 whole minutes.');
+- const settings={hardware:$('#board').value,max_guests:$('#guests').valueAsNumber,session_minutes:$('#minutes').valueAsNumber,power_mode:$('#power').value};
++ const settings={access:$('#guest-access').value,hardware:$('#board').value,max_guests:$('#guests').valueAsNumber,session_minutes:$('#minutes').valueAsNumber,power_mode:$('#power').value};
+  if($('#ssid').value.trim())settings.ssid=$('#ssid').value.trim();
+- const id=settings.hardware==="esp32-classic-4mb"?"mini-classic":settings.hardware==="xiao-esp32s3-sense"?"mini-s3-sense":"mini"; out.textContent=LRPackages.create(settings,{source:"github",version:"latest",profile:"emergency",languages:"en"},id)
++ const id=settings.hardware==="esp32-classic-4mb"?"mini-classic":settings.hardware==="xiao-esp32s3-sense"?"mini-s3-sense":"mini"; const device=$('#profile-format').value==='2';
++ $('#profile-name').textContent=device?'liferaft-setup.yaml':'liferaft-deployment.yaml';
++ out.textContent=device?LRSetupConfig.createProfile(settings):LRPackages.create(settings,{source:"github",version:"latest",profile:"emergency",languages:"en"},id)
+  }catch(e){result.textContent=e.message}
+  $('#save').disabled=$('#copy').disabled=!out.textContent
+ }
+ form.oninput=generate;form.onsubmit=e=>e.preventDefault();generate();
+ $('#copy').onclick=async()=>{try{await navigator.clipboard.writeText(out.textContent);result.textContent='Copied to clipboard.'}catch{const r=document.createRange();r.selectNodeContents(out);getSelection().removeAllRanges();getSelection().addRange(r);result.textContent='Profile selected. Use your device’s Copy command.'}};
+-$('#save').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([out.textContent],{type:'application/yaml'}));a.download='liferaft-deployment.yaml';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)};
++$('#save').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([out.textContent],{type:'application/yaml'}));a.download=$('#profile-name').textContent;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)};
+ 
+ }
+ 
+@@ -114,3 +124,14 @@
      watch.focus({preventScroll:true});
    });
  }

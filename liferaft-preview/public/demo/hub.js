@@ -32,10 +32,12 @@ function createHub(seed={}){
  state.media=true
  const plans={guest:null,admin:null}
  let piLanguage='en'
- return function display(root,role,requested){
+ return function display(root,role,requested,mirror=false){
  const admin=role==='admin'
  root.innerHTML='<small id="mode"></small><h1 id="name"></h1><div id="tabs" class="row"></div><section id="body"></section>'
- const q=id=>root.querySelector('#'+id), body=q('body')
+ const prefix=mirror?'compare-':''
+ if(mirror)for(const item of root.querySelectorAll('[id]'))item.id=prefix+item.id
+ const q=id=>root.querySelector('#'+prefix+id), body=q('body')
  function heading(){q('name').textContent=state.name;q('mode').textContent=(admin?'OWNER DASHBOARD':'GUEST LIBRARY')+'  /  '+state.mode.toUpperCase()}
  heading()
  const pages=admin?['Dashboard','Announcements','Board','Library','Checklists','Supplies','Readiness','Incident log','Radio','Recovery']:['Home','Library','Checklists',...(board.mode==='Off'?[]:['Board']),...(state.map?['Map']:[]),'Radio']
@@ -49,7 +51,7 @@ function createHub(seed={}){
   view.onEstimate=estimate=>{plans[role]=estimate}
  }
  function render(tab,topic){
- if(!admin){
+ if(!admin&&!mirror){
   const suffix=['Map','Directory','Book'].includes(tab)?'/'+tab.toLowerCase():''
   history.replaceState(null,'','#hub/guest'+suffix)
  }

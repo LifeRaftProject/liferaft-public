@@ -8,6 +8,16 @@
      { version: '0.1.2', date: '2026-12-26', items: [['Private acceptance candidate: one-screen initial setup, optional advanced YAML and recovery download.', 'Candidato privado: configuracion inicial en una pantalla, YAML avanzado y descarga de recuperacion opcionales.']] },
      { version: '0.1.1', date: '2026-12-26', items: [['Signed update candidate for hardware acceptance; not released.', 'Candidato de actualización firmada para validación del equipo; no publicado.']] },
      { version: '0.1.0', date: '2026-12-26', items: [['Signed installation candidate for hardware acceptance; not released.', 'Candidato de instalación firmada para validación del equipo; no publicado.']] },
+--- a/liferaft-mini/firmware/components/storage/lr_config.c
++++ b/liferaft-mini/firmware/components/storage/lr_config.c
+@@ -63,6 +63,7 @@
+     lr_owner_key(p, c->owner_password);
+     lr_copy(c->hotspot.ssid, sizeof c->hotspot.ssid, "Life Raft Guest");
+     lr_random_letters(p, KEY_LETTERS, c->hotspot.password, 10);
++    c->hotspot.open = 1; /* Fresh guest network only. Keep the generated key for opt-in. */
+     c->hotspot.max_guests = 8; c->hotspot.channel = 6; c->hotspot.session_minutes = 120;
+     c->power = (lr_power_plan){ .mode = LR_MODE_EMERGENCY, .storage_hours = 24, .on_minutes = 15, .period_minutes = 60, .standby_minutes = 30 };
+     c->hours = (lr_hours){ .start = 0, .minutes = 720, .maintenance = LR_NEVER };
 --- a/liferaft-mini/frontend/src/css/guest.css
 +++ b/liferaft-mini/frontend/src/css/guest.css
 @@ -82,3 +82,6 @@
@@ -197,6 +207,33 @@
    ];
  }
  
+--- a/liferaft-mini/frontend/src/js/setup-main.js
++++ b/liferaft-mini/frontend/src/js/setup-main.js
+@@ -56,12 +56,14 @@
+   add(clear(byId('wizard')), form);
+ }
+ function showQuick() {
++  var access = choiceCards('access', t('hotspot.access'), [['password', t('access.password'), t('access.password.about')], ['open', t('access.open'), t('access.open.about')]], wish.access);
++  access.addEventListener('change', function () { wish.access = chosen(access, 'access'); });
+   byId('steps').hidden = true;
+   var form = el('form', { id: 'setup-form', novalidate: true, on: { submit: next } }, [
+     el('h1', { id: 'step-title', tabindex: '-1', text: t('setup.quick.title') }),
+     el('p', { text: t('setup.quick.text') }),
+     field({ id: 'wiz-quick-ssid', name: 'hotspot/ssid', label: t('setup.quick.name'), value: wish.ssid, attrs: { maxlength: '32', autocomplete: 'off' } })
+-  ].concat(VIEWS.passphrase(), [
++  ].concat([access], VIEWS.passphrase(), [
+     el('p', { text: t('setup.quick.defaults'), 'class': 'hint' }),
+     el('p', { id: 'setup-problem', 'class': 'message', hidden: true }),
+     el('button', { type: 'submit', 'class': 'btn', id: 'setup-next', text: t('setup.finish') }),
+@@ -252,7 +254,7 @@
+     wish.ssid = byId('wiz-quick-ssid').value.trim() || device.suggested.ssid;
+     if (!READ.passphrase()) return;
+     if (wifiNameProblem(wish.ssid)) return fieldProblem(byId('setup-form'), 'hotspot/ssid', wifiNameProblem(wish.ssid));
+-    if (wish.passphrase === wish.password) return fieldProblem(byId('setup-form'), 'passphrase', t('check.same'));
++    if (wish.access === 'password' && wish.passphrase === wish.password) return fieldProblem(byId('setup-form'), 'passphrase', t('check.same'));
+     commit(); return;
+   }
+   if (!READ[STEPS[step]]()) { return; }
 --- a/liferaft-mini/frontend/src/locales/admin.en.json
 +++ b/liferaft-mini/frontend/src/locales/admin.en.json
 @@ -475,5 +475,13 @@
@@ -285,6 +322,50 @@
    "home": "Inicio",
    "back": "Volver",
    "home.title": "Información de emergencia",
+--- a/liferaft-mini/frontend/src/locales/owner.en.json
++++ b/liferaft-mini/frontend/src/locales/owner.en.json
+@@ -12,7 +12,7 @@
+   "hotspot.name.hint": "Everybody nearby can see this name. Don't use your own name or address.",
+   "hotspot.access": "Who can join",
+   "access.password": "With a password",
+-  "access.password.about": "Recommended. You give the guest card to the people you choose.",
++  "access.password.about": "You give the guest card to the people you choose.",
+   "access.open": "Open for everybody nearby",
+   "access.open.about": "Nobody needs a password. Others nearby could read along.",
+   "hotspot.session": "Length of a visit",
+--- a/liferaft-mini/frontend/src/locales/owner.es.json
++++ b/liferaft-mini/frontend/src/locales/owner.es.json
+@@ -12,7 +12,7 @@
+   "hotspot.name.hint": "Todos los que estén cerca ven este nombre. No use su nombre ni su dirección.",
+   "hotspot.access": "Quién puede entrar",
+   "access.password": "Con contraseña",
+-  "access.password.about": "Recomendado. Usted da la tarjeta a las personas que elija.",
++  "access.password.about": "Usted da la tarjeta a las personas que elija.",
+   "access.open": "Abierto para todos los que estén cerca",
+   "access.open.about": "Nadie necesita contraseña. Otras personas cercanas podrían leer lo que se envía.",
+   "hotspot.session": "Duración de una visita",
+--- a/liferaft-mini/frontend/src/locales/setup.en.json
++++ b/liferaft-mini/frontend/src/locales/setup.en.json
+@@ -78,7 +78,7 @@
+   "setup.quick.title": "Set up your Life Raft Mini",
+   "setup.quick.text": "You are connected to the private setup Wi-Fi. Choose your permanent Admin password. No separate login is needed yet.",
+   "setup.quick.name": "Guest Wi-Fi name (optional)",
+-  "setup.quick.defaults": "Guest Wi-Fi uses a unique generated password. Emergency number, power and other settings can be set later in Admin.",
++  "setup.quick.defaults": "Open access lets anyone nearby join. Choose With a password for a generated guest password. Admin stays private.",
+   "setup.quick.advanced": "Advanced settings or import YAML",
+   "setup.quick.save": "Download private recovery details (optional)",
+   "setup.quick.private": "PRIVATE — do not share with guests."
+--- a/liferaft-mini/frontend/src/locales/setup.es.json
++++ b/liferaft-mini/frontend/src/locales/setup.es.json
+@@ -78,7 +78,7 @@
+   "setup.quick.title": "Configura tu Life Raft Mini",
+   "setup.quick.text": "Estás conectado a la red privada de configuración. Elige tu contraseña de administración permanente. Aún no necesitas iniciar sesión.",
+   "setup.quick.name": "Nombre de Wi-Fi para invitados (opcional)",
+-  "setup.quick.defaults": "La red de invitados usa una contraseña única. Puedes configurar el número de emergencias, la energía y otros ajustes más tarde.",
++  "setup.quick.defaults": "Con acceso abierto, cualquiera cerca puede entrar. Elige una contraseña generada para limitar el acceso. Admin sigue siendo privado.",
+   "setup.quick.advanced": "Ajustes avanzados o importar YAML",
+   "setup.quick.save": "Descargar datos privados de recuperación (opcional)",
+   "setup.quick.private": "PRIVADO — no compartir con invitados."
 --- a/liferaft-mini/frontend/src/pages/guest.html
 +++ b/liferaft-mini/frontend/src/pages/guest.html
 @@ -54,8 +54,6 @@

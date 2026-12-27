@@ -3,7 +3,7 @@
  "attribution": "Created by Robel",
  "about": "Every file of this source snapshot. Run node tools/verify-source.mjs before building.",
  "count": 947,
- "bytes": 10715100,
+ "bytes": 10729227,
  "files": [
   {
    "path": ".github/ISSUE_TEMPLATE/problem.yml",
@@ -57,8 +57,8 @@
   },
   {
    "path": "PREVIEW.md",
-   "bytes": 4658,
-   "sha256": "84a2a560d4e309e8f3416e22c6d7b83fb216b474a4bd75cfef82a66ae2789100"
+   "bytes": 5435,
+   "sha256": "4a9aae0672a69a72396ad969c6c86c1dc05e78af0ab2772ac5f4f611994df22b"
   },
   {
    "path": "README.md",
@@ -1712,8 +1712,8 @@
   },
   {
    "path": "liferaft-pi/crates/app/src/hub.rs",
-   "bytes": 27340,
-   "sha256": "7f227849652aa0618dd7b239ad0bfad657e6571e40a0bbfd056f5773075efe4d"
+   "bytes": 27415,
+   "sha256": "f8f630d925598dd59469a0a67c80c7ec8147d9171cd42e10d713ef79e6ff4058"
   },
   {
    "path": "liferaft-pi/crates/app/src/line.rs",
@@ -3772,8 +3772,8 @@
   },
   {
    "path": "liferaft-preview/mini.patch",
-   "bytes": 18910,
-   "sha256": "688dfc99f3c4e8c3f4095996b81776d68cb8598454434252eb08aab09c365870"
+   "bytes": 24607,
+   "sha256": "0d8e82ba576d1ca7417755db0464d4adb69487850a925a125dd69d5806d8a3c4"
   },
   {
    "path": "liferaft-preview/modes.js",
@@ -3828,7 +3828,7 @@
   {
    "path": "liferaft-preview/public/demo/command.html",
    "bytes": 1259,
-   "sha256": "8aa29792f36729015bbe9ae1f8dc2fd62867fdb07d22d4e8239312498ba88137"
+   "sha256": "b010afae2bd78c78a01f01f0115a46ff0cfbb2177b63dbceb420bd0b999f9b28"
   },
   {
    "path": "liferaft-preview/public/demo/command.js",
@@ -3847,18 +3847,18 @@
   },
   {
    "path": "liferaft-preview/public/demo/hub.js",
-   "bytes": 24301,
-   "sha256": "1f0e1fd23a8fda5399ce674b8e5ab0245ebea635d08f1c2d077aa3928604b7e4"
+   "bytes": 24447,
+   "sha256": "55a58f2528674cebb8ed6a1140632fae0eccfd47dffa8c655a23048bb3348d3d"
   },
   {
    "path": "liferaft-preview/public/demo/hub/index.html",
-   "bytes": 4117,
-   "sha256": "323dd3388df199f0f73cd9358d03afb8179fb5f5547c983cac183058487c54b0"
+   "bytes": 4347,
+   "sha256": "827884eaf575b1cbd06f76468c14b3d8b739c4b734e17bf4b1ef697d929059d8"
   },
   {
    "path": "liferaft-preview/public/demo/index.html",
-   "bytes": 4100,
-   "sha256": "d8fec1badcb2ea3b4a540da243b40c19450caa0513d0080dcd5be482c333863a"
+   "bytes": 4330,
+   "sha256": "35f6e6e98da2f1fbc4844db4555d2ff54fbe317481c9a722fd35f4d8bdbe601b"
   },
   {
    "path": "liferaft-preview/public/demo/lists.js",
@@ -3866,14 +3866,14 @@
    "sha256": "5207ef2a2b569276b94c5a167cf31b06e872a76130eb20de76c38946cb6d6ee0"
   },
   {
-   "path": "liferaft-preview/public/demo/mini/app/admin.6082832ff6.js",
-   "bytes": 220896,
-   "sha256": "6082832ff636e4bb8340a3176a9a686bf5c33ccc2f29fa226df7a208b1de381b"
+   "path": "liferaft-preview/public/demo/mini/app/admin.e68b86cbc8.js",
+   "bytes": 220870,
+   "sha256": "e68b86cbc8c1b042eacd65c93eaf606ac93ec5d09d368811fe7b399963a4b78c"
   },
   {
    "path": "liferaft-preview/public/demo/mini/app/admin.html",
    "bytes": 3320,
-   "sha256": "f46bb1b6c8f8b110523326ea12984a9e311b8c5fb119e3a27166f7425ae68df6"
+   "sha256": "ce221e28c3310d1ce359c61aff78b3237c77b46c2273484687ba57a37f260496"
   },
   {
    "path": "liferaft-preview/public/demo/mini/app/assets/apple-touch-icon.png",
@@ -3932,8 +3932,8 @@
   },
   {
    "path": "liferaft-preview/public/demo/mini/app/demo.js",
-   "bytes": 352165,
-   "sha256": "0ac4c98a510053606f69718b56c991b0503832c7f990e7e19d520d8949d86813"
+   "bytes": 352304,
+   "sha256": "b6ec228d110a038bb2cf763cde7e02f8c097a32683a6722d47d30cdcd738a944"
   },
   {
    "path": "liferaft-preview/public/demo/mini/app/favicon.ico",
@@ -3963,7 +3963,7 @@
   {
    "path": "liferaft-preview/public/demo/mini/app/index.html",
    "bytes": 6599,
-   "sha256": "c1d23f69a880ef7c1182088e2e4a1209a74c5105610fe8f8ac26edab42a9ec19"
+   "sha256": "b4f765be38a57730d862a521b482e39ce861545768c7424bfa2c4c7af7bceec3"
   },
   {
    "path": "liferaft-preview/public/demo/mini/app/manifest.webmanifest",
@@ -3986,19 +3986,19 @@
    "sha256": "3ad042b367fd8ba2162e246f765762247de5f806cd3e465bcc5418be95c72d85"
   },
   {
-   "path": "liferaft-preview/public/demo/mini/app/setup.4ceac789af.js",
-   "bytes": 104836,
-   "sha256": "4ceac789af565a5f5bf84fd9fba99ca72867401439281f37e3f7778246dca7a2"
+   "path": "liferaft-preview/public/demo/mini/app/setup.88179089f3.js",
+   "bytes": 105128,
+   "sha256": "88179089f300fae1aa92624badd9cc57386d6e4d0d47532cb225ddca7e8cf3f2"
   },
   {
    "path": "liferaft-preview/public/demo/mini/app/setup.html",
    "bytes": 3223,
-   "sha256": "e0e06b302f7f92b10ee5d11fa0565adf0b70635034e287c5735ab9554db9fdd6"
+   "sha256": "127a101662087db489b9c96141b36c3dcaad3865b7e208b8093e5418595372dc"
   },
   {
    "path": "liferaft-preview/public/demo/mini/index.html",
-   "bytes": 4117,
-   "sha256": "323dd3388df199f0f73cd9358d03afb8179fb5f5547c983cac183058487c54b0"
+   "bytes": 4347,
+   "sha256": "827884eaf575b1cbd06f76468c14b3d8b739c4b734e17bf4b1ef697d929059d8"
   },
   {
    "path": "liferaft-preview/public/demo/mini/released/admin.16b6941dc0.js",
@@ -4008,7 +4008,7 @@
   {
    "path": "liferaft-preview/public/demo/mini/released/admin.html",
    "bytes": 3320,
-   "sha256": "d43514e0b44b53555b677d6c4a48590d8f68bd206d298df196e3cff7bcca3273"
+   "sha256": "88c4dba38e8e80f58a9e3c3f310a7fc5dabe5f652ad80641c7594625742f21b3"
   },
   {
    "path": "liferaft-preview/public/demo/mini/released/assets/apple-touch-icon.png",
@@ -4067,8 +4067,8 @@
   },
   {
    "path": "liferaft-preview/public/demo/mini/released/demo.js",
-   "bytes": 352165,
-   "sha256": "0ac4c98a510053606f69718b56c991b0503832c7f990e7e19d520d8949d86813"
+   "bytes": 352308,
+   "sha256": "e35ba036155794024a0235ea02b7434cca05f6beebdb53ed08bcbc29e39c6609"
   },
   {
    "path": "liferaft-preview/public/demo/mini/released/favicon.ico",
@@ -4098,7 +4098,7 @@
   {
    "path": "liferaft-preview/public/demo/mini/released/index.html",
    "bytes": 6482,
-   "sha256": "71f23661db6a664af19b039f6d71ca807a0481ff8e08dcff4d36bb0b123875cd"
+   "sha256": "e5cbd4d35a943917f9fd2e4974f807f52454b044906839d281887972d3ae5769"
   },
   {
    "path": "liferaft-preview/public/demo/mini/released/manifest.webmanifest",
@@ -4128,7 +4128,7 @@
   {
    "path": "liferaft-preview/public/demo/mini/released/setup.html",
    "bytes": 3223,
-   "sha256": "e0e06b302f7f92b10ee5d11fa0565adf0b70635034e287c5735ab9554db9fdd6"
+   "sha256": "737a3c7d3652bf74976d83ff0275eb1488e3068bb934ce3d0e5ec0701092b35d"
   },
   {
    "path": "liferaft-preview/public/demo/pi/brand/logo-dark.svg",
@@ -4198,7 +4198,7 @@
   {
    "path": "liferaft-preview/public/demo/planner.html",
    "bytes": 3728,
-   "sha256": "6220b752ddfab7e68b0c7ebb4bcc2171a497376eb552d5b13f03951e4aa02c77"
+   "sha256": "88db9ee2150cd50299bd68e7411ae48f45799768891f8c25b36f8b1939a02a4e"
   },
   {
    "path": "liferaft-preview/public/demo/planner.js",
@@ -4212,8 +4212,8 @@
   },
   {
    "path": "liferaft-preview/public/demo/qr.js",
-   "bytes": 13291,
-   "sha256": "14c5bdf15fd5b232761ff29e7bc5ca9fd1e73f2280be17cfb96c3d33935758c7"
+   "bytes": 12982,
+   "sha256": "87365a21445b6a087502b9410db0097231748794bbd2dace9a395b67650e3065"
   },
   {
    "path": "liferaft-preview/public/demo/route.webm",
@@ -4222,13 +4222,13 @@
   },
   {
    "path": "liferaft-preview/public/demo/shell.js",
-   "bytes": 3203,
-   "sha256": "94e176696bb6b727763841e2336d51fb6eee5734db95b4754820b60ca5401650"
+   "bytes": 4372,
+   "sha256": "fb7740f160a93e75f9580ae45afa0561327f63056d304319b4279fb138337e44"
   },
   {
    "path": "liferaft-preview/public/demo/style.css",
-   "bytes": 4345,
-   "sha256": "90e71387054659fa937c9d8d4a94a77231ec9a5a229923bfa2ad75bc558083f0"
+   "bytes": 4981,
+   "sha256": "38cb04c261e3dfca6e417873c98f27964c9ca85c5e84532013daacacbdb0e1e9"
   },
   {
    "path": "liferaft-preview/public/demo/tour.js",
@@ -4237,8 +4237,8 @@
   },
   {
    "path": "liferaft-preview/website.patch",
-   "bytes": 17788,
-   "sha256": "a90b1f567b2d9ef4cf07b4f4d4fdca3c3a581aaf961611e08884d8bef42cc142"
+   "bytes": 22486,
+   "sha256": "1802bb6db9ef519fb03bb4dbb9b2cae0539943d3db383011978a22c35bb0731f"
   },
   {
    "path": "liferaft-server/android/README.md",

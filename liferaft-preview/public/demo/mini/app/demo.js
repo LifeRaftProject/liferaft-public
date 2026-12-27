@@ -1,10 +1,11 @@
 // Public simulator only. No browser persistence or real device API.
 (function(){
  const host=parent===window?null:parent
- const memory=host?.miniMemory || new Map()
+ const mirror=window.frameElement?.id==='guestPhone'
+ const memory=mirror?new Map(host.miniMemory):host?.miniMemory || new Map()
  Object.defineProperty(window,'localStorage',{value:{
   getItem:key=>memory.get(key)??null,
-  setItem:(key,value)=>memory.set(key,String(value)),
+  setItem:(key,value)=>{memory.set(key,String(value));if(!mirror&&key==='lrdemo_state')host?.refreshGuest?.()},
   removeItem:key=>memory.delete(key)
  }})
  window.startFresh=/\/setup(?:\.html)?\/?$/.test(location.pathname) && !memory.has('lrdemo_state')
@@ -307,7 +308,7 @@
       return {
         provisioned: false, label: label, device_id: uuid(), passphrase: null, recovery: null,
         owner_network: { ssid: 'Life Raft Owner ' + label, password: letters(KEY_LETTERS, 16) },
-        hotspot: { ssid: 'Life Raft Guest', access: 'password', session_minutes: 120, max_guests: 8, channel: 6 }, password: letters(KEY_LETTERS, 10),
+        hotspot: { ssid: 'Life Raft Guest', access: 'open', session_minutes: 120, max_guests: 8, channel: 6 }, password: letters(KEY_LETTERS, 10),
         region: { country: null, emergency_number: null },
         power: { mode: 'EMERGENCY', conservation_on_minutes: 15, conservation_period_minutes: 60, standby_checkin_minutes: 30, storage_checkin_hours: 24, schedule_start_minute: 0, schedule_minutes: 720 },
         notices: [], approved: {}, log: [], seq: 0, selftest: null, update: { state: 'none', version: null }, version: options.version, storage: 'none',

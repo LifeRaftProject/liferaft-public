@@ -1,10 +1,11 @@
 // Public simulator only. No browser persistence or real device API.
 (function(){
  const host=parent===window?null:parent
- const memory=host?.miniMemory || new Map()
+ const mirror=window.frameElement?.id==='guestPhone'
+ const memory=mirror?new Map(host.miniMemory):host?.miniMemory || new Map()
  Object.defineProperty(window,'localStorage',{value:{
   getItem:key=>memory.get(key)??null,
-  setItem:(key,value)=>memory.set(key,String(value)),
+  setItem:(key,value)=>{memory.set(key,String(value));if(!mirror&&key==='lrdemo_state')host?.refreshGuest?.()},
   removeItem:key=>memory.delete(key)
  }})
  window.startFresh=/\/setup(?:\.html)?\/?$/.test(location.pathname) && !memory.has('lrdemo_state')

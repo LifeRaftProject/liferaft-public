@@ -2,8 +2,8 @@
 <html lang="en"><head><base href="../">
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self'; media-src 'self'; frame-src 'self'; connect-src 'none'; form-action 'none'; base-uri 'self'">
-<title>Try Life Raft · Offline simulator</title><link rel="stylesheet" href="style.css?v=90e713870546">
-<script defer src="lists.js?v=5207ef2a2b56"></script><script defer src="energy.js?v=8c0ca80ce9e8"></script><script defer src="qr.js?v=14c5bdf15fd5"></script><script defer src="hub.js?v=1f0e1fd23a8f"></script><script defer src="shell.js?v=4083bbd87386"></script><script defer src="tour.js?v=aa003ac77d14"></script></head><body>
+<title>Try Life Raft · Offline simulator</title><link rel="stylesheet" href="style.css?v=38cb04c261e3">
+<script defer src="lists.js?v=5207ef2a2b56"></script><script defer src="energy.js?v=8c0ca80ce9e8"></script><script defer src="qr.js?v=87365a21445b"></script><script defer src="hub.js?v=55a58f252867"></script><script defer src="shell.js?v=431b8aad9537"></script><script defer src="tour.js?v=aa003ac77d14"></script></head><body>
 <header><a href="./" class="brand"><img src="../assets/mark.svg" alt="">Life Raft</a><b>SIMULATOR</b><a href="../#setup" id="get">Get Life Raft</a></header>
 <main id="chooser">
 <small>INTERACTIVE DEMO</small><h1>Try Life Raft.</h1>
@@ -20,6 +20,10 @@
 <nav id="bar" aria-label="Simulation controls"><button id="exit">‹ Products</button><select id="product" aria-label="Product"><option value="mini">Mini</option><option value="hub">Full hub</option></select>
 <button data-role="guest">Guest</button><button data-role="admin">Admin</button><button data-role="setup">Setup</button><button id="reset">Reset</button><button id="help">Help</button><button id="full">Full screen</button></nav>
 <details id="options"><summary>Practice scenarios &amp; screen size</summary><div class="row"><label>Setting<select id="place"></select></label><label>Scenario<select id="scene"></select></label><button id="startTour">Start walkthrough</button><label>Preview width<select id="size"><option value="auto">Fit</option><option value="phone">Phone · 390</option><option value="tablet">Tablet · 768</option><option value="desktop">Desktop · 1040</option></select></label></div></details><div id="prompt" hidden><span id="instruction" role="status"></span><div class="row"><button id="prevStep">Previous</button><button id="nextStep">Next</button><button id="restartTour">Restart tour</button><button id="skipTour">Skip tour</button></div></div><div id="label"></div><div id="note" role="status"></div>
+<div id="panes">
 <iframe title="Life Raft Mini simulated device" id="phone" hidden></iframe>
-<main id="hub" hidden></main></section></body></html>
+<main id="hub" hidden></main>
+<aside id="mirror" hidden aria-label="Simulated guest view"><strong>Guest · Live preview</strong>
+<iframe id="guestPhone" title="Mini guest preview" hidden></iframe><div id="guestHub" hidden></div></aside>
+</div></section></body></html>
 

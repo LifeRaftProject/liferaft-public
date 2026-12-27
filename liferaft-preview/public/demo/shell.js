@@ -2,6 +2,33 @@
 const find=s=>document.querySelector(s)
 window.miniMemory=new Map()
 const phone=find('#phone')
+const wide=matchMedia('(min-width: 1080px)')
+const side=find('#mirror'),guestPhone=find('#guestPhone'),guestHub=find('#guestHub')
+const split=document.createElement('button')
+split.textContent='Side by side'
+find('#bar').insertBefore(split,find('#reset'))
+let comparing=false,updateTimer
+function compare(){
+ clearTimeout(updateTimer)
+ const [p,role]=route()
+ split.hidden=!wide.matches||role!=='admin'
+ side.hidden=split.hidden||!comparing
+ split.setAttribute('aria-pressed',String(!side.hidden))
+ guestPhone.hidden=side.hidden||p!=='mini'
+ guestHub.hidden=side.hidden||p!=='hub'
+ guestPhone.removeAttribute('src')
+ guestHub.replaceChildren()
+ if(!guestHub.hidden)drawHub(guestHub,'guest',null,true)
+ if(!guestPhone.hidden&&window.miniMemory.has('lrdemo_state'))guestPhone.src=(review?'mini/app/':'mini/released/')+'index.html'
+}
+split.onclick=()=>{comparing=!comparing;compare()}
+wide.addEventListener('change',compare)
+window.refreshGuest=()=>{
+ if(side.hidden)return
+ clearTimeout(updateTimer)
+ updateTimer=setTimeout(compare,120)
+}
+for(const type of ['click','change'])find('#hub').addEventListener(type,()=>{if(!guestHub.hidden)window.refreshGuest()})
 const review=new URLSearchParams(location.search).get('review')==='1'
 if(review)find('[data-go="mini/guest"]').closest('article').querySelector('small').textContent='ESP32 · UNRELEASED PREVIEW'
 const switchBuild=find('#edition')
@@ -27,6 +54,7 @@ function show(){
  find('#hub').replaceChildren()
  find('#get').href='https://liferaft.page/'+(p?'?product='+(p==='hub'?'pi':p):'')+'#setup'
  phone.removeAttribute('src')
+ compare()
  if(!p)return
  find('#product').value=p
  document.querySelectorAll('[data-role]').forEach(b=>{
