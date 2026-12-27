@@ -149,7 +149,7 @@ function createHub(seed={}){
     }
    })
   }
-  frame.src='pi/'+page+'-'+(es?'es':'en')+'.html'
+  frame.src='pi/'+page+'-'+(es?'es':'en')+'.html?v=practice4'
   body.append(frame)
  }else if(tab==='Home'){
   if(state.notice)card('Community notice',state.notice,'alert')

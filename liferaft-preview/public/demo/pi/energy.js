@@ -67,7 +67,7 @@ if(typeof module!=='undefined')module.exports=forecast
 const presets={'Refrigerator': [120,24,35],'Starlink':[50,4,100],'Life Raft':[6,24,100],'Phone':[15,2,100],'Laptop':[55,3,100],'CPAP':[40,8,100],'Fan':[35,10,100],'Radio':[5,24,100],'Lighting':[12,6,100],'Server':[110,24,100],'Custom':[10,1,100]}
 Object.assign(presets,{'Radio standby':[1,22,100],'Radio receive':[4,1.75,100],'Radio transmit':[12,.25,100]})
 // One instance per view. Never read device data or write to the network or browser storage.
-const cssUrl=new URL('energy.css',document.currentScript.src).href
+const cssUrl=new URL('energy.css?v=practice4',document.currentScript.src).href
 class EnergyPanel extends HTMLElement {
  connectedCallback(){
   if(this.shadowRoot)return

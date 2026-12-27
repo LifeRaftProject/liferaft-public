@@ -1,4 +1,6 @@
-# Life Raft · Power and simulator preview 4
+# Life Raft · Power and simulator preview 5
+
+Simulator pages now reference versioned scripts and styles to avoid mixing cached assets across website releases.
 
 Try the [Command practice fleet](https://liferaft.page/demo/command) with fictional connectivity and action history. In Mini and Full hub, choose Practice scenarios for nine guided exercises and responsive widths. Full hub Announcements now previews public QR cards with a readable fallback. Use fictional information. Printed cards cannot be recalled.
 

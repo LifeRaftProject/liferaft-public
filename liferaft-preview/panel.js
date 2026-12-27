@@ -1,5 +1,5 @@
 // One instance per view. Never read device data or write to the network or browser storage.
-const cssUrl=new URL('energy.css',document.currentScript.src).href
+const cssUrl=new URL('energy.css?v=practice4',document.currentScript.src).href
 class EnergyPanel extends HTMLElement {
  connectedCallback(){
   if(this.shadowRoot)return
