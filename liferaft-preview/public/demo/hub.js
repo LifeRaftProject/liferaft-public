@@ -1,6 +1,6 @@
 'use strict'
-const drawHub=(()=>{
- const state={name:'Harbor Point',notice:'Water pickup at 4 PM in the school courtyard.',map:true,document:true,mode:'Normal',radio:'Disconnected',log:[],stock:18}
+function createHub(seed={}){
+ const state={name:'Harbor Point',notice:'Water pickup at 4 PM in the school courtyard.',map:true,document:true,mode:'Normal',radio:'Disconnected',log:[],stock:18,...seed}
  const lists={guest:{lang:'en',done:new Set()},admin:{lang:'en',done:new Set()}}
  const board={mode:'Moderated',posts:[{name:'River',message:'The hall has charging outlets.',visible:true}]}
  const worksheet=document.createElement('lr-field')
@@ -233,7 +233,24 @@ const drawHub=(()=>{
   const el=card('Guest announcement','Visible to all simulated guests.')
   const message=input(el,'Message',state.notice)
   button(el,'Publish',()=>{if(message.value.trim()){state.notice=message.value.trim();demoNote('Published. Switch to Guest to read the update.')}})
-  button(el,'Withdraw',()=>{state.notice='';message.value='';demoNote('Notice withdrawn.')})
+  button(el,'Withdraw',()=>{state.notice='';message.value='';demoNote('Notice withdrawn.');render(tab)})
+  const share=card('Public QR card','The code contains only the public text shown here. Use fictional information. Printed copies cannot be recalled.')
+  const area=document.createElement('div');share.append(area)
+  function showCode(payload){
+   area.replaceChildren()
+   const copy=document.createElement('p');copy.textContent=payload;area.append(copy)
+   const image=new DOMParser().parseFromString(LRQr.svg(payload),'image/svg+xml').documentElement
+   image.setAttribute('role','img');image.setAttribute('aria-label','Sample public QR code')
+   area.append(image)
+  }
+  button(share,'Share published notice',()=>{
+   area.replaceChildren()
+   if(!state.notice||message.value.trim()!==state.notice){demoNote('Publish this notice first.');return}
+   if(new TextEncoder().encode(state.notice).length>180){demoNote('Shorten the notice to 180 UTF-8 bytes for a readable card.');return}
+   showCode('Life Raft demo · Notice · '+state.notice)
+  })
+  button(share,'Share sample contact',()=>showCode('Life Raft demo · Public contact · Community hall, Oak Street'))
+  message.addEventListener('input',()=>area.replaceChildren())
  }else if(tab==='Library'){
   if(admin){
    const el=card('Guest permissions','Private items stay on the owner dashboard.')
@@ -369,4 +386,5 @@ const drawHub=(()=>{
   else{render('Home');demoNote('This resource is unavailable. Other guides remain available.')}
  }else render(pages[0])
  }
-})()
+}
+let drawHub=createHub()

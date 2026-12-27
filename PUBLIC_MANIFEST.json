@@ -2,8 +2,8 @@
  "name": "Life Raft",
  "attribution": "Created by Robel",
  "about": "Every file of this source snapshot. Run node tools/verify-source.mjs before building.",
- "count": 930,
- "bytes": 10650128,
+ "count": 934,
+ "bytes": 10678534,
  "files": [
   {
    "path": ".github/ISSUE_TEMPLATE/problem.yml",
@@ -57,8 +57,8 @@
   },
   {
    "path": "PREVIEW.md",
-   "bytes": 3157,
-   "sha256": "334e7af06c6d4b0f13343431d4fa8d4265b365a23489d26311ab2f791d1830ad"
+   "bytes": 3454,
+   "sha256": "a049fc66c173037713b05df89f045d1a9e868dc2e4273f4d96c5b3f5b6cadbe0"
   },
   {
    "path": "README.md",
@@ -3761,6 +3761,16 @@
    "sha256": "8cb43f9cdffff297249e62607894b62b7a1c2c542a8fcb82adc717abca570154"
   },
   {
+   "path": "liferaft-preview/public/demo/command.html",
+   "bytes": 1214,
+   "sha256": "7a5b742aad64bf519917ad4695f1f2beafe5142287cab9c6472d16f2623eb540"
+  },
+  {
+   "path": "liferaft-preview/public/demo/command.js",
+   "bytes": 5121,
+   "sha256": "9506186e37b94311bfac90ffb18768f6165498cd53e9a843d1cd478271d399f7"
+  },
+  {
    "path": "liferaft-preview/public/demo/energy.css",
    "bytes": 1937,
    "sha256": "7d0c5c075fd21f62089966df3aa93ab671f1ef02f705819dad805bcfb511e8fd"
@@ -3772,18 +3782,18 @@
   },
   {
    "path": "liferaft-preview/public/demo/hub.js",
-   "bytes": 23112,
-   "sha256": "4bb9cf980e755354c390611e10fe4161a99e6d9c893320ac1c7f0a1a23a10977"
+   "bytes": 24289,
+   "sha256": "8f5c8763fed53ecae8af7d41707424a085aa87fe3a7fc80063fd323fe6b17ab9"
   },
   {
    "path": "liferaft-preview/public/demo/hub/index.html",
-   "bytes": 2946,
-   "sha256": "4ef8200a42aa81f328d609591c525eeff8c10257c4cfd1dc2e56091491c436aa"
+   "bytes": 4012,
+   "sha256": "b775072730df23641bc4d6902a700741c7c7e553546c0e082188786d3539f423"
   },
   {
    "path": "liferaft-preview/public/demo/index.html",
-   "bytes": 2929,
-   "sha256": "dfc376af3364b73f9e2d20c6dfe39ed90c7db990300de153138414cd35e54ecb"
+   "bytes": 3995,
+   "sha256": "143e0412ef462ad530b73448b1a17fce247653b1f7d79c0d429b909de1931f04"
   },
   {
    "path": "liferaft-preview/public/demo/lists.js",
@@ -3857,8 +3867,8 @@
   },
   {
    "path": "liferaft-preview/public/demo/mini/app/demo.js",
-   "bytes": 352071,
-   "sha256": "b8324a1b8b5a0ba94aaab8a63dabe0a62231c0840237c6d1f9d80df428facf39"
+   "bytes": 352165,
+   "sha256": "0ac4c98a510053606f69718b56c991b0503832c7f990e7e19d520d8949d86813"
   },
   {
    "path": "liferaft-preview/public/demo/mini/app/favicon.ico",
@@ -3922,8 +3932,8 @@
   },
   {
    "path": "liferaft-preview/public/demo/mini/index.html",
-   "bytes": 2946,
-   "sha256": "4ef8200a42aa81f328d609591c525eeff8c10257c4cfd1dc2e56091491c436aa"
+   "bytes": 4012,
+   "sha256": "b775072730df23641bc4d6902a700741c7c7e553546c0e082188786d3539f423"
   },
   {
    "path": "liferaft-preview/public/demo/mini/released/admin.16b6941dc0.js",
@@ -3992,8 +4002,8 @@
   },
   {
    "path": "liferaft-preview/public/demo/mini/released/demo.js",
-   "bytes": 352071,
-   "sha256": "b8324a1b8b5a0ba94aaab8a63dabe0a62231c0840237c6d1f9d80df428facf39"
+   "bytes": 352165,
+   "sha256": "0ac4c98a510053606f69718b56c991b0503832c7f990e7e19d520d8949d86813"
   },
   {
    "path": "liferaft-preview/public/demo/mini/released/favicon.ico",
@@ -4136,6 +4146,11 @@
    "sha256": "19a914ed3a5739e11b629f8031c917c3bfc74a6e5bbb837dadef5c1b1865e65a"
   },
   {
+   "path": "liferaft-preview/public/demo/qr.js",
+   "bytes": 13291,
+   "sha256": "14c5bdf15fd5b232761ff29e7bc5ca9fd1e73f2280be17cfb96c3d33935758c7"
+  },
+  {
    "path": "liferaft-preview/public/demo/route.webm",
    "bytes": 12731,
    "sha256": "9c16279ef217d75ebd8f4e9ec52ce8041852a7283cb69301814355a360453c4f"
@@ -4147,8 +4162,13 @@
   },
   {
    "path": "liferaft-preview/public/demo/style.css",
-   "bytes": 3719,
-   "sha256": "fabc1805a85cacbc4c335d159eb959bd5f99381cf620c056be1550ef15635cf6"
+   "bytes": 4345,
+   "sha256": "90e71387054659fa937c9d8d4a94a77231ec9a5a229923bfa2ad75bc558083f0"
+  },
+  {
+   "path": "liferaft-preview/public/demo/tour.js",
+   "bytes": 3294,
+   "sha256": "aa003ac77d144c1d42e9262bad8bd33f0438eef8930f56e3e5b1ffaf7f5fea3c"
   },
   {
    "path": "liferaft-preview/website.patch",

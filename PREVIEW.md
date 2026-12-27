@@ -1,6 +1,8 @@
-# Life Raft · Power and simulator preview 3
+# Life Raft · Power and simulator preview 4
 
-New in this source preview — an English manual household worksheet for Pi owner Supplies, Command Power and Full hub Admin → Readiness. Forecast water, meals, fuel and medication inventory with reserves. Review seven readiness areas and run seven isolated practice scenarios. Reports contain simulated gaps and tasks. The worksheet uses the browser date, keeps no permanent history and does not read or modify real inventory. Website rollout follows source publication.
+Try the [Command practice fleet](https://liferaft.page/demo/command) with fictional connectivity and action history. In Mini and Full hub, choose Practice scenarios for nine guided exercises and responsive widths. Full hub Announcements now previews public QR cards with a readable fallback. Use fictional information. Printed cards cannot be recalled.
+
+Also included — an English manual household worksheet for Pi owner Supplies, Command Power and Full hub Admin → Readiness. Forecast water, meals, fuel and medication inventory with reserves. Review seven readiness areas and run seven isolated practice scenarios. Reports contain simulated gaps and tasks. The worksheet uses the browser date, keeps no permanent history and does not read or modify real inventory.
 
 In [Full hub Admin](https://liferaft.page/demo/#hub/admin), try changing household size, meals and water, then open Pi supplies. Practice backing up and restoring the sample household or pairing a fictional Command server. Radio contacts start hidden. Share each independently and switch to Guest to check visibility. Delivery outcomes stay in the owner view. All these exercises reset on reload.
 

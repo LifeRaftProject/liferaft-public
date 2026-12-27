@@ -1236,7 +1236,7 @@ var LRDemoData = {"schemas":{"accepted.json":{"$schema":"https://json-schema.org
   var backend = make(saved);
   if (!saved && !window.startFresh) {
     var first = backend.state();
-    first.provisioned = true; first.passphrase = 'demonstration only'; first.recovery = 'DEM0-DEM0-DEM0-DEM0-DEM0-DEM0';
+    if(parent===window||!parent.miniSetting){}else first.hotspot.ssid='Mini '+parent.miniSetting; first.provisioned = true; first.passphrase = 'demonstration only'; first.recovery = 'DEM0-DEM0-DEM0-DEM0-DEM0-DEM0';
     first.region = { country: null, emergency_number: null }; first.notices = data.notices;
     first.board = { mode: 'on', approve: false, hours: 48, letters: 280 }; first.messages = data.messages; first.messageSeq = 4; first.home = data.home; first.home.hidden = ["maps","downloads"];
     save(first); backend = make(first);
