@@ -160,17 +160,46 @@ class EnergyPanel extends HTMLElement {
    try{validate(plan);code.value=JSON.stringify({version:1,plan});code.select();status.textContent=t('Copy the selected text.','Copia el texto seleccionado.')}
    catch{code.value='';status.textContent=t('Check inputs before saving.','Revisa los datos antes de guardar.')}
   })
-  button(buttons,t('Restore code','Restaurar código'),()=>{
+  function restorePlan(raw){
    try{
-    const saved=JSON.parse(code.value)
+    const saved=JSON.parse(raw)
     if(saved.version!==1)throw Error()
     validate(saved.plan)
     const clean=fresh()
     for(const k in clean)clean[k]=saved.plan[k]
     clean.loads=clean.loads.map(({name,watts,hours,duty,start,surge})=>({name,watts,hours,duty,start,surge}))
     plan=clean;baseline=null;render();status.textContent=t('Plan restored.','Plan restaurado.')
-   }catch{status.textContent=t('Invalid code. Current plan unchanged.','Código no válido. El plan no cambió.')}
-  })
+    return true
+   }catch{status.textContent=t('Invalid code. Current plan unchanged.','Código no válido. El plan no cambió.');return false}
+  }
+  button(buttons,t('Restore code','Restaurar código'),()=>restorePlan(code.value))
+  if(this.id==='owner-energy'){
+   const feedback=document.getElementById('plan-feedback')
+   for(const form of document.querySelectorAll('#plans form')){
+    const load=form.querySelector('[data-plan]')
+    if(load)load.onclick=()=>{
+     if(!confirm('Replace the current worksheet power inputs with this plan?'))return
+     if(restorePlan(load.dataset.plan)){
+      box.open=true;code.value='';feedback.textContent='Plan loaded.'
+      this.scrollIntoView()
+     }else feedback.textContent='Saved plan unavailable. Current plan unchanged.'
+    }
+    form.querySelector('[value="save"]').disabled=false
+    form.onsubmit=event=>{
+     if(event.submitter?.value==='delete'){
+      if(form.elements.confirm.checked)return
+      event.preventDefault();feedback.textContent='Confirm removal first.';return
+     }
+     try{
+      validate(plan)
+      const raw=JSON.stringify({version:1,plan})
+      if(raw.length>16000)throw Error()
+      if(load&&!confirm('Replace this saved power plan?')){event.preventDefault();return}
+      form.elements.code.value=raw
+     }catch{event.preventDefault();feedback.textContent='Check power inputs before saving.'}
+    }
+   }
+  }
   button(actions,t('Compare this plan','Comparar este plan'),()=>{try{baseline=validate(plan)}catch{}update()})
   button(actions,t('Reset example','Restablecer ejemplo'),()=>{plan=fresh();baseline=null;code.value='';status.textContent='';render()})
   function group(title){

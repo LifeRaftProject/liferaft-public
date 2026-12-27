@@ -4,7 +4,7 @@
 {% block main %}
 {% set ns = namespace(bad=0, look=0) %}
 {% for line in condition or [] %}{% if line.level == "bad" %}{% set ns.bad = ns.bad + 1 %}{% elif line.level == "look" %}{% set ns.look = ns.look + 1 %}{% endif %}{% endfor %}
-<div id="incident" data-key="{{ key }}" data-guide="{{ guest_link }}en/guide/"{% if sun %} data-rise="{{ sun[0] }}" data-set="{{ sun[1] }}"{% endif %} data-people="{{ people }}"{% if metric %} data-metric{% endif %}{% if water %} data-water="{{ water.total }}"{% endif %}{% if food %} data-meals="{{ food.total }}"{% endif %} data-trouble="{{ trouble }}">
+<div id="incident"{% if server is defined and server %} data-server{% endif %} data-key="{{ key }}" data-guide="{{ guest_link }}en/guide/"{% if sun %} data-rise="{{ sun[0] }}" data-set="{{ sun[1] }}"{% endif %} data-people="{{ people }}"{% if metric %} data-metric{% endif %}{% if water %} data-water="{{ water.total }}"{% endif %}{% if food %} data-meals="{{ food.total }}"{% endif %} data-trouble="{{ trouble }}">
 <h1>Incident Desk</h1>
 <p class="lead">Who is safe, what lasts how long, and what to do next. Only people with the notebook's passphrase can read it.</p>
 {% if trouble == "older" %}<p class="flash bad" role="alert">The newest copy of this notebook was damaged on the memory card. It is as it was before the last change to it.</p>

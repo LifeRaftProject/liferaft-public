@@ -5,6 +5,7 @@
 "use strict";
 const $ = (id) => document.getElementById(id);
 const root = $("incident"), panel = $("panel"), url = "/incident/notebook";
+const serverHost = root?.hasAttribute('data-server');
 const MINUTE = 60e3, HOUR = 60 * MINUTE, DAY = 24 * HOUR;
 const MOST = 3 * 1024 * 1024, FILE = 1024 * 1024, EVENTS = 250;
 
@@ -34,11 +35,11 @@ const FIRST = {
     ["mesh", "Send a test message by radio", { href: "/messages" }],
     ["group", "Ask your group over LoRa whether everybody is OK", { href: "/messages/group" }],
     ["meet", "Agree on a place to meet if nobody can call", { tab: "places" }],
-    ["neighbors", "Offer the neighbors the guest Wi-Fi", { href: "/" }], AGREE],
+    ["neighbors", serverHost ? "Share the guest page with neighbors on this network" : "Offer the neighbors the guest Wi-Fi", { href: "/" }], AGREE],
   leave: [HEADCOUNT, ["where", "Decide where to go, and save the place", { tab: "places" }],
     ["take", "Pack medicine, papers, keys, chargers and water", null],
     ["pets", "Pack for the pets: carrier, leash and food", null],
-    ["hub", "Take the hub, its power supply and a radio", null],
+    ["hub", serverHost ? "Take an offline copy of the guides and a radio" : "Take the hub, its power supply and a radio", null],
     ["tell", "Tell somebody outside where you are going", null], AGREE],
   other: [HEADCOUNT, ["news", "Check official warnings and news", { guide: "radio" }],
     ["stock", "Count water, food and medicine", { tab: "supplies" }],
@@ -47,8 +48,8 @@ const FIRST = {
 // What only a person can check. It counts for a day.
 const HANDS = [
   ["guide", "Open a guide on a phone, with the internet off"], ["map", "Look at your street on the map, with the internet off"],
-  ["guest", "Join the guest Wi-Fi, and see that the dashboard stays closed"], ["radio", "Send a radio message, and get an answer"],
-  ["vault", "Open the password vault"], ["backup", "Save a backup, and find the spare card"], ["battery", "Run the hub from its battery for an hour"],
+  ["guest", serverHost ? "Open the guest page from a second device and check that the dashboard stays private" : "Join the guest Wi-Fi, and see that the dashboard stays closed"], ["radio", "Send a radio message, and get an answer"],
+  ["vault", "Open the password vault"], ["backup", serverHost ? "Save a backup and check the recovery copy on separate storage" : "Save a backup, and find the spare card"], ["battery", serverHost ? "Check backup power for the server and router" : "Run the hub from its battery for an hour"],
 ];
 const STATUS = ["Safe", "On the way", "Needs help", "No contact"];
 // In the units that the owner chose. Four liters are a little more than a gallon.

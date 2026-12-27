@@ -115,6 +115,9 @@ pub struct Supplies {
     next: u32,
     /// When the owner last went through all of it.
     pub looked: Option<Date>,
+    /// Owner-only plans live in the same private, backed-up record as supplies.
+    pub energy: [Option<String>; 3],
+    pub energy_revision: u64,
 }
 
 fn words(text: &str, most: usize) -> String {

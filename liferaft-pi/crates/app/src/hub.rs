@@ -237,10 +237,7 @@ impl Hub {
         };
         let mut saved = match keep::load_json::<Saved>(&places.state.join("hub.json")) {
             Ok(Found::Newest(saved)) => saved,
-            Ok(Found::Nothing) => Saved {
-                open_guests: true,
-                ..new()
-            },
+            Ok(Found::Nothing) => Saved { open_guests: true, ..new() },
             Ok(Found::Older(saved)) => {
                 notes.push("Your last change was damaged on the memory card, so the hub went back to the one before it. Check what is shared and your notices.".into());
                 saved

@@ -1,5 +1,5 @@
 function reader({docs,pictures}){
- const root=$('guides'),body=$('guideBody'),menu=$('guideMenu'),query=$('guideSearch')
+ const root=$('guides'),article=$('guideBody'),menu=$('guideMenu'),query=$('guideSearch')
  const synth=window.speechSynthesis,play=$('speak'),pause=$('pauseVoice'),stop=$('endVoice'),status=$('voiceStatus')
  let lang='en',id=null,generation=0,active=false,paused=false,lines=[]
  const completed=new Set()
@@ -46,15 +46,33 @@ function reader({docs,pictures}){
  root.ontoggle=()=>{if(!root.open)silence()}
  function show(){
   silence()
-  const g=docs[lang].find(g=>g.id===id)
-  $('voiceRow').hidden=!g
-  body.replaceChildren();lines=[]
-  if(!g)return
+  article.replaceChildren();lines=[]
+  $('voiceRow').hidden=!id
+  $('parallel').disabled=!id
+  $('parallelLabel').textContent=t('Show both languages','Mostrar ambos idiomas')
+  $('guideResults').textContent=id?menu.length+t(' matching guides',' guías encontradas'):t('No matching guide. Try fewer words.','No se encontró una guía. Prueba con menos palabras.')
+  if(!id)return
+  const primary=lang
+  const both=$('parallel').checked
+  article.classList.toggle('paired',both)
+  for(const language of both?[primary,primary==='en'?'es':'en']:[primary]){
+   lang=language
+   const body=el(article,'section')
+   body.lang=lang
+   const narration=lines
+   if(lang!==primary)lines=[]
+   renderGuide(body,docs[lang].find(g=>g.id===id))
+   lines=narration
+  }
+  lang=primary
+ }
+ function renderGuide(body,g){
   el(body,'h2',g.title)
   el(body,'small','Mini · '+g.version+' · '+t('Reviewed ','Revisión ')+(g.verified||g.documentDate))
   el(body,'p',g.summary)
   lines.push(g.title,g.summary)
-  for(const b of g.blocks){
+  for(const [number,b] of g.blocks.entries()){
+   const before=body.childElementCount
    if(b.text){
     const x=el(body,b.type==='heading'?'h3':'p',b.text)
     if(b.type==='warning')x.className='caution'
@@ -73,7 +91,11 @@ function reader({docs,pictures}){
      if(b.type==='checks'){
       const key=id+'/'+item.id,label=el(li,'label'),input=el(label,'input')
       input.type='checkbox';input.checked=completed.has(key)
-      input.onchange=()=>input.checked?completed.add(key):completed.delete(key)
+      input.dataset.task=key
+      input.onchange=()=>{
+       if(input.checked)completed.add(key);else completed.delete(key)
+       article.querySelectorAll('input[data-task]').forEach(other=>{if(other.dataset.task===key)other.checked=input.checked})
+      }
       label.append(clean(item.text));lines.push(item.text)
      }else{li.textContent=clean(item);lines.push(item)}
      const pic=b.pictures?.[i]
@@ -84,23 +106,36 @@ function reader({docs,pictures}){
      }
     })
    }
+   if(body.childElementCount>before){
+    const block=body.lastElementChild
+    block.id='guide-'+lang+'-'+g.id+'-'+(number+1)
+    if(query.value.trim()&&terms().some(term=>norm(block.textContent).includes(term))){
+     block.classList.add('foundSection')
+     const label=el(body,'small',g.id+' · '+t('Section ','Sección ')+(number+1))
+     block.before(label)
+    }
+   }
   }
   el(body,'h3',t('References','Referencias'))
   for(const src of g.sources)el(body,'p',src.name+' · '+src.date+' · '+src.url)
  }
  const norm=s=>s.normalize('NFKD').replace(/\p{M}/gu,'').toLowerCase()
+ const terms=()=>norm(query.value).trim().split(/\s+/).filter(Boolean)
+ // Only the bundled public guide text is indexed. Keep results tied to the full article.
+ const index=new Map(docs.en.map(g=>{
+  const pair=[g,docs.es.find(h=>h.id===g.id)]
+  const words=pair.flatMap(h=>[h.title,h.summary,...h.keywords,...h.blocks.flatMap(b=>
+   b.text?[b.text]:b.items?b.items.map(i=>i.text||i):[...b.columns,...b.rows.flat()])])
+  return [g.id,norm(words.join(' '))]
+ }))
  function list(keep){
   root.lang=lang
   $('guideTitle').textContent=t('Offline guides','Guías sin conexión')
   $('switchLang').textContent=t('Español','English')
   $('guidePrompt').textContent=t('Search both languages','Buscar en ambos idiomas')
   $('guideNote').textContent=t('Mini reference copy. Check local guidance and dates. Checklist marks clear when closed or reloaded.','Copia de Mini. Consulta las indicaciones locales y las fechas. Las marcas se borran al cerrar o recargar el archivo.')
-  const terms=norm(query.value).trim().split(/\s+/)
-  const matches=docs[lang].filter(g=>{
-   const h=docs[lang==='en'?'es':'en'].find(h=>h.id===g.id)
-   const text=norm([g,h].flatMap(e=>[e.title,e.summary,...e.keywords]).join(' '))
-   return terms.every(s=>text.includes(s))
-  })
+  const tokens=terms()
+  const matches=docs[lang].filter(g=>tokens.every(s=>index.get(g.id).includes(s)))
   menu.replaceChildren()
   for(const m of matches)menu.add(new Option(m.title,m.id))
   if(keep&&matches.some(m=>m.id===id))menu.value=id
@@ -109,6 +144,7 @@ function reader({docs,pictures}){
   id=menu.value;show()
  }
  query.oninput=()=>list(false)
+ $('parallel').onchange=show
  menu.onchange=()=>{id=menu.value;show()}
  $('switchLang').onclick=()=>{lang=lang==='en'?'es':'en';list(true)}
  list(false)

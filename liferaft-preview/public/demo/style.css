@@ -49,3 +49,5 @@ video{display:block;width:100%;max-width:640px;aspect-ratio:16/9;border-radius:1
 #guestHub h1{font-size:2rem}#guestHub h2{font-size:1.4rem}
 #guestHub .grid,#panes:has(#mirror:not([hidden])) #hub .grid{grid-template-columns:1fr}
 #panes:has(#mirror:not([hidden])) #hub{padding-inline:1rem;overflow-wrap:anywhere}
+
+header a{display:inline-flex;align-items:center;min-height:44px}

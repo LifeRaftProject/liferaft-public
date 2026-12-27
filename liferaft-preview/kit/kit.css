@@ -35,3 +35,11 @@ header{flex-wrap:wrap}
 #tools summary{border-top:1px solid #b4cfca;padding:17px 0}
 #tools input[type=checkbox]{display:inline-block;margin-right:8px}
 #guideBody input[type=checkbox],#clock{width:24px;height:24px;vertical-align:middle}
+#parallel{width:24px;height:24px;vertical-align:middle}
+#guideBody section{min-width:0;overflow-wrap:anywhere}
+#guideBody .foundSection{border-left:4px solid #c54d12;padding-left:1.5rem}
+#guideBody section+section{border-top:2px solid #b4cfca;margin-top:1rem}
+@media(min-width:820px){
+ #guideBody.paired{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px}
+ #guideBody.paired section+section{border:0;margin-top:0}
+}

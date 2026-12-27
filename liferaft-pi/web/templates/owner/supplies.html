@@ -14,7 +14,25 @@
 <datalist id="units">{% for u in (["liters", "gallons"] if metric else ["gallons", "liters"]) + ["bottles", "meals", "cans", "boxes", "packs", "pairs"] %}<option value="{{ u }}">{% endfor %}</datalist>
 <datalist id="places">{% for p in places %}<option value="{{ p }}">{% endfor %}</datalist>
 <h1>Supplies</h1>
-<lr-energy lang="en"></lr-energy><lr-field></lr-field>
+<lr-energy lang="en" id="owner-energy"></lr-energy>
+{% if plans %}<details id="plans" {% if plan_error %}open{% endif %}>
+<summary>Saved power plans</summary>
+<p>Keep up to three plans on this hub. Anyone signed into the owner dashboard can use them. They are included in supplies backups. Load a plan to edit it. Saving reloads this page and clears unsaved worksheet entries.</p>
+{% if plan_error == "changed" %}<p role="alert">Another owner changed a plan. Check the latest slots before saving.</p>
+{% elif plan_error == "invalid" %}<p role="alert">Check the power inputs or confirm deletion. Nothing changed.</p>
+{% elif plan_error == "failed" %}<p role="alert">The hub could not save this change.</p>
+{% elif plan_error == "saved" %}<p role="status">Saved plans updated.</p>{% endif %}
+{% for plan in plans %}
+<form method="post" action="/supplies/energy" class="buttons">
+<input type="hidden" name="key" value="{{ key }}"><input type="hidden" name="slot" value="{{ loop.index0 }}">
+<input type="hidden" name="revision" value="{{ plan_revision }}"><input type="hidden" name="code">
+<strong>Plan {{ loop.index }}</strong>
+{% if plan %}<button type="button" class="quiet" data-plan="{{ plan }}">Load {{ loop.index }}</button>
+<label><input type="checkbox" name="confirm" value="yes"> Confirm removal</label>
+<button name="action" value="delete">Delete {{ loop.index }}</button>{% endif %}
+<button name="action" value="save" disabled>{% if plan %}Replace{% else %}Save to{% endif %} {{ loop.index }}</button>
+</form>{% endfor %}<p role="status" id="plan-feedback"></p></details>{% endif %}
+<lr-field></lr-field>
 {% if stopped %}<div class="flash bad" role="alert"><p>{{ stopped }}</p></div>{% endif %}
 <p class="lead">What you keep at home, how long it lasts, and what is past its date. Only you see this list.</p>
 {% if not checked and groups %}<p>The hub isn't sure what day it is, so the dates below may be judged wrong. You can set its clock on the <a href="/">first page</a>.</p>{% endif %}

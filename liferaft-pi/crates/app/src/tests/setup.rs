@@ -28,6 +28,49 @@ fn new_hub() -> Raft {
     raft
 }
 
+#[tokio::test]
+async fn energy_plans_require_owner_and_current_revision() {
+    let raft = new_hub();
+    let (cookie, key) = raft.sign_in(PASSWORD).await.unwrap();
+    let route = "/supplies/energy";
+    let code = r#"{"version":1,"plan":{"wh":2143,"usable":90,"soc":100,"reserve":10,"efficiency":90,"idle":0,"start":0,"days":7,"panels":0,"panelWatts":200,"sun":4,"yield":75,"charging":0,"chargeHours":24,"chargeStart":0,"cap":800,"limit":0,"peak":0,"loads":[{"name":"Server","watts":110,"hours":24,"start":0,"duty":100,"surge":0}]}}"#;
+    let save = async |key: &str, code: &str| {
+        location(
+            &raft
+                .send(
+                    route,
+                    &cookie,
+                    &[("key", key), ("revision", "0"), ("action", "save"), ("slot", "1"), ("code", code)],
+                )
+                .await,
+        )
+        .to_owned()
+    };
+    assert!(closed(&raft.see("/supplies", "").await));
+    assert_eq!(save("", code).await, "/supplies?problem=form");
+    assert_eq!(save(&key, &code.replace("Server", "Private")).await, "/supplies?plan=invalid#plans");
+    assert_eq!(save(&key, &code.replace("2143", "-1")).await, "/supplies?plan=invalid#plans");
+    assert_eq!(save(&key, code).await, "/supplies?plan=saved#plans");
+    assert_eq!(save(&key, code).await, "/supplies?plan=changed#plans");
+    assert!(see(&raft, "/supplies", &cookie).await.contains("2143"));
+    assert!(!raft.page("/en/tools").await.contains("2143"));
+    let remove = async |confirm: &str| {
+        location(
+            &raft
+                .send(
+                    route,
+                    &cookie,
+                    &[("key", &key), ("revision", "1"), ("action", "delete"), ("slot", "1"), ("confirm", confirm)],
+                )
+                .await,
+        )
+        .to_owned()
+    };
+    assert_eq!(remove("").await, "/supplies?plan=invalid#plans");
+    assert_eq!(remove("yes").await, "/supplies?plan=saved#plans");
+    assert!(!see(&raft, "/supplies", &cookie).await.contains("2143"));
+}
+
 async fn see(raft: &Raft, path: &str, cookie: &str) -> String {
     text(raft.see(path, cookie).await).await
 }
@@ -56,13 +99,19 @@ async fn a_new_hub_asks_where_it_is() {
         "name=\"emergency\" value=\"112\"",
         "value=\"EU_868\" selected",
         "name=\"map\" value=\"map-ohio-region\" checked",
-        "name=\"mode\" value=\"password\" checked",
+        "name=\"mode\" value=\"open\" checked",
         "name=\"words\" value=\"Am Fluss\"",
     ] {
         assert!(second.contains(usual), "{usual}: {second}");
     }
     // Nothing is kept yet.
     assert_eq!(raft.hub.lock().saved.locale, None);
+    assert!(!second.contains("name=\"mode\" value=\"password\" checked"));
+    // Opening the setup form again must respect an owner's saved protection.
+    raft.hub.change_access(|saved| saved.open_guests = false).unwrap();
+    let protected = text(raft.send("/setup", &cookie, &answers).await).await;
+    assert!(protected.contains("name=\"mode\" value=\"password\" checked"));
+    assert!(!protected.contains("name=\"mode\" value=\"open\" checked"));
 
     let form = |police: &'static str| {
         let mut fields =

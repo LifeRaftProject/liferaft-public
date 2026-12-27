@@ -2,8 +2,8 @@
  "name": "Life Raft",
  "attribution": "Created by Robel",
  "about": "Every file of this source snapshot. Run node tools/verify-source.mjs before building.",
- "count": 988,
- "bytes": 10894446,
+ "count": 989,
+ "bytes": 10907307,
  "files": [
   {
    "path": ".github/ISSUE_TEMPLATE/problem.yml",
@@ -57,8 +57,8 @@
   },
   {
    "path": "PREVIEW.md",
-   "bytes": 1472,
-   "sha256": "91c1cd60eb3079ecdf2221ded4eabf19d75c55826888c5102572a6b151469bf7"
+   "bytes": 1343,
+   "sha256": "cc6751896dc340d7b28ab2d0ca783e4441e979b5c35682133b74847f0e9458a1"
   },
   {
    "path": "README.md",
@@ -1722,8 +1722,8 @@
   },
   {
    "path": "liferaft-pi/crates/app/src/hub.rs",
-   "bytes": 27415,
-   "sha256": "f8f630d925598dd59469a0a67c80c7ec8147d9171cd42e10d713ef79e6ff4058"
+   "bytes": 27371,
+   "sha256": "daf94f00c4b3c8ce431a71c8c286f1fc4ca097ec84b6bc8798dac1e2b356acb9"
   },
   {
    "path": "liferaft-pi/crates/app/src/line.rs",
@@ -1826,6 +1826,11 @@
    "sha256": "8caa449ace8572ce4b9147203ea47e10f79a1fb68736880ea41046a2b1e97a04"
   },
   {
+   "path": "liferaft-pi/crates/app/src/owner/plans.rs",
+   "bytes": 2595,
+   "sha256": "bff5796ecd0ff48c983c0bfd3dc0ac8fbc8738f1df9c1b9457fa27779d74ad1a"
+  },
+  {
    "path": "liferaft-pi/crates/app/src/owner/radios.rs",
    "bytes": 38286,
    "sha256": "241fa21758cf4cdc44b70bad0a5a10c77bedb691ce3cefb18ec2b65b25b9a7e0"
@@ -1847,8 +1852,8 @@
   },
   {
    "path": "liferaft-pi/crates/app/src/owner/supplies.rs",
-   "bytes": 8698,
-   "sha256": "9465888878b4eac7ee146d7faa0e1e35d16ac90023e14e1637d5e07678e04ceb"
+   "bytes": 10017,
+   "sha256": "ed819573ace3eff53d1a44ca1665490c4fde809cfc8c0d317f6564ac06ec15eb"
   },
   {
    "path": "liferaft-pi/crates/app/src/owner/vault.rs",
@@ -2037,8 +2042,8 @@
   },
   {
    "path": "liferaft-pi/crates/app/src/tests/setup.rs",
-   "bytes": 6841,
-   "sha256": "f3b10438c74eac19c215beac73a44383561807891dbda57ff8aaecd84a5ed26c"
+   "bytes": 9324,
+   "sha256": "237407804d639ded18a378410031321a65ceb4f9c390600121a69f3f400b22e6"
   },
   {
    "path": "liferaft-pi/crates/app/src/tests/trying.rs",
@@ -2307,8 +2312,8 @@
   },
   {
    "path": "liferaft-pi/crates/core/src/supplies.rs",
-   "bytes": 15343,
-   "sha256": "8ee5725d82a366fcb757285fe16f412f76b30b5b159761cb3ea7eee575398538"
+   "bytes": 15491,
+   "sha256": "a4ec05f6e128217d9b4734b6dcab79670ab141d6690fa650bb54a5ab81c0145a"
   },
   {
    "path": "liferaft-pi/crates/core/src/tiles.rs",
@@ -2972,8 +2977,8 @@
   },
   {
    "path": "liferaft-pi/web/static/energy.js",
-   "bytes": 24434,
-   "sha256": "ab3a59561643634ff1d4baac1615d40d10c458a7b7c78af342e02989de290fde"
+   "bytes": 25671,
+   "sha256": "2798bc1ec27ea4ebba2b7030a6321f537778961593df534d83d51ac27476e6ad"
   },
   {
    "path": "liferaft-pi/web/static/hash-wasm.js",
@@ -2992,8 +2997,8 @@
   },
   {
    "path": "liferaft-pi/web/static/incident.js",
-   "bytes": 72414,
-   "sha256": "dafa73ca449339a15c90f24158cbf959305d0c2e7042f896475f267e427a2a2e"
+   "bytes": 72843,
+   "sha256": "5c021941a6399641ea9b11fa33dfce610a788bc483c2b94725c4dc2d5b444aa3"
   },
   {
    "path": "liferaft-pi/web/static/kdbxweb.js",
@@ -3097,8 +3102,8 @@
   },
   {
    "path": "liferaft-pi/web/static/owner.js",
-   "bytes": 13023,
-   "sha256": "a51f287d46b42cc724483e32dbea14b78381bf89da5b3b29cb68280e140d4e0c"
+   "bytes": 13033,
+   "sha256": "54b3fc95c3c0d5efaf6811d51f4dafc582844945bdaf37c7f0e58ec039bcf70a"
   },
   {
    "path": "liferaft-pi/web/static/pictures/baby-back.svg",
@@ -3527,8 +3532,8 @@
   },
   {
    "path": "liferaft-pi/web/templates/owner/incident.html",
-   "bytes": 5604,
-   "sha256": "21c69e3bf6336af6d08217648b1ae349b109625114fa79e705943f9e04dbc50a"
+   "bytes": 5664,
+   "sha256": "0d4f41b81b05c3d3d7bcb7db57f9defe7a6c8ec9ebd5caaac1486af0a8e771d2"
   },
   {
    "path": "liferaft-pi/web/templates/owner/label.html",
@@ -3687,8 +3692,8 @@
   },
   {
    "path": "liferaft-pi/web/templates/owner/supplies.html",
-   "bytes": 6844,
-   "sha256": "e9391c41192a3853ab5a42c412657d2ad08aa03b2c556c80982e5833a523e001"
+   "bytes": 8402,
+   "sha256": "5aa330f094dc89ccd6758819d00e62f2e26bf7bc6a6a72331f6cadc3350f645a"
   },
   {
    "path": "liferaft-pi/web/templates/owner/talk.html",
@@ -3847,8 +3852,8 @@
   },
   {
    "path": "liferaft-preview/kit/kit.css",
-   "bytes": 2621,
-   "sha256": "94483c0d0bdffe0d7111cd990ace76a511098615c65005bd829fe3aa489613c2"
+   "bytes": 3054,
+   "sha256": "aa8c180b6620eb517f71af45b0681d8026a713b72dc1eec57ffeaadfc1230f49"
   },
   {
    "path": "liferaft-preview/kit/kit.html",
@@ -3897,18 +3902,18 @@
   },
   {
    "path": "liferaft-preview/kit/reader.html",
-   "bytes": 627,
-   "sha256": "72567da47c0d0a3edece2962d344396df63a782ed0c36dc4f5c0843c2f324e78"
+   "bytes": 772,
+   "sha256": "50345721e657f07ccfd50f98a2057fdf67408cb30b228aaeca75e68e6ce3c729"
   },
   {
    "path": "liferaft-preview/kit/reader.js",
-   "bytes": 5316,
-   "sha256": "b8575eab06a2ca4b1c17482af67f85886b2ed22b70f5705539a3b4f2d18b9b6d"
+   "bytes": 6936,
+   "sha256": "270158a15a77910e1c94917487c0e4364fe5956f440f710a543e03064495db88"
   },
   {
    "path": "liferaft-preview/kit/reader.test.cjs",
-   "bytes": 3009,
-   "sha256": "3e77f67a22368e1e83cef878c0dbe19dd35756d5c77cd8f98d09e47edbe49268"
+   "bytes": 3940,
+   "sha256": "56d9c8d9fe6cf7417ce7f06e6f79d8d537829646b1247953ddff138fa2e26115"
   },
   {
    "path": "liferaft-preview/kit/trials.html",
@@ -4023,7 +4028,7 @@
   {
    "path": "liferaft-preview/public/demo/android.html",
    "bytes": 1494,
-   "sha256": "cac1cbd8cba3acda8bc3b737dc1e679512315ae6a0a9b68a425a74cafb650e1b"
+   "sha256": "1b0ff23ff2385abc889ee470be8e54afcde06fe0876489b5822246150a1ec073"
   },
   {
    "path": "liferaft-preview/public/demo/android.js",
@@ -4033,7 +4038,7 @@
   {
    "path": "liferaft-preview/public/demo/command.html",
    "bytes": 1259,
-   "sha256": "016b40a344051e1d391e7a2f39e1ea3632a9ac2de44c93889d31f39faed761db"
+   "sha256": "de1dd5fa8fa1a217fe159d27a2dc7345cea7ecadf196d480b8f0afddc85ab685"
   },
   {
    "path": "liferaft-preview/public/demo/command.js",
@@ -4058,12 +4063,12 @@
   {
    "path": "liferaft-preview/public/demo/hub/index.html",
    "bytes": 4577,
-   "sha256": "04244a3b8400dbcb296ef475ce8e6539787976695b0426156e8dba3131a77363"
+   "sha256": "23e3c6d1b1e1d3b12a71bf5001ceff767359eb5e2340a1b8dc91984f8e7a0bf3"
   },
   {
    "path": "liferaft-preview/public/demo/index.html",
    "bytes": 4560,
-   "sha256": "d4e02ed5ed4db2c406588b1e6392845b06e0b1c2ffd1483b6032c26be2d8fcea"
+   "sha256": "3ae439055ce91f1f7baf2dc55082d1890173ab69eafbb6fd04cda50bbbdb99a7"
   },
   {
    "path": "liferaft-preview/public/demo/lists.js",
@@ -4203,7 +4208,7 @@
   {
    "path": "liferaft-preview/public/demo/mini/index.html",
    "bytes": 4577,
-   "sha256": "04244a3b8400dbcb296ef475ce8e6539787976695b0426156e8dba3131a77363"
+   "sha256": "23e3c6d1b1e1d3b12a71bf5001ceff767359eb5e2340a1b8dc91984f8e7a0bf3"
   },
   {
    "path": "liferaft-preview/public/demo/mini/released/admin.9097b13a62.js",
@@ -4403,7 +4408,7 @@
   {
    "path": "liferaft-preview/public/demo/planner.html",
    "bytes": 3728,
-   "sha256": "6ae81977f9d5dac4dbce7bf2586a6038c6a76de883f5f68148e81ca7b11a8fe5"
+   "sha256": "cafef42d266191f499ab01b3cb82e7b5afceb319dd0d283b35726c644e899b62"
   },
   {
    "path": "liferaft-preview/public/demo/planner.js",
@@ -4432,8 +4437,8 @@
   },
   {
    "path": "liferaft-preview/public/demo/style.css",
-   "bytes": 5369,
-   "sha256": "c7ba49f0b0cf0463ab7e36df99dd6bcef290bd9f4401632080457c08beb06abb"
+   "bytes": 5435,
+   "sha256": "5ccff0858a03e5af60b2ff9f9d09578d1afe5cc7ba8bfc0e35d9b72101f383d5"
   },
   {
    "path": "liferaft-preview/public/demo/tour.js",

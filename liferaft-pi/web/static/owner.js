@@ -236,7 +236,7 @@ if (add) {
 
 // Typing a password means the password choice.
 const start = document.querySelector(".start");
-if (start) start.password.addEventListener("input", () => { start.mode.value = "password"; });
+if (start?.password) start.password.addEventListener("input", () => { start.mode.value = "password"; });
 
 // The share list: tick a whole group, and see how much is chosen.
 const share = document.getElementById("share");

@@ -1,15 +1,15 @@
-# Life Raft · Measured power and guest access preview 20
+# Life Raft · Saved power plans and bilingual library preview 21
 
-Download **Life-Raft-Field-Kit.html** and open it in a browser. Under **Field checks**, compare wall readings for two hub setups, Bluetooth off versus active, separate and combined radios, or a local AI workload. Enter your own measurements. This worksheet does not certify hardware or connect to devices.
+Open **Life-Raft-Field-Kit.html** in a browser and search the guide reader for words from inside an article. Turn on the bilingual view to read English and Spanish together. Matching sections are marked. The same checklist stays checked across languages. Speech follows the selected language when an offline voice is available.
 
-**Starlink runtime comparison** can replace all named Starlink loads with one schedule. Check custom entries first. Review the change and undo it before editing the load list. The plan stores the load only. Recheck measurements before relying on a saved plan.
+**Life-Raft-Offline.zip** includes the kit and practice simulator with larger header links. Extract it and run **node start.cjs** with Node.js 22. Use fictional information for practice.
 
-**Life-Raft-Offline.zip** includes the kit and the simulator. Extract the folder and run **node start.cjs** with Node.js 22 for practice. Full hub admin navigation now leaves open guest resources in place. Revoking publication still closes them. A saved copy of a previously downloaded file remains on that computer.
+**Full hub source preview only.** Owners can save three power plans under Supplies. These slots are shared by signed-in owners and included in supplies backups. They are private from guests. Replacing or deleting a plan needs confirmation. New guest networks start open. Returning owners keep their saved Wi-Fi choice.
 
-The source preview adds a read-only Depot guide reader for approved packages. Device installation and content review remain separate. No firmware, host installer or radio changes.
+This prerelease contains no firmware or server installer. It does not update a running hub.
 
-[Guest connection guide](https://github.com/LifeRaftProject/liferaft-public/blob/p0-preview.20/liferaft-preview/GUEST-WIFI.md) · [Windows release](https://liferaft.page/releases/#desktop)
+[Guest connection guide](https://github.com/LifeRaftProject/liferaft-public/blob/p0-preview.21/liferaft-preview/GUEST-WIFI.md) · [Windows release](https://liferaft.page/releases/#desktop)
 
-ZIP SHA-256 d4ba5e4f364737703a11d382dff7ca23a87711bfeb77c22c6359bfb753f6e47c
+ZIP SHA-256 3060eed9daca38116332aa1596724262996f5f931a3af1d88240bb0cfcf6b76e
 
-HTML SHA-256 8eb82764820d894622c7479ddd9febf8912e07d6b1474afe3d0dc15fc99eddaf
+HTML SHA-256 d972a886b0241a5b9441978bd88849adba2c1b609c99059e377d93b92abe6b02

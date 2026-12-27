@@ -22,6 +22,7 @@ pub fn routes() -> Router<Arc<Owner>> {
         .route("/supplies/change", post(change))
         .route("/supplies/count", post(count))
         .route("/supplies/remove", post(remove))
+        .route("/supplies/energy", post(energy))
 }
 
 fn today() -> Date {
@@ -117,6 +118,9 @@ impl Owner {
         let page = content.source.en.first().copied().unwrap_or(1);
         let more = context! {
             people => list.people,
+            plans => &list.energy,
+            plan_revision => list.energy_revision,
+            plan_error => q.and_then(|v| v.get("plan")).map(String::as_str),
             advice => context! {
                 title => &content.title,
                 water => &content.water,
@@ -172,6 +176,37 @@ fn save(
 }
 
 const OLD_PAGE: &str = "/supplies?problem=form";
+
+#[path = "plans.rs"]
+mod plans;
+
+async fn energy(State(owner): App, axum::Extension(who): Who, Form(fields): Posted) -> Response {
+    if !genuine(&who, &fields) {
+        return web::redirect(OLD_PAGE);
+    }
+    let get = |key: &str| field(&fields, key);
+    let (Ok(slot @ 0..=2), Ok(revision)) = (get("slot").parse::<usize>(), get("revision").parse::<u64>()) else {
+        return web::redirect(OLD_PAGE);
+    };
+    let value = match get("action") {
+        "save" if plans::valid(get("code")) => Some(get("code").to_owned()),
+        "delete" if get("confirm") == "yes" => None,
+        _ => return web::redirect("/supplies?plan=invalid#plans"),
+    };
+    let result = owner.hub.change_supplies(|s| {
+        if s.energy_revision != revision {
+            return Err(());
+        }
+        s.energy_revision = revision.checked_add(1).ok_or(())?;
+        s.energy[slot] = value;
+        Ok(())
+    });
+    web::redirect(match result {
+        Ok(Ok(())) => "/supplies?plan=saved#plans",
+        Ok(Err(())) => "/supplies?plan=changed#plans",
+        Err(_) => "/supplies?plan=failed#plans",
+    })
+}
 
 async fn add(State(owner): App, axum::Extension(who): Who, Form(fields): Posted) -> Response {
     if !genuine(&who, &fields) {
