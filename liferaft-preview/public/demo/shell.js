@@ -8,7 +8,7 @@ const split=document.createElement('button')
 split.textContent='Side by side'
 find('#bar').insertBefore(split,find('#reset'))
 let comparing=false,updateTimer
-function compare(){
+function compare(preserve=false){
  clearTimeout(updateTimer)
  const [p,role]=route()
  split.hidden=!wide.matches||role!=='admin'
@@ -17,8 +17,14 @@ function compare(){
  guestPhone.hidden=side.hidden||p!=='mini'
  guestHub.hidden=side.hidden||p!=='hub'
  guestPhone.removeAttribute('src')
+ const board=preserve===true&&guestHub.querySelector('#compare-tabs [aria-pressed=true]')?.textContent==='Board'
+ const draft=board?[...guestHub.querySelectorAll('#compare-body input')].map(i=>i.value):[]
  guestHub.replaceChildren()
- if(!guestHub.hidden)drawHub(guestHub,'guest',null,true)
+ if(!guestHub.hidden){
+  drawHub(guestHub,'guest',board?'board':null,true)
+  if(board&&guestHub.querySelector('#compare-tabs [aria-pressed=true]')?.textContent==='Board')
+   guestHub.querySelectorAll('#compare-body input').forEach((e,i)=>{if(draft[i]!==undefined)e.value=draft[i]})
+ }
  if(!guestPhone.hidden&&window.miniMemory.has('lrdemo_state'))guestPhone.src=(review?'mini/app/':'mini/released/')+'index.html'
 }
 split.onclick=()=>{comparing=!comparing;compare()}
@@ -26,7 +32,7 @@ wide.addEventListener('change',compare)
 window.refreshGuest=()=>{
  if(side.hidden||window.guestWriting)return
  clearTimeout(updateTimer)
- updateTimer=setTimeout(compare,120)
+ updateTimer=setTimeout(()=>compare(true),120)
 }
 for(const type of ['click','change'])find('#hub').addEventListener(type,()=>{if(!guestHub.hidden)window.refreshGuest()})
 const review=new URLSearchParams(location.search).get('review')==='1'

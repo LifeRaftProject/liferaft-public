@@ -3,6 +3,7 @@ function createHub(seed={}){
  const state={name:'Harbor Point',notice:'Water pickup at 4 PM in the school courtyard.',map:true,document:true,mode:'Normal',radio:'Disconnected',log:[],stock:18,...seed}
  const lists={guest:{lang:'en',done:new Set()},admin:{lang:'en',done:new Set()}}
  const board={mode:'Moderated',posts:[{name:'River',message:'The hall has charging outlets.',visible:true}]}
+ let refreshAdminBoard=null
  const worksheet=document.createElement('lr-field')
  const household={people:3,meals:27}
  const radios={Meshtastic:{stage:'Disconnected',published:false},MeshCore:{stage:'Disconnected',published:false}}
@@ -51,6 +52,9 @@ function createHub(seed={}){
   view.onEstimate=estimate=>{plans[role]=estimate}
  }
  function render(tab,topic){
+ if(!mirror)refreshAdminBoard=admin&&tab==='Board'?()=>{
+  if(body.isConnected&&root.contains(body))render('Board')
+ }:null
  if(!admin&&!mirror){
   const suffix=['Map','Directory','Book'].includes(tab)?'/'+tab.toLowerCase():''
   history.replaceState(null,'','#hub/guest'+suffix)
@@ -212,7 +216,8 @@ function createHub(seed={}){
    button(el,'Post message',()=>{
     if(!alias.value.trim()||!message.value.trim())return demoNote('Add a fictional name and a message.')
     board.posts.unshift({name:alias.value.trim(),message:message.value.trim(),visible:board.mode==='Open'})
-    render(tab);demoNote(board.mode==='Open'?'Posted.':'Submitted for review.')
+    render(tab);if(mirror)refreshAdminBoard?.()
+    demoNote(board.mode==='Open'?'Posted.':'Submitted for review.')
    })
   }else card('Read only','Posting is paused.')
   for(const post of board.posts){
@@ -222,7 +227,7 @@ function createHub(seed={}){
     if(post.reported)el.prepend('Reported by a guest')
     button(el,post.visible?'Hide':'Approve',()=>{post.visible=!post.visible;post.reported=false;render(tab)})
     if(post.reported)button(el,'Dismiss report',()=>{post.reported=false;render(tab)})
-   }else button(el,'Report',()=>{post.reported=true;demoNote('Report sent to the simulated administrator.')})
+   }else button(el,'Report',()=>{post.reported=true;if(mirror)refreshAdminBoard?.();demoNote('Report sent to the simulated administrator.')})
   }
  }else if(tab==='Dashboard'){
   card('Hub health','Simulated · Services online · 3 guests · 22 GB free · '+state.radio)
@@ -382,7 +387,8 @@ function createHub(seed={}){
  }
  }
  for(const page of pages){const b=document.createElement('button');b.textContent=page;b.onclick=()=>{demoNote('');render(page)};q('tabs').append(b)}
- if(!admin&&requested){
+ if(mirror&&requested==='board'&&board.mode!=='Off')render('Board')
+ else if(!admin&&requested){
   const resource={map:state.map&&'Map',directory:state.document&&'Directory',book:state.book&&'Book'}[requested]
   if(typeof resource==='string')render(resource)
   else{render('Home');demoNote('This resource is unavailable. Other guides remain available.')}

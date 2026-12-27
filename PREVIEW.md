@@ -1,14 +1,18 @@
-# Life Raft · Offline simulator preview 17
+# Life Raft · Offline tools and simulator preview 18
 
-Download **Life-Raft-Offline.zip**. Extract the whole folder, then choose either option.
+Choose one download.
 
-1. Open **Life-Raft-Field-Kit.html** directly for the guide reader, CYD touchscreen design, power and readiness tools. No installation needed.
-2. With Node.js 22 already installed, run `node start.cjs` in the extracted folder. Open the printed local address in Chrome. Press Ctrl+C to stop. No npm install or remote server needed.
+- **Life-Raft-Field-Kit.html** opens directly in a browser. Includes the Mini touchscreen design, bilingual guide reader, power planner, household readiness, private plan export and maintenance calendar.
+- **Life-Raft-Offline.zip** includes the same HTML plus the Mini and Full hub simulator, Command and Android practice. Extract the entire folder. With Node.js 22 installed, run `node start.cjs` there and open the printed address on this computer. Press Ctrl+C to stop.
 
-The simulator runs on this computer only. Try Mini or Full hub as a guest or administrator. Includes the Android and Command exercises, all nine guided scenarios and the power planner. Use fictional values. No setup actions reach a device. This is separate from installer and firmware releases.
+The Full hub side-by-side board now delivers new guest posts and reports to the open moderation screen. Approval refreshes the guest board while retaining a draft. The field kit adds manual environmental readings with a private guest preview, an optional local equipment report, four reversible example load groups and a fictional weather alert exercise.
 
-Four cold role entries and resets passed with browser requests restricted to the local package. Eleven additional simulator suites passed against the extracted files. This test did not physically disconnect a computer.
+No live sensors, telemetry, automatic alerts, radio access or device controls. Keep downloads private. Reloading clears unsaved entries. Read aloud requires a browser-reported local voice. The simulator uses fictional data. This download is separate from the hosted demo and hardware releases.
 
-ZIP SHA-256 `865ed47831cdffb4c0dd17c9383c6abb17bec6a6b1dcea0f391185696bcd276c`
+All 18 automated tests passed on this build. See [radio trial decisions](https://github.com/LifeRaftProject/liferaft-public/blob/p0-preview.18/liferaft-preview/RADIO-TRIALS.md) and [launch instructions](https://github.com/LifeRaftProject/liferaft-public/blob/p0-preview.18/liferaft-preview/offline/README.txt).
 
-The kit inside matches [preview 16](https://github.com/LifeRaftProject/liferaft-public/releases/tag/p0-preview.16). Build from source by running `node liferaft-preview/kit/build.cjs` then `python liferaft-preview/offline/package.py` from the archive root.
+Build from the source root with `node liferaft-preview/kit/build.cjs` and `python liferaft-preview/offline/package.py`.
+
+ZIP SHA-256 `abf207e60d17421be015e8b604c6aae212a56e56267560478e3e63e83603f01f`
+
+HTML SHA-256 `3baddd4f960ce36ecf52eab5dc723cdaa8c8efa73e641c40b8e0c468bf610cad`
