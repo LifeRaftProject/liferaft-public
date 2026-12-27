@@ -1,9 +1,13 @@
-# Life Raft · Offline field kit preview 13
+# Life Raft · Field checks preview 14
 
-Download **Life-Raft-Field-Kit.html** below. Open the saved file in a browser, even without an internet connection. Start with the example battery, enter your loads and compare normal, conservation, essentials and overnight scenarios. Mark only nonessential loads that can wait. Each comparison starts with all loads kept. It cannot control equipment.
+Download **Life-Raft-Field-Kit.html** and open it locally. Choose **Connectivity, Starlink and maintenance** near the top.
 
-Open **Readiness** to check supplies and run a fictional disruption. Choose **Download plan** to keep a private, unencrypted JSON file with the battery plan, supplies and verification dates. Use **Review saved plan** to inspect its summary before replacing inputs. Temporary comparisons, optional load labels and practice sessions clear on restore. No automatic storage or reporting. Check the computer clock and use measured values where possible. Estimates cannot establish equipment compatibility.
+- Record eight paths independently. Equipment reachability, intentional isolation and internet success are separate. Observations expire at 15 minutes. No probes run.
+- Compare satellite operation for 1, 4, 8, 12 or 24 hours per day using one manual or measured input. This replaces named Starlink entries only in the comparison. Remove duplicate custom loads yourself. No live terminal access.
+- Schedule battery, generator, backup and expiry reviews. Confirm the date, snooze or record completed work. Download a separate calendar to retain dates and the last 24 completions per task. Review before replacing. There are no background reminders or automatic equipment actions.
 
-Tested offline in desktop Chrome with a fresh browser context. No device or installer changes. This standalone tool does not add account storage to Pi. This source includes [preview 12](https://github.com/LifeRaftProject/liferaft-public/releases/tag/p0-preview.12). To rebuild from source run `node liferaft-preview/kit/build.cjs` from the archive root with Node 22.
+Includes [offline planning from preview 13](https://github.com/LifeRaftProject/liferaft-public/releases/tag/p0-preview.13). Downloads are unencrypted. Only use them on a private computer. Device builds are unchanged.
 
-HTML SHA-256 `1324a2e17a6a2980de8c725c33e6a464b12c3d4539fa4d00b72d77e2d808fbf8`
+Build with Node 22 using `node liferaft-preview/kit/build.cjs`. Test with Playwright and Chrome using `node --test liferaft-preview/kit/*.test.cjs` from the archive root.
+
+HTML SHA-256 `7a5e1b84a3ed6fb3c5bfe2dba0966166773503b1139132f421ce5ed52e70622f`

@@ -1,0 +1,21 @@
+<section id="tools" class="card">
+<small>OWNER WORKSHEETS</small><h2>Field checks</h2>
+<p>Use your own observations. No network tests, sensors or equipment controls run here. These entries are separate from your power plan.</p>
+<details><summary>Connectivity log</summary>
+<p>Record each check when you make it. Record internet access separately from local equipment. Results age out after 15 minutes. Local-only means you chose to stay offline.</p>
+<div class="grid" id="links"></div><p id="service" role="status"></p>
+<button id="wipeLinks">Clear checks</button></details>
+<details><summary>Starlink runtime comparison</summary>
+<p>Choose one reading for the whole satellite setup. Include the router once. Remove any duplicate custom loads in your plan first. This comparison substitutes one satellite load for every named Starlink entry without editing your plan.</p>
+<div class="grid"><label>Reading source<select id="meter"><option>Manual estimate</option><option>Plug reading</option><option>Terminal reading</option></select></label>
+<label>Satellite watts<input type="number" min="0.01" step="any" max="1000000" id="sat"></label>
+<label>Minutes since reading<input type="number" min="0" max="525600" step="1" id="age"></label></div>
+<button id="satCompare">Compare hours</button><div id="satResults" role="status"></div></details>
+<details><summary>Equipment calendar</summary>
+<p>Set a due date and repeat interval. Only mark a task complete after doing the work. The next due date uses the completion date. Snoozing changes only the reminder.</p>
+<label><input id="clock" type="checkbox"> I checked the device date</label><p id="today"></p>
+<div id="tasks"></div>
+<p>Keep this calendar separately. Restoring a calendar replaces dates and completion history after confirmation. No notifications run while the page is closed.</p>
+<div class="row"><button id="saveCalendar">Download calendar</button><button id="readCalendar">Review calendar</button><input type="file" hidden accept=".json" id="calendarFile"></div>
+<p id="calendarStatus" role="status"></p><div id="calendarChoice" class="row" hidden><button id="calendarApply">Replace calendar</button><button id="calendarCancel">Discard import</button></div>
+</details></section>
