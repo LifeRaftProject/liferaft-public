@@ -1,5 +1,14 @@
 // Spanish for every text, and both languages for every code the server uses.
 export const ES = {
+  "Save a copy": "Guardar una copia",
+  "Check the plan inputs.": "Revisa los datos del plan.",
+  "Up to 10 copies for this administrator. Saved plans are included in Command backups.": "Hasta 10 copias para este administrador. Los planes se incluyen en las copias de seguridad de Command.",
+  "Plan name": "Nombre del plan",
+  "Load copy": "Cargar copia",
+  "Replace current inputs?": "¿Reemplazar los datos actuales?",
+  "Delete copy": "Eliminar copia",
+  "Delete saved plan?": "¿Eliminar el plan guardado?",
+  "My saved power plans": "Mis planes de energía guardados",
   "Updated under 15 minutes ago": "Actualizado hace menos de 15 minutos",
   "Last update at least 15 minutes ago": "Última actualización hace 15 minutos o más",
   "Reading unavailable": "Lectura no disponible",

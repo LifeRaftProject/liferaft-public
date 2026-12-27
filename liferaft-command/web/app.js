@@ -171,6 +171,15 @@ export async function show(quiet = false) {
   const spot = quiet ? scrollY : 0
   // Keep the in-progress estimate across background device refreshes only.
   if (quiet && page === 'power' && Array.isArray(body)) {
+    const priorField = main.querySelector('lr-field')
+    const fieldIndex = body.findIndex(item => item?.localName === 'lr-field')
+    const draft = main.querySelector('#power-name')
+    if (priorField?.shadowRoot?.activeElement || draft === document.activeElement) return
+    if (draft?.value) {
+      const replacement = body.find(item => item?.querySelector?.('#power-name'))
+      if (replacement) replacement.querySelector('#power-name').value = draft.value
+    }
+    if (priorField && fieldIndex !== -1) body[fieldIndex] = priorField
     const previous = main.querySelector('lr-energy')
     const index = body.findIndex(item => item?.localName === 'lr-energy')
     if (previous && index !== -1 && previous.lang === body[index].lang) {

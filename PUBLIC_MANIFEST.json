@@ -2,8 +2,8 @@
  "name": "Life Raft",
  "attribution": "Created by Robel",
  "about": "Every file of this source snapshot. Run node tools/verify-source.mjs before building.",
- "count": 944,
- "bytes": 10705013,
+ "count": 947,
+ "bytes": 10715100,
  "files": [
   {
    "path": ".github/ISSUE_TEMPLATE/problem.yml",
@@ -57,8 +57,8 @@
   },
   {
    "path": "PREVIEW.md",
-   "bytes": 4025,
-   "sha256": "646a0fdf259c017ba89ae2a82ffccb17283663233093c2332e807d8364e8cd5e"
+   "bytes": 4658,
+   "sha256": "84a2a560d4e309e8f3416e22c6d7b83fb216b474a4bd75cfef82a66ae2789100"
   },
   {
    "path": "README.md",
@@ -156,19 +156,24 @@
    "sha256": "483be2841c4ac3d9c3ea682f9224071d39c8f8e6e75517a77de1ea78340d519f"
   },
   {
+   "path": "liferaft-command/src/energy-plans.mjs",
+   "bytes": 1863,
+   "sha256": "46c9f4217746f8f5e6998d692e66f73a0b7acc1385c04f1cea5c494e2d9cece8"
+  },
+  {
    "path": "liferaft-command/src/fleet.mjs",
    "bytes": 19201,
    "sha256": "abf3699f9f3811896884db885697fe81258d2122714e51640f80ab126367b099"
   },
   {
    "path": "liferaft-command/src/routes.mjs",
-   "bytes": 29832,
-   "sha256": "77d39e157dd61d7335783908013aef62b36888da9d3c8a4c1873dedffc211a67"
+   "bytes": 29909,
+   "sha256": "7fc9fdb7316f131203ce023358fe373befdbaa4e0b069381af2bbffd4b7a5a1c"
   },
   {
    "path": "liferaft-command/src/store.mjs",
-   "bytes": 10280,
-   "sha256": "3da0f1f3475d312613b081056d60c7473721a3738e9cd6c9d08f8a947f5361d7"
+   "bytes": 10529,
+   "sha256": "3b149c7b145586d57c9124d85c7c206b1c9b0b0ed81dec00ab5510944818dac4"
   },
   {
    "path": "liferaft-command/src/system.mjs",
@@ -189,6 +194,11 @@
    "path": "liferaft-command/tests/contract.test.mjs",
    "bytes": 2469,
    "sha256": "93b89bafd6f1fc73f10b6bf0b46161a62e11e919eb43ab9f0486cdb54fd85150"
+  },
+  {
+   "path": "liferaft-command/tests/energy-plans.test.mjs",
+   "bytes": 2847,
+   "sha256": "0b6a354f78c7403f16be5c4dfa55b2a632063f67aa40b8200e4a8a2de8ac8b5a"
   },
   {
    "path": "liferaft-command/tests/operations.test.mjs",
@@ -232,8 +242,8 @@
   },
   {
    "path": "liferaft-command/web/app.js",
-   "bytes": 29880,
-   "sha256": "9128cafae67d272aaf711077ab5f9b1d84beaa888a4ac1e3a6a6a51c6912d23c"
+   "bytes": 30421,
+   "sha256": "81ba84efc991ca14d9ab9df4f6a9a92cf50b9866b607a42baf0e3239647d450a"
   },
   {
    "path": "liferaft-command/web/energy.css",
@@ -242,8 +252,8 @@
   },
   {
    "path": "liferaft-command/web/energy.js",
-   "bytes": 21958,
-   "sha256": "8c0ca80ce9e8be0faa816e5be0d8d6c8508dbe4c2e35233ca1591d5f9dea2302"
+   "bytes": 22024,
+   "sha256": "c3f28e2640be31e9962d79ef05cf05f4efdb53cab83aaaee5c78eddf1461e217"
   },
   {
    "path": "liferaft-command/web/icon.png",
@@ -257,8 +267,8 @@
   },
   {
    "path": "liferaft-command/web/pages.js",
-   "bytes": 63284,
-   "sha256": "8cfdaf03cad7a2ec01e51033d81d4e57ea73bfbae5fc4399c673e60cb015c3b6"
+   "bytes": 64961,
+   "sha256": "7f7ce01df95ce9f4e4c1ba6a1240f5a4459cfbc28373efc129d751238aaad8ad"
   },
   {
    "path": "liferaft-command/web/qr.js",
@@ -272,8 +282,8 @@
   },
   {
    "path": "liferaft-command/web/texts.js",
-   "bytes": 61417,
-   "sha256": "e8e351c7bd05e88f598c10bf62caba38508a078d6c9e541e5efec9774b8fd849"
+   "bytes": 61992,
+   "sha256": "53310b1a6d937dd695b2b7da0fc39167c7a7e67d9ad33c9d8147b786120955ab"
   },
   {
    "path": "liferaft-command/web/tokens.css",
@@ -3734,6 +3744,11 @@
    "path": "liferaft-preview/OFFLINE.md",
    "bytes": 3555,
    "sha256": "ad9d6d00d1e7d3138b3f709474d7cd1686c28c530a886cc2b1214c579eb46f2b"
+  },
+  {
+   "path": "liferaft-preview/comparisons.test.js",
+   "bytes": 1559,
+   "sha256": "0b9480d9fcc3fe4ff00819ba33c790d5ec11b90c890ef3afbff1bd2a04099b9f"
   },
   {
    "path": "liferaft-preview/cyd/panel.h",

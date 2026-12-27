@@ -1,5 +1,6 @@
 // Everything a signed-in person can ask for. Each line says which permission it needs, whether the password must be recent,
 // and exactly what a request may contain. What isn't in this list doesn't exist.
+import { energyPlans } from './energy-plans.mjs'
 import { randomUUID } from 'node:crypto'
 import { existsSync, statSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
@@ -21,6 +22,7 @@ export function routes({ store, fleet, users, lib, saves, links, dirs, now, vers
   const calm = () => { if (emergency()) refuse(409, 'emergency_mode_is_on') }
   const note = (s, action, ref, detail) => store.audit(s.name, action, ref, detail)
 
+  energyPlans(on,store,now)
   // Your own account
   on('account/reauth', null, { shape: { password } }, (b, s, x) => { if (users.busy(x.from)) refuse(429, 'wait_one_minute'); if (!users.again(s, b.password)) refuse(403, 'wrong_password'); users.calm(x.from); s.auth = now(); return { recent_until: s.auth + 15 * MIN } })
   on('account/password', null, { shape: { password, new_password: any } }, (b, s, x) => {

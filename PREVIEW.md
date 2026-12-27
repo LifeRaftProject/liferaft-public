@@ -1,4 +1,6 @@
-# Life Raft · Power and simulator preview 6
+# Life Raft · Power and simulator preview 7
+
+Command administrators can save up to ten named manual estimates per account on Power, load a copy with confirmation and delete a saved copy. Nothing saves automatically. Copies include only validated forecast inputs. Other accounts cannot access them through these routes. Command backups include saved inputs, so protect backups and remember that restoring an older backup can bring back deleted copies. The database migration creates a pre-upgrade copy for existing stores. Test upgrades on a disposable copy and retain a separate backup before use. This source preview does not update installed servers or the public simulator.
 
 [Offline tools and limits](https://github.com/LifeRaftProject/liferaft-public/blob/p0-preview.6/liferaft-preview/OFFLINE.md) · Command now identifies stale readings and cancels pending reads when settings change. Depot checks reserves and remembers catalog revisions. Source examples add bilingual guide lookup, matched power comparisons and CYD touch tests. The website remains on preview 5. No new firmware, executable or live integration is deployed.
 

@@ -100,6 +100,7 @@ class EnergyPanel extends HTMLElement {
   const device=name=>es?spanish[deviceNames.indexOf(name)]:name
   const fresh=()=>({wh:2048,soc:100,usable:90,efficiency:100,reserve:0,idle:0,start:18,days:1,panels:0,panelWatts:200,sun:5,yield:75,charging:0,chargeStart:0,chargeHours:24,cap:800,limit:0,peak:0,loads:[{name:'Server',watts:110,hours:24,duty:100,start:0,surge:0}]})
   let plan=fresh(),baseline
+  this.copyPlan=()=>{validate(plan);return structuredClone(plan)}
   this.restorePreview=state=>{
    if(state){plan=structuredClone(state.plan);baseline=state.baseline;render()}
   }

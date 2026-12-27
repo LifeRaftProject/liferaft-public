@@ -168,11 +168,43 @@ async function comms() {
     card(t('Notices'), a.items.filter(x => x.type === 'publish_notice').slice(0, 30).map(x => actionLine(x, `${d.items.find(y => y.id === x.device_id)?.name ?? ''}: ${x.params.title}`)), !a.items.some(x => x.type === 'publish_notice') && empty(t('No notices yet.')))]
 }
 const sim = { wh: '', watts: '', usable: 80 }
+async function planHistory() {
+  const box = h('div', {}), label = h('input', { id: 'power-name', maxlength: 48, autocomplete: 'off' })
+  async function load() {
+    const { items } = await get('power/plans')
+    const savePlan = button(t('Save a copy'), async () => {
+      if (!label.value.trim()) { label.focus(); return }
+      let plan
+      try { plan = box.closest('.main-view').querySelector('lr-energy').copyPlan() } catch { toast(t('Check the plan inputs.'), true); return }
+      await post('power/save', { name: label.value, plan })
+      label.value = ''
+      await load()
+    }, { disabled: items.length >= 10 })
+    box.replaceChildren(
+      h('p', {}, t('Up to 10 copies for this administrator. Saved plans are included in Command backups.')),
+      h('label', { for: 'power-name' }, t('Plan name')), label, savePlan,
+      ...items.map(x => line([h('strong', {}, x.name), h('div', { class: 'muted' }, when(x.created))],
+        button(t('Load copy'), () => sure(t('Replace current inputs?'), x.name, t('Load copy'), () => {
+          const panel = box.closest('.main-view').querySelector('lr-energy')
+          panel.restorePreview({ plan: x.plan, baseline: null })
+          panel.shadowRoot.querySelector('details').open = true
+          panel.scrollIntoView({block:'start'})
+        }, false)),
+        button(t('Delete copy'), () => sure(t('Delete saved plan?'), x.name, t('Delete copy'), async () => {
+          await post('power/remove', { id: x.id }); await load()
+        }), { danger: true })
+      )))
+  }
+  await load()
+  return card(t('My saved power plans'), box)
+}
+
 async function powerPage() {
+  const panel=h('lr-energy', { lang: me.lang })
   const d = await get('devices'), out = h('p', { role: 'status' }), calc = () => { const w = Number(sim.wh), p = Number(sim.watts), u = Number(sim.usable); out.textContent = w > 0 && p > 0 && u > 0 && u <= 100 ? t('About {h} hours, if these numbers are right.', { h: num(Math.round(w * u / 100 / p * 10) / 10) }) : t('Fill in measured numbers. Nothing is guessed for you.') }, field = (k, label) => h('div', { class: 'field' }, h('label', { class: 'field-label', for: 'sim-' + k }, label), h('input', { id: 'sim-' + k, type: 'number', min: 0, step: 'any', value: sim[k], oninput: e => { sim[k] = e.target.value; calc() } })); calc()
   return [head(t('Power'), t('Only what devices measured. Many boards can not measure a battery, and then it says so.')), card(t('Devices'), d.items.length ? table([t('Name'), t('Battery'), t('Reported'), ''], d.items.filter(x => !x.revoked).map(x => [link(x.name, 'device', x.id), power(x.status), x.seen ? [ago(x.seen), x.contact === 'missed' && [' ', badge('attention', t('Old'))]] : t('never'), can('actions.queue') && button(word('action.power_mode'), () => request([x.id], 'power_mode'), { disabled: !x.status?.supports.includes('power_mode'), why: x.status?.supports.includes('power_mode') ? null : word('why.not_supported') })])) : empty(t('No devices yet.'))),
     card(t('How long would a battery last?'), h('p', {}, badge('attention', t('CALCULATION')), ' ', t('This is only arithmetic with your numbers. It says nothing about a real device.')), h('div', { class: 'sim-layout' }, h('div', { class: 'form-grid' }, field('wh', t('Battery, in watt-hours')), field('watts', t('Measured use, in watts')), field('usable', t('Usable part, in percent')))), out),
-    h('lr-energy', { lang: me.lang }), h('lr-field', {})]
+    panel, ...(can('settings.manage') ? [await planHistory()] : []), h('lr-field', {})]
 }
 async function integrationsPage() {
   const freshness = x => ({ recent: t('Updated under 15 minutes ago'), stale: t('Last update at least 15 minutes ago'), unavailable: t('Reading unavailable'), unknown: t('Update time unknown') })[x.freshness] || t('Update time unknown')
