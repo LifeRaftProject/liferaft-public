@@ -1,0 +1,400 @@
+diff --git a/flash/companion/check.js b/flash/companion/check.js
+new file mode 100644
+--- /dev/null
++++ b/flash/companion/check.js
+@@ -0,0 +1,43 @@
++import {session} from './protocol.js'
++const byId=id=>document.getElementById(id)
++const button=byId('connect'),mode=byId('network'),status=byId('result')
++function select(){
++  byId('scope').textContent={
++    meshtastic:'Requests local configuration and checks the matching completion ID.',
++    meshcore:'Requests companion device information. The reply may contain a Bluetooth PIN.',
++    rnode:'Checks the RNode modem response. Reticulum runs on a separate host.'
++  }[mode.value]
++  if(navigator.serial){button.disabled=false;status.textContent='Ready for a local USB check.'}
++}
++mode.onchange=select
++select()
++button.onclick=async()=>{
++  let port,reader,writer,timer,timeout=false
++  button.disabled=mode.disabled=true
++  try{
++    const probe=session(mode.value)
++    port=await navigator.serial.requestPort()
++    await port.open({baudRate:115200,bufferSize:65536})
++    status.textContent='Waiting for the radio to start…'
++    await new Promise(resolve=>setTimeout(resolve,1800))
++    reader=port.readable.getReader()
++    writer=port.writable.getWriter()
++    await writer.write(probe.query)
++    status.textContent='Checking the protocol response…'
++    timer=setTimeout(()=>{timeout=true;reader.cancel().catch(()=>{})},15000)
++    let matched=false
++    while(!timeout){
++      const {done,value}=await reader.read()
++      if(done)break
++      if(probe.feed(value)){matched=true;break}
++    }
++    status.textContent=matched?'Matching USB reply received. Network reachability is untested.':'No matching reply. Check the selected firmware, port and baud rate.'
++  }catch(e){status.textContent=e.name==='NotFoundError'?'Cancelled.':'USB check stopped. Close other serial apps and check the device.'}
++  finally{
++    clearTimeout(timer)
++    if(reader){await reader.cancel().catch(()=>{});reader.releaseLock()}
++    writer?.releaseLock()
++    if(port)await port.close().catch(()=>{})
++    button.disabled=mode.disabled=false
++  }
++}
+diff --git a/flash/companion/index.html b/flash/companion/index.html
+new file mode 100644
+--- /dev/null
++++ b/flash/companion/index.html
+@@ -0,0 +1,13 @@
++<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
++<title>Identify a companion radio | Life Raft</title><link rel="stylesheet" href="/site.css"><script type="module" src="check.js"></script></head>
++<body><main class="wrap section usb-install"><div class="eyebrow">Life Raft · experimental</div>
++<h1>Check a companion radio</h1>
++<p>Use an existing radio running the firmware you select. Connect it directly to desktop Chrome or Edge and close other serial apps. Opening the port may restart the radio.</p>
++<section class="route-card kit"><h2>Which firmware is installed?</h2>
++<label for="network">USB protocol</label>
++<select id="network"><option value="meshtastic">Meshtastic</option><option value="meshcore">MeshCore USB companion</option><option value="rnode">Reticulum · RNode</option></select>
++<p id="scope"></p>
++<p>This sends one local identification request at 115200 baud. Responses can contain private configuration. This page discards them after checking and does not upload them. No firmware changes or radio messages are requested.</p>
++<button id="connect" class="btn orange" disabled>Choose a serial port</button><p role="status" id="result">Web Serial requires a compatible desktop browser.</p></section>
++<p>Tested with simulated protocol replies. Native hardware confirmation is pending. A successful reply identifies a protocol only. It does not link this browser to a Mini or enable forwarding.</p>
++<a href="https://liferaft.page/mesh/">Back to Mini mesh</a></main></body></html>
+diff --git a/flash/companion/protocol.js b/flash/companion/protocol.js
+new file mode 100644
+--- /dev/null
++++ b/flash/companion/protocol.js
+@@ -0,0 +1,66 @@
++// Local USB identification only. Never retain a configuration, PIN or message.
++function varint(n) {
++  const out=[]
++  while(n>=128){out.push((n&127)|128);n>>>=7}
++  return [...out,n]
++}
++function complete(bytes,id) {
++  let pos=0
++  function read(){
++    let value=0
++    for(let i=0;i<5 && pos<bytes.length;i++){
++      const byte=bytes[pos++]
++      if(i===4 && byte>15)throw Error('Overflow')
++      value+=(byte&127)*2**(7*i)
++      if(!(byte&128))return value
++    }
++    throw Error('Incomplete field')
++  }
++  try{
++    while(pos<bytes.length){
++      const field=read()
++      if(!field)return false
++      if(field===56)return read()===id && pos===bytes.length
++      if(field===8)read()
++      else return false
++    }
++  }catch{return false}
++  return false
++}
++export function session(mode,nonce=crypto.getRandomValues(new Uint32Array(1))[0]||1){
++  if(!['meshtastic','meshcore','rnode'].includes(mode))throw Error('Select a companion')
++  const body=[24,...varint(nonce)]
++  const query=Uint8Array.from(mode==='meshtastic'?[148,195,0,body.length,...body]:
++    mode==='meshcore'?[60,2,0,22,3]:[192,8,115,192])
++  const marker=mode==='meshtastic'?148:mode==='meshcore'?62:192
++  let frame=[]
++  function feed(bytes){
++    for(const b of bytes){
++      if(!frame.length && b!==marker)continue
++      frame.push(b)
++      if(mode==='rnode'){
++        if(b===192 && frame.length>1){
++          const ok=frame.length===4 && frame[1]===8 && frame[2]===70
++          frame=[192]
++          if(ok)return true
++        }
++        if(frame.length>4)frame=[]
++        continue
++      }
++      const mesh=mode==='meshtastic', header=mesh?4:3
++      if(mesh && frame.length===2 && b!==195){frame=b===marker?[marker]:[];continue}
++      if(frame.length<header)continue
++      const len=mesh?frame[2]*256+frame[3]:frame[1]+frame[2]*256
++      if(!len||len>512){frame=[];continue}
++      if(frame.length===len+header){
++        const ok=mesh?complete(frame.slice(header),nonce):
++          frame[3]===13 && len>=2 && frame[4]>0 && (frame[4]<3 || len>=8)
++        frame.fill(0)
++        frame=[]
++        if(ok)return true
++      }
++    }
++    return false
++  }
++  return {query,feed}
++}
+diff --git a/flash/index.html b/flash/index.html
+--- a/flash/index.html
++++ b/flash/index.html
+@@ -2,7 +2,7 @@
+ <link rel="stylesheet" href="/site.css">
+ <main class="wrap section usb-install"><div class="eyebrow">Life Raft Mini / Experimental 0.1.3</div>
+ <h1>Deploy via USB</h1>
+-<p class="notice"><strong>Using a V3 radio board?</strong> <a href="radio/">Check the ESP32-S3 over USB</a>. The separate check restarts the board without writing. The installer below is only for a blank classic ESP32.</p><p class="lr-dates">Released <time datetime="2026-12-27T12:30:00Z">Dec 27, 2026</time> · <a href="https://github.com/LifeRaftProject/liferaft-public/releases/tag/mini-0.1.3">Release notes</a></p>
++<p class="notice"><strong>Using a V3 radio board?</strong> <a href="radio/">Check the ESP32-S3 over USB</a>. The separate check restarts the board without writing. <a href="v3/">V3 installer preview</a> requires a signed package. The installer below is only for a blank classic ESP32.</p><p class="lr-dates">Released <time datetime="2026-12-27T12:30:00Z">Dec 27, 2026</time> · <a href="https://github.com/LifeRaftProject/liferaft-public/releases/tag/mini-0.1.3">Release notes</a></p>
+ <p>Use desktop Chrome or Edge, a data cable and a spare, blank original ESP32 with 4 MB flash, revision 3. Disconnect accessories and close serial monitors. Allow about 10 minutes. Keep this tab open and your computer awake.</p>
+ <section class="route-card kit"><h2>1. Check your board</h2>
+ <p>Never use a radio, display board, S3 or C3. Reading restarts the board. Boards with existing data will stop before installation. <a href="https://liferaft.page/releases/">Already running Mini? Get an update instead.</a></p>
+diff --git a/flash/installer.js b/flash/installer.js
+new file mode 100644
+--- /dev/null
++++ b/flash/installer.js
+@@ -0,0 +1,49 @@
++// V3 candidate only. The caller supplies a trusted key, never one from the package.
++import {inspectRadio} from './radio-check.js'
++const requireOk=(ok,why)=>{if(!ok)throw Error(why)}
++const board='heltec-v3-us915-8mb'
++const geometry=[['bootloader.bin',0,32768],['partition-table.bin',32768,4096],['ota_data_initial.bin',61440,8192],['liferaft-mini.bin',131072,3145728]]
++export const digest=async bytes=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),x=>x.toString(16).padStart(2,'0')).join('')
++export async function prepare(key,manifest,signature,files){
++ const raw=new Uint8Array(manifest)
++ requireOk(raw.length<=8192 && await crypto.subtle.verify('Ed25519',key,signature,raw),'Signature')
++ const decode=new TextDecoder('utf-8',{fatal:true})
++ const m=JSON.parse(decode.decode(raw))
++ requireOk(m.board===board && m.version==='0.1.4' && m.flash===8388608 && m.files.length===4,'Profile')
++ const segments=[]
++ for(const [i,[name,address,limit]] of geometry.entries()){
++   const f=m.files[i], data=new Uint8Array(files[name])
++   requireOk(f.name===name && f.address===address && f.size===data.length && data.length>0 && data.length<=limit && data.length%4===0 && await digest(data)===f.sha256,'Segment')
++   if(i===0||i===3)requireOk(data[0]===233 && data[12]===9 && data[13]===0,'Chip')
++   if(i===3){
++     const field=(offset,len)=>decode.decode(data.slice(offset,offset+len)).split('\0')[0]
++     requireOk(field(48,32)===m.version && field(288,4)==='LRB1' && field(292,40)===board && data[332]===0,'App mark')
++   }
++   segments.push({address,data})
++ }
++ let used=false
++ return async function install(loader,confirmation,progress=()=>{}){
++   requireOk(!used && confirmation==='INSTALL '+board,'Confirmation')
++   used=true
++   await inspectRadio(loader)
++   await loader.runStub()
++   requireOk(loader.IS_STUB===true && await loader.detectFlashSize()==='8MB','Capacity')
++   await loader.changeBaud()
++   for(let off=0;off<m.flash;off+=131072){
++     const part=await loader.readFlash(off,131072)
++     requireOk(part instanceof Uint8Array && part.length===131072 && part.every(x=>x===255),'Existing data or short read')
++     progress('blank',off+part.length)
++   }
++   // Write bootloader last. An interrupted board stays ineligible until manually recovered.
++   for(const i of [3,1,2,0]){
++     const {address,data}=segments[i]
++     await loader.writeFlash({fileArray:[{address,data:data.slice()}],flashMode:'keep',flashFreq:'keep',flashSize:'keep',compress:true,eraseAll:false,reportProgress:()=>{}})
++     for(let off=0;off<data.length;off+=65536){
++       const expected=data.subarray(off,off+65536)
++       const got=await loader.readFlash(address+off,expected.length)
++       requireOk(got.length===expected.length && expected.every((v,j)=>got[j]===v),'Readback mismatch')
++     }
++     progress('verified',address)
++   }
++ }
++}
+diff --git a/flash/radio/index.html b/flash/radio/index.html
+--- a/flash/radio/index.html
++++ b/flash/radio/index.html
+@@ -8,6 +8,6 @@
+ <p>Close serial monitors. Plug in one board using a data cable. In desktop Chrome or Edge, choose the matching USB port. Results stay on this computer.</p>
+ <button class="btn orange" id="identify" disabled>Restart and check USB board</button>
+ <p role="status" id="result">Web Serial requires desktop Chrome or Edge and permission to use the port.</p></section>
+-<h2>What the check can tell you</h2>
++<p><a href="../v3/">V3 installer preview</a> · <a href="../companion/">Check a separate companion radio</a></p><h2>What the check can tell you</h2>
+ <p>The lab boards use an ESP32-S3 with 8 MB of flash. USB alone cannot confirm the radio wiring, frequency band, antenna or exact board revision. The classic 4 MB installer is incompatible.</p>
+ <a href="https://liferaft.page/mesh/">See the radio experiment and source</a></main></body></html>
+diff --git a/flash/v3/index.html b/flash/v3/index.html
+new file mode 100644
+--- /dev/null
++++ b/flash/v3/index.html
+@@ -0,0 +1,20 @@
++<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
++<title>Mini V3 installer preview | Life Raft</title><link rel="stylesheet" href="/site.css">
++<script src="/assets/release-trust.js"></script><script type="module" src="setup.js"></script></head>
++<body><main class="wrap section usb-install"><div class="eyebrow">Life Raft Mini · installer preview</div>
++<h1>Install on a V3 radio board</h1>
++<p><strong>Waiting for a signed V3 release.</strong> The public source patch cannot be installed here. The USB write controls stay locked until a publisher-signed package passes verification.</p>
++<p>For a spare, blank V3 with 8 MB flash, CP210x USB and US 915 MHz antenna only. A V4, a display board or an existing radio installation cannot use this path. Never erase a working radio to try this preview.</p>
++<p><a href="../radio/">Check a board without writing</a> · <a href="https://liferaft.page/mesh/">Read the lab results</a></p>
++<section class="route-card kit"><h2>1. Verify a signed package</h2>
++<p>Choose the V3 manifest, detached signature and four binary files together. Files stay on this device.</p>
++<input type="file" multiple id="files" aria-label="Choose six signed release files">
++<p id="state" role="status">No package selected. USB writing is locked.</p>
++</section><section id="ready" class="route-card kit" hidden>
++<h2>2. Confirm a blank V3 board</h2>
++<p>Use a reliable USB data cable. This will restart the board, check that the entire flash is blank and write the verified release. Keep power connected until startup is confirmed.</p>
++<label><input id="board" type="checkbox"> I checked the physical V3 model and the attached US 915 MHz antenna.</label>
++<label>Type INSTALL heltec-v3-us915-8mb <input id="phrase" autocomplete="off"></label>
++<button class="btn orange" id="install" disabled>Choose USB port and install</button>
++</section><p><a href="/releases/mini-v3-setup.html" download>Save the V3 USB setup helper</a> for a newly installed Mini.</p><a href="https://liferaft.page/">Back to Life Raft</a></main></body></html>
++
+diff --git a/flash/v3/setup.js b/flash/v3/setup.js
+new file mode 100644
+--- /dev/null
++++ b/flash/v3/setup.js
+@@ -0,0 +1,80 @@
++import {ESPLoader,Transport} from '../loader.js'
++import {prepare} from '../installer.js'
++const $=id=>document.getElementById(id),say=s=>$('state').textContent=s
++const board='heltec-v3-us915-8mb'
++const guard=(ok,why)=>{if(!ok)throw Error(why)}
++let pending,port
++function lock(){
++ pending=null
++ $('ready').hidden=$('install').disabled=true
++ $('board').checked=false
++ $('phrase').value=''
++}
++function check(){
++ $('install').disabled=!pending || !$('board').checked || $('phrase').value!=='INSTALL '+board
++}
++$('board').onchange=$('phrase').oninput=check
++$('files').onchange=async()=>{
++ lock()
++ $('files').disabled=true
++ try{
++  const chosen=Array.from($('files').files)
++  const sizes={'manifest.json':8192,'manifest.sig':100,'bootloader.bin':32768,'partition-table.bin':4096,'ota_data_initial.bin':8192,'liferaft-mini.bin':3145728}
++  guard(chosen.length===6 && new Set(chosen.map(f=>f.name)).size===6 && chosen.every(f=>Object.hasOwn(sizes,f.name)&&f.size<=sizes[f.name]),'Files')
++  const payload=Object.create(null)
++  for(const file of chosen)payload[file.name]=new Uint8Array(await file.arrayBuffer())
++  const key=await crypto.subtle.importKey('raw',Uint8Array.from(LR_RELEASE_KEY.match(/../g),s=>parseInt(s,16)),'Ed25519',false,['verify'])
++  const sig=new TextDecoder().decode(payload['manifest.sig']).trim()
++  guard(/^[A-Za-z0-9+/]{86}==$/.test(sig),'Signature')
++  pending=await prepare(key,payload['manifest.json'],Uint8Array.from(atob(sig),s=>s.charCodeAt(0)),payload)
++  guard(navigator.serial,'Browser')
++  say('Verified V3 package 0.1.4. Check the board before continuing.')
++  $('ready').hidden=false
++ }catch{lock();say('Package unavailable or invalid. Use a signed V3 release in desktop Chrome or Edge. USB writing is locked.')}
++ finally{$('files').disabled=false}
++}
++$('install').onclick=async()=>{
++ check()
++ if($('install').disabled)return
++ const install=pending,phrase=$('phrase').value
++ lock()
++ $('files').disabled=true
++ let tr,loader
++ try{
++  port=await navigator.serial.requestPort({filters:[{usbVendorId:0x10c4,usbProductId:0xea60}]})
++  tr=new Transport(port,false)
++  loader=new ESPLoader({transport:tr,baudrate:460800,romBaudrate:115200,terminal:{clean(){},write(){},writeLine(){}},debugLogging:false})
++  say('Checking chip and protection settings…')
++  await install(loader,phrase,(step,n)=>say(step==='blank'&&n<8388608?'Checking blank flash · '+Math.floor(100*n/8388608)+'%':'Writing and verifying. Keep the cable connected.'))
++  await loader.after('hard_reset',false)
++  await tr.disconnect()
++  tr=null
++  say('Checking startup…')
++  await boot()
++  say('Mini 0.1.4 started. Use the USB setup helper to continue.')
++ }catch(e){
++  say(e.name==='NotFoundError'?'Cancelled. Reload to try again.':e.message==='Existing data or short read'?'Existing data or incomplete read. Nothing written.':'Installation or startup unconfirmed. Keep the board connected and check recovery before retrying.')
++ }finally{
++  if(tr){if(loader?.chip)await loader.after('hard_reset',false).catch(()=>{});await tr.disconnect().catch(()=>{})}
++ }
++}
++async function boot(){
++ await port.open({baudRate:115200});
++ let reader,writer,timer;
++ try{
++ await port.setSignals({dataTerminalReady:false,requestToSend:false});
++ reader=port.readable.getReader();writer=port.writable.getWriter();
++ const decoder=new TextDecoder();let line='',attempt=0;
++ timer=setInterval(()=>{if(++attempt>15)reader.cancel().catch(()=>{});else writer.write(new TextEncoder().encode('LIFERAFT? hello\n')).catch(()=>reader.cancel().catch(()=>{}))},1200);
++ for(;;){
++ const r=await reader.read();guard(!r.done,'Boot timeout');
++ for(const ch of decoder.decode(r.value,{stream:true})){
++ if(ch!=='\n'){if(line.length<2049)line+=ch;continue}
++ const s=line.trim();line='';if(!s.startsWith('LIFERAFT {')||s.length>2048)continue;
++ const v=JSON.parse(s.slice(9));if(v.type!=='hello')continue;
++ guard(v.board===board&&v.product==='Life Raft Mini'&&v.firmware==='0.1.4'&&v.provisioned===false,'Unexpected Mini');
++ if(v.network==='owner')return
++ }
++ }
++ }finally{clearInterval(timer);reader?.releaseLock();writer?.releaseLock();await port.close()}
++}
+diff --git a/mesh/index.html b/mesh/index.html
+--- a/mesh/index.html
++++ b/mesh/index.html
+@@ -2,11 +2,15 @@
+ <p>Join the nearest Mini over Wi-Fi. Someone on another Mini can reply when both owners open the public channel and choose the same path. Ordinary posts stay on your own Mini.</p>
+ <p><strong>Tested on a bench.</strong> A Samsung phone sent a short post through Mini A. A Fire tablet on Mini B received it and replied. The two V3-style boards used direct 915 MHz LoRa with Wi-Fi forwarding disabled. Both recorded one send and one receive. Distance and outdoor reliability remain untested.</p>
+ <p>Choose Wi-Fi mesh for shared guides. The LoRa trial carries public text only, up to 120 bytes once a minute per board, one hop. Anyone nearby could read or impersonate a sender. Delivery is never guaranteed.</p>
+-<p><a class="btn small" href="../demo/#cross">Simulate a conversation</a> <a href="https://github.com/LifeRaftProject/liferaft-public/releases/tag/mini-mesh-lab.26">Read the lab notes and get the source</a></p>
++<p><a class="btn small" href="../demo/#cross">Simulate a conversation</a> <a href="https://github.com/LifeRaftProject/liferaft-public/releases/tag/mini-mesh-lab.27">Read the lab notes and get the source</a></p>
+ <p>This trial needs a special build. The standard Mini 0.1.3 installer does not include it.</p></section>
+ <section class="route-card"><h2>Have a V3 board?</h2>
+ <p><a class="btn small" href="https://liferaft-aop.pages.dev/flash/radio/">Check the board over USB</a> This restarts the board and checks the chip and flash size without writing. Use desktop Chrome or Edge. No radio firmware is installed.</p>
+-<p>The experimental build asks the owner to confirm US operation with a 915 MHz antenna attached. The guest page shows how long to wait between posts. Both boards switched from LoRa back to Wi-Fi messaging without reflashing. <a href="https://github.com/LifeRaftProject/liferaft-public/releases/tag/mini-mesh-lab.26">Lab 26 source and test notes</a></p></section>
++<p>The experimental build asks the owner to confirm US operation with a 915 MHz antenna attached. The guest page shows how long to wait between posts. Both boards switched from LoRa back to Wi-Fi messaging without reflashing. <a href="https://github.com/LifeRaftProject/liferaft-public/releases/tag/mini-mesh-lab.27">Lab 27 source and test notes</a></p></section>
++<section class="route-card"><div class="eyebrow">Mini V3 · 0.1.4 candidate</div><h2>Choose a network</h2>
++<p>In the candidate’s Admin page, choose Life Raft Wi-Fi for guides and messages or direct LoRa for short public text. Choosing Meshtastic, MeshCore or Reticulum pauses Life Raft sharing and clears shared items. Guests see the companion as disconnected. The selection lasts until restart and sharing stays off until you turn it back on.</p>
++<p><a href="https://liferaft-aop.pages.dev/flash/companion/">Identify a separate companion radio</a> with a local USB request. This experimental browser check does not connect that radio to a Mini. Native network messaging is still in development.</p>
++<p><a href="https://liferaft-aop.pages.dev/flash/v3/">V3 installer preview</a> · The public firmware package is awaiting review and signing.</p></section>
+ <h2>One device for several networks?</h2>
+ <p>Today, Mini speaks Life Raft’s own protocol. A future selector could switch a single radio between networks. A radio tuned to one set of settings can miss messages on the others. For simultaneous use, our proposed setup is one hub with independent radios for Meshtastic, MeshCore and a Reticulum RNode. Each network would have a separate inbox. Forwarding between them would stay off by default.</p>
+ <div class="hw-callout"><h2>Keep your mesh network working.</h2><p>Life Raft is a local Wi-Fi information hub. Meshtastic and MeshCore are separate radio networks. Prefer an independent companion radio instead of replacing working radio firmware.</p></div>
+diff --git a/releases/mini-v3-setup.html b/releases/mini-v3-setup.html
+new file mode 100644
+--- /dev/null
++++ b/releases/mini-v3-setup.html
+@@ -0,0 +1,49 @@
++<!doctype html><html lang="en"><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-ceMrF8EXLF8p48+qESF0I22Dt7LBd9SYnE56lgxwGLQ='; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; connect-src 'none'"><title>Life Raft Mini USB setup</title><style>body{font:1.2rem/1.5 system-ui;color:#083f42;background:#fff7e6;max-width:36rem;margin:8vh auto;padding:1rem}button{color:white;background:#083f42;border:none;border-radius:.6rem;font:inherit;padding:.8rem;margin:.3rem}pre{white-space:pre-wrap;overflow-wrap:anywhere}</style><h1>Find your Mini Wi-Fi</h1><p>For a new V3 Mini only. Use a private screen. Connect the Mini by USB and close any serial monitor. Opening the port may restart the board.</p><button id="read">Select Mini USB port</button><button id="clear">Hide details</button><p role="status" id="status"></p><pre id="details"></pre><script>'use strict';
++const byId=id=>document.getElementById(id),read=byId('read'),statusLine=byId('status'),detailsBox=byId('details');
++let generation=0;
++function hide(){generation++;detailsBox.textContent='';statusLine.textContent='Private details hidden.'}
++byId('clear').onclick=hide;
++addEventListener('pagehide',hide);
++document.addEventListener('visibilitychange',()=>{if(document.hidden)hide()});
++if(location.protocol!=='file:'||!navigator.serial){
++ read.disabled=true;statusLine.textContent='Save this HTML file and open it locally in desktop Chrome or Edge with Web Serial enabled.';
++}
++read.onclick=async()=>{
++ hide();const ticket=generation;read.disabled=true;let port,reader,writer;
++ statusLine.textContent='Choose only the USB port for your newly installed Mini.';
++ try{
++ port=await navigator.serial.requestPort();
++ await port.open({baudRate:115200});
++ await port.setSignals({dataTerminalReady:false,requestToSend:false});
++ reader=port.readable.getReader();writer=port.writable.getWriter();
++ const decoder=new TextDecoder();let line='',mode='hello',attempts=0;
++ const ask=async()=>{if(ticket!==generation||++attempts>10)throw Error();await writer.write(new TextEncoder().encode('LIFERAFT? '+mode+'\n'))};
++ statusLine.textContent='Waiting for the Mini...';
++ await ask();let timeout;
++ const interval=setInterval(()=>ask().catch(()=>reader.cancel().catch(()=>{})),1700);
++ try{
++ while(ticket===generation){
++ const chunk=await reader.read();if(chunk.done)break;
++ for(const ch of decoder.decode(chunk.value,{stream:true})){
++ if(ch!=='\n'){if(line.length<2049)line+=ch;continue}
++ const msg=line.trim();line='';
++ if(!msg.startsWith('LIFERAFT {')||msg.length>2048)continue;
++ let v;try{v=JSON.parse(msg.slice(9))}catch{continue}
++ if(v.type!==mode)continue;
++ if(mode==='hello'){
++ if(v.product!=='Life Raft Mini'||v.board!=='heltec-v3-us915-8mb'||v.firmware!=='0.1.4'||v.provisioned!==false)throw Error();
++ if(v.network!=='owner')continue;
++ mode='owner-network';await ask();continue
++ }
++ if(ticket!==generation||![v.ssid,v.password].every(s=>typeof s==='string'&&s.length>0&&s.length<=64&&!/[\x00-\x1f\x7f]/.test(s)))throw Error();
++ detailsBox.textContent='Wi-Fi: '+v.ssid+'\nPassword: '+v.password;
++ statusLine.textContent='Join this private Wi-Fi. On your phone, open http://192.168.219.1/setup and choose an Admin password. Details disappear in 60 seconds.';
++ setTimeout(()=>{if(generation===ticket)hide()},60000);return
++ }
++ }
++ throw Error()
++ }finally{clearInterval(interval)}
++ }catch{if(ticket===generation)statusLine.textContent='No unconfigured Mini confirmed. Check your cable, close other serial tools and retry after startup. Already set up? Use your Admin login.'}
++ finally{if(reader){try{await reader.cancel()}catch{}reader.releaseLock()}writer?.releaseLock();if(port)try{await port.close()}catch{}read.disabled=false}
++};
++</script></html>
+\ No newline at end of file

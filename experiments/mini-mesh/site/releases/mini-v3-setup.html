@@ -1,0 +1,49 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-ceMrF8EXLF8p48+qESF0I22Dt7LBd9SYnE56lgxwGLQ='; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; connect-src 'none'"><title>Life Raft Mini USB setup</title><style>body{font:1.2rem/1.5 system-ui;color:#083f42;background:#fff7e6;max-width:36rem;margin:8vh auto;padding:1rem}button{color:white;background:#083f42;border:none;border-radius:.6rem;font:inherit;padding:.8rem;margin:.3rem}pre{white-space:pre-wrap;overflow-wrap:anywhere}</style><h1>Find your Mini Wi-Fi</h1><p>For a new V3 Mini only. Use a private screen. Connect the Mini by USB and close any serial monitor. Opening the port may restart the board.</p><button id="read">Select Mini USB port</button><button id="clear">Hide details</button><p role="status" id="status"></p><pre id="details"></pre><script>'use strict';
+const byId=id=>document.getElementById(id),read=byId('read'),statusLine=byId('status'),detailsBox=byId('details');
+let generation=0;
+function hide(){generation++;detailsBox.textContent='';statusLine.textContent='Private details hidden.'}
+byId('clear').onclick=hide;
+addEventListener('pagehide',hide);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)hide()});
+if(location.protocol!=='file:'||!navigator.serial){
+ read.disabled=true;statusLine.textContent='Save this HTML file and open it locally in desktop Chrome or Edge with Web Serial enabled.';
+}
+read.onclick=async()=>{
+ hide();const ticket=generation;read.disabled=true;let port,reader,writer;
+ statusLine.textContent='Choose only the USB port for your newly installed Mini.';
+ try{
+ port=await navigator.serial.requestPort();
+ await port.open({baudRate:115200});
+ await port.setSignals({dataTerminalReady:false,requestToSend:false});
+ reader=port.readable.getReader();writer=port.writable.getWriter();
+ const decoder=new TextDecoder();let line='',mode='hello',attempts=0;
+ const ask=async()=>{if(ticket!==generation||++attempts>10)throw Error();await writer.write(new TextEncoder().encode('LIFERAFT? '+mode+'\n'))};
+ statusLine.textContent='Waiting for the Mini...';
+ await ask();let timeout;
+ const interval=setInterval(()=>ask().catch(()=>reader.cancel().catch(()=>{})),1700);
+ try{
+ while(ticket===generation){
+ const chunk=await reader.read();if(chunk.done)break;
+ for(const ch of decoder.decode(chunk.value,{stream:true})){
+ if(ch!=='\n'){if(line.length<2049)line+=ch;continue}
+ const msg=line.trim();line='';
+ if(!msg.startsWith('LIFERAFT {')||msg.length>2048)continue;
+ let v;try{v=JSON.parse(msg.slice(9))}catch{continue}
+ if(v.type!==mode)continue;
+ if(mode==='hello'){
+ if(v.product!=='Life Raft Mini'||v.board!=='heltec-v3-us915-8mb'||v.firmware!=='0.1.4'||v.provisioned!==false)throw Error();
+ if(v.network!=='owner')continue;
+ mode='owner-network';await ask();continue
+ }
+ if(ticket!==generation||![v.ssid,v.password].every(s=>typeof s==='string'&&s.length>0&&s.length<=64&&!/[\x00-\x1f\x7f]/.test(s)))throw Error();
+ detailsBox.textContent='Wi-Fi: '+v.ssid+'\nPassword: '+v.password;
+ statusLine.textContent='Join this private Wi-Fi. On your phone, open http://192.168.219.1/setup and choose an Admin password. Details disappear in 60 seconds.';
+ setTimeout(()=>{if(generation===ticket)hide()},60000);return
+ }
+ }
+ throw Error()
+ }finally{clearInterval(interval)}
+ }catch{if(ticket===generation)statusLine.textContent='No unconfigured Mini confirmed. Check your cable, close other serial tools and retry after startup. Already set up? Use your Admin login.'}
+ finally{if(reader){try{await reader.cancel()}catch{}reader.releaseLock()}writer?.releaseLock();if(port)try{await port.close()}catch{}read.disabled=false}
+};
+</script></html>

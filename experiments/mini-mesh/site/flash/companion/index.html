@@ -1,0 +1,13 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Identify a companion radio | Life Raft</title><link rel="stylesheet" href="/site.css"><script type="module" src="check.js"></script></head>
+<body><main class="wrap section usb-install"><div class="eyebrow">Life Raft · experimental</div>
+<h1>Check a companion radio</h1>
+<p>Use an existing radio running the firmware you select. Connect it directly to desktop Chrome or Edge and close other serial apps. Opening the port may restart the radio.</p>
+<section class="route-card kit"><h2>Which firmware is installed?</h2>
+<label for="network">USB protocol</label>
+<select id="network"><option value="meshtastic">Meshtastic</option><option value="meshcore">MeshCore USB companion</option><option value="rnode">Reticulum · RNode</option></select>
+<p id="scope"></p>
+<p>This sends one local identification request at 115200 baud. Responses can contain private configuration. This page discards them after checking and does not upload them. No firmware changes or radio messages are requested.</p>
+<button id="connect" class="btn orange" disabled>Choose a serial port</button><p role="status" id="result">Web Serial requires a compatible desktop browser.</p></section>
+<p>Tested with simulated protocol replies. Native hardware confirmation is pending. A successful reply identifies a protocol only. It does not link this browser to a Mini or enable forwarding.</p>
+<a href="https://liferaft.page/mesh/">Back to Mini mesh</a></main></body></html>

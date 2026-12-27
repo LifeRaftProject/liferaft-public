@@ -1,0 +1,20 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mini V3 installer preview | Life Raft</title><link rel="stylesheet" href="/site.css">
+<script src="/assets/release-trust.js"></script><script type="module" src="setup.js"></script></head>
+<body><main class="wrap section usb-install"><div class="eyebrow">Life Raft Mini · installer preview</div>
+<h1>Install on a V3 radio board</h1>
+<p><strong>Waiting for a signed V3 release.</strong> The public source patch cannot be installed here. The USB write controls stay locked until a publisher-signed package passes verification.</p>
+<p>For a spare, blank V3 with 8 MB flash, CP210x USB and US 915 MHz antenna only. A V4, a display board or an existing radio installation cannot use this path. Never erase a working radio to try this preview.</p>
+<p><a href="../radio/">Check a board without writing</a> · <a href="https://liferaft.page/mesh/">Read the lab results</a></p>
+<section class="route-card kit"><h2>1. Verify a signed package</h2>
+<p>Choose the V3 manifest, detached signature and four binary files together. Files stay on this device.</p>
+<input type="file" multiple id="files" aria-label="Choose six signed release files">
+<p id="state" role="status">No package selected. USB writing is locked.</p>
+</section><section id="ready" class="route-card kit" hidden>
+<h2>2. Confirm a blank V3 board</h2>
+<p>Use a reliable USB data cable. This will restart the board, check that the entire flash is blank and write the verified release. Keep power connected until startup is confirmed.</p>
+<label><input id="board" type="checkbox"> I checked the physical V3 model and the attached US 915 MHz antenna.</label>
+<label>Type INSTALL heltec-v3-us915-8mb <input id="phrase" autocomplete="off"></label>
+<button class="btn orange" id="install" disabled>Choose USB port and install</button>
+</section><p><a href="/releases/mini-v3-setup.html" download>Save the V3 USB setup helper</a> for a newly installed Mini.</p><a href="https://liferaft.page/">Back to Life Raft</a></main></body></html>
+
