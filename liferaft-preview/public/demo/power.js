@@ -61,3 +61,47 @@ function forecast(p){
  return {initial,energy,reserve,capacity,breach,full,unmet,consumption,incoming,spill,rows,running,startup,unknown}
 }
 if(typeof module!=='undefined')module.exports=forecast
+
+// Plans store the applied yield only, keeping existing plan codes interoperable.
+forecast.solarYield=function(shade,weather,efficiency){
+ if(![shade,weather,efficiency].every(v=>Number.isFinite(v)&&v>=0&&v<=100))throw RangeError()
+ return Math.round((100-shade)*(100-weather)*efficiency/100)/100
+}
+function solarWorksheet(container,destination,es=false){
+ const add=(root,tag,en='',spanish='')=>{
+  const el=document.createElement(tag)
+  el.textContent=es?spanish:en
+  root.append(el)
+  return el
+ }
+ const box=add(container,'details')
+ add(box,'summary','Estimate solar yield','Calcular rendimiento solar')
+ add(box,'p','Use losses that are not already included in sun hours. Only the applied yield is saved.','Evita contar pérdidas ya incluidas en las horas de sol. Solo se guarda el rendimiento aplicado.')
+ const inputs=[['Shade loss (%)','Pérdida por sombra (%)',0],['Weather loss (%)','Pérdida por clima (%)',0],['Charging efficiency (%)','Eficiencia de carga (%)',90]].map(([en,spanish,value])=>
+  Object.assign(add(add(box,'label',en,spanish),'input'),{type:'number',min:0,max:100,step:'any',required:true,value}))
+ const out=add(box,'output')
+ const apply=add(box,'button','Apply yield','Aplicar rendimiento')
+ apply.type='button'
+ function calculate(){
+  try{
+   const [s,w,c]=inputs.map(i=>i.valueAsNumber)
+   const result=forecast.solarYield(s,w,c)
+   out.textContent=(100-s)+'% × '+(100-w)+'% × '+c+'% = '+result+'%'
+   apply.disabled=false
+   return result
+  }catch{
+   apply.disabled=true
+   out.textContent=es?'Introduce valores de 0 a 100.':'Enter values from 0 to 100.'
+  }
+ }
+ box.oninput=calculate
+ apply.onclick=()=>{
+  const result=calculate()
+  if(result===undefined)return
+  destination.value=result
+  destination.dispatchEvent(new Event('input',{bubbles:true}))
+  box.open=false
+  destination.focus()
+ }
+ calculate()
+}

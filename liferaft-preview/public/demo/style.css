@@ -34,6 +34,13 @@ video{display:block;width:100%;max-width:640px;aspect-ratio:16/9;border-radius:1
 #sim{min-height:460px}#hub{min-height:240px}#screen .card h2{font-size:1.5rem}
 @media(max-width:500px){#prompt .row{gap:4px}#prompt button{font-size:14px;padding:5px}#prompt{font-size:14px}}
 #panes{display:flex;flex:1;min-height:240px;gap:1rem}
+#android .card{border-top:5px solid #0e5f5a;overflow-wrap:anywhere}
+#android .card+section{border-color:#ef6928}
+#android h1{font-size:clamp(2rem,5vw,3.8rem)}
+#android h2{font-size:1.65rem;margin:.6rem 0}
+#android p{margin-bottom:1rem}
+#android .card button{display:block;width:100%;margin-top:.6rem;white-space:normal}
+#android .card button:first-of-type{background:#083f42;color:white}
 #panes>#hub,#panes>#phone{min-width:0;height:100%}
 #mirror{display:flex;flex-direction:column;width:42%;min-width:0;border-left:1px solid #b3ccc5;background:white}
 #mirror>strong{background:#074744;color:white;padding:.7rem 1rem}

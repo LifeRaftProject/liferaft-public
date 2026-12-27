@@ -24,7 +24,7 @@ function compare(){
 split.onclick=()=>{comparing=!comparing;compare()}
 wide.addEventListener('change',compare)
 window.refreshGuest=()=>{
- if(side.hidden)return
+ if(side.hidden||window.guestWriting)return
  clearTimeout(updateTimer)
  updateTimer=setTimeout(compare,120)
 }

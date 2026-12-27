@@ -12,6 +12,7 @@ function field(el,obj,key,label,max,min=0,step='any'){
  Object.assign(i,{type:'number',min,max,step,required:true,value:obj[key]})
  i.oninput=()=>{obj[key]=i.validity.valid?i.valueAsNumber:NaN;update()}
  l.append(i);el.append(l)
+ if(key==='yield')solarWorksheet(el,i)
 }
 function render(){
  for(const [element,fields] of [

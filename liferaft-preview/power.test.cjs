@@ -1,6 +1,13 @@
 const assert=require('node:assert/strict'),forecast=require('./power.js')
 const sample={wh:2048,usable:90,soc:100,reserve:0,efficiency:100,idle:0,start:18,days:1,panels:0,panelWatts:200,sun:5,yield:75,cap:800,charging:0,loads:[{watts:110,hours:24,duty:100,start:0}]}
 const run=o=>forecast({...sample,...o})
+assert.equal(forecast.solarYield(20,25,90),54)
+assert.equal(forecast.solarYield(100,0,95),0)
+assert.equal(forecast.solarYield(0,0,100),100)
+assert.throws(()=>forecast.solarYield(101,10,80))
+assert.throws(()=>forecast.solarYield(0,NaN,80))
+assert.equal(run({panels:2,sun:5,yield:forecast.solarYield(20,25,90)}).incoming,1080)
+assert.equal(run({panels:2,sun:5,cap:150,yield:forecast.solarYield(20,25,90)}).incoming,750)
 assert.equal(run().initial,1843.2)
 assert.equal(Math.floor(run().breach*60),1005)
 assert.equal(run({loads:[]}).breach,null)

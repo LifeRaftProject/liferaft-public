@@ -64,6 +64,50 @@ function forecast(p){
 }
 if(typeof module!=='undefined')module.exports=forecast
 
+// Plans store the applied yield only, keeping existing plan codes interoperable.
+forecast.solarYield=function(shade,weather,efficiency){
+ if(![shade,weather,efficiency].every(v=>Number.isFinite(v)&&v>=0&&v<=100))throw RangeError()
+ return Math.round((100-shade)*(100-weather)*efficiency/100)/100
+}
+function solarWorksheet(container,destination,es=false){
+ const add=(root,tag,en='',spanish='')=>{
+  const el=document.createElement(tag)
+  el.textContent=es?spanish:en
+  root.append(el)
+  return el
+ }
+ const box=add(container,'details')
+ add(box,'summary','Estimate solar yield','Calcular rendimiento solar')
+ add(box,'p','Use losses that are not already included in sun hours. Only the applied yield is saved.','Evita contar pérdidas ya incluidas en las horas de sol. Solo se guarda el rendimiento aplicado.')
+ const inputs=[['Shade loss (%)','Pérdida por sombra (%)',0],['Weather loss (%)','Pérdida por clima (%)',0],['Charging efficiency (%)','Eficiencia de carga (%)',90]].map(([en,spanish,value])=>
+  Object.assign(add(add(box,'label',en,spanish),'input'),{type:'number',min:0,max:100,step:'any',required:true,value}))
+ const out=add(box,'output')
+ const apply=add(box,'button','Apply yield','Aplicar rendimiento')
+ apply.type='button'
+ function calculate(){
+  try{
+   const [s,w,c]=inputs.map(i=>i.valueAsNumber)
+   const result=forecast.solarYield(s,w,c)
+   out.textContent=(100-s)+'% × '+(100-w)+'% × '+c+'% = '+result+'%'
+   apply.disabled=false
+   return result
+  }catch{
+   apply.disabled=true
+   out.textContent=es?'Introduce valores de 0 a 100.':'Enter values from 0 to 100.'
+  }
+ }
+ box.oninput=calculate
+ apply.onclick=()=>{
+  const result=calculate()
+  if(result===undefined)return
+  destination.value=result
+  destination.dispatchEvent(new Event('input',{bubbles:true}))
+  box.open=false
+  destination.focus()
+ }
+ calculate()
+}
+
 const presets={'Refrigerator': [120,24,35],'Starlink':[50,4,100],'Life Raft':[6,24,100],'Phone':[15,2,100],'Laptop':[55,3,100],'CPAP':[40,8,100],'Fan':[35,10,100],'Radio':[5,24,100],'Lighting':[12,6,100],'Server':[110,24,100],'Custom':[10,1,100]}
 Object.assign(presets,{'Radio standby':[1,22,100],'Radio receive':[4,1.75,100],'Radio transmit':[12,.25,100]})
 // One instance per view. Never read device data or write to the network or browser storage.
@@ -137,6 +181,7 @@ class EnergyPanel extends HTMLElement {
    for(const [key,en,spanish,max,min=0,step='any'] of spec){
     const input=node(node(parent,'label',t(en,spanish)),'input',null,{type:'number',min,max,step,required:true,value:model[key],autocomplete:'off'})
     input.oninput=()=>{model[key]=input.validity.valid?input.valueAsNumber:NaN;update()}
+    if(key==='yield')solarWorksheet(parent,input,es)
    }
   }
   function render(){
@@ -273,26 +318,32 @@ class Field extends HTMLElement{
    const available=input(fields,'On hand ('+unit+')'),reserve=input(fields,'Reserve ('+unit+')','number',0)
    const use=input(fields,scale?'Daily per person ('+unit+')':'Daily total ('+unit+')')
    const until=input(fields,'Good through','date')
+   const added=input(fields,'Received since count ('+unit+')','number',0)
+   make(el,'p','Include only stock already received with the same expiry. Exclude future deliveries. Clear this addition when updating the count.')
    const out=make(el,'output')
    return ()=>{
     let days=null,expired=until.value&&until.value<today(),text='Unknown · Enter valid stock, reserve and use.'
     if(expired)text='Expired · excluded from forecast.'
-    else if([available,reserve,use].every(valid)&&(!scale||valid(count))){
+    else if([available,reserve,use,added].every(valid)&&(!scale||valid(count))){
      const rate=use.valueAsNumber*(scale?count.valueAsNumber:1)
-     const net=Math.max(0,available.valueAsNumber-reserve.valueAsNumber)
+     const net=Math.max(0,available.valueAsNumber+added.valueAsNumber-reserve.valueAsNumber)
      if(!rate)text='No daily use · duration unknown.'
      else if(Number.isFinite(net/rate)){
       days=Math.floor(net/rate*100)/100
       text=net+' '+unit+' usable ÷ '+rate+' per day = '+days+' days'
-      if(valid(target))text+=days>=target.valueAsNumber?' · target met':' · below target'
+      if(until.value){
+       const limit=1+(Date.parse(until.value)-Date.parse(today()))/86400000
+       if(days>limit){days=limit;text+=' · limited to '+limit+' calendar day'+(limit===1?'':'s')+' by expiry (including today)'}
+      }
+      if(valid(target))text+=days>=target.valueAsNumber?' · target met by quantity':' · below target'
      }
     }
     out.textContent=text+(until.value?'':' · expiry unknown')
-    return {days,expired}
+    return {days,expired,dated:!!until.value}
    }
   })
   const ready=section(box,'Readiness checklist')
-  make(ready,'p','Verify each item yourself. A blank date or unverified item stays unknown. Water and food also need a forecast.')
+  make(ready,'p','Verify each item yourself. Water, food and medication also need a forecast with a good-through date. Unknown dates cannot confirm readiness.')
   const rows=checks.map(([title,action],i)=>{
    const el=make(ready,'fieldset');make(el,'legend',title)
    const grid=make(el,'div');grid.className='grid'
@@ -301,11 +352,11 @@ class Field extends HTMLElement{
    const out=make(el,'output')
    return forecasts=>{
     let status=state.value
-    const f=forecasts[i-1]
-    if(i===1||i===2){
+    const f=forecasts[i===3?3:i-1]
+    if(i===1||i===2||i===3){
      if(f.expired)status='Expired'
      else if(status==='Verified'){
-      if(f.days===null||!valid(target))status='Unknown'
+      if(f.days===null||!valid(target)||!f.dated)status='Unknown'
       else if(f.days<target.valueAsNumber)status='Below '+target.value+' days'
      }
     }

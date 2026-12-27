@@ -69,6 +69,7 @@ class EnergyPanel extends HTMLElement {
    for(const [key,en,spanish,max,min=0,step='any'] of spec){
     const input=node(node(parent,'label',t(en,spanish)),'input',null,{type:'number',min,max,step,required:true,value:model[key],autocomplete:'off'})
     input.oninput=()=>{model[key]=input.validity.valid?input.valueAsNumber:NaN;update()}
+    if(key==='yield')solarWorksheet(parent,input,es)
    }
   }
   function render(){

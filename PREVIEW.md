@@ -1,4 +1,11 @@
-# Life Raft · Guest Wi-Fi and simulator preview 8
+# Life Raft · Solar, inventory and Android practice preview 9
+
+- The [planner](https://liferaft.page/demo/planner) and shared Full hub and Command panels can calculate solar yield from shade, weather and charging efficiency. Only the combined percentage goes into the plan. Do not count losses already included in sun hours. Hardware compatibility remains unverified.
+- The household worksheet includes received stock, limits forecasts by expiry and flags missing dates before confirming readiness. Practice reports remain separate from actual events.
+- [Android practice](https://liferaft.page/demo/android) follows the [0.3.0-alpha.5 host](https://github.com/LifeRaftProject/liferaft-public/releases/tag/android-v0.3.0-alpha.5) through startup, simulated permission failure and recovery, guest connection, offline reading and reconnection. The walkthrough uses sample content and simplified screens. It cannot start a hotspot, install an APK or request permissions.
+- Side-by-side Mini guests can send a simulated check-in to the owner dashboard. Use fictional data only.
+
+## Included from preview 8
 
 New Mini setups in the [Quick Setup preview](https://liferaft.page/demo/?review=1#mini/setup) offer open guest access by default or a generated guest password. Full hub defaults to open on fresh setup and still requires the owner to confirm before broadcasting. Anyone nearby can read guest content while open. Existing saved choices and private owner access stay protected.
 

@@ -1243,6 +1243,19 @@ var LRDemoData = {"schemas":{"accepted.json":{"$schema":"https://json-schema.org
     save(first); backend = make(first);
   }
   var cookie = '';
+  if(window.frameElement?.id==='phone' && location.pathname.endsWith('/admin')||window.frameElement?.id==='phone' && location.pathname.endsWith('/admin.html')){
+    window.guestRequest=function(request){
+      request.network='guest';
+      parent.guestWriting=true;
+      try{return backend.handle(request)}finally{parent.guestWriting=false}
+    }
+  }
+  if(window.frameElement?.id==='guestPhone'){
+    backend.handle=function(request){
+      var admin=parent.document.getElementById('phone').contentWindow;
+      return admin.guestRequest ? admin.guestRequest(request) : {status:503,headers:{},body:'{}'};
+    }
+  }
   function ask(method, path, headers, body) {
     var all = { host: 'liferaft', cookie: cookie };
     Object.keys(headers || {}).forEach(function (name) { all[name.toLowerCase()] = headers[name]; });
