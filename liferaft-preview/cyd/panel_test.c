@@ -1,5 +1,12 @@
-#include "panel.h"
+#include "navigation.h"
 #ifdef __wasm__
+#include <stddef.h>
+/* Freestanding host test, no WASI imports. */
+void *memset(void *ptr,int value,size_t n){
+    volatile unsigned char *p=ptr;
+    while(n--)*p++=(unsigned char)value;
+    return ptr;
+}
 #define assert(x) do { if (!(x)) return __LINE__; } while (0)
 #define puts(x) ((void)0)
 #else
@@ -42,6 +49,75 @@ int main(void){
     v.first=true;assert(!target(v,(Point){170,202}));
     v.page=GUIDE;assert(target(v,(Point){10,201})==LIST&&target(v,(Point){230,201})==DONE);
     v.page=NOTICE;assert(target(v,(Point){230,201})==GO_HOME);
-    puts("CYD logical input passed including all 76800 home pixels");
+    Navigation nav={0};
+    PublicSnapshot s={.revision=1,.wifi=true,.allow_join_code=true};
+    #define tap(x,y) (press(&nav,&s,(Point){x,y},true),press(&nav,&s,(Point){x,y},false))
+    assert(tap(10,40)==NONE);
+    s.ready=true;
+    s.group[3]=(Topics){.count=4,.item={{1,1},{2,1},{3,1},{4,3}}};
+    s.count=2;
+    s.notices[0]=(PublicNotice){{8,1},false,0};
+    s.notices[1]=(PublicNotice){{9,2},true,50};
+    assert(tap(10,40)==WIFI&&guest_code_allowed(nav.view));
+    assert(tap(205,155)==OPEN&&nav.view.page==PORTAL);
+    s.wifi=false;
+    assert(refresh(&nav,&s)&&nav.view.page==HOME&&!guest_code_allowed(nav.view));
+    assert(tap(10,40)==NONE&&tap(20,166)==NONE);
+    assert(tap(220,100)==POWER&&nav.view.rows==3);
+    assert(tap(180,200)==NEXT&&nav.view.rows==1);
+    assert(tap(20,100)==NONE);
+    assert(tap(20,40)==FIRST&&nav.index==3);
+    assert(tap(225,205)==NEXT&&nav.part==1);
+    assert(tap(25,205)==BACK&&nav.part==0);
+    assert(tap(25,205)==LIST&&nav.offset==3);
+    assert(tap(25,45)==FIRST&&tap(225,205)==NEXT&&tap(225,205)==NEXT);
+    assert(tap(225,205)==DONE&&nav.offset==3&&nav.view.page==TOPICS);
+    assert(tap(180,205)==FIRST_PAGE&&nav.offset==0);
+    assert(tap(20,205)==GO_HOME);
+    assert(tap(15,110)==NEWS&&nav.notice_id==8&&!nav.clock_known);
+    s.clock_known=true;s.now=49;
+    assert(refresh(&nav,&s)&&nav.notice_id==9&&tap(225,205)==NEXT);
+    s.now=50;
+    assert(refresh(&nav,&s)&&nav.notice_id==8&&nav.part==0);
+    assert(tap(25,205)==GO_HOME);
+    assert(tap(180,165)==LANG&&tap(180,110)==SPANISH&&nav.spanish);
+    idle(&nav,&s);
+    assert(nav.dimmed&&!nav.spanish&&nav.view.page==HOME);
+    assert(tap(120,40)==NONE&&!nav.dimmed);
+    assert(tap(120,40)==AID&&nav.view.rows==0);
+    assert(tap(20,205)==GO_HOME);
+    s.wifi=true;
+    assert(tap(20,40)==WIFI);
+    press(&nav,&s,(Point){200,150},true);
+    s.allow_join_code=false;
+    assert(press(&nav,&s,(Point){200,150},false)==NONE&&nav.view.page==HOME);
+    assert(tap(20,40)==WIFI&&!guest_code_allowed(nav.view));
+    s.revision++;s.ready=false;
+    assert(refresh(&nav,&s)&&!nav.notice_id&&!nav.view.wifi&&nav.view.page==HOME);
+    /* Every list length, with and without guest Wi-Fi, including shared guide IDs. */
+    static const Action routes[]={AID,WATER,LISTS,POWER};
+    const Point tile[]={{110+5,31},{219,31},{114,95},{219,95}};
+    s.ready=true;
+    for(unsigned wifi=0;wifi<2;wifi++)for(unsigned group=0;group<CYD_GROUPS;group++){
+        for(unsigned count=1;count<=CYD_MAX_GUIDES;count++){
+            s.revision++;s.wifi=wifi;
+            s.group[group].count=(uint8_t)count;
+            for(unsigned i=0;i<count;i++)s.group[group].item[i]=(Entry){(uint16_t)(1+i),2};
+            assert(tap(tile[group].x,tile[group].y)==routes[group]);
+            assert(nav.group==group);
+            for(unsigned i=0;i<count;i++){
+                if(i&&i%3==0)assert(tap(210,205)==NEXT);
+                unsigned y=40+51*(i%3);
+                assert(tap(17,y)==FIRST+i%3&&nav.index==i&&nav.part==0);
+                assert(tap(225,205)==NEXT&&tap(20,205)==BACK);
+                assert(tap(20,205)==LIST&&nav.group==group&&nav.offset==i-i%3);
+                assert(tap(17,y)==FIRST+i%3&&tap(225,205)==NEXT&&tap(225,205)==DONE);
+                assert(nav.view.page==TOPICS&&nav.group==group&&nav.offset==i-i%3);
+            }
+            assert(tap(210,205)==(count>3?FIRST_PAGE:NONE));
+            assert(nav.offset==0&&tap(20,205)==GO_HOME);
+        }
+    }
+    puts("CYD input, navigation and public snapshot policy passed");
     return 0;
 }

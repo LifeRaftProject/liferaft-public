@@ -1,5 +1,8 @@
 // Spanish for every text, and both languages for every code the server uses.
 export const ES = {
+  "Disconnect and forget token": "Desconectar y olvidar el token",
+  "Disconnect Home Assistant?": "¿Desconectar Home Assistant?",
+  "This stops reads and removes the token from Command. Revoke it in Home Assistant too. Backups may contain older settings.": "Se detienen las consultas y se elimina el token de Command. Revócalo también en Home Assistant. Las copias pueden contener ajustes anteriores.",
   "Save a copy": "Guardar una copia",
   "Check the plan inputs.": "Revisa los datos del plan.",
   "Up to 10 copies for this administrator. Saved plans are included in Command backups.": "Hasta 10 copias para este administrador. Los planes se incluyen en las copias de seguridad de Command.",
@@ -9,8 +12,9 @@ export const ES = {
   "Delete copy": "Eliminar copia",
   "Delete saved plan?": "¿Eliminar el plan guardado?",
   "My saved power plans": "Mis planes de energía guardados",
-  "Updated under 15 minutes ago": "Actualizado hace menos de 15 minutos",
-  "Last update at least 15 minutes ago": "Última actualización hace 15 minutos o más",
+  "Snapshot taken": "Lectura realizada",
+  "Under 15 minutes old at read time": "Menos de 15 minutos al consultar",
+  "At least 15 minutes old at read time": "Al menos 15 minutos al consultar",
   "Reading unavailable": "Lectura no disponible",
   "Update time unknown": "Hora de actualización desconocida",
   "never": "nunca",

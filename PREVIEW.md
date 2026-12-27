@@ -1,4 +1,12 @@
-# Life Raft · Solar, inventory and Android practice preview 9
+# Life Raft · Guest setup and panel navigation preview 10
+
+[Guest Wi-Fi help for existing devices](https://github.com/LifeRaftProject/liferaft-public/blob/p0-preview.10/liferaft-preview/GUEST-WIFI.md) · New classic Mini setup profiles for [open Wi-Fi](https://raw.githubusercontent.com/LifeRaftProject/liferaft-public/p0-preview.10/liferaft-preview/mini-open.yaml) or [generated guest password](https://raw.githubusercontent.com/LifeRaftProject/liferaft-public/p0-preview.10/liferaft-preview/mini-password.yaml). Both import through Mini 0.1.3 setup in simulation. Leave private owner networks protected. Open guest access lets anyone nearby read shared content.
+
+Source-only changes include CYD navigation with no display driver or installable image. From liferaft-preview/cyd run a C11 host build of panel_test.c. Pass only prefiltered public snapshots into navigation.h. Change revision on content, credential or permission changes. Blank the old display before drawing a replacement when refresh signals a change. An unknown clock hides time-limited notices. The adapter must show a time warning. No hardware test is implied.
+
+Command shows the time of each manual snapshot, limits incoming reading sizes and lets an administrator disconnect and remove the saved Home Assistant token. Revoke it at its source as well. Tests used synthetic responses on loopback. Existing backups can retain older settings.
+
+## Included from preview 9
 
 - The [planner](https://liferaft.page/demo/planner) and shared Full hub and Command panels can calculate solar yield from shade, weather and charging efficiency. Only the combined percentage goes into the plan. Do not count losses already included in sun hours. Hardware compatibility remains unverified.
 - The household worksheet includes received stock, limits forecasts by expiry and flags missing dates before confirming readiness. Practice reports remain separate from actual events.

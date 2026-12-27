@@ -101,10 +101,26 @@ export function integrations(store, now, keys, dirs, fetcher = fetch) {
       if (r.status === 401) refuse(502, 'home_assistant_refused_token')
       if (r.status === 404) { out.push({ entity: e, state: null, why: 'not_found' }); continue }
       if (!r.ok) refuse(502, 'home_assistant_unreachable')
-      const body = await r.text(); if (body.length > 65536) refuse(502, 'answer_too_large')
+      // Bound the decoded response even when the server omits Content-Length.
+      if (!r.body) refuse(502, 'answer_not_understood')
+      const chunks = []
+      let bytes = 0
+      try {
+        for await (const chunk of r.body) {
+          signal.throwIfAborted()
+          bytes += chunk.byteLength
+          if (bytes > 65536) break
+          chunks.push(chunk)
+        }
+      } catch { refuse(502, 'home_assistant_unreachable') }
+      if (bytes > 65536) refuse(502, 'answer_too_large')
+      const body = Buffer.concat(chunks).toString('utf8')
       let j; try { j = JSON.parse(body) } catch { refuse(502, 'answer_not_understood') }
       if (typeof j?.state !== 'string') refuse(502, 'answer_not_understood')
-      const stamp = typeof j.last_updated === 'string' && /T.*(?:Z|[+-]\d\d:\d\d)$/.test(j.last_updated) ? Date.parse(j.last_updated) : NaN
+      const iso = j.last_updated
+      const dated = typeof iso === 'string' && /^\d{4}-\d\d-\d\dT(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z|[+-]\d\d:\d\d)$/.test(iso)
+      const day = dated ? new Date(iso.slice(0, 10)) : null
+      const stamp = day && Number.isFinite(day.getTime()) && day.toISOString().startsWith(iso.slice(0, 10)) ? Date.parse(iso) : NaN
       out.push({ entity: e, state: j.state.slice(0, 120), unit: String(j.attributes?.unit_of_measurement ?? '').slice(0, 20), name: String(j.attributes?.friendly_name ?? e).slice(0, 80), at: Number.isFinite(stamp) ? stamp : null })
     }
     const checked = now()

@@ -1,0 +1,14 @@
+# Life Raft Mini setup profile. No password belongs in this file.
+schema_version: 2
+device:
+  hardware: auto
+owner:
+  password_mode: generate
+guest:
+  access: "open"
+  session_minutes: 120
+  max_guests: 8
+region:
+  country: null
+  emergency_number: null
+power_mode: "EMERGENCY"
