@@ -1,9 +1,14 @@
-# Life Raft · Mini touchscreen design preview 16
+# Life Raft · Offline simulator preview 17
 
-Download **Life-Raft-Field-Kit.html** below, open it locally, and expand **Mini touchscreen**. Try Power → Power outage → Next → Back → List. Change the panel language, browse notices, then try the simulated phone controls below the display. The join and portal QR samples contain inert text. No real network, device or installer is involved.
+Download **Life-Raft-Offline.zip**. Extract the whole folder, then choose either option.
 
-The canvas uses 320 × 240 coordinates and covers twelve planned CYD screens. The text preview paginates the Mini catalog, so the power outage checklist has more steps than the original mockup. Use Offline guides for complete figures and references. No physical display, memory, timing or touch calibration claims. Do not install classic Mini firmware on a CYD.
+1. Open **Life-Raft-Field-Kit.html** directly for the guide reader, CYD touchscreen design, power and readiness tools. No installation needed.
+2. With Node.js 22 already installed, run `node start.cjs` in the extracted folder. Open the printed local address in Chrome. Press Ctrl+C to stop. No npm install or remote server needed.
 
-Includes the [guide reader and offline tools](https://github.com/LifeRaftProject/liferaft-public/releases/tag/p0-preview.15). Build with Node 22 using `node liferaft-preview/kit/build.cjs` and run `node --test liferaft-preview/kit/*.test.cjs` with Chrome and Playwright from the archive root.
+The simulator runs on this computer only. Try Mini or Full hub as a guest or administrator. Includes the Android and Command exercises, all nine guided scenarios and the power planner. Use fictional values. No setup actions reach a device. This is separate from installer and firmware releases.
 
-HTML SHA-256 `55d46409771fcb92000d0b3abd94cc79b35c4fac8c4ac4b96839830629a4a190`
+Four cold role entries and resets passed with browser requests restricted to the local package. Eleven additional simulator suites passed against the extracted files. This test did not physically disconnect a computer.
+
+ZIP SHA-256 `865ed47831cdffb4c0dd17c9383c6abb17bec6a6b1dcea0f391185696bcd276c`
+
+The kit inside matches [preview 16](https://github.com/LifeRaftProject/liferaft-public/releases/tag/p0-preview.16). Build from source by running `node liferaft-preview/kit/build.cjs` then `python liferaft-preview/offline/package.py` from the archive root.

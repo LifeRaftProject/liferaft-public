@@ -2,8 +2,8 @@
  "name": "Life Raft",
  "attribution": "Created by Robel",
  "about": "Every file of this source snapshot. Run node tools/verify-source.mjs before building.",
- "count": 973,
- "bytes": 10837434,
+ "count": 977,
+ "bytes": 10845523,
  "files": [
   {
    "path": ".github/ISSUE_TEMPLATE/problem.yml",
@@ -57,8 +57,8 @@
   },
   {
    "path": "PREVIEW.md",
-   "bytes": 1140,
-   "sha256": "00c1f828858979da48f205510328adea87290daeeb659361dd9dc29dce64eb6d"
+   "bytes": 1319,
+   "sha256": "291700eead5d858fc2c09cd07b41c4d9c5c00ff75fa1d8290e0dba8437618d42"
   },
   {
    "path": "README.md",
@@ -3904,6 +3904,26 @@
    "path": "liferaft-preview/modes.test.js",
    "bytes": 1333,
    "sha256": "e9a597cf61b8bbf076985b18cf855216fd0f3fed2036c31d490249f6f68f01dd"
+  },
+  {
+   "path": "liferaft-preview/offline/README.txt",
+   "bytes": 1560,
+   "sha256": "13091506341b084aa61b0407406348a6dd1077b9d7c8277b65516c662d4b8f4a"
+  },
+  {
+   "path": "liferaft-preview/offline/offline.test.cjs",
+   "bytes": 1846,
+   "sha256": "1ad757faf1f3b4ffd4d6faf3f3d56adfe6f1f0b83f3bb7d9c4213b42f0adb48f"
+  },
+  {
+   "path": "liferaft-preview/offline/package.py",
+   "bytes": 1996,
+   "sha256": "bbe05cc7f8efcbe1d5a840a4efac94efeea8c14f1639a443e843149785911195"
+  },
+  {
+   "path": "liferaft-preview/offline/start.cjs",
+   "bytes": 2508,
+   "sha256": "4dee296822aa5bb8d8bceff13e5118e1dfa1bb183e3a97a6b72ccf673cd761ff"
   },
   {
    "path": "liferaft-preview/panel.js",
