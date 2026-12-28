@@ -50,3 +50,56 @@ test('restart refuses a multiply-linked staging file without deleting either lin
  a.deepEqual(fs.readFileSync(part),payload);
  a.deepEqual(fs.readFileSync(other),payload);
 });
+
+test('short staging writes append the entire chunk before reporting its new offset',async(t)=>{
+ const root=dir(),s=make(root),part=path.join(root,entry.media_hash+'.part'),originalWrite=fs.writeSync;
+ let calls=0;
+ t.mock.method(fs,'writeSync',(fd,bytes,offset,length,position)=>{
+  calls++;
+  return originalWrite(fd,bytes,offset,Math.min(length,3),position);
+ });
+ a.deepEqual(s.append(0,payload),{state:'staging',received:payload.length,total:payload.length});
+ a.ok(calls>1);
+ a.deepEqual(fs.readFileSync(part),payload);
+ t.mock.restoreAll();
+ a.equal((await s.finish()).state,'verified');
+});
+test('zero write progress fails promptly and the staged prefix can be retried',async(t)=>{
+ const root=dir(),s=make(root),part=path.join(root,entry.media_hash+'.part'),done=path.join(root,entry.media_hash+'.lrpack'),originalWrite=fs.writeSync;
+ let calls=0;
+ t.mock.method(fs,'writeSync',(fd,bytes,offset,length,position)=>{
+  if(++calls===1)return originalWrite(fd,bytes,offset,5,position);
+  if(calls===2)return 0;
+  throw Error('unexpected retry after zero progress');
+ });
+ a.throws(()=>s.append(0,payload),/write-no-progress/);
+ a.equal(calls,2);
+ t.mock.restoreAll();
+ a.deepEqual(fs.readFileSync(part),payload.subarray(0,5));
+ a.equal(fs.existsSync(done),false);
+ const r=make(root);
+ a.deepEqual(r.status(),{state:'staging',received:5,total:payload.length});
+ await a.rejects(r.finish(),/incomplete/);
+ a.throws(()=>r.append(0,payload),/chunk/);
+ r.append(5,payload.subarray(5));
+ a.equal((await r.finish()).state,'verified');
+ a.deepEqual(fs.readFileSync(done),payload);
+});
+test('ENOSPC after a short write preserves the exact retry offset and never promotes early',async(t)=>{
+ const root=dir(),s=make(root),part=path.join(root,entry.media_hash+'.part'),done=path.join(root,entry.media_hash+'.lrpack'),originalWrite=fs.writeSync;
+ let calls=0;
+ t.mock.method(fs,'writeSync',(fd,bytes,offset,length,position)=>{
+  if(++calls===1)return originalWrite(fd,bytes,offset,5,position);
+  throw Object.assign(Error('No space left'),{code:'ENOSPC'});
+ });
+ a.throws(()=>s.append(0,payload),{code:'ENOSPC'});
+ t.mock.restoreAll();
+ a.deepEqual(fs.readFileSync(part),payload.subarray(0,5));
+ a.equal(fs.existsSync(done),false);
+ const r=make(root);
+ a.equal(r.status().received,5);
+ a.throws(()=>r.append(0,payload),/chunk/);
+ r.append(5,payload.subarray(5));
+ a.equal((await r.finish()).state,'verified');
+ a.deepEqual(fs.readFileSync(done),payload);
+});
