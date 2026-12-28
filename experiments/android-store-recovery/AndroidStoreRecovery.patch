@@ -1,0 +1,476 @@
+diff --git a/liferaft-server/android/app/src/main/java/page/liferaft/host/core/Store.java b/liferaft-server/android/app/src/main/java/page/liferaft/host/core/Store.java
+--- a/liferaft-server/android/app/src/main/java/page/liferaft/host/core/Store.java
++++ b/liferaft-server/android/app/src/main/java/page/liferaft/host/core/Store.java
+@@ -3,13 +3,23 @@
+ import java.io.ByteArrayOutputStream;
+ import java.io.File;
+ import java.io.FileInputStream;
+-import java.io.FileOutputStream;
+ import java.io.IOException;
+ import java.io.InputStream;
++import java.nio.ByteBuffer;
++import java.nio.channels.FileChannel;
+ import java.nio.charset.StandardCharsets;
++import java.nio.file.Files;
++import java.nio.file.LinkOption;
++import java.nio.file.NoSuchFileException;
++import java.nio.file.Path;
++import java.nio.file.StandardOpenOption;
++import java.nio.file.attribute.BasicFileAttributes;
+ import java.security.MessageDigest;
+ import java.security.NoSuchAlgorithmException;
++import java.util.Arrays;
+ import java.util.Map;
++import java.util.Objects;
++import java.util.UUID;
+ 
+ /**
+  * Small files that survive a power cut. A new version is written beside the old one, forced to storage
+@@ -18,35 +28,121 @@
+ public final class Store {
+     private Store() { }
+ 
+-    public static synchronized void write(File file, String text) throws IOException {
+-        File folder = file.getParentFile();
+-        if (folder != null && !folder.isDirectory() && !folder.mkdirs() && !folder.isDirectory()) throw new IOException("no folder");
+-        File fresh = new File(file.getPath() + ".new");
++    private static final long MAX_SAVED_BYTES = 8L << 20;
++
++    public static synchronized void write(File file, String text) throws IOException { write(file, text, MAX_SAVED_BYTES); }
++
++    /** Use the owning reader's limit, so a version it cannot read never replaces its last readable backup. */
++    public static synchronized void write(File file, String text, long limit) throws IOException {
++        if (limit < 1 || limit > MAX_SAVED_BYTES) throw new IOException("invalid storage limit");
++        byte[] expected = text.getBytes(StandardCharsets.UTF_8);
++        if (expected.length > limit) throw new IOException("larger than allowed");
++        try { Json.parseObject(new String(expected, StandardCharsets.UTF_8)); }
++        catch (RuntimeException e) { throw new IOException("invalid saved object", e); }
++        File folder = file.getAbsoluteFile().getParentFile();
++        if (folder == null || !folder.isDirectory() && !folder.mkdirs() && !folder.isDirectory()) throw new IOException("no folder");
+         File old = new File(file.getPath() + ".old");
+-        try (FileOutputStream out = new FileOutputStream(fresh)) {
+-            out.write(text.getBytes(StandardCharsets.UTF_8));
+-            out.flush();
+-            out.getFD().sync();
+-        }
+-        if (file.exists()) {
+-            if (old.exists() && !old.delete()) throw new IOException("can't replace the older copy");
+-            if (!file.renameTo(old)) throw new IOException("can't keep the older copy");
+-        }
+-        if (!fresh.renameTo(file)) {
+-            if (old.exists() && !file.exists()) old.renameTo(file);
+-            throw new IOException("can't put the new version in place");
++        // Either durable path may be an unexpected file or temporarily unreadable.
++        Inspection primary = inspectForWrite(file, limit), backup = inspectForWrite(old, limit);
++        boolean repair = primary.version != Version.READABLE && backup.version == Version.READABLE;
++        // Never reuse or truncate a stale .new path, which might alias either durable copy.
++        Path stage = folder.toPath().resolve(file.getName() + ".new-" + UUID.randomUUID());
++        BasicFileAttributes owned = null;
++        try {
++            try (FileChannel out = FileChannel.open(stage, StandardOpenOption.CREATE_NEW, StandardOpenOption.READ, StandardOpenOption.WRITE, LinkOption.NOFOLLOW_LINKS)) {
++                owned = attributes(stage);
++                if (owned == null || !owned.isRegularFile() || owned.size() != 0) throw new IOException("invalid fresh object");
++                ByteBuffer sending = ByteBuffer.wrap(expected);
++                while (sending.hasRemaining()) if (out.write(sending) <= 0) throw new IOException("staged write stopped");
++                out.force(true);
++                // Verify from the same opened file, not through a potentially substituted path.
++                if (out.size() != expected.length) throw new IOException("staged object changed");
++                out.position(0);
++                ByteBuffer check = ByteBuffer.allocate(expected.length);
++                while (check.hasRemaining()) if (out.read(check) <= 0) throw new IOException("staged read stopped");
++                if (!Arrays.equals(expected, check.array())) throw new IOException("staged object changed");
++            }
++            BasicFileAttributes staged = attributes(stage);
++            if (!sameIdentity(owned, staged) || staged.size() != expected.length ||
++                    !sameSnapshot(primary.attributes, attributes(file.toPath())) || !sameSnapshot(backup.attributes, attributes(old.toPath()))) {
++                throw new IOException("saved object changed before replacement");
++            }
++            if (primary.version != Version.ABSENT) {
++                if (repair) {
++                    // The primary is confirmed invalid; the older copy is the only readable version.
++                    if (!file.delete()) throw new IOException("can't remove the unreadable primary");
++                } else {
++                    if (backup.version != Version.ABSENT && !old.delete()) throw new IOException("can't replace the older copy");
++                    if (!file.renameTo(old)) throw new IOException("can't keep the older copy");
++                }
++            }
++            if (!stage.toFile().renameTo(file)) {
++                // On a repair failure leave the readable fallback exactly where the reader expects it.
++                if (!repair && old.exists() && !file.exists()) old.renameTo(file);
++                throw new IOException("can't put the new version in place");
++            }
++        } catch (SecurityException e) { throw new IOException("can't replace saved object", e); } finally {
++            // Do not clean up an unowned or substituted path. Interrupted stages stay inert.
++            if (owned != null && owned.fileKey() != null) try {
++                if (sameIdentity(owned, attributes(stage))) Files.deleteIfExists(stage);
++            } catch (IOException | SecurityException ignored) { }
+         }
+     }
+ 
++    private enum Version { ABSENT, INVALID, READABLE }
++
++    private static final class Inspection {
++        final Version version;
++        final BasicFileAttributes attributes;
++        Inspection(Version version, BasicFileAttributes attributes) { this.version = version; this.attributes = attributes; }
++    }
++
++    private static BasicFileAttributes attributes(Path file) throws IOException {
++        try { return Files.readAttributes(file, BasicFileAttributes.class, LinkOption.NOFOLLOW_LINKS); }
++        catch (NoSuchFileException e) { return null; }
++        catch (SecurityException e) { throw new IOException("can't inspect saved object", e); }
++    }
++
++    private static boolean sameIdentity(BasicFileAttributes a, BasicFileAttributes b) {
++        return a != null && b != null && a.isRegularFile() && b.isRegularFile() && Objects.equals(a.fileKey(), b.fileKey());
++    }
++
++    private static boolean sameSnapshot(BasicFileAttributes a, BasicFileAttributes b) {
++        if (a == null || b == null) return a == b;
++        return sameIdentity(a, b) && a.size() == b.size() && a.lastModifiedTime().equals(b.lastModifiedTime());
++    }
++
++    /** Unlike read fallback, a write must not treat a failed read as proof of corruption. */
++    private static Inspection inspectForWrite(File file, long limit) throws IOException {
++        try {
++            Path path = file.toPath();
++            BasicFileAttributes before = attributes(path);
++            if (before == null) return new Inspection(Version.ABSENT, null);
++            if (!before.isRegularFile()) throw new IOException("saved object is not a regular file");
++            byte[] stored = null;
++            if (before.size() <= limit) try (InputStream in = Files.newInputStream(path, LinkOption.NOFOLLOW_LINKS)) {
++                stored = bytes(in, limit); // actual I/O failure aborts the write
++            }
++            BasicFileAttributes after = attributes(path);
++            if (!sameSnapshot(before, after) || stored != null && stored.length != before.size()) {
++                throw new IOException("saved object changed during inspection");
++            }
++            if (stored == null) return new Inspection(Version.INVALID, after); // confirmed oversized
++            try { Json.parseObject(new String(stored, StandardCharsets.UTF_8)); return new Inspection(Version.READABLE, after); }
++            catch (RuntimeException badObject) { return new Inspection(Version.INVALID, after); }
++        } catch (SecurityException e) { throw new IOException("can't inspect saved object", e); }
++    }
++
+     /** The file as an object. Falls back to the version before, then to null. */
+     public static synchronized Map<String, Object> read(File file, long limit) {
+-        for (String end : new String[] {"", ".old"}) {
+-            File one = new File(file.getPath() + end);
+-            if (!one.isFile() || one.length() > limit) continue;
+-            try { return Json.parseObject(new String(bytes(one, limit), StandardCharsets.UTF_8)); }
+-            catch (IOException | RuntimeException ignored) { /* damaged: try the version before */ }
+-        }
+-        return null;
++        Map<String, Object> current = readOne(file, limit);
++        return current != null ? current : readOne(new File(file.getPath() + ".old"), limit);
++    }
++
++    private static Map<String, Object> readOne(File file, long limit) {
++        if (!file.isFile() || file.length() > limit) return null;
++        try { return Json.parseObject(new String(bytes(file, limit), StandardCharsets.UTF_8)); }
++        catch (IOException | RuntimeException ignored) { return null; }
+     }
+ 
+     public static byte[] bytes(File file, long limit) throws IOException {
+diff --git a/liferaft-server/android/app/src/main/java/page/liferaft/host/core/Settings.java b/liferaft-server/android/app/src/main/java/page/liferaft/host/core/Settings.java
+--- a/liferaft-server/android/app/src/main/java/page/liferaft/host/core/Settings.java
++++ b/liferaft-server/android/app/src/main/java/page/liferaft/host/core/Settings.java
+@@ -83,7 +83,7 @@
+         resume = Json.flag(from, "resume", resume);
+     }
+ 
+-    public void save() throws IOException { Store.write(file, Json.write(all())); }
++    public void save() throws IOException { Store.write(file, Json.write(all()), 64 * 1024); }
+ 
+     /** A hub's name: one line of 1 to 40 letters. */
+     public static String name(String typed, String fallback) {
+diff --git a/liferaft-server/android/app/src/main/java/page/liferaft/host/core/Board.java b/liferaft-server/android/app/src/main/java/page/liferaft/host/core/Board.java
+--- a/liferaft-server/android/app/src/main/java/page/liferaft/host/core/Board.java
++++ b/liferaft-server/android/app/src/main/java/page/liferaft/host/core/Board.java
+@@ -72,7 +72,7 @@
+     private void save() throws IOException {
+         List<Object> all = new ArrayList<>();
+         for (Post p : posts) all.add(p.all());
+-        Store.write(file, Json.write(Json.of("schema", "liferaft.android-board/1", "next", next, "posts", all)));
++        Store.write(file, Json.write(Json.of("schema", "liferaft.android-board/1", "next", next, "posts", all)), 4 << 20);
+     }
+ 
+     private boolean saved() { try { save(); return true; } catch (IOException e) { return false; } }
+diff --git a/liferaft-server/android/app/src/main/java/page/liferaft/host/core/CheckIns.java b/liferaft-server/android/app/src/main/java/page/liferaft/host/core/CheckIns.java
+--- a/liferaft-server/android/app/src/main/java/page/liferaft/host/core/CheckIns.java
++++ b/liferaft-server/android/app/src/main/java/page/liferaft/host/core/CheckIns.java
+@@ -55,7 +55,7 @@
+     private boolean saved() {
+         List<Object> all = new ArrayList<>();
+         for (Entry e : entries) all.add(e.all());
+-        try { Store.write(file, Json.write(Json.of("schema", "liferaft.android-check-ins/1", "entries", all))); return true; }
++        try { Store.write(file, Json.write(Json.of("schema", "liferaft.android-check-ins/1", "entries", all)), 1 << 20); return true; }
+         catch (IOException e) { return false; }
+     }
+ 
+diff --git a/liferaft-server/android/app/src/main/java/page/liferaft/host/core/Notices.java b/liferaft-server/android/app/src/main/java/page/liferaft/host/core/Notices.java
+--- a/liferaft-server/android/app/src/main/java/page/liferaft/host/core/Notices.java
++++ b/liferaft-server/android/app/src/main/java/page/liferaft/host/core/Notices.java
+@@ -67,7 +67,7 @@
+     /** Puts back the announcements of a backup, in place of what is here. */
+     public synchronized void replace(Map<String, Object> from) throws IOException { notices.clear(); take(from); save(); }
+ 
+-    private void save() throws IOException { Store.write(file, Json.write(all())); }
++    private void save() throws IOException { Store.write(file, Json.write(all()), 1 << 20); }
+     private boolean saved() { try { save(); return true; } catch (IOException e) { return false; } }
+ 
+     /** Adds a new one, or changes the one with the same number. False when something is missing or there are too many. */
+diff --git a/liferaft-server/android/app/src/main/java/page/liferaft/host/core/Queue.java b/liferaft-server/android/app/src/main/java/page/liferaft/host/core/Queue.java
+--- a/liferaft-server/android/app/src/main/java/page/liferaft/host/core/Queue.java
++++ b/liferaft-server/android/app/src/main/java/page/liferaft/host/core/Queue.java
+@@ -93,7 +93,7 @@
+     private void save() {
+         List<Object> all = new ArrayList<>();
+         for (Job j : jobs) all.add(j.all());
+-        try { Store.write(list, Json.write(Json.of("schema", "liferaft.android-queue/1", "jobs", all))); } catch (IOException e) { /* the list is only a help; the files say what is there */ }
++        try { Store.write(list, Json.write(Json.of("schema", "liferaft.android-queue/1", "jobs", all)), 4 << 20); } catch (IOException e) { /* the list is only a help; the files say what is there */ }
+     }
+ 
+     public synchronized List<Job> all() { return new ArrayList<>(jobs); }
+diff --git a/liferaft-server/android/app/src/main/java/page/liferaft/host/core/Shelf.java b/liferaft-server/android/app/src/main/java/page/liferaft/host/core/Shelf.java
+--- a/liferaft-server/android/app/src/main/java/page/liferaft/host/core/Shelf.java
++++ b/liferaft-server/android/app/src/main/java/page/liferaft/host/core/Shelf.java
+@@ -135,7 +135,7 @@
+     private void save() throws IOException {
+         List<Object> all = new ArrayList<>();
+         for (Item i : items) all.add(i.all());
+-        Store.write(list, Json.write(Json.of("schema", "liferaft.android-shelf/1", "items", all)));
++        Store.write(list, Json.write(Json.of("schema", "liferaft.android-shelf/1", "items", all)), 8 << 20);
+     }
+ 
+     private String freshId() {
+diff --git a/liferaft-server/android/app/src/main/java/page/liferaft/host/core/Places.java b/liferaft-server/android/app/src/main/java/page/liferaft/host/core/Places.java
+--- a/liferaft-server/android/app/src/main/java/page/liferaft/host/core/Places.java
++++ b/liferaft-server/android/app/src/main/java/page/liferaft/host/core/Places.java
+@@ -76,7 +76,7 @@
+     }
+ 
+     private boolean save() {
+-        try { Store.write(list, Json.write(export())); return true; }
++        try { Store.write(list, Json.write(export()), 8 << 20); return true; }
+         catch (IOException e) { return false; }
+     }
+ 
+diff --git a/liferaft-server/android/tests/unit/java/page/liferaft/host/core/StoreTest.java b/liferaft-server/android/tests/unit/java/page/liferaft/host/core/StoreTest.java
+--- a/liferaft-server/android/tests/unit/java/page/liferaft/host/core/StoreTest.java
++++ b/liferaft-server/android/tests/unit/java/page/liferaft/host/core/StoreTest.java
+@@ -5,6 +5,10 @@
+ import java.io.IOException;
+ import java.nio.charset.StandardCharsets;
+ import java.nio.file.Files;
++import java.nio.file.attribute.PosixFileAttributeView;
++import java.nio.file.attribute.PosixFilePermission;
++import java.util.Collections;
++import java.util.Set;
+ import org.junit.Test;
+ 
+ public class StoreTest {
+@@ -23,6 +27,204 @@
+         assertEquals(3, Json.whole(Store.read(file, 100), "n", 0));
+     }
+ 
++    @Test public void repairKeepsTheLastReadableBackupThroughAnotherTear() throws Exception {
++        File file = new File(Bench.folder(), "state.json");
++        Store.write(file, "{\"n\":1}");
++        Store.write(file, "{\"n\":2}");
++        put(file, "{\"n\":");
++        assertEquals(1, Json.whole(Store.read(file, 100), "n", 0));
++        Store.write(file, "{\"n\":3}");
++        assertEquals(3, Json.whole(Store.read(file, 100), "n", 0));
++        put(file, "{\"n\":");
++        assertEquals(1, Json.whole(Store.read(file, 100), "n", 0));
++    }
++
++    @Test public void settingsRepairUsesTheSameBoundAsSettingsRead() throws Exception {
++        File file = new File(Bench.folder(), "settings.json");
++        Settings first = new Settings(file); first.name = "Fixture first"; first.save();
++        first.name = "Fixture second"; first.save();
++        String oversized = new String(new char[65_536]).replace('\0', 'x');
++        put(file, Json.write(Json.of("name", "Fixture oversized", "padding", oversized)));
++        Settings recovered = new Settings(file);
++        assertEquals("Fixture first", recovered.name);
++        recovered.name = "Fixture repaired"; recovered.save();
++        assertEquals("Fixture repaired", new Settings(file).name);
++        put(file, "{");
++        assertEquals("Fixture first", new Settings(file).name);
++    }
++
++    @Test public void malformedNewObjectNeverReplacesEitherReadableVersion() throws Exception {
++        File file = new File(Bench.folder(), "state.json"), old = new File(file.getPath() + ".old");
++        Store.write(file, "{\"n\":1}");
++        Store.write(file, "{\"n\":2}");
++        try { Store.write(file, "{\"n\":"); fail("malformed new version"); } catch (IOException expected) { }
++        assertEquals(2, Json.whole(Store.read(file, 100), "n", 0));
++        assertEquals(1, Json.whole(Store.read(old, 100), "n", 0));
++    }
++
++    @Test public void oversizedNewSettingsCannotReplaceEitherReadableVersion() throws Exception {
++        File file = new File(Bench.folder(), "settings.json"), old = new File(file.getPath() + ".old");
++        Settings settings = new Settings(file); settings.name = "Fixture first"; settings.save();
++        settings.name = "Fixture second"; settings.save();
++        settings.welcome = new String(new char[65_536]).replace('\0', 'x');
++        try { settings.save(); fail("oversized new version"); } catch (IOException expected) { }
++        assertEquals("Fixture second", Json.text(Store.read(file, 64 * 1024), "name", ""));
++        assertEquals("Fixture first", Json.text(Store.read(old, 64 * 1024), "name", ""));
++    }
++
++    @Test public void failedRepairReplacementKeepsTheReadableOldVersion() throws Exception {
++        File normal = new File(Bench.folder(), "state.json");
++        Store.write(normal, "{\"n\":1}");
++        Store.write(normal, "{\"n\":2}");
++        put(normal, "{");
++        // Simulate a destination obstruction after removing the bad primary, before promotion.
++        File blocked = new File(normal.getPath()) {
++            @Override public boolean delete() { return super.delete() && super.mkdir(); }
++        };
++        try { Store.write(blocked, "{\"n\":3}"); fail("promotion should be blocked"); } catch (IOException expected) { }
++        assertEquals(1, Json.whole(Store.read(normal, 100), "n", 0));
++        assertEquals(1, Json.whole(Store.read(new File(normal.getPath() + ".old"), 100), "n", 0));
++    }
++
++    @Test public void blockedRepairRemovalPreservesTheReadableOldVersion() throws Exception {
++        File normal = new File(Bench.folder(), "state.json");
++        Store.write(normal, "{\"n\":1}");
++        Store.write(normal, "{\"n\":2}");
++        put(normal, "{");
++        File blocked = new File(normal.getPath()) {
++            @Override public boolean delete() { return false; }
++        };
++        try { Store.write(blocked, "{\"n\":3}"); fail("removal should be blocked"); } catch (IOException expected) { }
++        assertEquals(1, Json.whole(Store.read(normal, 100), "n", 0));
++    }
++
++    @Test public void ordinarySuccessiveSavesStillKeepTheImmediatePreviousVersion() throws Exception {
++        File file = new File(Bench.folder(), "state.json");
++        Store.write(file, "{\"n\":1}"); Store.write(file, "{\"n\":2}"); Store.write(file, "{\"n\":3}");
++        assertEquals(3, Json.whole(Store.read(file, 100), "n", 0));
++        put(file, "{");
++        assertEquals(2, Json.whole(Store.read(file, 100), "n", 0));
++    }
++
++    @Test public void explicitlyRemovingTheStoreDoesNotResurrectOldData() throws Exception {
++        File folder = Bench.folder(), file = new File(folder, "state.json");
++        Store.write(file, "{\"n\":1}"); Store.write(file, "{\"n\":2}");
++        assertTrue(Store.remove(folder));
++        assertNull(Store.read(file, 100));
++        Store.write(file, "{\"n\":3}");
++        assertEquals(3, Json.whole(Store.read(file, 100), "n", 0));
++        assertFalse(new File(file.getPath() + ".old").exists());
++    }
++
++    private static boolean noReadPermission(File file) throws IOException {
++        if (Files.getFileAttributeView(file.toPath(), PosixFileAttributeView.class) == null) return false;
++        Files.setPosixFilePermissions(file.toPath(), Collections.emptySet());
++        try { Store.bytes(file, 100); return false; } catch (IOException expected) { return true; }
++    }
++
++    @Test public void transientPrimaryReadFailureDoesNotDiscardEitherVersion() throws Exception {
++        File file = new File(Bench.folder(), "state.json"), old = new File(file.getPath() + ".old");
++        Store.write(file, "{\"n\":1}"); Store.write(file, "{\"n\":2}");
++        if (Files.getFileAttributeView(file.toPath(), PosixFileAttributeView.class) == null) return;
++        Set<PosixFilePermission> permission = Files.getPosixFilePermissions(file.toPath());
++        try {
++            // Privileged runners may bypass POSIX mode bits; normal hosted and device users cannot.
++            if (!noReadPermission(file)) return;
++            assertEquals(1, Json.whole(Store.read(file, 100), "n", 0));
++            try { Store.write(file, "{\"n\":3}"); fail("uncertain primary read must refuse replacement"); } catch (IOException expected) { }
++        } finally { Files.setPosixFilePermissions(file.toPath(), permission); }
++        assertEquals(2, Json.whole(Store.read(file, 100), "n", 0));
++        assertEquals(1, Json.whole(Store.read(old, 100), "n", 0));
++        Store.write(file, "{\"n\":3}");
++        assertEquals(3, Json.whole(Store.read(file, 100), "n", 0));
++        assertEquals(2, Json.whole(Store.read(old, 100), "n", 0));
++    }
++
++    @Test public void transientBackupReadFailureAlsoRefusesRepairUntilRetry() throws Exception {
++        File file = new File(Bench.folder(), "state.json"), old = new File(file.getPath() + ".old");
++        Store.write(file, "{\"n\":1}"); Store.write(file, "{\"n\":2}"); put(file, "{");
++        if (Files.getFileAttributeView(old.toPath(), PosixFileAttributeView.class) == null) return;
++        Set<PosixFilePermission> permission = Files.getPosixFilePermissions(old.toPath());
++        try {
++            if (!noReadPermission(old)) return;
++            try { Store.write(file, "{\"n\":3}"); fail("uncertain backup read must refuse replacement"); } catch (IOException expected) { }
++        } finally { Files.setPosixFilePermissions(old.toPath(), permission); }
++        assertEquals("{", new String(Store.bytes(file, 100), StandardCharsets.UTF_8));
++        assertEquals(1, Json.whole(Store.read(old, 100), "n", 0));
++        Store.write(file, "{\"n\":3}");
++        assertEquals(3, Json.whole(Store.read(file, 100), "n", 0));
++        assertEquals(1, Json.whole(Store.read(old, 100), "n", 0));
++    }
++
++    @Test public void nonregularPrimaryIsNotTreatedAsAConfirmedDamagedObject() throws Exception {
++        File file = new File(Bench.folder(), "state.json"), old = new File(file.getPath() + ".old");
++        Store.write(file, "{\"n\":1}"); Store.write(file, "{\"n\":2}");
++        assertTrue(file.delete()); assertTrue(file.mkdir());
++        try { Store.write(file, "{\"n\":3}"); fail("unexpected directory must not be replaced"); } catch (IOException expected) { }
++        assertTrue(file.isDirectory());
++        assertEquals(1, Json.whole(Store.read(old, 100), "n", 0));
++        assertTrue(file.delete()); Store.write(file, "{\"n\":3}");
++        assertEquals(3, Json.whole(Store.read(file, 100), "n", 0));
++        assertEquals(1, Json.whole(Store.read(old, 100), "n", 0));
++    }
++
++    @Test public void readablePrimaryDoesNotPermitReplacingUnexpectedBackupDirectory() throws Exception {
++        File file = new File(Bench.folder(), "state.json"), old = new File(file.getPath() + ".old");
++        Store.write(file, "{\"n\":2}"); assertTrue(old.mkdir());
++        try { Store.write(file, "{\"n\":3}"); fail("unexpected backup directory must not be removed"); } catch (IOException expected) { }
++        assertEquals(2, Json.whole(Store.read(file, 100), "n", 0)); assertTrue(old.isDirectory());
++    }
++
++    @Test public void readablePrimaryDoesNotPermitOverwritingAnUncertainBackup() throws Exception {
++        File file = new File(Bench.folder(), "state.json"), old = new File(file.getPath() + ".old");
++        Store.write(file, "{\"n\":1}"); Store.write(file, "{\"n\":2}");
++        if (Files.getFileAttributeView(old.toPath(), PosixFileAttributeView.class) == null) return;
++        Set<PosixFilePermission> permission = Files.getPosixFilePermissions(old.toPath());
++        try {
++            if (!noReadPermission(old)) return;
++            try { Store.write(file, "{\"n\":3}"); fail("uncertain backup must not be rotated away"); } catch (IOException expected) { }
++        } finally { Files.setPosixFilePermissions(old.toPath(), permission); }
++        assertEquals(2, Json.whole(Store.read(file, 100), "n", 0)); assertEquals(1, Json.whole(Store.read(old, 100), "n", 0));
++        Store.write(file, "{\"n\":3}"); assertEquals(3, Json.whole(Store.read(file, 100), "n", 0)); assertEquals(2, Json.whole(Store.read(old, 100), "n", 0));
++    }
++
++    @Test public void staleStageSymlinkCannotTruncateThePrimary() throws Exception {
++        File file = new File(Bench.folder(), "state.json"), old = new File(file.getPath() + ".old"), stale = new File(file.getPath() + ".new");
++        Store.write(file, "{\"n\":1}"); Store.write(file, "{\"n\":2}");
++        try { Files.createSymbolicLink(stale.toPath(), file.toPath()); } catch (IOException | UnsupportedOperationException e) { return; }
++        Store.write(file, "{\"n\":3}");
++        assertFalse(Files.isSymbolicLink(file.toPath())); assertEquals(3, Json.whole(Store.read(file, 100), "n", 0));
++        assertEquals(2, Json.whole(Store.read(old, 100), "n", 0)); assertTrue(Files.isSymbolicLink(stale.toPath()));
++    }
++
++    @Test public void staleStageHardlinkCannotOverwriteTheImmediatePreviousVersion() throws Exception {
++        File file = new File(Bench.folder(), "state.json"), old = new File(file.getPath() + ".old"), stale = new File(file.getPath() + ".new");
++        Store.write(file, "{\"n\":1}"); Store.write(file, "{\"n\":2}");
++        try { Files.createLink(stale.toPath(), file.toPath()); } catch (IOException | UnsupportedOperationException e) { return; }
++        Store.write(file, "{\"n\":3}");
++        assertEquals(3, Json.whole(Store.read(file, 100), "n", 0)); assertEquals(2, Json.whole(Store.read(old, 100), "n", 0));
++        assertEquals(2, Json.whole(Store.read(stale, 100), "n", 0));
++    }
++
++    @Test public void staleStageHardlinkCannotOverwriteTheOnlyReadableBackup() throws Exception {
++        File file = new File(Bench.folder(), "state.json"), old = new File(file.getPath() + ".old"), stale = new File(file.getPath() + ".new");
++        Store.write(file, "{\"n\":1}"); Store.write(file, "{\"n\":2}"); put(file, "{");
++        try { Files.createLink(stale.toPath(), old.toPath()); } catch (IOException | UnsupportedOperationException e) { return; }
++        Store.write(file, "{\"n\":3}");
++        assertEquals(3, Json.whole(Store.read(file, 100), "n", 0)); assertEquals(1, Json.whole(Store.read(old, 100), "n", 0));
++        assertEquals(1, Json.whole(Store.read(stale, 100), "n", 0));
++    }
++
++    @Test public void staleRegularStageIsNeverReusedAndDoesNotBlockAValidSave() throws Exception {
++        File folder = Bench.folder(), file = new File(folder, "state.json"), stale = new File(file.getPath() + ".new");
++        Store.write(file, "{\"n\":1}"); put(stale, "{\"n\":99}");
++        assertEquals(1, Json.whole(Store.read(file, 100), "n", 0));
++        Store.write(file, "{\"n\":2}");
++        assertEquals(2, Json.whole(Store.read(file, 100), "n", 0)); assertEquals(99, Json.whole(Store.read(stale, 100), "n", 0));
++        File[] stages = folder.listFiles((dir, name) -> name.startsWith("state.json.new-"));
++        assertNotNull(stages); assertEquals(0, stages.length);
++    }
++
+     @Test public void tooLargeIsAnError() throws Exception {
+         File file = new File(Bench.folder(), "x");
+         put(file, "{\"n\":12345}");
