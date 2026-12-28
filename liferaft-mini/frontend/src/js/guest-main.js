@@ -199,6 +199,11 @@ function renderState() {
 
 /* New data must not take the page away from somebody who is typing, playing or reading. */
 function onChange(what) {
+  if (what === 'package-loading') {
+    var current = readRoute();
+    if (current.name === 'view' && current.value === 'maps') { updateMaps(); }
+    return;
+  }
   renderEmergency();
   renderState();
   applyPalette();
@@ -213,12 +218,14 @@ function onChange(what) {
     if (shownState && shownState.getAttribute('data-safety') !== safetyState()) { render(false); }
     return;
   }
+  if (route.name === 'view' && route.value === 'maps') {
+    if (what === 'catalog' || what === 'packages') { updateMaps(); }
+    return;
+  }
   var needsGuides = route.name === 'guide' || route.name === 'search' || (route.name === 'view' && GUIDE_SECTIONS.indexOf(route.value) !== -1);
   if (what === 'guides' && needsGuides) { render(false); return; }
   if (what === 'packages' && (route.name === 'item' ? !findItemShown(route.value) : ['calculators', 'games', 'bookmark', 'notices'].indexOf(route.value) === -1 && route.name !== 'guide')) { render(false); return; }
   if (what === 'catalog' && route.value === 'notices') { render(false); }
-  /* A maps page opened before the Mini answered doesn't know yet why there are no maps. */
-  if (what === 'catalog' && route.value === 'maps' && byId('page').querySelector('[data-testid="no-maps"]')) { render(false); }
 }
 var itemShown = null;
 function findItemShown(value) {
