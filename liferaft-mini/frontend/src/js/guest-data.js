@@ -43,6 +43,9 @@ function refresh() {
       if (!known.packages[key] || known.packages[key].problem) { known.packageLoading[key] = true; }
     });
     changed('catalog');
+    /* A successful visible reconnect can recover a guide fetch that failed
+       during joining. Do not restart a live request or re-fetch a loaded guide. */
+    if (!document.hidden && !known.guides[language] && guideRequests[language] === null) { loadGuides(language); }
     loadPackages(mine);
   }, function (problem) {
     if (mine !== generation) { return; }
@@ -99,16 +102,20 @@ var guideRequests = {};
 function loadGuides(id) {
   if (known.guides[id]) { return Promise.resolve(known.guides[id]); }
   if (!guideRequests[id]) {
-    guideRequests[id] = call('GET', CONFIG.guides[id], { answer: 'guide-document.json', timeout: 30000, cache: 'default' }).then(function (document) {
+    var request = call('GET', CONFIG.guides[id], { answer: 'guide-document.json', timeout: 30000, cache: 'default' }).then(function (document) {
+      /* An explicit retry may have replaced this request in the meantime. */
+      if (guideRequests[id] !== request) { return null; }
       known.guides[id] = document;
       if (id === language) { known.guidesProblem = null; }
       changed('guides');
       return document;
     }, function (problem) {
+      if (guideRequests[id] !== request) { return null; }
       guideRequests[id] = null;
       if (id === language) { known.guidesProblem = problem; changed('guides'); }
       return null;
     });
+    guideRequests[id] = request;
   }
   return guideRequests[id];
 }
