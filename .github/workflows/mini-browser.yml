@@ -1,0 +1,25 @@
+name: Mini emergency experience
+
+on:
+  pull_request:
+    paths:
+      - 'liferaft-mini/**'
+      - 'liferaft-shared/**'
+      - 'tools/integration/run-mini-browser-tests.sh'
+      - '.github/workflows/mini-browser.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Verify every Mini browser suite with the hosted Chrome
+        shell: bash
+        run: bash tools/integration/run-mini-browser-tests.sh
