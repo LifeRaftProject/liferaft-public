@@ -88,7 +88,7 @@ var PANELS = {
           field({ id: 'power-on', name: 'conservation_on_minutes', label: t('power.on'), type: 'number', value: power.conservation_on_minutes, attrs: { min: '5', max: '720', inputmode: 'numeric' } }),
           field({ id: 'power-period', name: 'conservation_period_minutes', label: t('power.period'), type: 'number', value: power.conservation_period_minutes, attrs: { min: '10', max: '1440', inputmode: 'numeric' } }),
           field({ id: 'power-from', name: 'schedule_start_minute', label: t('power.from'), type: 'time', value: clockOfMinute(power.schedule_start_minute) }),
-          field({ id: 'power-to', name: 'schedule_minutes', label: t('power.to'), type: 'time', value: clockOfMinute(power.schedule_start_minute + power.schedule_minutes) }),
+          field({ id: 'power-to', name: 'schedule_minutes', label: t('power.to'), hint: t('power.to.hint'), type: 'time', value: clockOfMinute(power.schedule_start_minute + power.schedule_minutes) }),
           field({ id: 'power-maintenance', name: 'maintenance_start_minute', label: t('power.maintenance'), hint: t('power.maintenance.hint'), type: 'time', value: power.maintenance_start_minute === undefined ? '' : clockOfMinute(power.maintenance_start_minute) })
         ]),
         el('p', { 'class': 'hint', text: t('power.sleep') }), el('p', { 'class': 'hint', text: t('power.clock') })
@@ -101,7 +101,7 @@ var PANELS = {
         var to = minuteOfClock(byId('power-to').value);
         var length = from === null || to === null ? null : (to - from + 1440) % 1440 || 1440;
         if (from === null) { return fieldProblem(form, 'schedule_start_minute', t('check.time')) || null; }
-        if (length === null || length < 5) { return fieldProblem(form, 'schedule_minutes', t('check.time')) || null; }
+        if (length === null || length < 5) { return fieldProblem(form, 'schedule_minutes', t(length === null ? 'check.time' : 'check.schedule_length')) || null; }
         var wish = { mode: chosen(form, 'power'), conservation_on_minutes: on, conservation_period_minutes: period, standby_checkin_minutes: power.standby_checkin_minutes, storage_checkin_hours: power.storage_checkin_hours, schedule_start_minute: from, schedule_minutes: length };
         var open = byId('power-maintenance').value;
         if (open) { wish.maintenance_start_minute = minuteOfClock(open); if (wish.maintenance_start_minute === null) { return fieldProblem(form, 'maintenance_start_minute', t('check.time')) || null; } }
