@@ -101,3 +101,50 @@ test('a storage error after a short write leaves no incomplete package', (t) => 
   assert.throws(() => write(f.root, out), { code: 'ENOSPC' });
   assert.equal(fs.existsSync(out), false);
 });
+
+test('linked files and linked directories cannot include data from outside a pack', { skip: process.platform === 'win32' }, () => {
+  const outside = folder();
+  for (const useDirectory of [false, true]) {
+    const f = folder();
+    if (useDirectory) {
+      fs.rmSync(path.join(f.root, 'maps'), { recursive: true });
+      fs.symlinkSync(path.join(outside.root, 'maps'), path.join(f.root, 'maps'), 'dir');
+    } else {
+      fs.unlinkSync(path.join(f.root, 'maps/area.svg'));
+      fs.symlinkSync(path.join(outside.root, 'maps/area.svg'), path.join(f.root, 'maps/area.svg'), 'file');
+    }
+    const out = path.join(f.root, 'out.lrpack');
+    assert.throws(() => write(f.root, out), /regular files in real directories/);
+    assert.equal(fs.existsSync(out), false);
+  }
+});
+
+test('linked manifest and optional signature (even dangling) are refused', { skip: process.platform === 'win32' }, () => {
+  for (const [name, dangling] of [['manifest.json', false], ['manifest.sig', false], ['manifest.sig', true]]) {
+    const f = folder();
+    const outside = folder();
+    if (name === 'manifest.json') fs.unlinkSync(path.join(f.root, name));
+    if (name === 'manifest.sig' && !dangling) fs.writeFileSync(path.join(outside.root, name), Buffer.alloc(70, 7));
+    fs.symlinkSync(path.join(outside.root, name), path.join(f.root, name), 'file');
+    const out = path.join(f.root, 'out.lrpack');
+    assert.throws(() => write(f.root, out), /regular files in real directories/);
+    assert.equal(fs.existsSync(out), false);
+  }
+});
+
+test('non-regular listed inputs and oversized metadata are refused', () => {
+  const f = folder();
+  fs.unlinkSync(path.join(f.root, 'maps/area.svg'));
+  fs.mkdirSync(path.join(f.root, 'maps/area.svg'));
+  const out = path.join(f.root, 'out.lrpack');
+  assert.throws(() => write(f.root, out), /regular files in real directories/);
+  assert.equal(fs.existsSync(out), false);
+  const oversized = folder();
+  const second = path.join(oversized.root, 'out.lrpack');
+  fs.writeFileSync(path.join(oversized.root, 'manifest.sig'), Buffer.alloc(81));
+  assert.throws(() => write(oversized.root, second), /manifest.sig exceeds/);
+  fs.unlinkSync(path.join(oversized.root, 'manifest.sig'));
+  fs.writeFileSync(path.join(oversized.root, 'manifest.json'), Buffer.alloc(96 * 1024 + 1));
+  assert.throws(() => write(oversized.root, second), /manifest.json exceeds/);
+  assert.equal(fs.existsSync(second), false);
+});
