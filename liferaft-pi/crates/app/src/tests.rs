@@ -1616,15 +1616,146 @@ async fn guests_keep_what_they_could_read_before() {
     let (maps, apps) = (Some(at("maps")), Some(at("apps")));
     let folders = Folders { documents: at("docs"), books: None, archives: None, maps, apps, own: None };
     let places = Places { state: at("new/state"), share: at("new/share"), text: at("text"), extras: Extras::default() };
-    let store = Store::new(at("new/share"), shelf::Place::Link);
     let line =
         Line::Here(Arc::new(Desk::new(Box::new(Pretend::with_radios(1)), Setup::without_updates(&at("new/device")))));
-    let chosen = ["water-es", "cert-en", "a-guide-that-is-gone"].map(String::from);
+    let open = |first| {
+        let store = Store::new(at("new/share"), shelf::Place::Link);
+        let texts = Texts::by(&at("new/share"), town).unwrap();
+        Hub::open(texts, folders.clone(), places.clone(), store, line.clone(), first)
+    };
+    let chosen = ["water-es", "cert-en", "food-en", "a-guide-that-is-gone"].map(String::from);
     let first = FirstOwner { owner: None, selection: Some(chosen.into()) };
-    let texts = Texts::by(&at("new/share"), town).unwrap();
-    let hub = Hub::open(texts, folders, places, store, line, first);
+    // A known guide is temporarily gone when the card starts.
+    let food = std::fs::read(at("docs/food-en.pdf")).unwrap();
+    std::fs::remove_file(at("docs/food-en.pdf")).unwrap();
+    let hub = open(first);
     let shared: Vec<String> = hub.lock().saved.selection.iter().cloned().collect();
     assert_eq!(shared, ["cert-en", "map-ohio-region", "water-es"]);
+    let pending: shelf::Selection = ["a-guide-that-is-gone".to_string(), "food-en".to_string()].into();
+    assert_eq!(hub.lock().saved.pending_selection, pending);
+    hub.prepare();
+    drop(hub);
+    let saved = keep::load_json::<crate::hub::Saved>(&at("new/state/hub.json")).unwrap().into_option().unwrap();
+    assert_eq!(saved.pending_selection, pending);
+
+    // The file returns, but the old sharing choice doesn't come back by itself.
+    std::fs::write(at("docs/food-en.pdf"), food).unwrap();
+    let hub = open(FirstOwner::default());
+    hub.prepare();
+    assert!(hub.library().catalog.get("food-en").is_some());
+    assert!(!hub.lock().saved.selection.contains("food-en"));
+    assert_eq!(hub.lock().saved.pending_selection, pending);
+    assert!(Store::new(at("new/share"), shelf::Place::Link).current().unwrap().get("food-en").is_none());
+    hub.publish(["food-en".to_string()].into()).unwrap();
+    assert!(!hub.lock().saved.pending_selection.contains("food-en"));
+    hub.publish(Default::default()).unwrap();
+    assert!(!hub.lock().saved.pending_selection.contains("food-en"));
+}
+
+#[tokio::test]
+async fn lost_live_choices_are_withdrawn_and_failed_publication_retries() {
+    for blocked in ["share/.next", "state/.hub.json.new"] {
+        let raft = raft(1);
+        let root = raft.dir.path();
+        let food = root.join("docs/food-en.pdf");
+        let body = std::fs::read(&food).unwrap();
+        // The previous shelf also contains the guide: falling back must not
+        // restore a choice that is waiting for review.
+        raft.hub.publish(["food-en", "water-en"].map(String::from).into()).unwrap();
+        assert_eq!(raft.get("/file/food-en").await.status(), StatusCode::OK);
+        assert!(shelf::Shelf::open(&root.join("share/previous")).unwrap().get("food-en").is_some());
+        std::fs::remove_file(&food).unwrap();
+        // Deterministic faults in either the state writer or shelf switch.
+        std::fs::create_dir(root.join(blocked)).unwrap();
+        assert!(raft.hub.change_own(|_| Ok(())).is_err());
+        assert!(raft.hub.lock().saved.pending_selection.contains("food-en"));
+        assert_eq!(raft.get("/file/food-en").await.status(), StatusCode::NOT_FOUND);
+        assert!(shelf::Shelf::best(&root.join("share")).get("food-en").is_none());
+
+        // A repeated rescan must recover even if the chosen file has returned.
+        std::fs::remove_dir(root.join(blocked)).unwrap();
+        std::fs::write(&food, body).unwrap();
+        raft.hub.change_own(|_| Ok(())).unwrap();
+        assert_eq!(raft.get("/file/water-en").await.status(), StatusCode::OK);
+        assert_eq!(raft.get("/file/food-en").await.status(), StatusCode::NOT_FOUND);
+        let saved = keep::load_json::<crate::hub::Saved>(&root.join("state/hub.json"))
+            .unwrap().into_option().unwrap();
+        assert!(saved.pending_selection.contains("food-en"));
+        raft.hub.publish(["food-en".to_string()].into()).unwrap();
+        assert_eq!(raft.get("/file/food-en").await.status(), StatusCode::OK);
+        assert!(!raft.hub.lock().saved.pending_selection.contains("food-en"));
+    }
+}
+
+#[tokio::test]
+async fn withdrawing_a_lost_current_shelf_does_not_restore_a_deselected_fallback() {
+    let raft = raft(1);
+    let root = raft.dir.path();
+    raft.hub.publish(["water-en".to_string()].into()).unwrap();
+    raft.hub.publish(["food-en".to_string()].into()).unwrap();
+    assert_eq!(raft.get("/file/water-en").await.status(), StatusCode::NOT_FOUND);
+    assert_eq!(raft.get("/file/food-en").await.status(), StatusCode::OK);
+    assert!(shelf::Shelf::open(&root.join("share/previous")).unwrap().get("water-en").is_some());
+    std::fs::remove_file(root.join("docs/food-en.pdf")).unwrap();
+    std::fs::create_dir(root.join("share/.next")).unwrap();
+    assert!(raft.hub.change_own(|_| Ok(())).is_err());
+    for address in ["/file/water-en", "/file/food-en"] {
+        assert_eq!(raft.get(address).await.status(), StatusCode::NOT_FOUND);
+    }
+    std::fs::remove_dir(root.join("share/.next")).unwrap();
+    raft.hub.change_own(|_| Ok(())).unwrap();
+    assert!(shelf::Shelf::best(&root.join("share")).manifest.items.is_empty());
+    assert!(raft.hub.lock().saved.pending_selection.contains("food-en"));
+}
+
+#[tokio::test]
+async fn absent_backup_choices_wait_for_explicit_owner_review() {
+    let raft = raft(1);
+    let missing = "a-guide-that-is-gone";
+    let mut parts = raft.hub.pack().unwrap();
+    let mut legacy: serde_json::Value = serde_json::from_slice(&parts["hub.json"]).unwrap();
+    // Old backups had no pending field. Unknown keys must survive restoration.
+    legacy.as_object_mut().unwrap().remove("pending_selection");
+    legacy["selection"] = serde_json::json!(["guide-en", missing]);
+    let old: crate::hub::Saved = serde_json::from_value(legacy.clone()).unwrap();
+    assert!(old.pending_selection.is_empty());
+    parts.insert("hub.json".into(), serde_json::to_vec(&legacy).unwrap());
+    raft.hub.unpack(parts).unwrap();
+    assert_eq!(raft.hub.lock().saved.selection, ["guide-en".to_string()].into());
+    assert_eq!(raft.hub.lock().saved.pending_selection, [missing.to_string()].into());
+
+    // A different backup can carry a pending file that is available again.
+    let mut parts = raft.hub.pack().unwrap();
+    let mut saved: serde_json::Value = serde_json::from_slice(&parts["hub.json"]).unwrap();
+    assert_eq!(saved["pending_selection"], serde_json::json!([missing]));
+    saved["pending_selection"] = serde_json::json!([missing, "cert-en"]);
+    parts.insert("hub.json".into(), serde_json::to_vec(&saved).unwrap());
+    raft.hub.unpack(parts).unwrap();
+    raft.hub.prepare();
+    assert_eq!(raft.get("/file/cert-en").await.status(), StatusCode::NOT_FOUND);
+    assert!(!raft.page("/en/search?q=muster").await.contains("muster plan"));
+    assert!(!raft.page("/en/").await.contains("awaiting review"));
+    assert!(!std::fs::read_to_string(raft.dir.path().join("share/notices.json")).unwrap().contains(missing));
+    let (cookie, _) = raft.sign_in(PASSWORD).await.unwrap();
+    let page = text(raft.see("/share", &cookie).await).await;
+    assert!(page.contains("2 previous choices") && page.contains("Review before sharing"));
+    assert!(!page.contains(missing), "the unavailable key is not a checkbox");
+    assert_eq!(location(&raft.see("/share", "").await), "/signin?to=%2Fshare");
+
+    // An unrelated successful change and a refused publication leave both choices.
+    raft.hub.publish(["food-en".to_string()].into()).unwrap();
+    assert!(raft.hub.publish([missing.to_string()].into()).is_err());
+    assert_eq!(raft.hub.lock().saved.pending_selection, [missing.to_string(), "cert-en".to_string()].into());
+    assert_eq!(raft.get("/file/cert-en").await.status(), StatusCode::NOT_FOUND);
+    // The recovered file returns to the guest shelf only when selected explicitly.
+    raft.hub.publish(["cert-en".to_string()].into()).unwrap();
+    assert_eq!(raft.get("/file/cert-en").await.status(), StatusCode::OK);
+    raft.hub.publish(Default::default()).unwrap();
+    assert_eq!(raft.get("/file/cert-en").await.status(), StatusCode::NOT_FOUND);
+    let persisted = keep::load_json::<crate::hub::Saved>(&raft.dir.path().join("state/hub.json"))
+        .unwrap().into_option().unwrap();
+    assert!(persisted.selection.is_empty());
+    assert_eq!(persisted.pending_selection, [missing.to_string()].into());
 }
 
 #[tokio::test]

@@ -609,7 +609,11 @@ fn selection_mark(selection: &Selection) -> String {
 
 async fn share(State(owner): App, axum::Extension(who): Who, Query(q): Query<Fields>) -> Response {
     let hub = &owner.hub;
-    let (library, selection, site) = (hub.library(), hub.lock().saved.selection.clone(), hub.site());
+    let (library, site) = (hub.library(), hub.site());
+    let (selection, pending) = {
+        let inner = hub.lock();
+        (inner.saved.selection.clone(), inner.saved.pending_selection.clone())
+    };
     let groups: Vec<Value> = Group::ALL
         .into_iter()
         .filter_map(|group| {
@@ -618,7 +622,7 @@ async fn share(State(owner): App, axum::Extension(who): Who, Query(q): Query<Fie
             for i in &items {
                 let on = selection.contains(&i.key);
                 let row = docs.entry(&i.id).or_insert((&i.title.en, vec![]));
-                row.1.push(context! { key => &i.key, name => edition(i), size => web::size(i.bytes), on });
+                row.1.push(context! { key => &i.key, name => edition(i), size => web::size(i.bytes), on, review => pending.contains(&i.key) });
             }
             let mut docs: Vec<_> = docs.into_iter().collect();
             // In the order of the library file, which puts the main guides first.
@@ -639,7 +643,7 @@ async fn share(State(owner): App, axum::Extension(who): Who, Query(q): Query<Fie
         "share",
         "owner/share.html",
         Some(&q),
-        context! { groups, rev => selection_mark(&selection), guest_link => &owner.guest_link },
+        context! { groups, rev => selection_mark(&selection), guest_link => &owner.guest_link, pending => pending.len() },
     )
 }
 

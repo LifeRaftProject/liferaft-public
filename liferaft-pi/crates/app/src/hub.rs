@@ -40,6 +40,9 @@ use std::time::{Duration, Instant};
 #[serde(default)]
 pub struct Saved {
     pub selection: Selection,
+    /// Previously shared choices that are unavailable or awaiting owner review.
+    /// Never copied to the guest shelf or guest notices.
+    pub pending_selection: Selection,
     pub board: Board,
     pub owner: Option<Proof>,
     /// Codes on paper for a forgotten password.
@@ -68,6 +71,15 @@ pub const IDLE: [u32; 3] = [15, 60, 240];
 const LONGEST_SESSION: Duration = Duration::from_secs(12 * 3600);
 
 impl Saved {
+    /// Preserve intent, but do not share a returned file without a new choice.
+    fn retain_available(&mut self, catalog: &Catalog) {
+        self.pending_selection.extend(
+            self.selection.iter().filter(|key| catalog.get(key).is_none()).cloned(),
+        );
+        // Pending choices stay off even when a file with the same key returns.
+        self.selection.retain(|key| catalog.get(key).is_some() && !self.pending_selection.contains(key));
+    }
+
     pub fn idle(&self) -> u32 {
         *IDLE.iter().find(|m| **m == self.idle).unwrap_or(&IDLE[0])
     }
@@ -231,7 +243,9 @@ impl Hub {
             i.kind == Kind::Map || before.unwrap_or(i.group == Group::Essentials)
         };
         let new = || Saved {
-            selection: catalog.iter().filter(first_day).map(|i| i.key.clone()).collect(),
+            selection: catalog.iter().filter(first_day).map(|i| i.key.clone()).chain(
+                first.selection.iter().flatten().cloned(),
+            ).collect(),
             owner: first.owner.clone(),
             ..Saved::default()
         };
@@ -265,7 +279,7 @@ impl Hub {
         };
         notes.extend(vault_trouble(&places).map(String::from));
         // Files can leave the library while the hub is off.
-        saved.selection.retain(|key| catalog.get(key).is_some());
+        saved.retain_available(&catalog);
         let inner = Inner {
             sessions: saved.sessions(),
             saved,
@@ -376,12 +390,40 @@ impl Hub {
 
     /// Looks through the folders again, after a file has come or gone.
     fn look_again(&self) -> io::Result<()> {
+        let _one = self.publishing.lock();
         let site = self.site();
         let catalog = Catalog::scan(&site.content, &self.folders)?;
         let old = self.library();
-        let new =
-            Library { catalog, site, text: old.text.clone(), index: OnceLock::new(), maps: Arc::clone(&old.maps) };
-        *self.library.write().unwrap_or_else(|e| e.into_inner()) = Arc::new(new);
+        let new = Arc::new(
+            Library { catalog, site, text: old.text.clone(), index: OnceLock::new(), maps: Arc::clone(&old.maps) },
+        );
+        *self.library.write().unwrap_or_else(|e| e.into_inner()) = Arc::clone(&new);
+        let selection = {
+            let mut inner = self.lock();
+            inner.saved.retain_available(&new.catalog);
+            if inner.saved.pending_selection.is_empty() {
+                return Ok(());
+            }
+            // The current or fallback shelf may still hold hard links to lost
+            // files. Withdraw those references before attempting a new shelf.
+            // Try to persist pending intent first, but withdraw regardless if
+            // the state write fails. Retry both on each later rescan.
+            let saved = self.save(&inner);
+            let withdrawn = self.store.withdraw_pending(&inner.saved.selection, &inner.saved.pending_selection);
+            if withdrawn.is_err() {
+                inner.notes.push("Could not withdraw the old guest shelf. Check what guests can see.".into());
+            }
+            withdrawn?;
+            saved?;
+            inner.saved.selection.clone()
+        };
+        // A previous publication may have failed after the choices were saved.
+        // Compare against the actual shelf, not just the changed saved selection.
+        if !self.store.current().is_ok_and(|s| {
+            s.manifest.items.iter().map(|i| i.item.key.clone()).collect::<Selection>() == selection
+        }) {
+            self.store.publish(&new.catalog, &selection, Some(&self.places.text))?;
+        }
         Ok(())
     }
 
@@ -444,10 +486,23 @@ impl Hub {
     /// the dashboard doesn't wait for this.
     pub fn prepare(&self) {
         let _one = self.publishing.lock();
-        let selection = self.lock().saved.selection.clone();
-        if let Err(e) = self.store.publish(&self.library().catalog, &selection, Some(&self.places.text)) {
+        let (selection, pending) = {
+            let inner = self.lock();
+            (inner.saved.selection.clone(), inner.saved.pending_selection.clone())
+        };
+        if !pending.is_empty() {
+            self.keep(&self.lock());
+        }
+        let ready = self.store.withdraw_pending(&selection, &pending).and_then(|_| {
+            self.store.publish(&self.library().catalog, &selection, Some(&self.places.text))
+        });
+        if let Err(e) = ready {
             eprintln!("could not make the guest shelf: {e}");
-            let note = "The guides for guests could not be prepared, so guests see the ones from before. The memory card may be full or worn out.";
+            let note = if pending.is_empty() {
+                "The guides for guests could not be prepared, so guests see the ones from before. The memory card may be full or worn out."
+            } else {
+                "The guest shelf could not be prepared after a file was lost. Check what guests can see. The memory card may be full or worn out."
+            };
             self.lock().notes.push(note.into());
         }
         self.keep(&self.lock());
@@ -490,8 +545,16 @@ impl Hub {
     /// Makes a new guest shelf. Guests keep the old one if anything fails.
     pub fn publish(&self, selection: Selection) -> io::Result<()> {
         let _one = self.publishing.lock();
+        let (active, pending) = {
+            let inner = self.lock();
+            (inner.saved.selection.clone(), inner.saved.pending_selection.clone())
+        };
+        self.store.withdraw_pending(&active, &pending)?;
         self.store.publish(&self.library().catalog, &selection, Some(&self.places.text))?;
         let mut inner = self.lock();
+        // Only choices made in this successful publication leave the pending
+        // list. Unrelated edits and later catalog scans cannot restore them.
+        inner.saved.pending_selection.retain(|key| !selection.contains(key));
         inner.saved.selection = selection;
         self.save(&inner)
     }
@@ -544,7 +607,7 @@ impl Hub {
         // Backups from before there was a list don't have it.
         let supplies = parts.contains_key(SUPPLIES).then(|| part::<Supplies>(&parts, SUPPLIES)).transpose()?;
         let library = self.library();
-        saved.selection.retain(|key| library.catalog.get(key).is_some());
+        saved.retain_available(&library.catalog);
         saved.locale = saved.locale.take().map(Locale::checked);
         for name in BESIDES {
             if let Some(bytes) = parts.get(name) {
