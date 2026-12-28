@@ -1,0 +1,259 @@
+diff --git a/liferaft-server/android/app/src/main/java/page/liferaft/host/core/Store.java b/liferaft-server/android/app/src/main/java/page/liferaft/host/core/Store.java
+--- a/liferaft-server/android/app/src/main/java/page/liferaft/host/core/Store.java
++++ b/liferaft-server/android/app/src/main/java/page/liferaft/host/core/Store.java
+@@ -94,7 +94,11 @@
+     private static final class Inspection {
+         final Version version;
+         final BasicFileAttributes attributes;
+-        Inspection(Version version, BasicFileAttributes attributes) { this.version = version; this.attributes = attributes; }
++        final Map<String, Object> object;
++        Inspection(Version version, BasicFileAttributes attributes) { this(version, attributes, null); }
++        Inspection(Version version, BasicFileAttributes attributes, Map<String, Object> object) {
++            this.version = version; this.attributes = attributes; this.object = object;
++        }
+     }
+ 
+     private static BasicFileAttributes attributes(Path file) throws IOException {
+@@ -114,6 +118,10 @@
+ 
+     /** Unlike read fallback, a write must not treat a failed read as proof of corruption. */
+     private static Inspection inspectForWrite(File file, long limit) throws IOException {
++        return inspect(file, limit, false);
++    }
++
++    private static Inspection inspect(File file, long limit, boolean keepObject) throws IOException {
+         try {
+             Path path = file.toPath();
+             BasicFileAttributes before = attributes(path);
+@@ -128,9 +136,43 @@
+                 throw new IOException("saved object changed during inspection");
+             }
+             if (stored == null) return new Inspection(Version.INVALID, after); // confirmed oversized
+-            try { Json.parseObject(new String(stored, StandardCharsets.UTF_8)); return new Inspection(Version.READABLE, after); }
++            try {
++                Map<String, Object> value = Json.parseObject(new String(stored, StandardCharsets.UTF_8));
++                return new Inspection(Version.READABLE, after, keepObject ? value : null);
++            }
+             catch (RuntimeException badObject) { return new Inspection(Version.INVALID, after); }
+         } catch (SecurityException e) { throw new IOException("can't inspect saved object", e); }
++    }
++
++    /** A recovered value may be suitable for display, but never for destructive cleanup. */
++    public enum Origin { NEWEST, OLDER, ABSENT, UNCERTAIN }
++
++    public static final class ReadResult {
++        public final Map<String, Object> object;
++        public final Origin origin;
++        ReadResult(Map<String, Object> object, Origin origin) { this.object = object; this.origin = origin; }
++    }
++
++    private static Inspection inspectForRead(File file, long limit) {
++        try { return inspect(file, limit, true); }
++        catch (IOException | RuntimeException ignored) { return null; }
++    }
++
++    /** Bounded, stable read and its provenance. Missing and unreadable are not equivalent.
++     *  The ordinary fallback API remains unchanged for other callers. */
++    public static synchronized ReadResult readWithOrigin(File file, long limit) {
++        if (limit < 1 || limit > MAX_SAVED_BYTES) return new ReadResult(null, Origin.UNCERTAIN);
++        Inspection current = inspectForRead(file, limit);
++        if (current != null && current.version == Version.READABLE) {
++            // Without an actual file identity we can display the object but not authorize cleanup.
++            return new ReadResult(current.object, current.attributes.fileKey() == null ? Origin.UNCERTAIN : Origin.NEWEST);
++        }
++        Inspection previous = inspectForRead(new File(file.getPath() + ".old"), limit);
++        if (previous != null && previous.version == Version.READABLE) return new ReadResult(previous.object, Origin.OLDER);
++        if (current != null && current.version == Version.ABSENT && previous != null && previous.version == Version.ABSENT) {
++            return new ReadResult(null, Origin.ABSENT);
++        }
++        return new ReadResult(null, Origin.UNCERTAIN);
+     }
+ 
+     /** The file as an object. Falls back to the version before, then to null. */
+diff --git a/liferaft-server/android/app/src/main/java/page/liferaft/host/core/Shelf.java b/liferaft-server/android/app/src/main/java/page/liferaft/host/core/Shelf.java
+--- a/liferaft-server/android/app/src/main/java/page/liferaft/host/core/Shelf.java
++++ b/liferaft-server/android/app/src/main/java/page/liferaft/host/core/Shelf.java
+@@ -5,6 +5,8 @@
+ import java.io.FileOutputStream;
+ import java.io.IOException;
+ import java.io.InputStream;
++import java.nio.file.Files;
++import java.nio.file.LinkOption;
+ import java.security.MessageDigest;
+ import java.security.SecureRandom;
+ import java.util.ArrayList;
+@@ -109,19 +111,42 @@
+     private final Clock clock;
+     private final SecureRandom random = new SecureRandom();
+     private final List<Item> items = new ArrayList<>();
++    /** The current index was not a complete authority for every preserved payload. */
++    private final boolean recoveryPending;
+     private volatile Elsewhere elsewhere;
+ 
+     public Shelf(File folder, Clock clock) {
+         this.folder = folder;
+         this.clock = clock;
+         list = new File(folder, "items.json");
+-        Map<String, Object> stored = Store.read(list, 8 << 20);
++        Store.ReadResult read = Store.readWithOrigin(list, 8 << 20);
++        Map<String, Object> stored = read.object;
++        boolean complete = stored != null && "liferaft.android-shelf/1".equals(stored.get("schema")) && stored.get("items") instanceof List
++                && (!stored.containsKey("recoveryPending") || stored.get("recoveryPending") instanceof Boolean);
+         if (stored != null) for (Object one : Json.array(stored.get("items"))) {
+             Item i = Item.from(Json.object(one));
+-            if (i.id.matches("[0-9a-f]{12}") && !i.title.isEmpty()) items.add(i);
+-        }
+-        tidy();
+-    }
++            if (one instanceof Map && i.id.matches("[0-9a-f]{12}") && !i.title.isEmpty() && get(i.id) == null) items.add(i);
++            else complete = false;
++        }
++        boolean authoritative = read.origin == Store.Origin.NEWEST && complete;
++        boolean emptyFirstStart = read.origin == Store.Origin.ABSENT && emptyOrAbsent(new File(folder, "files")) && emptyOrAbsent(new File(folder, "coming"));
++        // Retain this hold on later saves; otherwise an unrelated edit could
++        // make the incomplete index look authoritative on the next restart.
++        recoveryPending = !authoritative && !emptyFirstStart || stored != null && Json.flag(stored, "recoveryPending", false);
++        if (authoritative && !recoveryPending) tidy();
++    }
++
++    private static boolean emptyOrAbsent(File directory) {
++        try {
++            if (Files.notExists(directory.toPath(), LinkOption.NOFOLLOW_LINKS)) return true;
++            if (!Files.isDirectory(directory.toPath(), LinkOption.NOFOLLOW_LINKS)) return false;
++            String[] entries = directory.list();
++            return entries != null && entries.length == 0;
++        } catch (RuntimeException ignored) { return false; }
++    }
++
++    /** Some payloads may have lost metadata; unknown bytes are retained, not re-shared. */
++    public boolean recoveryPending() { return recoveryPending; }
+ 
+     public void elsewhere(Elsewhere source) { elsewhere = source; }
+ 
+@@ -135,7 +160,9 @@
+     private void save() throws IOException {
+         List<Object> all = new ArrayList<>();
+         for (Item i : items) all.add(i.all());
+-        Store.write(list, Json.write(Json.of("schema", "liferaft.android-shelf/1", "items", all)), 8 << 20);
++        Map<String, Object> stored = Json.of("schema", "liferaft.android-shelf/1", "items", all);
++        if (recoveryPending) stored.put("recoveryPending", true);
++        Store.write(list, Json.write(stored), 8 << 20);
+     }
+ 
+     private String freshId() {
+diff --git a/liferaft-server/android/tests/unit/java/page/liferaft/host/core/ShelfRecoveryTest.java b/liferaft-server/android/tests/unit/java/page/liferaft/host/core/ShelfRecoveryTest.java
+new file mode 100644
+--- /dev/null
++++ b/liferaft-server/android/tests/unit/java/page/liferaft/host/core/ShelfRecoveryTest.java
+@@ -0,0 +1,111 @@
++package page.liferaft.host.core;
++
++import static org.junit.Assert.*;
++import java.io.ByteArrayInputStream;
++import java.io.File;
++import java.io.IOException;
++import java.nio.charset.StandardCharsets;
++import java.nio.file.Files;
++import java.util.Arrays;
++import java.util.Map;
++import org.junit.Test;
++
++public class ShelfRecoveryTest {
++    private final Bench.FakeClock clock = new Bench.FakeClock();
++    private final File folder = Bench.folder();
++    private Shelf shelf = new Shelf(folder, clock);
++    public ShelfRecoveryTest() throws IOException { }
++    private Shelf.Item add(String text) throws IOException {
++        return shelf.add(new ByteArrayInputStream(text.getBytes(StandardCharsets.UTF_8)), "fixture.txt", -1, "", 1000, null);
++    }
++    private File index() { return new File(folder, "items.json"); }
++    private File old() { return new File(folder, "items.json.old"); }
++    private void text(File file, String text) throws IOException { Files.write(file.toPath(), text.getBytes(StandardCharsets.UTF_8)); }
++    private void kept(File file, String value) throws IOException {
++        assertTrue("previously successful payload must still exist", file.isFile());
++        assertEquals(value, new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8));
++    }
++
++    @Test public void olderIndexCannotDeleteSuccessfulPayloadOrLoseItAfterAnotherSave() throws Exception {
++        Shelf.Item first = add("known earlier item");
++        Shelf.Item second = add("known later item");
++        File later = shelf.file(second);
++        text(index(), "damaged index");
++        shelf = new Shelf(folder, clock);
++        assertNotNull(shelf.get(first.id));
++        assertNull(shelf.get(second.id)); // Cannot infer newer metadata or publication permission.
++        kept(later, "known later item");
++        assertTrue(shelf.change(first.id, Json.of("title", "Reviewed earlier item")));
++        shelf = new Shelf(folder, clock);
++        assertEquals("Reviewed earlier item", shelf.get(first.id).title);
++        assertNull(shelf.get(second.id));
++        kept(later, "known later item");
++    }
++
++    @Test public void bothIndexesMissingDoNotDeletePayloadsOnFirstOrNextRestart() throws Exception {
++        Shelf.Item a = add("offline file A"), b = add("offline file B");
++        File first = shelf.file(a), second = shelf.file(b);
++        assertTrue(index().delete());
++        assertTrue(old().delete());
++        shelf = new Shelf(folder, clock);
++        assertEquals(0, shelf.everything().size());
++        kept(first, "offline file A"); kept(second, "offline file B");
++        Shelf.Item fresh = add("new reviewed file");
++        shelf = new Shelf(folder, clock);
++        assertNotNull(shelf.get(fresh.id));
++        kept(first, "offline file A"); kept(second, "offline file B");
++    }
++
++    @Test public void unreadablePrimaryIsNotCleanupAuthority() throws Exception {
++        Shelf.Item a = add("available old file"), b = add("available new file");
++        File later = shelf.file(b);
++        File held = new File(folder, "held-index");
++        assertTrue(index().renameTo(held));
++        assertTrue(index().mkdir());
++        shelf = new Shelf(folder, clock);
++        assertNotNull(shelf.get(a.id));
++        kept(later, "available new file");
++        assertTrue(index().delete());
++        assertTrue(held.renameTo(index()));
++        shelf = new Shelf(folder, clock);
++        assertNotNull(shelf.get(b.id));
++        kept(later, "available new file");
++    }
++
++    @Test public void validJsonWithIncompleteShelfSchemaCannotDeletePayloads() throws Exception {
++        Shelf.Item a = add("known first"), b = add("known second");
++        File first = shelf.file(a), second = shelf.file(b);
++        text(index(), Json.write(Json.of("schema", "liferaft.android-shelf/1", "items", Json.of("unexpected", true))));
++        shelf = new Shelf(folder, clock);
++        assertEquals(0, shelf.everything().size());
++        kept(first, "known first"); kept(second, "known second");
++        add("another fixture");
++        shelf = new Shelf(folder, clock);
++        kept(first, "known first"); kept(second, "known second");
++    }
++
++    @Test public void partialItemListCannotBeTreatedAsCompleteCleanupAuthority() throws Exception {
++        Shelf.Item a = add("first listed"), b = add("second unlisted");
++        File later = shelf.file(b);
++        text(index(), Json.write(Json.of("schema", "liferaft.android-shelf/1", "items", Arrays.asList(a.all(), Json.of("id", "not-a-valid-id", "title", "fixture")))));
++        shelf = new Shelf(folder, clock);
++        assertNotNull(shelf.get(a.id));
++        kept(later, "second unlisted");
++        assertTrue(shelf.change(a.id, Json.of("title", "Listed fixture")));
++        shelf = new Shelf(folder, clock);
++        kept(later, "second unlisted");
++    }
++
++    @Test public void healthyNewestIndexStillCleansActualUncommittedPayload() throws Exception {
++        Shelf.Item a = add("healthy file");
++        File extra = new File(folder, "files/abcdefabcdef");
++        text(extra, "unfinished payload");
++        File coming = new File(folder, "coming");
++        assertTrue(coming.mkdirs() || coming.isDirectory());
++        text(new File(coming, "fixture"), "unfinished copy");
++        shelf = new Shelf(folder, clock);
++        assertNotNull(shelf.get(a.id));
++        assertFalse(extra.exists());
++        assertFalse(coming.exists());
++    }
++}
