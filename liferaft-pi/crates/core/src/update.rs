@@ -54,9 +54,9 @@ pub enum Refused {
     Damaged,
     /// Made for another card image.
     OtherBase,
-    /// It is the version that runs already.
+    /// It is already running, kept for recovery, or waiting to start.
     Same,
-    /// The card may be full.
+    /// Saved references could not be read safely, or the card may be full.
     Save,
 }
 
@@ -118,6 +118,90 @@ pub(crate) fn signed_by(line: &[u8], signature: &[u8], key: &VerifyingKey) -> Re
 /// Starts of a layer on trial before it is given up on. `image/init` has the
 /// same number.
 pub const TRIES: u32 = 2;
+
+/// A stage belongs to one install. An exclusive fresh sibling cannot
+/// truncate a stale alias to a protected layer or pointer. No other incoming
+/// name belongs to this install or is removed by it.
+struct Incoming {
+    path: PathBuf,
+    file: fs::File,
+    owned: bool,
+}
+
+impl Incoming {
+    #[cfg(unix)]
+    fn create(dir: &Path) -> io::Result<Incoming> {
+        for _ in 0..8 {
+            let path = dir.join(format!(".incoming-{}", crate::hex(&crate::random::<8>())));
+            match fs::OpenOptions::new().write(true).create_new(true).open(&path) {
+                Ok(file) => return Ok(Incoming { path, file, owned: true }),
+                Err(e) if e.kind() == io::ErrorKind::AlreadyExists => continue,
+                Err(e) => return Err(e),
+            }
+        }
+        Err(io::Error::new(io::ErrorKind::AlreadyExists, "could not choose a fresh incoming update name"))
+    }
+
+    // The card updater runs on the Unix-based Hub. Do not create a stage on
+    // a platform where we cannot establish its opened identity.
+    #[cfg(not(unix))]
+    fn create(_dir: &Path) -> io::Result<Incoming> {
+        Err(io::Error::new(io::ErrorKind::Unsupported, "update stage identity is unavailable"))
+    }
+
+    /// Keep the opened file alive while checking its name. An ordinary rename
+    /// or replacement during a long copy must not publish or delete a different
+    /// entry. Metadata read errors are not evidence of ownership.
+    #[cfg(unix)]
+    fn identifies(&self, path: &Path) -> io::Result<bool> {
+        use std::os::unix::fs::MetadataExt;
+        let opened = self.file.metadata()?;
+        let named = fs::symlink_metadata(path)?;
+        Ok(opened.is_file() && named.is_file() && opened.dev() == named.dev() && opened.ino() == named.ino())
+    }
+
+    #[cfg(not(unix))]
+    fn identifies(&self, _path: &Path) -> io::Result<bool> {
+        Err(io::Error::new(io::ErrorKind::Unsupported, "update stage identity is unavailable"))
+    }
+
+    fn check_name(&self, name: &Path) -> io::Result<()> {
+        if self.identifies(name)? {
+            Ok(())
+        } else {
+            Err(io::Error::other("incoming update name no longer identifies its opened file"))
+        }
+    }
+
+    fn publish(&mut self, to: &Path) -> io::Result<()> {
+        self.check_name(&self.path)?;
+        fs::rename(&self.path, to)?;
+        self.owned = false;
+        // Do not publish its digest or boot reference if the destination does
+        // not identify the file that was actually verified.
+        self.check_name(to)
+    }
+}
+
+impl Drop for Incoming {
+    fn drop(&mut self) {
+        if !self.owned {
+            return;
+        }
+        match self.identifies(&self.path) {
+            Ok(true) => {
+                if let Err(e) = fs::remove_file(&self.path)
+                    && e.kind() != io::ErrorKind::NotFound
+                {
+                    eprintln!("could not remove incoming update stage: {e}");
+                }
+            }
+            Ok(false) => eprintln!("incoming update name changed; leaving it alone"),
+            Err(e) if e.kind() == io::ErrorKind::NotFound => (),
+            Err(e) => eprintln!("could not verify incoming update stage; leaving it alone: {e}"),
+        }
+    }
+}
 
 /// The folder that the start-up script reads.
 pub struct Layers {
@@ -224,25 +308,46 @@ impl Layers {
         self.clear_line("failed")
     }
 
+    /// A version names its layer, checksum and news together. Replacing any
+    /// of those files while the version is referenced could lose the only
+    /// good or queued copy, especially during a base-only recovery start.
+    fn check_version(&self, version: &str) -> Result<(), Refused> {
+        if self.running.as_deref() == Some(version) {
+            return Err(Refused::Same);
+        }
+        let read = |name: &str| self.reference(name).map_err(|e| {
+            eprintln!("could not read update reference {name}: {e}");
+            Refused::Save
+        });
+        let current = read("current")?;
+        let next = read("next")?;
+        if current.as_deref() == Some(version) || next.as_deref() == Some(version) {
+            return Err(Refused::Same);
+        }
+        Ok(())
+    }
+
     /// Copies an update to the card. It counts from the next start on.
     pub fn install(&self, file: impl Read, key: &VerifyingKey) -> Result<Manifest, Refused> {
         let (manifest, layer) = open(file, key)?;
         if manifest.base != self.base {
             return Err(Refused::OtherBase);
         }
-        if self.running.as_deref() == Some(&manifest.version) {
-            return Err(Refused::Same);
-        }
-        let draft = self.dir.join(".incoming");
-        let copied = self.copy(layer, &draft, &manifest);
-        if copied.is_err() {
-            let _ = fs::remove_file(&draft);
-        }
-        copied?;
-        let save = || {
+        self.check_version(&manifest.version)?;
+        let mut draft = Incoming::create(&self.dir).map_err(|_| Refused::Save)?;
+        Self::copy(layer, &mut draft.file, &manifest)?;
+        // A large copy can take time. Recheck the references before changing
+        // any pointer or replacing a named artifact. Dropping the owned stage
+        // removes only this install's fresh sibling on any refusal.
+        self.check_version(&manifest.version)?;
+        draft.check_name(&draft.path).map_err(|e| {
+            eprintln!("could not verify incoming update stage: {e}");
+            Refused::Save
+        })?;
+        let mut save = || {
             // A layer on trial must not change under the script's feet.
             self.clear_line("next")?;
-            fs::rename(&draft, self.layer(&manifest.version))?;
+            draft.publish(&self.layer(&manifest.version))?;
             self.set_line(&format!("{}.sum", manifest.version), &manifest.sha256)?;
             self.set_line(&format!("{}.news", manifest.version), &manifest.news)?;
             // The owner is trying again, so older failures no longer count.
@@ -253,8 +358,7 @@ impl Layers {
         Ok(manifest)
     }
 
-    fn copy(&self, layer: impl Read, to: &Path, manifest: &Manifest) -> Result<(), Refused> {
-        let mut out = fs::File::create(to).map_err(|_| Refused::Save)?;
+    fn copy(layer: impl Read, out: &mut fs::File, manifest: &Manifest) -> Result<(), Refused> {
         let mut hash = Sha256::new();
         let mut left = manifest.bytes;
         let mut layer = layer.take(manifest.bytes + 1);
@@ -784,6 +888,397 @@ mod tests {
         assert_eq!(fs::read(at.join("failed")).unwrap(), b"2.0.2\n");
         put(at, Some("2.0.1")).all_is_well().unwrap();
         assert!(!at.join("2.0.2.layer").exists());
+    }
+
+
+
+    fn fresh_stages(at: &Path) -> Vec<PathBuf> {
+        fs::read_dir(at).unwrap().filter_map(|entry| {
+            let entry = entry.unwrap();
+            entry.file_name().to_str().filter(|name| name.starts_with(".incoming-")).map(|_| entry.path())
+        }).collect()
+    }
+
+    fn staging_started(at: &Path) -> bool {
+        // The regression runs against both the old fixed name and the new
+        // owned sibling; either must actually exist before the streamed fault.
+        at.join(".incoming").is_file() || fresh_stages(at).len() == 1
+    }
+
+    fn stale_alias(at: &Path, target: &str, hard: bool) -> PathBuf {
+        let alias = at.join(".incoming");
+        if hard {
+            fs::hard_link(at.join(target), &alias).unwrap();
+        } else {
+            std::os::unix::fs::symlink(at.join(target), &alias).unwrap();
+        }
+        alias
+    }
+
+    #[test]
+    fn stale_incoming_alias_cannot_damage_protected_bytes_on_failed_copy() {
+        for hard in [false, true] {
+            for target in [
+                "2.0.1.layer", "2.0.1.sum", "2.0.1.news",
+                "2.0.2.layer", "2.0.2.sum", "2.0.2.news", "current", "next", "starts",
+            ] {
+                let dir = tempfile::tempdir().unwrap();
+                let at = dir.path();
+                let public = key().verifying_key();
+                queued_update(at);
+                let good = keep_layer_bytes(at, "2.0.1");
+                let trial = keep_layer_bytes(at, "2.0.2");
+                let current = fs::read(at.join("current")).unwrap();
+                let next = fs::read(at.join("next")).unwrap();
+                let starts = fs::read(at.join("starts")).unwrap();
+                let original = fs::read(at.join(target)).unwrap();
+                let alias = stale_alias(at, target, hard);
+                let mut broken = file("2.0.3", b"synthetic signed layer");
+                *broken.last_mut().unwrap() ^= 1;
+                assert_eq!(put(at, Some("2.0.1")).install(&broken[..], &public), Err(Refused::Damaged));
+                assert_layer_kept(&good);
+                assert_layer_kept(&trial);
+                assert_eq!(fs::read(at.join("current")).unwrap(), current);
+                assert_eq!(fs::read(at.join("next")).unwrap(), next);
+                assert_eq!(fs::read(at.join("starts")).unwrap(), starts);
+                assert_eq!(fs::read(&alias).unwrap(), original, "stale alias must neither be opened nor removed");
+                assert_eq!(fs::symlink_metadata(&alias).unwrap().file_type().is_symlink(), !hard);
+                assert!(fresh_stages(at).is_empty());
+                for suffix in ["layer", "sum", "news"] {
+                    assert!(!at.join(format!("2.0.3.{suffix}")).exists());
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn distinct_update_uses_its_own_stage_without_touching_stale_alias() {
+        for hard in [false, true] {
+            let dir = tempfile::tempdir().unwrap();
+            let at = dir.path();
+            let public = key().verifying_key();
+            queued_update(at);
+            let good = keep_layer_bytes(at, "2.0.1");
+            let trial = keep_layer_bytes(at, "2.0.2");
+            let original = fs::read(at.join("2.0.1.layer")).unwrap();
+            let alias = stale_alias(at, "2.0.1.layer", hard);
+            let manifest = put(at, Some("2.0.1")).install(&file("2.0.3", b"new signed layer")[..], &public).unwrap();
+            assert_eq!(manifest.version, "2.0.3");
+            assert_layer_kept(&good);
+            assert_layer_kept(&trial);
+            assert_eq!(fs::read(at.join("current")).unwrap(), b"2.0.1\n");
+            assert_eq!(fs::read(at.join("next")).unwrap(), b"2.0.3 0\n");
+            assert_eq!(fs::read(&alias).unwrap(), original);
+            assert_eq!(fs::symlink_metadata(&alias).unwrap().file_type().is_symlink(), !hard);
+            assert!(fs::symlink_metadata(at.join("2.0.3.layer")).unwrap().file_type().is_file());
+            assert_eq!(fs::read(at.join("2.0.3.layer")).unwrap(), b"new signed layer");
+            assert!(fresh_stages(at).is_empty());
+        }
+    }
+
+    #[test]
+    fn blocked_promotion_removes_only_the_stage_owned_by_this_install() {
+        let dir = tempfile::tempdir().unwrap();
+        let at = dir.path();
+        let public = key().verifying_key();
+        put(at, None).install(&file("2.0.1", b"known good layer")[..], &public).unwrap();
+        put(at, Some("2.0.1")).all_is_well().unwrap();
+        let good = keep_layer_bytes(at, "2.0.1");
+        let alias = stale_alias(at, "2.0.1.sum", false);
+        let old_sum = fs::read(&alias).unwrap();
+        let other_stage = at.join(".incoming-unrelated");
+        fs::hard_link(at.join("2.0.1.news"), &other_stage).unwrap();
+        let old_news = fs::read(&other_stage).unwrap();
+        // Deliberately no queued update here: exercise only the failed
+        // rename and owned-stage cleanup, not queue transaction ordering.
+        let blocked = at.join("2.0.3.layer");
+        fs::create_dir(&blocked).unwrap();
+        let result = put(at, Some("2.0.1")).install(&file("2.0.3", b"new signed layer")[..], &public);
+        assert_eq!(result, Err(Refused::Save));
+        assert_layer_kept(&good);
+        assert_eq!(fs::read(&alias).unwrap(), old_sum);
+        assert!(fs::symlink_metadata(&alias).unwrap().file_type().is_symlink());
+        assert_eq!(fs::read(&other_stage).unwrap(), old_news);
+        assert_eq!(fresh_stages(at), vec![other_stage], "only the newly owned stage may be removed");
+        assert_eq!(fs::read(at.join("current")).unwrap(), b"2.0.1\n");
+        assert!(!at.join("next").exists());
+        assert!(blocked.is_dir());
+        assert!(!at.join("2.0.3.sum").exists() && !at.join("2.0.3.news").exists());
+    }
+
+    fn assert_no_install_draft(at: &Path, version: &str) {
+        assert!(!at.join(".incoming").exists(), "refused update must leave no incoming draft");
+        assert!(fresh_stages(at).is_empty(), "owned incoming stage must be cleaned");
+        for suffix in ["layer", "sum", "news"] {
+            assert!(!at.join(format!("{version}.{suffix}")).exists(), "refused new version must not publish artifacts");
+        }
+    }
+
+    #[test]
+    fn base_only_recovery_cannot_overwrite_known_good_version() {
+        let dir = tempfile::tempdir().unwrap();
+        let at = dir.path();
+        let public = key().verifying_key();
+        queued_update(at);
+        let good = keep_layer_bytes(at, "2.0.1");
+        let trial = keep_layer_bytes(at, "2.0.2");
+        let current = fs::read(at.join("current")).unwrap();
+        let next = fs::read(at.join("next")).unwrap();
+        let starts = fs::read(at.join("starts")).unwrap();
+        let hub = put(at, None);
+        assert_eq!(hub.asleep().as_deref(), Some("2.0.1"));
+        assert_eq!(hub.install(&file("2.0.1", b"other signed bytes of the same version")[..], &public), Err(Refused::Same));
+        assert_layer_kept(&good);
+        assert_layer_kept(&trial);
+        assert_eq!(fs::read(at.join("current")).unwrap(), current);
+        assert_eq!(fs::read(at.join("next")).unwrap(), next);
+        assert_eq!(fs::read(at.join("starts")).unwrap(), starts);
+        assert!(!at.join(".incoming").exists());
+        assert!(fresh_stages(at).is_empty());
+    }
+
+    #[test]
+    fn queued_version_cannot_be_overwritten_even_with_identical_bytes() {
+        let dir = tempfile::tempdir().unwrap();
+        let at = dir.path();
+        let public = key().verifying_key();
+        queued_update(at);
+        let hub = put(at, Some("2.0.1"));
+        hub.set_line("next", "2.0.2 1").unwrap();
+        let good = keep_layer_bytes(at, "2.0.1");
+        let trial = keep_layer_bytes(at, "2.0.2");
+        for bytes in [b"queued trial".as_slice(), b"other signed trial bytes".as_slice()] {
+            assert_eq!(hub.install(&file("2.0.2", bytes)[..], &public), Err(Refused::Same));
+            assert_layer_kept(&good);
+            assert_layer_kept(&trial);
+            assert_eq!(fs::read(at.join("next")).unwrap(), b"2.0.2 1\n");
+            assert_eq!(fs::read(at.join("current")).unwrap(), b"2.0.1\n");
+            assert!(!at.join(".incoming").exists());
+            assert!(fresh_stages(at).is_empty());
+        }
+    }
+
+    #[test]
+    fn ambiguous_update_reference_refuses_install_before_staging() {
+        let dir = tempfile::tempdir().unwrap();
+        let at = dir.path();
+        let public = key().verifying_key();
+        queued_update(at);
+        let good = keep_layer_bytes(at, "2.0.1");
+        let trial = keep_layer_bytes(at, "2.0.2");
+        let starts = fs::read(at.join("starts")).unwrap();
+        let hub = put(at, Some("2.0.1"));
+        for name in ["current", "next"] {
+            let pointer = at.join(name);
+            let held = at.join(format!("held-{name}"));
+            let before = fs::read(&pointer).unwrap();
+            fs::rename(&pointer, &held).unwrap();
+            for target in [&pointer, &at.join("unavailable")] {
+                std::os::unix::fs::symlink(target, &pointer).unwrap();
+                assert_eq!(hub.install(&file("2.0.3", b"new signed bytes")[..], &public), Err(Refused::Save));
+                assert!(fs::symlink_metadata(&pointer).unwrap().file_type().is_symlink());
+                assert_eq!(fs::read(&held).unwrap(), before);
+                assert_no_install_draft(at, "2.0.3");
+                assert_layer_kept(&good);
+                assert_layer_kept(&trial);
+                assert_eq!(fs::read(at.join("starts")).unwrap(), starts);
+                fs::remove_file(&pointer).unwrap();
+            }
+            fs::write(&pointer, "incomplete reference").unwrap();
+            assert_eq!(hub.install(&file("2.0.3", b"new signed bytes")[..], &public), Err(Refused::Save));
+            assert_eq!(fs::read(&pointer).unwrap(), b"incomplete reference");
+            assert_no_install_draft(at, "2.0.3");
+            fs::remove_file(&pointer).unwrap();
+            fs::rename(&held, &pointer).unwrap();
+        }
+        assert_eq!(fs::read(at.join("current")).unwrap(), b"2.0.1\n");
+        assert_eq!(fs::read(at.join("next")).unwrap(), b"2.0.2 0\n");
+    }
+
+    // The signed header fits in the reader's first buffer. Change a reference
+    // only on a later read, while the large synthetic layer is copied.
+    struct DuringCopy<F> {
+        bytes: std::io::Cursor<Vec<u8>>,
+        change: Option<F>,
+    }
+
+    impl<F: FnOnce() -> io::Result<()>> Read for DuringCopy<F> {
+        fn read(&mut self, to: &mut [u8]) -> io::Result<usize> {
+            if self.bytes.position() != 0 && let Some(change) = self.change.take() {
+                change()?;
+            }
+            self.bytes.read(to)
+        }
+    }
+
+    #[test]
+    fn reference_becoming_unreadable_during_copy_refuses_publication() {
+        let dir = tempfile::tempdir().unwrap();
+        let at = dir.path();
+        let public = key().verifying_key();
+        queued_update(at);
+        let good = keep_layer_bytes(at, "2.0.1");
+        let trial = keep_layer_bytes(at, "2.0.2");
+        let starts = fs::read(at.join("starts")).unwrap();
+        let next = at.join("next");
+        let held = at.join("held-next");
+        let source = DuringCopy {
+            bytes: std::io::Cursor::new(file("2.0.3", &vec![b'x'; 128 * 1024])),
+            change: Some(|| {
+                assert!(staging_started(at), "reference fault must occur after staging began");
+                fs::rename(&next, &held)?;
+                std::os::unix::fs::symlink(&next, &next)
+            }),
+        };
+        let hub = put(at, Some("2.0.1"));
+        assert_eq!(hub.install(source, &public), Err(Refused::Save));
+        assert!(fs::symlink_metadata(&next).unwrap().file_type().is_symlink());
+        assert_eq!(fs::read(&held).unwrap(), b"2.0.2 0\n");
+        assert_eq!(fs::read(at.join("current")).unwrap(), b"2.0.1\n");
+        assert_eq!(fs::read(at.join("starts")).unwrap(), starts);
+        assert_layer_kept(&good);
+        assert_layer_kept(&trial);
+        assert_no_install_draft(at, "2.0.3");
+    }
+
+    #[test]
+    fn version_becoming_referenced_during_copy_is_not_overwritten() {
+        let dir = tempfile::tempdir().unwrap();
+        let at = dir.path();
+        let public = key().verifying_key();
+        queued_update(at);
+        let hub = put(at, Some("2.0.1"));
+        // An older unreferenced set can still be on the card until cleanup.
+        hub.install(&file("2.0.3", b"older signed version three bytes")[..], &public).unwrap();
+        hub.install(&file("2.0.2", b"other trial bytes")[..], &public).unwrap();
+        let previously_unreferenced = keep_layer_bytes(at, "2.0.3");
+        let good = keep_layer_bytes(at, "2.0.1");
+        let starts = fs::read(at.join("starts")).unwrap();
+        let source = DuringCopy {
+            bytes: std::io::Cursor::new(file("2.0.3", &vec![b'x'; 128 * 1024])),
+            change: Some(|| {
+                assert!(staging_started(at), "collision must occur after staging began");
+                fs::write(at.join("next"), b"2.0.3 0\n")
+            }),
+        };
+        assert_eq!(hub.install(source, &public), Err(Refused::Same));
+        assert_eq!(fs::read(at.join("next")).unwrap(), b"2.0.3 0\n");
+        assert_eq!(fs::read(at.join("current")).unwrap(), b"2.0.1\n");
+        assert_eq!(fs::read(at.join("starts")).unwrap(), starts);
+        assert_layer_kept(&previously_unreferenced);
+        assert_layer_kept(&good);
+        assert!(!at.join(".incoming").exists());
+        assert!(fresh_stages(at).is_empty());
+    }
+
+
+    fn opened_stage_name(at: &Path) -> PathBuf {
+        let stages = fresh_stages(at);
+        if stages.len() == 1 {
+            stages[0].clone()
+        } else {
+            let legacy = at.join(".incoming");
+            assert!(legacy.is_file(), "copy must have opened a stage already");
+            legacy
+        }
+    }
+
+    #[test]
+    fn changed_stage_name_refuses_publication_and_keeps_replacement() {
+        let dir = tempfile::tempdir().unwrap();
+        let at = dir.path();
+        let public = key().verifying_key();
+        queued_update(at);
+        let good = keep_layer_bytes(at, "2.0.1");
+        let trial = keep_layer_bytes(at, "2.0.2");
+        let starts = fs::read(at.join("starts")).unwrap();
+        let held = at.join("moved-open-stage");
+        let changed = std::cell::RefCell::new(None);
+        let layer = vec![b'x'; 128 * 1024];
+        let source = DuringCopy {
+            bytes: std::io::Cursor::new(file("2.0.3", &layer)),
+            change: Some(|| {
+                let stage = opened_stage_name(at);
+                fs::rename(&stage, &held)?;
+                fs::write(&stage, b"unrelated replacement file")?;
+                *changed.borrow_mut() = Some(stage);
+                Ok(())
+            }),
+        };
+        let result = put(at, Some("2.0.1")).install(source, &public);
+        assert_eq!(result, Err(Refused::Save));
+        let replacement = changed.into_inner().expect("stage name changed during the copy");
+        assert_eq!(fs::read(&replacement).unwrap(), b"unrelated replacement file", "the changed name is not ours to remove");
+        assert!(fs::read(&held).is_ok_and(|bytes| bytes == layer), "copy finished on the original opened file");
+        assert_layer_kept(&good);
+        assert_layer_kept(&trial);
+        assert_eq!(fs::read(at.join("current")).unwrap(), b"2.0.1\n");
+        assert_eq!(fs::read(at.join("next")).unwrap(), b"2.0.2 0\n");
+        assert_eq!(fs::read(at.join("starts")).unwrap(), starts);
+        for suffix in ["layer", "sum", "news"] {
+            assert!(!at.join(format!("2.0.3.{suffix}")).exists());
+        }
+    }
+
+    #[test]
+    fn late_refusal_does_not_remove_a_replacement_stage_name() {
+        let dir = tempfile::tempdir().unwrap();
+        let at = dir.path();
+        let public = key().verifying_key();
+        queued_update(at);
+        let good = keep_layer_bytes(at, "2.0.1");
+        let trial = keep_layer_bytes(at, "2.0.2");
+        let next = at.join("next");
+        let held_next = at.join("held-next");
+        let held_stage = at.join("moved-open-stage");
+        let changed = std::cell::RefCell::new(None);
+        let source = DuringCopy {
+            bytes: std::io::Cursor::new(file("2.0.3", &vec![b'x'; 128 * 1024])),
+            change: Some(|| {
+                let stage = opened_stage_name(at);
+                fs::rename(&stage, &held_stage)?;
+                fs::write(&stage, b"unrelated replacement file")?;
+                *changed.borrow_mut() = Some(stage);
+                fs::rename(&next, &held_next)?;
+                std::os::unix::fs::symlink(&next, &next)
+            }),
+        };
+        let result = put(at, Some("2.0.1")).install(source, &public);
+        assert_eq!(result, Err(Refused::Save));
+        let replacement = changed.into_inner().expect("stage name changed during the copy");
+        assert_eq!(fs::read(&replacement).unwrap(), b"unrelated replacement file", "refusal cleanup must not remove a different file");
+        assert!(held_stage.is_file());
+        assert!(fs::symlink_metadata(&next).unwrap().file_type().is_symlink());
+        assert_eq!(fs::read(&held_next).unwrap(), b"2.0.2 0\n");
+        assert_eq!(fs::read(at.join("current")).unwrap(), b"2.0.1\n");
+        assert_layer_kept(&good);
+        assert_layer_kept(&trial);
+        for suffix in ["layer", "sum", "news"] {
+            assert!(!at.join(format!("2.0.3.{suffix}")).exists());
+        }
+    }
+
+    #[test]
+    fn unreferenced_failed_version_can_be_retried_without_losing_current() {
+        let dir = tempfile::tempdir().unwrap();
+        let at = dir.path();
+        let public = key().verifying_key();
+        queued_update(at);
+        let good = keep_layer_bytes(at, "2.0.1");
+        for _ in 0..TRIES {
+            assert_eq!(start(at).as_deref(), Some("2.0.2"));
+        }
+        assert_eq!(start(at).as_deref(), Some("2.0.1"));
+        assert!(!at.join("next").exists());
+        assert_eq!(fs::read(at.join("failed")).unwrap(), b"2.0.2\n");
+        let hub = put(at, Some("2.0.1"));
+        let retry = hub.install(&file("2.0.2", b"new signed retry")[..], &public).unwrap();
+        assert_eq!(retry.version, "2.0.2");
+        assert_layer_kept(&good);
+        assert_eq!(fs::read(at.join("current")).unwrap(), b"2.0.1\n");
+        assert_eq!(fs::read(at.join("next")).unwrap(), b"2.0.2 0\n");
+        assert_eq!(fs::read(at.join("2.0.2.layer")).unwrap(), b"new signed retry");
+        assert_eq!(start(at).as_deref(), Some("2.0.2"));
     }
 
     #[test]
