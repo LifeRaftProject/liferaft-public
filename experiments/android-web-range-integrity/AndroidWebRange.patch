@@ -1,0 +1,252 @@
+diff --git a/liferaft-server/android/app/src/main/java/page/liferaft/host/core/Web.java b/liferaft-server/android/app/src/main/java/page/liferaft/host/core/Web.java
+--- a/liferaft-server/android/app/src/main/java/page/liferaft/host/core/Web.java
++++ b/liferaft-server/android/app/src/main/java/page/liferaft/host/core/Web.java
+@@ -7,6 +7,8 @@
+ import java.net.URL;
+ import java.net.URLConnection;
+ import java.net.URLDecoder;
++import java.util.List;
++import java.util.Map;
+ import java.util.regex.Matcher;
+ import java.util.regex.Pattern;
+ 
+@@ -43,7 +45,28 @@
+     }
+ 
+     private static final Pattern GIVEN = Pattern.compile("filename=\"?([^\";]{1,120})\"?", Pattern.CASE_INSENSITIVE);
+-    private static final Pattern RANGE = Pattern.compile("bytes (\\d{1,18})-\\d{1,18}/(\\d{1,18}|\\*)");
++    private static final Pattern RANGE = Pattern.compile("bytes (\\d{1,18})-(\\d{1,18})/(\\d{1,18})", Pattern.CASE_INSENSITIVE);
++
++    private static String fieldText(String value) { return value.replaceAll("^[ \t]+|[ \t]+$", ""); }
++
++    /** An absent length is different from a malformed or conflicting present length. */
++    private static long contentLength(HttpURLConnection c) throws Shelf.Refused {
++        String raw = c.getHeaderField("Content-Length"), listed = null;
++        boolean seen = false;
++        for (Map.Entry<String, List<String>> header : c.getHeaderFields().entrySet()) {
++            if (!"Content-Length".equalsIgnoreCase(header.getKey())) continue;
++            List<String> values = header.getValue();
++            // Do not accept repeated fields or combined comma-separated lengths.
++            if (seen || values == null || values.size() != 1 || values.get(0) == null) throw new Shelf.Refused("changed");
++            seen = true;
++            listed = fieldText(values.get(0));
++        }
++        if (raw == null) raw = listed;
++        if (raw == null) return -1;
++        String value = fieldText(raw);
++        if (seen && !value.equals(listed) || !value.matches("[0-9]{1,19}")) throw new Shelf.Refused("changed");
++        try { return Long.parseLong(value); } catch (NumberFormatException e) { throw new Shelf.Refused("changed"); }
++    }
+ 
+     /** Opens an address, and follows it when it moved. */
+     public HttpURLConnection open(String address, long from, String tag) throws IOException {
+@@ -79,19 +102,38 @@
+         if (code != 200 && code != 206) { c.disconnect(); throw new Shelf.Refused(code == 401 || code == 403 ? "forbidden" : "gone"); }
+         String tag = c.getHeaderField("ETag");
+         if (tag == null || tag.startsWith("W/")) tag = c.getHeaderField("Last-Modified"); // a weak tag doesn't promise the same bytes
+-        long start = 0, size = c.getHeaderFieldLong("Content-Length", -1);
++        long start = 0, size, span = -1;
++        try { size = contentLength(c); } catch (Shelf.Refused e) { c.disconnect(); throw e; }
+         if (code == 206) {
+             Matcher range = RANGE.matcher(String.valueOf(c.getHeaderField("Content-Range")));
+-            if (!range.matches()) { c.disconnect(); throw new Shelf.Refused("gone"); }
++            // A partial answer with no known total cannot establish that the file is complete.
++            if (!range.matches()) { c.disconnect(); throw new Shelf.Refused("changed"); }
+             start = Long.parseLong(range.group(1));
+-            size = range.group(2).equals("*") ? -1 : Long.parseLong(range.group(2));
++            long end = Long.parseLong(range.group(2)), total = Long.parseLong(range.group(3));
++            if (end < start || end >= total) { c.disconnect(); throw new Shelf.Refused("changed"); }
++            span = end - start + 1;
++            if (size >= 0 && size != span) { c.disconnect(); throw new Shelf.Refused("changed"); }
++            size = total;
+         }
+         final HttpURLConnection open = c;
+         Matcher given = GIVEN.matcher(String.valueOf(c.getHeaderField("Content-Disposition")));
+         String name = given.find() ? Text.cut(Text.line(given.group(1).replaceAll(".*[/\\\\]", "")), 120) : nameOf(c.getURL().toString());
+         if (Shelf.typeOf(name) == null) name = nameOf(job.from);
+-        return new Queue.Stream(new java.io.FilterInputStream(c.getInputStream()) {
+-            @Override public int read(byte[] to, int at, int most) throws IOException { return in.read(to, at, most); }
++        final long promised = span;
++        final InputStream body;
++        try { body = c.getInputStream(); } catch (IOException e) { c.disconnect(); throw e; }
++        return new Queue.Stream(new java.io.FilterInputStream(body) {
++            private long left = promised;
++            private int received(int got, int asked) throws IOException {
++                if (promised >= 0) {
++                    if (got > left) throw new Shelf.Refused("changed");
++                    if (left > 0 && (got < 0 || got == 0 && asked > 0)) throw new IOException("short range");
++                    if (got > 0) left -= got;
++                }
++                return got;
++            }
++            @Override public int read(byte[] to, int at, int most) throws IOException { return received(in.read(to, at, most), most); }
++            @Override public int read() throws IOException { int value = in.read(); received(value < 0 ? -1 : 1, 1); return value; }
+             @Override public void close() { open.disconnect(); } // closing the stream would first read everything that is left
+         }, start, size, tag == null ? "" : tag, name);
+     }
+diff --git a/liferaft-server/android/tests/unit/java/page/liferaft/host/core/WebRangeTest.java b/liferaft-server/android/tests/unit/java/page/liferaft/host/core/WebRangeTest.java
+new file mode 100644
+--- /dev/null
++++ b/liferaft-server/android/tests/unit/java/page/liferaft/host/core/WebRangeTest.java
+@@ -0,0 +1,161 @@
++package page.liferaft.host.core;
++
++import static org.junit.Assert.*;
++
++import java.io.ByteArrayInputStream;
++import java.io.File;
++import java.io.IOException;
++import java.io.InputStream;
++import java.net.HttpURLConnection;
++import java.net.URL;
++import java.net.URLConnection;
++import java.nio.charset.StandardCharsets;
++import java.util.ArrayList;
++import java.util.Arrays;
++import java.util.Collections;
++import java.util.LinkedHashMap;
++import java.util.List;
++import java.util.Map;
++import org.junit.Test;
++
++public class WebRangeTest {
++    private static final class Answer extends HttpURLConnection {
++        final int code;
++        final String range;
++        final String length;
++        Map<String, List<String>> headers;
++        final byte[] body;
++        boolean closed;
++        Answer(int code, String range, long length, String body) throws IOException { this(code, range, length < 0 ? null : Long.toString(length), body); }
++        Answer(int code, String range, String length, String body) throws IOException {
++            super(new URL("https://fixture.invalid/notes.txt"));
++            this.code = code; this.range = range; this.length = length;
++            this.body = body.getBytes(StandardCharsets.US_ASCII);
++            headers = length == null ? Collections.emptyMap() : Collections.singletonMap("Content-Length", Collections.singletonList(length));
++        }
++        @Override public void connect() { }
++        @Override public void disconnect() { closed = true; }
++        @Override public boolean usingProxy() { return false; }
++        @Override public int getResponseCode() { return code; }
++        @Override public String getHeaderField(String name) {
++            if (name.equalsIgnoreCase("Content-Range")) return range;
++            if (name.equalsIgnoreCase("ETag")) return "\"same\"";
++            if (name.equalsIgnoreCase("Content-Length")) return length;
++            return null;
++        }
++        @Override public Map<String, List<String>> getHeaderFields() { return headers; }
++        @Override public InputStream getInputStream() { return new ByteArrayInputStream(body); }
++    }
++
++    private static final class Site extends Web {
++        final List<Answer> answers = new ArrayList<>();
++        int opened;
++        Site(Answer... given) { super("test"); for (Answer a : given) answers.add(a); }
++        @Override protected URLConnection connect(URL to) throws IOException {
++            if (opened == answers.size()) throw new IOException("no more fixture responses");
++            return answers.get(opened++);
++        }
++    }
++
++    private static final class Download {
++        final Shelf shelf;
++        final Queue queue;
++        final Queue.Job job;
++        Download() throws IOException {
++            File folder = Bench.folder();
++            Bench.FakeClock clock = new Bench.FakeClock();
++            shelf = new Shelf(folder, clock);
++            queue = new Queue(new File(folder, "jobs.json"), shelf, clock);
++            queue.waits = new long[] {1, 1};
++            job = queue.add("download", "", "https://fixture.invalid/notes.txt", "notes.txt", -1, "", "phone", null);
++        }
++        void work(Site site) { assertTrue(queue.next(site, place -> 1 << 20, j -> {})); }
++        String read() throws IOException { try (InputStream in = shelf.open(shelf.get(job.item), 0)) { return new String(Store.bytes(in, 100), StandardCharsets.US_ASCII); } }
++        void refused() { assertEquals("failed", job.state); assertTrue(shelf.everything().isEmpty()); }
++    }
++
++    @Test public void unknownTotalCannotPublishAPartialBook() throws Exception {
++        Download d = new Download();
++        Answer a = new Answer(206, "bytes 0-2/*", 3, "abc");
++        d.work(new Site(a));
++        d.refused(); assertTrue(a.closed);
++    }
++
++    @Test public void malformedRangesAndContradictoryLengthsAreRejectedBeforeReading() throws Exception {
++        for (String range : new String[] {"bytes 3-2/6", "bytes 0-6/6", "bytes 0-0/0", "bytes 0-2/*", "bytes 0-2/6"}) {
++            Answer a = new Answer(206, range, 6, "abcdef");
++            Queue.Job job = new Queue.Job(); job.from = "https://fixture.invalid/notes.txt";
++            try (Queue.Stream ignored = new Site(a).open(job, 0)) { fail(range); }
++            catch (Shelf.Refused expected) { assertTrue(a.closed); }
++        }
++    }
++
++    @Test public void overlongPartialBodyCannotPublishAPlausibleTotal() throws Exception {
++        Download d = new Download();
++        Answer a = new Answer(206, "bytes 0-2/6", -1, "abcdef");
++        d.work(new Site(a));
++        d.refused(); assertTrue(a.closed);
++    }
++
++    @Test public void aShortRangeRetriesFromActuallyReceivedBytes() throws Exception {
++        Download d = new Download();
++        Answer first = new Answer(206, "bytes 0-3/6", -1, "ab"), second = new Answer(206, "bytes 2-5/6", 4, "cdef");
++        Site site = new Site(first, second);
++        d.work(site);
++        assertEquals(d.job.why, "done", d.job.state); assertEquals("abcdef", d.read());
++        assertEquals(2, site.opened); assertEquals("bytes=2-", second.getRequestProperty("Range"));
++        assertTrue(first.closed && second.closed);
++    }
++
++    @Test public void malformedPresentLengthsCannotBeTreatedAsAbsent() throws Exception {
++        for (String raw : new String[] {"-1", "-2", "", "bogus", "9223372036854775808", "6,6", "+6", "6 0"}) {
++            Download partial = new Download();
++            Answer a = new Answer(206, "bytes 0-5/6", raw, "abcdef");
++            partial.work(new Site(a)); partial.refused(); assertTrue(raw, a.closed);
++        }
++        Download full = new Download();
++        full.work(new Site(new Answer(200, null, "-1", "whole")));
++        full.refused();
++    }
++
++    @Test public void duplicateOrContradictoryRawLengthFieldsAreRefused() throws Exception {
++        for (Map<String, List<String>> headers : Arrays.asList(
++                Collections.singletonMap("Content-Length", Arrays.asList("6", "6")),
++                Collections.singletonMap("Content-Length", Arrays.asList("6", "7")),
++                Collections.singletonMap("Content-Length", Collections.singletonList("7")))) {
++            Download d = new Download();
++            Answer answer = new Answer(206, "bytes 0-5/6", "6", "abcdef");
++            answer.headers = headers;
++            d.work(new Site(answer)); d.refused(); assertTrue(answer.closed);
++        }
++        Download d = new Download();
++        Answer answer = new Answer(206, "bytes 0-5/6", "6", "abcdef");
++        answer.headers = new LinkedHashMap<>();
++        answer.headers.put("Content-Length", Collections.singletonList("6"));
++        answer.headers.put("content-length", Collections.singletonList("6"));
++        d.work(new Site(answer)); d.refused(); assertTrue(answer.closed);
++    }
++
++    @Test public void rangeUnitIsCaseInsensitiveAndNormalFullLengthStillWorks() throws Exception {
++        for (String unit : new String[] {"Bytes", "BYTES", "bYtEs"}) {
++            Download d = new Download();
++            d.work(new Site(new Answer(206, unit + " 0-5/6", " 6\t", "abcdef")));
++            assertEquals(d.job.why, "done", d.job.state); assertEquals("abcdef", d.read());
++        }
++        Download full = new Download();
++        full.work(new Site(new Answer(200, null, "5", "whole")));
++        assertEquals(full.job.why, "done", full.job.state); assertEquals("whole", full.read());
++    }
++
++    @Test public void validSegmentedRangesAndUnknownLengthFullAnswersStillWork() throws Exception {
++        Download d = new Download();
++        Answer first = new Answer(206, "bytes 0-2/6", 3, "abc"), second = new Answer(206, "bytes 3-5/6", -1, "def");
++        Site site = new Site(first, second);
++        d.work(site);
++        assertEquals(d.job.why, "done", d.job.state); assertEquals("abcdef", d.read());
++        assertEquals("bytes=3-", second.getRequestProperty("Range"));
++        Download full = new Download();
++        full.work(new Site(new Answer(200, null, -1, "whole")));
++        assertEquals(full.job.why, "done", full.job.state); assertEquals("whole", full.read());
++    }
++}
