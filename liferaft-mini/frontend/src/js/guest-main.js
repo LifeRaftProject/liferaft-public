@@ -37,7 +37,9 @@ function renderPage(route) {
   var after = null;
   var parts = view.parts.filter(function (part) { if (typeof part === 'function') { after = part; return false; } return Boolean(part); });
   var back = view.topic ? { href: '#view=' + view.topic, text: t('topic.' + view.topic) } : { href: '#', text: t('home') };
-  add(clear(byId('page')), [
+  var place = byId('page');
+  place.setAttribute('data-item-state', view.itemState || '');
+  add(clear(place), [
     el('nav', { 'class': 'back no-print', 'aria-label': t('back') }, [
       el('a', { 'class': 'btn quiet', href: back.href, 'data-testid': 'back-btn', on: { click: goBack } }, [icon('back'), back.text]),
       view.topic ? el('a', { 'class': 'btn quiet', href: '#', text: t('home') }) : null
@@ -202,6 +204,8 @@ function onChange(what) {
   if (what === 'package-loading') {
     var current = readRoute();
     if (current.name === 'view' && current.value === 'maps') { updateMaps(); }
+    if (current.name === 'item') { updateItem(current.value); }
+    if (current.name === 'search') { updateSearch(current.value); }
     return;
   }
   renderEmergency();
@@ -222,17 +226,29 @@ function onChange(what) {
     if (what === 'catalog' || what === 'packages') { updateMaps(); }
     return;
   }
-  var needsGuides = route.name === 'guide' || route.name === 'search' || (route.name === 'view' && GUIDE_SECTIONS.indexOf(route.value) !== -1);
+  if (route.name === 'item') {
+    if (what === 'catalog' || what === 'packages') { updateItem(route.value); }
+    return;
+  }
+  if (route.name === 'search') {
+    if (what === 'catalog' || what === 'packages' || what === 'guides') { updateSearch(route.value); }
+    return;
+  }
+  var needsGuides = route.name === 'guide' || (route.name === 'view' && GUIDE_SECTIONS.indexOf(route.value) !== -1);
   if (what === 'guides' && needsGuides) { render(false); return; }
-  if (what === 'packages' && (route.name === 'item' ? !findItemShown(route.value) : ['calculators', 'games', 'bookmark', 'notices'].indexOf(route.value) === -1 && route.name !== 'guide')) { render(false); return; }
+  if (what === 'packages' && ['calculators', 'games', 'bookmark', 'notices'].indexOf(route.value) === -1 && route.name !== 'guide') { render(false); return; }
   if (what === 'catalog' && route.value === 'notices') { render(false); }
 }
-var itemShown = null;
-function findItemShown(value) {
-  if (itemShown === value) { return true; }
-  var parts = value.split('/');
-  if (findItem(parts[0], parts[1] || '')) { itemShown = value; }
-  return false;
+function updateItem(value) {
+  var place = byId('page'), shownState = place.getAttribute('data-item-state');
+  var next = itemAvailability(value).state;
+  if (shownState === next) { return; }
+  /* Keep an open reader through uncertainty, but a current readable catalog
+     or index that establishes absence must not leave a withdrawn item listed. */
+  if (shownState === 'ready' && next !== 'missing') { return; }
+  var previous = discoveryFocus(place);
+  render(false);
+  restoreDiscoveryFocus(place, previous);
 }
 
 function start() {
@@ -257,7 +273,6 @@ function start() {
     previous = here;
     here = location.hash;
     stepsInside += 1;
-    itemShown = null;
     render(true);
   });
   document.addEventListener('visibilitychange', function () { if (document.hidden) { clearTimeout(timer); } else { refresh(); } });
