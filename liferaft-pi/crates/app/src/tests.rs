@@ -1650,7 +1650,7 @@ fn settings_router(raft: &Raft, hub: Arc<Hub>) -> Router {
 async fn hub_settings_read_error_is_not_a_first_day() {
     let raft = raft(1);
     let at = |name: &str| raft.dir.path().join(name);
-    raft.hub.publish(["cert-en".into()].into()).unwrap();
+    raft.hub.publish(Default::default()).unwrap();
     raft.hub.publish(["water-en".into()].into()).unwrap();
     let (cookie, key) = raft.sign_in(PASSWORD).await.unwrap();
     let fields = [
@@ -1661,7 +1661,7 @@ async fn hub_settings_read_error_is_not_a_first_day() {
     assert_eq!(location(&raft.send("/notices", &cookie, &fields).await), "/notices?done=posted");
     assert!(raft.page("/en/").await.contains("Fixture notice before read error"));
     let current = std::fs::read_link(at("share/current")).unwrap();
-    let previous = std::fs::read_link(at("share/previous")).unwrap();
+    let previous = std::fs::read_link(at("share/previous-safe")).unwrap();
     let posted = std::fs::read(at("share/notices.json")).unwrap();
     let (original, before) = settings_unreadable(&raft);
     assert_eq!(raft.get("/file/water-en").await.status(), StatusCode::OK);
@@ -1673,7 +1673,7 @@ async fn hub_settings_read_error_is_not_a_first_day() {
     assert!(!at("state/.hub.json.before").exists());
     assert!(at("share/hub-state-unreadable").exists());
     assert_eq!(std::fs::read_link(at("share/current")).unwrap(), current);
-    assert_eq!(std::fs::read_link(at("share/previous")).unwrap(), previous);
+    assert_eq!(std::fs::read_link(at("share/previous-safe")).unwrap(), previous);
     assert!(std::fs::read(at("share/notices.json")).unwrap() == posted);
     assert!(hub.lock().saved.owner.is_none());
     assert!(hub.lock().saved.selection.is_empty());
@@ -1714,12 +1714,111 @@ async fn hub_settings_read_error_is_not_a_first_day() {
     assert!(response.headers().contains_key(header::SET_COOKIE));
 }
 
+async fn shelf_deselection_cold_guest_status(raft: &Raft, path: &str) -> StatusCode {
+    let share = raft.dir.path().join("share");
+    let guest = Guest::new(Texts::by(&share, town).unwrap(), share, "192.168.50.1".into());
+    let side = Side { names: vec!["192.168.50.1".into(), SHORT_NAME.into()], home: "http://192.168.50.1/".into(), books: None };
+    guest::router(Arc::new(guest), Arc::new(side)).oneshot(Request::get(path)
+        .header("host", "192.168.50.1").body(Body::empty()).unwrap()).await.unwrap().status()
+}
+
+#[tokio::test]
+async fn shelf_deselection_guest_missing_current_does_not_serve_unshared_file() {
+    let raft = raft(1);
+    let root = raft.dir.path().join("share");
+    raft.hub.publish(["cert-en", "water-en"].map(String::from).into()).unwrap();
+    assert_eq!(raft.get("/file/cert-en").await.status(), StatusCode::OK);
+    raft.hub.publish(["water-en".to_string()].into()).unwrap();
+    assert_eq!(raft.get("/file/cert-en").await.status(), StatusCode::NOT_FOUND);
+    assert_eq!(raft.get("/file/water-en").await.status(), StatusCode::OK);
+    std::fs::rename(root.join("current"), root.join("held-current")).unwrap();
+    assert_eq!(raft.get("/file/cert-en").await.status(), StatusCode::NOT_FOUND);
+    assert_eq!(shelf_deselection_cold_guest_status(&raft, "/file/cert-en").await, StatusCode::NOT_FOUND);
+    assert!(!raft.page("/en/search?q=muster").await.contains("muster plan"));
+    assert_eq!(raft.get("/en/").await.status(), StatusCode::OK);
+}
+
+#[tokio::test]
+async fn shelf_deselection_guest_corrupt_current_does_not_serve_unshared_file() {
+    let raft = raft(1);
+    let root = raft.dir.path().join("share");
+    raft.hub.publish(["cert-en", "water-en"].map(String::from).into()).unwrap();
+    assert_eq!(raft.get("/file/cert-en").await.status(), StatusCode::OK);
+    raft.hub.publish(["water-en".to_string()].into()).unwrap();
+    assert_eq!(raft.get("/file/cert-en").await.status(), StatusCode::NOT_FOUND);
+    std::fs::write(root.join("current/shelf.json"), "damaged").unwrap();
+    assert_eq!(shelf_deselection_cold_guest_status(&raft, "/file/cert-en").await, StatusCode::NOT_FOUND);
+    assert_eq!(raft.get("/file/cert-en").await.status(), StatusCode::NOT_FOUND);
+    assert!(!raft.page("/en/search?q=muster").await.contains("muster plan"));
+    assert_eq!(shelf_deselection_cold_guest_status(&raft, "/en/").await, StatusCode::OK);
+}
+
+#[tokio::test]
+async fn shelf_deselection_guest_legacy_fallback_is_untrusted() {
+    let raft = raft(1);
+    let root = raft.dir.path().join("share");
+    raft.hub.publish(["cert-en".to_string()].into()).unwrap();
+    let old = shelf::Shelf::open(&root.join("current")).unwrap();
+    let held = root.join("held-obsolete");
+    std::fs::rename(&old.dir, &held).unwrap();
+    raft.hub.publish(["water-en".to_string()].into()).unwrap();
+    std::fs::rename(&held, &old.dir).unwrap();
+    let legacy = root.join("previous");
+    let _ = std::fs::remove_file(&legacy);
+    std::os::unix::fs::symlink(Path::new("shelves").join(&old.manifest.rev), &legacy).unwrap();
+    std::fs::remove_file(root.join("current")).unwrap();
+    assert_eq!(shelf_deselection_cold_guest_status(&raft, "/file/cert-en").await, StatusCode::NOT_FOUND);
+    assert_eq!(raft.get("/file/cert-en").await.status(), StatusCode::NOT_FOUND);
+}
+
+#[tokio::test]
+async fn shelf_deselection_guest_warmed_cache_never_follows_indirect_revision() {
+    let raft = raft(1);
+    let root = raft.dir.path().join("share");
+    raft.hub.publish(["water-en".to_string()].into()).unwrap();
+    assert_eq!(raft.get("/file/water-en").await.status(), StatusCode::OK);
+    let target = root.join(std::fs::read_link(root.join("current")).unwrap());
+    let held = root.join("held-revision");
+    std::fs::rename(&target, &held).unwrap();
+    std::os::unix::fs::symlink(&held, &target).unwrap();
+    assert_eq!(shelf_deselection_cold_guest_status(&raft, "/file/water-en").await, StatusCode::NOT_FOUND);
+    assert_eq!(raft.get("/file/water-en").await.status(), StatusCode::NOT_FOUND);
+    assert_eq!(raft.get("/en/").await.status(), StatusCode::OK);
+}
+
+#[tokio::test]
+async fn shelf_deselection_guest_warmed_cache_never_follows_indirect_manifest() {
+    let raft = raft(1);
+    let root = raft.dir.path().join("share");
+    raft.hub.publish(["water-en".to_string()].into()).unwrap();
+    assert_eq!(raft.get("/file/water-en").await.status(), StatusCode::OK);
+    let manifest = root.join("current/shelf.json");
+    let held = root.join("held-manifest");
+    std::fs::rename(&manifest, &held).unwrap();
+    std::os::unix::fs::symlink(&held, &manifest).unwrap();
+    assert_eq!(shelf_deselection_cold_guest_status(&raft, "/file/water-en").await, StatusCode::NOT_FOUND);
+    assert_eq!(raft.get("/file/water-en").await.status(), StatusCode::NOT_FOUND);
+}
+
+#[tokio::test]
+async fn shelf_deselection_guest_warmed_corrupt_current_uses_only_safe_previous() {
+    let raft = raft(1);
+    let root = raft.dir.path().join("share");
+    raft.hub.publish(["cert-en".to_string()].into()).unwrap();
+    raft.hub.publish(["cert-en", "water-en"].map(String::from).into()).unwrap();
+    assert_eq!(raft.get("/file/water-en").await.status(), StatusCode::OK);
+    std::fs::write(root.join("current/shelf.json"), "damaged").unwrap();
+    assert_eq!(raft.get("/file/water-en").await.status(), StatusCode::NOT_FOUND);
+    assert_eq!(raft.get("/file/cert-en").await.status(), StatusCode::OK);
+    assert_eq!(shelf_deselection_cold_guest_status(&raft, "/file/water-en").await, StatusCode::NOT_FOUND);
+}
+
 #[tokio::test]
 async fn hub_settings_read_error_marker_refuses_cached_previous() {
     let raft = raft(1);
     let at = |name: &str| raft.dir.path().join(name);
     raft.hub.publish(["cert-en".into()].into()).unwrap();
-    raft.hub.publish(["water-en".into()].into()).unwrap();
+    raft.hub.publish(["cert-en".into(), "water-en".into()].into()).unwrap();
     std::fs::rename(at("share/current"), at("share/held-current")).unwrap();
     assert_eq!(raft.get("/file/cert-en").await.status(), StatusCode::OK);
     std::fs::write(at("share/hub-state-unreadable"), "").unwrap();
@@ -1730,7 +1829,7 @@ async fn hub_settings_read_error_marker_refuses_cached_previous() {
     assert_eq!(raft.get("/file/water-en").await.status(), StatusCode::NOT_FOUND);
     std::fs::remove_file(at("share/hub-state-unreadable")).unwrap();
     assert_eq!(raft.get("/file/water-en").await.status(), StatusCode::OK);
-    assert_eq!(raft.get("/file/cert-en").await.status(), StatusCode::NOT_FOUND);
+    assert_eq!(raft.get("/file/cert-en").await.status(), StatusCode::OK);
 }
 
 
@@ -1739,9 +1838,9 @@ async fn hub_settings_read_error_marker_clear_does_not_revive_cached_previous() 
     let raft = raft(1);
     let at = |name: &str| raft.dir.path().join(name);
     raft.hub.publish(["cert-en".into()].into()).unwrap();
-    raft.hub.publish(["water-en".into()].into()).unwrap();
+    raft.hub.publish(["cert-en".into(), "water-en".into()].into()).unwrap();
     let current = std::fs::read_link(at("share/current")).unwrap();
-    let previous = std::fs::read_link(at("share/previous")).unwrap();
+    let previous = std::fs::read_link(at("share/previous-safe")).unwrap();
     let manifest = at("share/current/shelf.json");
     let held = at("share/held-manifest");
     std::fs::rename(&manifest, &held).unwrap();
@@ -1752,8 +1851,8 @@ async fn hub_settings_read_error_marker_clear_does_not_revive_cached_previous() 
     // fallback must not survive unchanged pointer names.
     std::fs::remove_file(at("share/hub-state-unreadable")).unwrap();
     assert_eq!(std::fs::read_link(at("share/current")).unwrap(), current);
-    assert_eq!(std::fs::read_link(at("share/previous")).unwrap(), previous);
-    assert_eq!(raft.get("/file/cert-en").await.status(), StatusCode::NOT_FOUND);
+    assert_eq!(std::fs::read_link(at("share/previous-safe")).unwrap(), previous);
+    assert_eq!(raft.get("/file/cert-en").await.status(), StatusCode::OK);
     assert_eq!(raft.get("/file/water-en").await.status(), StatusCode::OK);
 }
 
@@ -1846,9 +1945,10 @@ async fn lost_live_choices_are_withdrawn_and_failed_publication_retries() {
         let body = std::fs::read(&food).unwrap();
         // The previous shelf also contains the guide: falling back must not
         // restore a choice that is waiting for review.
+        raft.hub.publish(["food-en".to_string()].into()).unwrap();
         raft.hub.publish(["food-en", "water-en"].map(String::from).into()).unwrap();
         assert_eq!(raft.get("/file/food-en").await.status(), StatusCode::OK);
-        assert!(shelf::Shelf::open(&root.join("share/previous")).unwrap().get("food-en").is_some());
+        assert!(shelf::Shelf::open(&root.join("share/previous-safe")).unwrap().get("food-en").is_some());
         std::fs::remove_file(&food).unwrap();
         // Deterministic faults in either the state writer or shelf switch.
         std::fs::create_dir(root.join(blocked)).unwrap();
@@ -1877,7 +1977,16 @@ async fn withdrawing_a_lost_current_shelf_does_not_restore_a_deselected_fallback
     let raft = raft(1);
     let root = raft.dir.path();
     raft.hub.publish(["water-en".to_string()].into()).unwrap();
+    // Simulate an older release's stale previous shelf, deliberately kept outside
+    // the build while the new owner selection is published.
+    let old = shelf::Shelf::open(&root.join("share/current")).unwrap();
+    let held = root.join("held-water-shelf");
+    std::fs::rename(&old.dir, &held).unwrap();
     raft.hub.publish(["food-en".to_string()].into()).unwrap();
+    std::fs::rename(&held, &old.dir).unwrap();
+    let legacy = root.join("share/previous");
+    let _ = std::fs::remove_file(&legacy);
+    std::os::unix::fs::symlink(Path::new("shelves").join(&old.manifest.rev), &legacy).unwrap();
     assert_eq!(raft.get("/file/water-en").await.status(), StatusCode::NOT_FOUND);
     assert_eq!(raft.get("/file/food-en").await.status(), StatusCode::OK);
     assert!(shelf::Shelf::open(&root.join("share/previous")).unwrap().get("water-en").is_some());

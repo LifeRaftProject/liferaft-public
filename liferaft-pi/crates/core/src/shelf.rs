@@ -6,9 +6,10 @@
 //! switches to it in a single step. Phones in the middle of a download keep
 //! the file they opened, and nobody is disconnected.
 //!
-//! The shelf from before the last change is kept. If the card damages the
-//! newest one, guests get that instead, and if both are gone they still get
-//! the advice and phone numbers built into the program.
+//! An earlier shelf is eligible as fallback only when all of its items are
+//! still explicitly selected. An older release's unverified `previous` name
+//! is ignored until a successful publication checks the choice. If no safe
+//! shelf can be read, guests still get the advice and phone numbers built in.
 
 use crate::catalog::{Catalog, Item, Kind};
 use crate::keep::{Card, Disk};
@@ -73,6 +74,46 @@ pub struct Shelf {
 /// restart prepares the shelf successfully, only built-in guides are served.
 const STATE_UNREADABLE: &str = "hub-state-unreadable";
 
+/// A fallback that has been checked against the new explicit selection. The
+/// legacy `previous` pointer may contain deselected keys and is never served.
+pub const SAFE_PREVIOUS: &str = "previous-safe";
+const LEGACY_PREVIOUS: &str = "previous";
+
+/// A shelf name must lead directly to a revision beneath `shelves`. Missing
+/// is different from an uncertain or malformed reference.
+fn pointer(root: &Path, name: &str) -> io::Result<Option<PathBuf>> {
+    let target = match fs::read_link(root.join(name)) {
+        Ok(target) => target,
+        Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(None),
+        Err(e) => return Err(e),
+    };
+    if revision(&target).is_none() {
+        return Err(io::Error::new(io::ErrorKind::InvalidData, "invalid guest shelf reference"));
+    }
+    Ok(Some(target))
+}
+
+fn revision(target: &Path) -> Option<&str> {
+    let rev = target.to_str()?.strip_prefix("shelves/")?;
+    (rev.len() == 16 && rev.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))).then_some(rev)
+}
+
+fn open_target(root: &Path, target: &Path) -> io::Result<Shelf> {
+    let rev = revision(target).ok_or_else(|| io::Error::new(io::ErrorKind::InvalidData, "invalid guest shelf reference"))?;
+    let path = root.join(target);
+    if !fs::symlink_metadata(root.join("shelves"))?.is_dir()
+        || !fs::symlink_metadata(&path)?.is_dir()
+        || !fs::symlink_metadata(path.join("shelf.json"))?.is_file()
+    {
+        return Err(io::Error::new(io::ErrorKind::InvalidData, "invalid guest shelf folder"));
+    }
+    let shelf = Shelf::open(&path)?;
+    if shelf.manifest.rev != rev {
+        return Err(io::Error::new(io::ErrorKind::InvalidData, "guest shelf revision does not match its reference"));
+    }
+    Ok(shelf)
+}
+
 pub fn state_reads_restricted(root: &Path) -> bool {
     !matches!(fs::symlink_metadata(root.join(STATE_UNREADABLE)), Err(e) if e.kind() == io::ErrorKind::NotFound)
 }
@@ -116,7 +157,19 @@ impl Shelf {
         if state_reads_restricted(root) {
             return Self::empty(root);
         }
-        let found = ["current", "previous"].iter().find_map(|name| Shelf::open(&root.join(name)).ok());
+        let found = ["current", SAFE_PREVIOUS].iter().find_map(|name| {
+            // If a pointer itself is uncertain, stop instead of guessing at
+            // another shelf. A missing or damaged manifest may use the checked fallback.
+            match pointer(root, name) {
+                Ok(Some(target)) => match open_target(root, &target) {
+                    Ok(shelf) => Some(shelf),
+                    Err(e) if e.kind() == io::ErrorKind::InvalidData => Some(Self::empty(root)),
+                    Err(_) => None,
+                },
+                Ok(None) => None,
+                Err(_) => Some(Self::empty(root)),
+            }
+        });
         if state_reads_restricted(root) {
             return Self::empty(root);
         }
@@ -174,7 +227,8 @@ impl Store {
     }
 
     pub fn current(&self) -> io::Result<Shelf> {
-        Shelf::open(&self.current_path())
+        let target = pointer(&self.root, "current")?.ok_or_else(|| io::Error::from(io::ErrorKind::NotFound))?;
+        open_target(&self.root, &target)
     }
 
     /// Builds a new shelf and makes it the current one. On any error the
@@ -187,14 +241,33 @@ impl Store {
                 .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, format!("{key} is no longer on this device")))?;
             chosen.push(item);
         }
+        // Do not build, replace or clean up a revision while an existing
+        // reference cannot be interpreted safely.
+        for name in ["current", SAFE_PREVIOUS, LEGACY_PREVIOUS] {
+            pointer(&self.root, name)?;
+        }
         let shelves = self.root.join("shelves");
         fs::create_dir_all(&shelves)?;
+        if !fs::symlink_metadata(&shelves)?.is_dir() {
+            return Err(io::Error::new(io::ErrorKind::InvalidData, "invalid guest shelf folder"));
+        }
         let known = self.current().ok();
         let draft = shelves.join(format!(".draft-{}", crate::hex(&crate::random::<6>())));
         let result = self.build(&draft, &chosen, text, known.as_ref()).and_then(|manifest| {
             let target = shelves.join(&manifest.rev);
-            if target.exists() && Shelf::open(&target).is_err() {
-                fs::remove_dir_all(&target)?;
+            let relative = Path::new("shelves").join(&manifest.rev);
+            match fs::symlink_metadata(&target) {
+                Ok(meta) if !meta.is_dir() => return Err(io::Error::other("invalid guest shelf folder")),
+                Ok(_) => match open_target(&self.root, &relative) {
+                    Ok(_) => (),
+                    // A missing or confirmed damaged manifest can be rebuilt.
+                    // A real read error or unexpected shape must not erase it.
+                    Err(e) if e.kind() == io::ErrorKind::NotFound
+                        || e.kind() == io::ErrorKind::Other && e.raw_os_error().is_none() => fs::remove_dir_all(&target)?,
+                    Err(e) => return Err(e),
+                },
+                Err(e) if e.kind() == io::ErrorKind::NotFound => (),
+                Err(e) => return Err(e),
             }
             if target.exists() {
                 fs::remove_dir_all(&draft)?;
@@ -204,7 +277,8 @@ impl Store {
             // All of it has to be on the card before a name leads to it, and
             // the new name before anything older is thrown away.
             Disk.settle(&shelves)?;
-            self.switch(&manifest.rev)?;
+            open_target(&self.root, &relative)?;
+            self.switch(&manifest.rev, selection)?;
             Ok(manifest)
         });
         if result.is_err() {
@@ -275,15 +349,39 @@ impl Store {
         }
     }
 
-    /// Points `current` at a shelf in one step, so a reader sees the old shelf
-    /// or the new one and never half of each. `previous` keeps the last one
-    /// that could be read.
-    fn switch(&self, rev: &str) -> io::Result<()> {
+    /// Retire any untrusted fallback before changing current. A usable prior
+    /// shelf must contain only keys in the new explicit selection. Import a
+    /// legacy reference only after this check, never on the guest read path.
+    fn switch(&self, rev: &str, selection: &Selection) -> io::Result<()> {
         let new = Path::new("shelves").join(rev);
-        let old = fs::read_link(self.current_path()).ok().filter(|old| *old != new);
-        if let Some(old) = old.filter(|old| Shelf::open(&self.root.join(old)).is_ok()) {
-            self.point("previous", &old)?;
+        let current = pointer(&self.root, "current")?;
+        let previous = pointer(&self.root, SAFE_PREVIOUS)?;
+        let legacy = pointer(&self.root, LEGACY_PREVIOUS)?;
+        let old = current.as_ref().and_then(|target| open_target(&self.root, target).ok());
+        let subset = |shelf: &Shelf| shelf.manifest.items.iter().all(|i| selection.contains(&i.item.key));
+        let in_old = |shelf: &Shelf, old: &Shelf| shelf.manifest.items.iter().all(|i| old.get(&i.item.key).is_some());
+        // A fallback made visible before commit must also be allowed by the
+        // existing choice. A legacy reference has no such proof when current
+        // is unreadable; never authorize it merely because new choices include it.
+        let fallback = current.as_ref().filter(|target| *target != &new && old.as_ref().is_some_and(|s| subset(s)))
+            .or_else(|| previous.as_ref().filter(|target| *target != &new && open_target(&self.root, target).is_ok_and(|s| {
+                subset(&s) && old.as_ref().is_none_or(|old| in_old(&s, old))
+            })))
+            .or_else(|| legacy.as_ref().filter(|target| *target != &new && old.as_ref().is_some_and(|old| {
+                open_target(&self.root, target).is_ok_and(|s| subset(&s) && in_old(&s, old))
+            })));
+        if fallback != previous.as_ref() {
+            if let Some(target) = fallback {
+                self.point(SAFE_PREVIOUS, target)?;
+            } else if previous.is_some() {
+                fs::remove_file(self.root.join(SAFE_PREVIOUS))?;
+            }
         }
+        if legacy.is_some() {
+            fs::remove_file(self.root.join(LEGACY_PREVIOUS))?;
+        }
+        // Persist the restricted fallback before making the new choice visible.
+        Disk.settle(&self.root)?;
         self.point("current", &new)?;
         Disk.settle(&self.root)
     }
@@ -312,11 +410,12 @@ impl Store {
         }
         let mut removed = false;
         // Remove the fallback first so it cannot become active when current is removed.
-        for name in ["previous", "current"] {
+        for name in [LEGACY_PREVIOUS, SAFE_PREVIOUS, "current"] {
             let path = self.root.join(name);
-            if Shelf::open(&path).is_ok_and(|s| {
-                s.manifest.items.iter().all(|i| active.contains(&i.item.key) && !pending.contains(&i.item.key))
-            }) {
+            if name != LEGACY_PREVIOUS && pointer(&self.root, name).ok().flatten()
+                .and_then(|target| open_target(&self.root, &target).ok()).is_some_and(|s| {
+                    s.manifest.items.iter().all(|i| active.contains(&i.item.key) && !pending.contains(&i.item.key))
+                }) {
                 continue;
             }
             match fs::remove_file(path) {
@@ -335,20 +434,42 @@ impl Store {
     /// Frees the room of a file that leaves the library. The shelf from before
     /// may still hold on to it.
     pub fn forget(&self, key: &str) {
-        let previous = self.root.join("previous");
-        if Shelf::open(&previous).is_ok_and(|s| s.get(key).is_some()) && fs::remove_file(&previous).is_ok() {
+        let mut removed = false;
+        for name in [LEGACY_PREVIOUS, SAFE_PREVIOUS] {
+            if pointer(&self.root, name).ok().flatten().and_then(|target| open_target(&self.root, &target).ok())
+                .is_some_and(|s| s.get(key).is_some()) && fs::remove_file(self.root.join(name)).is_ok()
+            {
+                removed = true;
+            }
+        }
+        if removed {
             self.tidy();
         }
     }
 
-    /// Keeps the current shelf and the one before it. Anything else is older,
-    /// or was left half finished by a power cut.
+    /// Keeps the referenced shelves. When any reference is uncertain, don't
+    /// remove possibly live files. Legacy references are retired at publication.
     fn tidy(&self) {
-        let used: Vec<_> = ["current", "previous"]
-            .iter()
-            .filter_map(|name| fs::read_link(self.root.join(name)).ok()?.file_name().map(|n| n.to_os_string()))
-            .collect();
-        let Ok(entries) = fs::read_dir(self.root.join("shelves")) else { return };
+        let mut used = Vec::new();
+        for name in ["current", SAFE_PREVIOUS, LEGACY_PREVIOUS] {
+            match pointer(&self.root, name) {
+                Ok(Some(target)) => {
+                    match fs::symlink_metadata(self.root.join(&target)) {
+                        Ok(meta) if meta.is_dir() => (),
+                        Err(e) if e.kind() == io::ErrorKind::NotFound => (),
+                        _ => return,
+                    }
+                    used.extend(target.file_name().map(|n| n.to_os_string()));
+                }
+                Ok(None) => (),
+                Err(_) => return,
+            }
+        }
+        let shelves = self.root.join("shelves");
+        if !fs::symlink_metadata(&shelves).is_ok_and(|meta| meta.is_dir()) {
+            return;
+        }
+        let Ok(entries) = fs::read_dir(shelves) else { return };
         for entry in entries.flatten().filter(|e| !used.contains(&e.file_name())) {
             let _ = fs::remove_dir_all(entry.path());
         }
@@ -463,7 +584,7 @@ mod tests {
         let mut text = String::new();
         open.read_to_string(&mut text).unwrap();
         assert_eq!(text, "food english");
-        assert_eq!(names(&dir.path().join("share/shelves")).len(), 2, "keeps this shelf and the one before");
+        assert_eq!(names(&dir.path().join("share/shelves")).len(), 1, "deselected shelves are not retained as fallback");
     }
 
     #[test]
@@ -510,7 +631,7 @@ mod tests {
         let store = Store::new(&root, Place::Link);
         assert!(Shelf::best(&root).manifest.items.is_empty());
         let first = store.publish(&catalog, &pick(&["food-en"]), None).unwrap();
-        let second = store.publish(&catalog, &pick(&["water-en"]), None).unwrap();
+        let second = store.publish(&catalog, &pick(&["food-en", "water-en"]), None).unwrap();
         assert_eq!(Shelf::best(&root).manifest, second);
 
         let list = root.join("shelves").join(&second.rev).join("shelf.json");
@@ -523,15 +644,15 @@ mod tests {
         }
         // The damaged one doesn't push out the good one, even if the owner
         // picks something new or the same thing again.
-        let third = store.publish(&catalog, &pick(&["cert-en"]), None).unwrap();
-        assert_eq!(Shelf::open(&root.join("previous")).unwrap().manifest, first);
+        let third = store.publish(&catalog, &pick(&["food-en", "cert-en"]), None).unwrap();
+        assert_eq!(Shelf::open(&root.join(SAFE_PREVIOUS)).unwrap().manifest, first);
         fs::write(root.join("shelves").join(&third.rev).join("shelf.json"), "junk").unwrap();
-        store.publish(&catalog, &pick(&["cert-en"]), None).unwrap();
+        store.publish(&catalog, &pick(&["food-en", "cert-en"]), None).unwrap();
         assert_eq!(Shelf::best(&root).manifest, third);
 
         fs::remove_dir_all(root.join("shelves")).unwrap();
         assert!(Shelf::best(&root).manifest.items.is_empty());
-        store.publish(&catalog, &pick(&["cert-en"]), None).unwrap();
+        store.publish(&catalog, &pick(&["food-en", "cert-en"]), None).unwrap();
         assert_eq!(Shelf::best(&root).manifest, third);
     }
 
@@ -542,13 +663,123 @@ mod tests {
         let root = dir.path().join("share");
         let store = Store::new(&root, Place::Link);
         store.publish(&catalog, &pick(&["food-en", "water-en"]), None).unwrap();
-        store.publish(&catalog, &pick(&["food-en"]), None).unwrap();
+        store.publish(&catalog, &pick(&["food-en", "water-en", "cert-en"]), None).unwrap();
         store.forget("food-es");
-        assert_eq!(names(&root), ["current", "previous", "shelves"]);
+        assert_eq!(names(&root), ["current", SAFE_PREVIOUS, "shelves"]);
         store.forget("water-en");
         assert_eq!(names(&root), ["current", "shelves"]);
         assert_eq!(names(&root.join("shelves")).len(), 1);
         assert!(store.current().unwrap().get("food-en").is_some());
+    }
+
+    #[test]
+    fn shelf_deselection_current_failure_never_revives_unshared_keys() {
+        let dir = tempfile::tempdir().unwrap();
+        let catalog = sample(dir.path());
+        let root = dir.path().join("share");
+        let store = Store::new(&root, Place::Link);
+        store.publish(&catalog, &pick(&["food-en", "water-en"]), None).unwrap();
+        store.publish(&catalog, &pick(&["water-en"]), None).unwrap();
+        assert!(Shelf::best(&root).get("food-en").is_none());
+        let current = root.join("current");
+        let held = root.join("held-current");
+        fs::rename(&current, &held).unwrap();
+        assert!(Shelf::best(&root).get("food-en").is_none());
+        fs::rename(&held, &current).unwrap();
+        fs::write(current.join("shelf.json"), "damaged").unwrap();
+        assert!(Shelf::best(&root).get("food-en").is_none());
+    }
+
+    #[test]
+    fn shelf_deselection_legacy_fallback_is_not_read_before_verified_publication() {
+        let dir = tempfile::tempdir().unwrap();
+        let catalog = sample(dir.path());
+        let root = dir.path().join("share");
+        let store = Store::new(&root, Place::Link);
+        let old = store.publish(&catalog, &pick(&["food-en"]), None).unwrap();
+        let target = root.join("shelves").join(&old.rev);
+        let held = root.join("held-shelf");
+        fs::rename(&target, &held).unwrap();
+        store.publish(&catalog, &pick(&["water-en"]), None).unwrap();
+        fs::rename(&held, &target).unwrap();
+        let legacy = root.join("previous");
+        let _ = fs::remove_file(&legacy);
+        std::os::unix::fs::symlink(Path::new("shelves").join(old.rev), &legacy).unwrap();
+        fs::remove_file(root.join("current")).unwrap();
+        assert!(Shelf::best(&root).manifest.items.is_empty());
+        fs::create_dir(root.join(".next")).unwrap();
+        assert!(store.publish(&catalog, &pick(&["food-en", "water-en"]), None).is_err());
+        assert!(Shelf::best(&root).manifest.items.is_empty(), "a failed publication cannot authorize new choices through the legacy fallback");
+        fs::remove_dir(root.join(".next")).unwrap();
+        store.publish(&catalog, &pick(&["food-en", "water-en"]), None).unwrap();
+        assert!(!legacy.exists());
+        fs::remove_file(root.join("current")).unwrap();
+        assert!(Shelf::best(&root).manifest.items.is_empty());
+    }
+
+    #[test]
+    fn shelf_deselection_verified_publication_migrates_legacy_subset() {
+        let dir = tempfile::tempdir().unwrap();
+        let catalog = sample(dir.path());
+        let root = dir.path().join("share");
+        let store = Store::new(&root, Place::Link);
+        let first = store.publish(&catalog, &pick(&["food-en"]), None).unwrap();
+        store.publish(&catalog, &pick(&["food-en", "water-en"]), None).unwrap();
+        let legacy = root.join("previous");
+        let _ = fs::remove_file(root.join("previous-safe"));
+        let _ = fs::remove_file(&legacy);
+        std::os::unix::fs::symlink(Path::new("shelves").join(&first.rev), &legacy).unwrap();
+        store.publish(&catalog, &pick(&["food-en", "water-en"]), None).unwrap();
+        assert!(!legacy.exists());
+        fs::remove_file(root.join("current")).unwrap();
+        assert_eq!(Shelf::best(&root).manifest, first);
+    }
+
+    #[test]
+    fn shelf_deselection_malformed_fallback_pointer_refuses_publication_without_cleanup() {
+        let dir = tempfile::tempdir().unwrap();
+        let catalog = sample(dir.path());
+        let root = dir.path().join("share");
+        let store = Store::new(&root, Place::Link);
+        let a = store.publish(&catalog, &pick(&["food-en"]), None).unwrap();
+        let unreferenced = root.join("shelves").join("unreferenced");
+        fs::create_dir(&unreferenced).unwrap();
+        std::os::unix::fs::symlink("../not-a-shelf", root.join("previous-safe")).unwrap();
+        assert!(store.publish(&catalog, &pick(&["water-en"]), None).is_err());
+        assert_eq!(store.current().unwrap().manifest, a);
+        assert!(unreferenced.is_dir(), "uncertain references must prevent cleanup");
+    }
+
+    #[test]
+    fn shelf_deselection_additive_fallback_and_failed_switch_remain_safe() {
+        let dir = tempfile::tempdir().unwrap();
+        let catalog = sample(dir.path());
+        let root = dir.path().join("share");
+        let store = Store::new(&root, Place::Link);
+        let a = store.publish(&catalog, &pick(&["food-en"]), None).unwrap();
+        let b = store.publish(&catalog, &pick(&["food-en", "water-en"]), None).unwrap();
+        fs::rename(root.join("current"), root.join("held-current")).unwrap();
+        assert_eq!(Shelf::best(&root).manifest, a);
+        fs::rename(root.join("held-current"), root.join("current")).unwrap();
+        fs::create_dir(root.join(".next")).unwrap();
+        assert!(store.publish(&catalog, &pick(&["water-en"]), None).is_err());
+        assert_eq!(store.current().unwrap().manifest, b);
+    }
+
+    #[test]
+    fn shelf_deselection_safe_pointer_never_follows_an_indirect_revision() {
+        let dir = tempfile::tempdir().unwrap();
+        let catalog = sample(dir.path());
+        let root = dir.path().join("share");
+        let store = Store::new(&root, Place::Link);
+        let a = store.publish(&catalog, &pick(&["food-en"]), None).unwrap();
+        let revision = root.join("shelves").join(&a.rev);
+        let outside = dir.path().join("outside");
+        fs::rename(&revision, &outside).unwrap();
+        std::os::unix::fs::symlink(&outside, &revision).unwrap();
+        fs::remove_file(root.join("current")).unwrap();
+        std::os::unix::fs::symlink(Path::new("shelves").join(a.rev), root.join("previous-safe")).unwrap();
+        assert!(Shelf::best(&root).manifest.items.is_empty());
     }
 
     #[test]

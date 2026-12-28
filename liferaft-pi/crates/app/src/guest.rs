@@ -154,20 +154,26 @@ impl Guest {
     /// request on. If the card has damaged the newest shelf, this is the one
     /// before it, or an empty one: the advice in this program needs none.
     fn loaded(&self) -> Arc<Loaded> {
-        let names = ["current", "previous"].map(|name| std::fs::read_link(self.share.join(name)).ok());
+        let names = ["current", liferaft_core::shelf::SAFE_PREVIOUS].map(|name| std::fs::read_link(self.share.join(name)).ok());
         let site = self.texts.now();
         let restricted = liferaft_core::shelf::state_reads_restricted(&self.share);
         if restricted {
             *self.loaded.write().unwrap_or_else(|e| e.into_inner()) = None;
         }
+        // Pointer names alone do not prove that a previously cached revision
+        // is still a real shelf. Validate the current/fallback manifest and
+        // its path on every request; reuse expensive indexes only for the
+        // same verified snapshot. A replaced directory or manifest must not
+        // be followed through a cached path.
+        let shelf = Shelf::best(&self.share);
         let known = self.loaded.read().unwrap_or_else(|e| e.into_inner()).clone();
         if !restricted
-            && let Some(known) = known.filter(|k| k.names == names && Arc::ptr_eq(&k.site, &site))
+            && let Some(known) = known.filter(|k| k.names == names && Arc::ptr_eq(&k.site, &site)
+                && k.shelf.dir == shelf.dir && k.shelf.manifest == shelf.manifest)
             && !liferaft_core::shelf::state_reads_restricted(&self.share)
         {
             return known;
         }
-        let shelf = Shelf::best(&self.share);
         let fresh = Arc::new(Loaded { site, names, shelf, index: Default::default(), maps: OnceLock::new() });
         // Do not cache an earlier shelf: a repaired manifest can become
         // readable without changing either pointer. Also discard a cache
