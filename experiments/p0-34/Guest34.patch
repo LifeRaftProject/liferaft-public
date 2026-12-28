@@ -1,0 +1,91 @@
+--- a/liferaft-mini/VERSION
++++ b/liferaft-mini/VERSION
+@@ -1 +1 @@
+-0.1.5-alpha.33
++0.1.5-alpha.34
+--- a/liferaft-mini/content/changes.js
++++ b/liferaft-mini/content/changes.js
+@@ -6,8 +6,8 @@
+   /* Where the project will be published. */
+   project: 'https://liferaft.page/',
+   changes: [
+-    { version: '0.1.5-alpha.33', date: '2026-12-27', items: [
+-      ['Lab preview. The guest page retries when you return from Wi-Fi settings. Select the saved Mini network if your phone switched away.', 'Vista previa. La página vuelve a intentarlo al regresar de los ajustes Wi-Fi. Si tu teléfono cambió de red, elige la red guardada del Mini.'],
++    { version: '0.1.5-alpha.34', date: '2026-12-27', items: [
++      ['Lab preview. The guest page checks again after a network change or when you return from Wi-Fi settings. Select the saved Mini network if your phone switched away.', 'Vista previa. La página vuelve a intentarlo al cambiar de red o al regresar de los ajustes Wi-Fi. Si tu teléfono cambió de red, elige la red guardada del Mini.'],
+       ['Send an OK without your name or note. This does not cancel earlier help requests. The network may still identify your device.', 'Puedes avisar que estás bien sin enviar tu nombre ni tu nota. No se cancelan solicitudes anteriores de ayuda. La red aún puede identificar tu dispositivo.']
+     ] },
+     { version: '0.1.4', date: '2026-12-27', items: [
+--- a/liferaft-mini/frontend/src/js/guest-main.js
++++ b/liferaft-mini/frontend/src/js/guest-main.js
+@@ -201,8 +201,8 @@
+   }
+   if (text && (known.state === 'saved' || known.state === 'none')) {
+     text += language === 'es'
+-      ? ' En Wi-Fi, vuelve a elegir la red de invitados de este Mini. Mantén la conexión sin internet y vuelve aquí. La página volverá a intentarlo.'
+-      : ' In Wi-Fi settings, select this Mini’s guest network again. Stay connected without internet and return here. This page will retry.';
++      ? ' En Wi-Fi, vuelve a elegir la red de invitados de este Mini aunque la reconexión automática esté activada. Mantén la conexión sin internet y vuelve aquí. La página volverá a intentarlo.'
++      : ' In Wi-Fi settings, select this Mini’s guest network again, even if Auto reconnect is on. Stay connected without internet and return here. This page will retry.';
+   }
+   if (text && !action) { action = el('button', { type: 'button', 'class': 'btn', id: 'state-retry', text: t('again'), on: { click: refresh } }); }
+   var next = text || '';
+@@ -271,13 +271,41 @@
+     itemShown = null;
+     render(true);
+   });
+-  document.addEventListener('visibilitychange', function () { if (document.hidden) { clearTimeout(timer); } else { refresh(); } });
+-  function resumeGuest() {
+-    if (!document.hidden && !running && (known.state !== 'live' || Date.now() - known.receivedAt > 5000)) { refresh(); }
+-  }
+-  window.addEventListener('focus', resumeGuest);
+-  window.addEventListener('pageshow', function (event) { if (event.persisted) { resumeGuest(); } });
+-  window.addEventListener('online', refresh);
++  // Android may switch to a different online network without an offline/online pair.
++  // Only retry a read. Never replay a check-in, post or other form submission.
++  var resumeTimer = null;
++  var lastNetworkProbe = 0;
++  function probeGuest() {
++    clearTimeout(resumeTimer);
++    resumeTimer = null;
++    if (document.hidden) { return; }
++    lastNetworkProbe = Date.now();
++    refresh();
++  }
++  function networkChanged() {
++    if (document.hidden || resumeTimer !== null) { return; }
++    // Coalesce rapid signal changes. A connection can emit changes after every fetch.
++    resumeTimer = setTimeout(function () {
++      resumeTimer = null;
++      if (!running) { probeGuest(); }
++    }, Math.max(250, 4000 - (Date.now() - lastNetworkProbe)));
++  }
++  document.addEventListener('visibilitychange', function () {
++    if (document.hidden) {
++      clearTimeout(timer);
++      clearTimeout(resumeTimer);
++      resumeTimer = null;
++    } else { probeGuest(); }
++  });
++  window.addEventListener('focus', function () {
++    if (known.state !== 'live' || Date.now() - known.receivedAt > 5000) { networkChanged(); }
++  });
++  window.addEventListener('pageshow', function (event) { if (event.persisted) { probeGuest(); } });
++  window.addEventListener('online', probeGuest);
++  window.addEventListener('offline', probeGuest);
++  if (navigator.connection && navigator.connection.addEventListener) {
++    navigator.connection.addEventListener('change', networkChanged);
++  }
+   renderEmergency();
+   renderState();
+   render(false);
+--- a/liferaft-mini/frontend/src/js/guest-data.js
++++ b/liferaft-mini/frontend/src/js/guest-data.js
+@@ -24,7 +24,7 @@
+   clearTimeout(timer);
+   if (running) { running.abort(); }
+   running = window.AbortController ? new AbortController() : null;
+-  return call('GET', CATALOG, { answer: 'public-catalog.json', timeout: 8000, signal: running ? running.signal : null }).then(function (catalog) {
++  return call('GET', CATALOG, { answer: 'public-catalog.json', timeout: failures ? 4000 : 8000, signal: running ? running.signal : null }).then(function (catalog) {
+     if (mine !== generation) { return; }
+     failures = 0;
+     known.state = 'live';
