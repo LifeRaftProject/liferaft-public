@@ -3,6 +3,7 @@
 {% block main %}
 <h1 class="plate">{{ icon("share") }}What guests can see</h1>
 <p class="lead">Only what you tick here reaches the guest page. Everything else — your vault, private notebook, and messages — stays completely isolated, even if you forget about it.</p>
+{% if pending %}<p class="lead"><strong>{{ pending }} previous choice{% if pending != 1 %}s{% endif %} awaiting review.</strong> These files were unavailable and are not selected for sharing. When they return, tick them again if you want guests to see them.</p>{% endif %}
 <form method="post" action="/share" id="share">
 <input type="hidden" name="key" value="{{ key }}">
 <input type="hidden" name="rev" value="{{ rev }}">
@@ -12,7 +13,7 @@
 <p class="buttons small" hidden data-all><button type="button" class="quiet" data-set="1">Tick all</button> <button type="button" class="quiet" data-set="">Untick all</button></p>
 <ul class="picklist">
 {% for d in g.docs %}<li><span><b>{{ d.title }}</b>{% if d.note %}<small>{{ d.note }}</small>{% endif %}</span>
-<div class="choices">{% for e in d.editions %}<label class="pick"><input type="checkbox" name="item" value="{{ e.key }}"{% if e.on %} checked{% endif %}><span><bdi>{{ e.name }}</bdi> <small>{{ e.size }}</small></span></label>{% endfor %}</div></li>
+<div class="choices">{% for e in d.editions %}<label class="pick"><input type="checkbox" name="item" value="{{ e.key }}"{% if e.on %} checked{% endif %}><span><bdi>{{ e.name }}</bdi> <small>{{ e.size }}</small>{% if e.review %} <small>Review before sharing</small>{% endif %}</span></label>{% endfor %}</div></li>
 {% endfor %}
 </ul>
 </details>

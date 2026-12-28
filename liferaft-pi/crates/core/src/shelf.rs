@@ -266,6 +266,35 @@ impl Store {
         }
     }
 
+    /// A shelf with an unavailable choice must not remain reachable, even as
+    /// the fallback, while the owner is waiting to review that choice. No
+    /// earlier, deselected item may become visible through that fallback.
+    pub fn withdraw_pending(&self, active: &Selection, pending: &Selection) -> io::Result<()> {
+        if pending.is_empty() {
+            return Ok(());
+        }
+        let mut removed = false;
+        // Remove the fallback first so it cannot become active when current is removed.
+        for name in ["previous", "current"] {
+            let path = self.root.join(name);
+            if Shelf::open(&path).is_ok_and(|s| {
+                s.manifest.items.iter().all(|i| active.contains(&i.item.key) && !pending.contains(&i.item.key))
+            }) {
+                continue;
+            }
+            match fs::remove_file(path) {
+                Ok(()) => removed = true,
+                Err(e) if e.kind() == io::ErrorKind::NotFound => (),
+                Err(e) => return Err(e),
+            }
+        }
+        if removed {
+            Disk.settle(&self.root)?;
+            self.tidy();
+        }
+        Ok(())
+    }
+
     /// Frees the room of a file that leaves the library. The shelf from before
     /// may still hold on to it.
     pub fn forget(&self, key: &str) {
