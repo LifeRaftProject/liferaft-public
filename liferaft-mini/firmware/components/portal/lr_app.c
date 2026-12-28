@@ -142,7 +142,8 @@ static void answer_catalog(lr_app *a, lr_answer *out) {
         first = false;
         lr_put(b, k->title);
         lr_put(b, ",\"index\":"); lr_put_text(b, k->index);
-        lr_putf(b, ",\"signed\":%s}", k->signature == LR_SIGNED_VALID ? "true" : "false");
+        char sha[65]; lr_hex(sha, k->manifest_sha, 32);
+        lr_putf(b, ",\"signed\":%s,\"manifest_sha256\":\"%s\"}", k->signature == LR_SIGNED_VALID ? "true" : "false", sha);
     }
     lr_put(b, "]}");
 }

@@ -145,6 +145,7 @@ function reconcilePackageIndexes(before, after) {
       var key = packageKey(entry);
       var prior = before.packages.filter(function (one) { return packageKey(one) === key; })[0];
       if (prior && prior.index === entry.index && prior.signed === entry.signed &&
+          prior.manifest_sha256 === entry.manifest_sha256 &&
           JSON.stringify(prior.title) === JSON.stringify(entry.title)) { keepKeys[key] = true; }
     });
   }

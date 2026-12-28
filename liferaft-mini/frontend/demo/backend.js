@@ -247,7 +247,7 @@
         board: { mode: state.board.mode },
         safety: { on: state.safety.on },
         home: guestHome(),
-        packages: visiblePackages().map(function (one) { return { id: one.manifest.id, version: one.manifest.version, title: one.manifest.title, index: one.manifest.index, signed: one.signature === 'valid' }; })
+        packages: visiblePackages().map(function (one) { return { id: one.manifest.id, version: one.manifest.version, title: one.manifest.title, index: one.manifest.index, signed: one.signature === 'valid', manifest_sha256: one.sha256 }; })
       };
     }
     /* ---- A package sent from the owner's phone, as one .lrpack file ---- */
