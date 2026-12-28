@@ -49,8 +49,13 @@ function memory({ incoming, drives = windowsDrives }) {
     const need = files.reduce((n, f) => n + f.size, 0); if (need + 4 * 1048576 > d.free) throw new Plain('The card has too little space.', `The documents need ${Math.ceil(need / 1048576)} MB.`);
     const slug = name.normalize('NFKD').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 24).replace(/-+$/, ''), pack = `own-${slug ? slug + '-' : ''}${crypto.randomBytes(3).toString('hex')}`;
     const day = new Date().toLocaleDateString('sv-SE'), version = '1.0.0', all = path.join(d.root, 'liferaft', 'packages'), folder = path.join(all, pack), listed = [], items = [];
-    fs.mkdirSync(all, { recursive: true }); fs.mkdirSync(path.join(folder, 'files'), { recursive: true });
+    fs.mkdirSync(all, { recursive: true });
+    // Claim a new directory exclusively. Cleanup is only permitted after this
+    // write has created the collection; never reuse or delete an existing name.
+    try { fs.mkdirSync(folder); }
+    catch (e) { throw new Plain('The card could not be written.', 'Try again. What was on it before is unchanged.', e.message); }
     try {
+      fs.mkdirSync(path.join(folder, 'files'));
       step('Copying your documents...'); let done = 0;
       for (const [i, f] of files.entries()) {
         const p = `files/${String(i + 1).padStart(2, '0')}.${f.end}`;
