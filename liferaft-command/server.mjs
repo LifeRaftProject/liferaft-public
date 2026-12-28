@@ -57,7 +57,7 @@ export function createCommand(filename, now = Date.now, options = {}) {
   const give = (res, file) => { const size = statSync(file.path).size; res.writeHead(200, { 'Content-Type': file.type, 'Content-Length': size, 'Content-Disposition': `attachment; filename="${file.name}"` }); createReadStream(file.path).on('error', () => res.destroy()).pipe(res) }
 
   // What devices may ask. They prove who they are with their key. There are no cookies here.
-  async function fromDevice(req, res, route, open) {
+  async function fromDevice(req, res, route, publicOnly) {
     if (!['enrollment/claim', 'enrollment/claimed', 'device/checkin', 'device/manifest', 'device/file'].includes(route)) return false
     const { raw, b } = await read(req, 32768)
     fleet.tidy()
@@ -72,8 +72,9 @@ export function createCommand(filename, now = Date.now, options = {}) {
       if (!asked()) refuse(403, 'device_denied')
       const m = await lib.manifest(b.profile_id)
       if (!asked()) refuse(403, 'device_denied')
-      // Private files don't travel over a connection that others can read.
-      if (open && !options.secure) m.files = m.files.filter(f => f.public)
+      // The separate device-only HTTP listener is always unencrypted, even
+      // when the administrative listener is configured for HTTPS.
+      if (publicOnly) m.files = m.files.filter(f => f.public === true)
       if (route === 'device/manifest') { const a = fleet.answer('manifest', m); res.writeHead(200, { 'Content-Type': 'application/json', 'X-Life-Raft-Signature': a.signature, 'Content-Length': a.bytes.length }); res.end(a.bytes) }
       else { const f = m.files.find(f => f.id === b.file_id) ?? refuse(404, 'file_unavailable'); give(res, { path: lib.path(store.get('SELECT * FROM files WHERE id=?', f.id)), name: 'file', type: 'application/octet-stream' }) }
     }
