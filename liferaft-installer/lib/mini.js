@@ -149,9 +149,13 @@ function mini({ tools, pack, backups, now = () => new Date(), wait = 1500 }) {
   function saved(name) {
     const b = list().find((x) => x.name === name);
     if (!b) throw new Plain('This backup was not found.');
-    const data = b.complete ? fs.readFileSync(path.join(backups, name, 'private.bin')) : Buffer.alloc(0);
-    if (sha(data) !== b.sha256) throw new Plain('This backup is damaged.', 'Its checksum does not match. The installer does not use it.');
-    return { ...b, data, file: path.join(backups, name, 'private.bin') };
+    const damaged = () => new Plain('This backup is damaged.', 'Its size or checksum does not match. The installer does not use it.');
+    const file = path.join(backups, name, 'private.bin');
+    if (!b.complete || !Number.isSafeInteger(b.bytes) || b.bytes <= 0) throw damaged();
+    let data;
+    try { data = fs.readFileSync(file); } catch { throw damaged(); }
+    if (data.length !== b.bytes || sha(data) !== b.sha256) throw damaged();
+    return { ...b, data, file };
   }
 
   /* ---- Writing. Every way in needs a checked copy of what is on the board. ---- */
@@ -231,7 +235,12 @@ function mini({ tools, pack, backups, now = () => new Date(), wait = 1500 }) {
     await resting(port, async () => {
       await same(port, device);
       if (!await unlocked(port, device.family)) throw new Plain('This board is locked against new programs.', 'Nothing was written.');
-      await change({ what: 'restore', device: device.id, copy: copyName, from: name }, (state) => write(port, device, [[0, old.file]], step, 'Putting the saved software back...', state));
+      await change({ what: 'restore', device: device.id, copy: copyName, from: name }, (state) => temp(async (dir) => {
+        /* The original backup may have changed during the device checks. Use the checked bytes for both writing and verification. */
+        const file = path.join(dir, 'restore.bin');
+        fs.writeFileSync(file, old.data, { flag: 'wx', mode: 0o600 });
+        await write(port, device, [[0, file]], step, 'Putting the saved software back...', state);
+      }));
     });
     const r = path.join(backups, name, 'record.json');
     fs.writeFileSync(r, JSON.stringify({ ...JSON.parse(fs.readFileSync(r, 'utf8')), restored: now().toISOString() }, null, 2));
