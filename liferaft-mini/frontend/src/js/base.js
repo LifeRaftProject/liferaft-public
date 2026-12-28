@@ -73,6 +73,13 @@ function icon(name) {
 
 /* Small settings that stay on this phone. They never leave it. */
 var keep = {
+  /* For callers whose saved data must not be mistaken for an empty value. */
+  inspect: function (key) {
+    try {
+      var text = localStorage.getItem('lrm_' + key);
+      return { ok: true, present: text !== null, value: text === null ? null : JSON.parse(text) };
+    } catch (e) { return { ok: false, present: false, value: null }; }
+  },
   get: function (key) {
     try { var text = localStorage.getItem('lrm_' + key); return text === null ? null : JSON.parse(text); } catch (e) { return null; }
   },

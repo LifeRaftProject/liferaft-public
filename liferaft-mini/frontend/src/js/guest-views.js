@@ -16,11 +16,84 @@ function linkCard(href, title, about, iconName, extra) {
 }
 
 /* ---- Guides ---- */
-/* A checklist's ticks stay on this phone, by the list's id and the step's. */
-var ticked = null;
+/* A checklist's marks remain on this browser when local storage can save them. */
+var ticked = null, tickSnapshot = null, tickProblem = '', tickSaved = false;
+function inspectedTicks() {
+  var read = keep.inspect('ticks');
+  if (!read.ok) { return null; }
+  var saved = read.present ? read.value : {};
+  if (!saved || typeof saved !== 'object' || Array.isArray(saved) || !Object.keys(saved).every(function (key) {
+    return key.indexOf('/') > 0 && saved[key] === 1;
+  })) { return null; }
+  return saved;
+}
+function tickSignature(marks) { return JSON.stringify(Object.keys(marks).sort()); }
 function ticks() {
-  if (!ticked) { var saved = keep.get('ticks'); ticked = saved && typeof saved === 'object' ? saved : {}; }
+  if (ticked === null) {
+    var saved = inspectedTicks();
+    ticked = saved || {};
+    if (saved === null) { tickProblem = 'read'; }
+    else { tickSnapshot = tickSignature(saved); }
+  }
   return ticked;
+}
+
+// A second page can change local storage while this page retains its own
+// marks. Keep the displayed choices but do not describe them as saved.
+function recheckTicks() {
+  if (ticked === null || tickProblem === 'read') { return; }
+  var saved = inspectedTicks();
+  if (saved === null || tickSignature(saved) !== tickSnapshot) { tickProblem = 'read'; }
+}
+function refreshTickStatus() {
+  recheckTicks();
+  if (ticked !== null) { updateTickStatus(); }
+}
+window.addEventListener('storage', function (event) {
+  if (event.key === 'lrm_ticks' || event.key === null) { refreshTickStatus(); }
+});
+window.addEventListener('focus', refreshTickStatus);
+document.addEventListener('visibilitychange', function () {
+  if (!document.hidden) { refreshTickStatus(); }
+});
+
+function tickStatusText() {
+  if (tickProblem === 'read') { return t('checks.read'); }
+  if (tickProblem === 'write') { return t('checks.write'); }
+  return tickSaved ? t('checks.saved') : t('checks.note');
+}
+function updateTickStatus(focus) {
+  Array.prototype.forEach.call(document.querySelectorAll('[data-testid="tick-persistence"]'), function (panel) {
+    var status = panel.querySelector('[role="status"]');
+    var retry = panel.querySelector('button');
+    var message = tickStatusText();
+    if (status.textContent !== message) { status.textContent = message; }
+    retry.hidden = tickProblem !== 'write';
+    if (focus && retry.hidden) { status.focus(); }
+  });
+}
+function saveTicks(focus) {
+  var marks = ticks();
+  if (tickProblem !== 'read') {
+    var saved = inspectedTicks();
+    // Do not replace a previous record that could not be read, or was
+    // changed by another page after this checklist was opened. A temporary
+    // storage failure can be retried while the known prior record is intact.
+    if (saved === null) { tickProblem = 'write'; }
+    else if (tickSignature(saved) !== tickSnapshot) { tickProblem = 'read'; }
+    else if (keep.set('ticks', marks)) {
+      tickSnapshot = tickSignature(marks); tickProblem = ''; tickSaved = true;
+    } else { tickProblem = 'write'; }
+  }
+  updateTickStatus(focus);
+}
+function tickStatus() {
+  ticks();
+  recheckTicks();
+  return el('div', { 'class': 'no-print', lang: document.documentElement.lang, 'data-testid': 'tick-persistence' }, [
+    el('p', { 'class': 'hint', role: 'status', tabindex: '-1', text: tickStatusText() }),
+    el('button', { type: 'button', 'class': 'btn quiet', hidden: tickProblem !== 'write', 'data-testid': 'tick-retry', text: t('checks.retry'), on: { click: function () { saveTicks(true); } } })
+  ]);
 }
 
 function checkList(items, list) {
@@ -28,7 +101,7 @@ function checkList(items, list) {
     var key = list + '/' + item.id;
     var box = el('input', { type: 'checkbox', checked: ticks()[key] === 1, on: { change: function () {
       if (box.checked) { ticks()[key] = 1; } else { delete ticks()[key]; }
-      keep.set('ticks', ticks());
+      saveTicks();
     } } });
     return el('li', {}, el('label', {}, [box, el('span', { text: withNumber(item.text) })]));
   }));
@@ -36,7 +109,7 @@ function checkList(items, list) {
 
 function clearTicks(list, place) {
   Object.keys(ticks()).forEach(function (key) { if (key.indexOf(list + '/') === 0) { delete ticks()[key]; } });
-  keep.set('ticks', ticks());
+  saveTicks();
   Array.prototype.forEach.call(place.querySelectorAll('.checklist input'), function (box) { box.checked = false; });
 }
 
@@ -123,7 +196,9 @@ function sourceList(sources, verified) {
 }
 
 function guideBody(guide, language) {
-  return el('div', { 'class': 'guide', lang: language }, guide.blocks.map(function (block) { return guideBlock(block, guide.id); }));
+  var blocks = guide.blocks.map(function (block) { return guideBlock(block, guide.id); });
+  if (isChecklist(guide)) { blocks.unshift(tickStatus()); }
+  return el('div', { 'class': 'guide', lang: language }, blocks);
 }
 
 function isChecklist(guide) { return guide.blocks.some(function (block) { return block.type === 'checks'; }); }
@@ -134,7 +209,6 @@ function guideParts(guide, verified) {
   var checklist = isChecklist(guide);
   return [
     el('p', { 'class': 'lead', text: withNumber(guide.summary) }),
-    checklist ? el('p', { 'class': 'hint no-print', text: t('checks.note') }) : null,
     body,
     checklist ? el('p', {}, el('button', { type: 'button', 'class': 'btn quiet no-print', 'data-testid': 'clear-ticks', text: t('checks.clear'), on: { click: function () { clearTicks(guide.id, body); } } })) : null,
     related.length ? el('section', {}, [el('h2', { text: t('guide.related') }), el('div', { 'class': 'link-list' }, related.map(guideCard))]) : null,
