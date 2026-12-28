@@ -96,13 +96,27 @@ export function integrations(store, now, keys, dirs, fetcher = fetch) {
     for (const e of config.entities) {
       if (!ENTITY.test(e)) refuse(400, 'invalid_entity')
       let r; try { r = await fetcher(`${config.url}/api/states/${e}`, { headers: { Authorization: `Bearer ${secret}` }, redirect: 'error', signal: AbortSignal.timeout(5000) }) } catch { refuse(502, 'home_assistant_unreachable') }
-      if (r.status === 401) refuse(502, 'home_assistant_refused_token')
-      if (r.status === 404) { out.push({ entity: e, state: null, why: 'not_found' }); continue }
-      if (!r.ok) refuse(502, 'home_assistant_unreachable')
-      const body = await r.text(); if (body.length > 65536) refuse(502, 'answer_too_large')
-      let j; try { j = JSON.parse(body) } catch { refuse(502, 'answer_not_understood') }
-      if (typeof j.state !== 'string') refuse(502, 'answer_not_understood')
-      out.push({ entity: e, state: j.state.slice(0, 120), unit: String(j.attributes?.unit_of_measurement ?? '').slice(0, 20), name: String(j.attributes?.friendly_name ?? e).slice(0, 80), at: Date.parse(j.last_updated) || null })
+      // An error response is not a reading, and its body is not needed.
+      if (r.status !== 200) {
+        void r.body?.cancel().catch(() => {})
+        if (r.status === 401 || r.status === 403) refuse(502, 'home_assistant_refused_token')
+        if (r.status === 404) { out.push({ entity: e, state: null, why: 'not_found' }); continue }
+        refuse(502, 'home_assistant_unreachable')
+      }
+      // Limit bytes while receiving, not after buffering the entire reply.
+      const parts = []; let size = 0
+      try {
+        for await (const part of r.body ?? []) {
+          size += part.byteLength
+          if (size > 65536) refuse(502, 'answer_too_large')
+          parts.push(part)
+        }
+      } catch (err) { if (err.status) throw err; refuse(502, 'home_assistant_unreachable') }
+      let j; try { j = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(Buffer.concat(parts))) } catch { refuse(502, 'answer_not_understood') }
+      if (!j || typeof j !== 'object' || Array.isArray(j) || typeof j.state !== 'string' || j.entity_id !== undefined && j.entity_id !== e) refuse(502, 'answer_not_understood')
+      const a = j.attributes && typeof j.attributes === 'object' && !Array.isArray(j.attributes) ? j.attributes : {}
+      const at = typeof j.last_updated === 'string' ? Date.parse(j.last_updated) : NaN
+      out.push({ entity: e, state: j.state.slice(0, 120), unit: typeof a.unit_of_measurement === 'string' ? a.unit_of_measurement.slice(0, 20) : '', name: typeof a.friendly_name === 'string' ? a.friendly_name.slice(0, 80) : e, at: Number.isFinite(at) ? at : null })
     }
     return out
   }
