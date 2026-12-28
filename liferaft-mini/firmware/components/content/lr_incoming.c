@@ -217,18 +217,17 @@ void lr_incoming_end(lr_incoming *in) {
 /* Puts the checked folder in place. An older version makes way only now, when the new one is complete. */
 static bool activate(lr_incoming *in) {
     lr_packages *k = in->packages;
-    char from[320], to[320], trash[320];
+    char from[320], to[320], old[320];
     staged(in, "", from, sizeof from);
     lr_packages_path(k, in->one.id, "", to, sizeof to);
-    lr_packages_trash(k, in->one.id, trash, sizeof trash);
-    struct stat info;
-    if (!*from || !*to || !*trash) return false;
-    if (!stat(trash, &info)) lr_packages_remove_tree(trash, sizeof trash);
+    lr_packages_aside(k, in->one.id, old, sizeof old);
+    if (!*from || !*to || !*old) return false;
     lr_packages_stop_check(k, in->one.id);
-    bool had = !stat(to, &info);
-    if (had && rename(to, trash)) return false;
-    if (rename(from, to)) { if (had) rename(trash, to); return false; }
-    if (had) lr_packages_remove_tree(trash, sizeof trash);
+    bool had;
+    if (!lr_packages_prepare_replace(k, in->one.id, &had)) return false;
+    if (had && rename(to, old)) return false;
+    if (rename(from, to)) { if (had) rename(old, to); return false; }
+    /* Keep the previous folder until the live package is read back and checked. */
     return true;
 }
 lr_incoming_news lr_incoming_step(lr_incoming *in, size_t budget) {
@@ -238,6 +237,7 @@ lr_incoming_news lr_incoming_step(lr_incoming *in, size_t budget) {
     stop_check(in);
     if (!card_there(in)) { in->state = LR_IN_PARTIAL; return LR_IN_IDLE; }
     if (result < 0) { remove_staged(in); in->state = LR_IN_DAMAGED; return LR_IN_BAD; }
+    if (!lr_packages_match_manifest(in->packages, &in->one, STAGING)) { in->state = LR_IN_DAMAGED; return LR_IN_BAD; }
     if (!activate(in)) { in->state = LR_IN_PARTIAL; return LR_IN_IDLE; }     /* "look at the card again" tries once more */
     char id[41];
     lr_copy(id, sizeof id, in->one.id);

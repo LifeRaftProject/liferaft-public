@@ -20,7 +20,7 @@ typedef struct {
     uint64_t bytes;
     uint8_t manifest_sha[32];
     lr_signed signature;
-    bool private_class, incompatible, lacks, damaged, verified, fresh;    /* lacks: a package it needs isn't there */
+    bool private_class, incompatible, lacks, damaged, verified, fresh, replacement_pending;    /* lacks: a package it needs isn't there */
 } lr_package;
 typedef struct {
     lr_store *store;
@@ -52,10 +52,15 @@ lr_signed lr_packages_signed(const lr_packages *k, const uint8_t *manifest_sha, 
 /* Reads up to budget bytes of the files. 1: all match, -1: one doesn't, 0: more to read */
 int lr_packages_check(const lr_packages *k, const lr_package *one, const char *folder, lr_check *c, int *checked, size_t budget);
 void lr_packages_check_end(lr_check *c);
+/* Confirms the manifest and optional signature still match the parsed package. */
+bool lr_packages_match_manifest(const lr_packages *k, const lr_package *one, const char *folder);
 bool lr_packages_remove_tree(char *path, size_t cap);
 /* Makes the folders of a path below the card's root: all before the last name, and that too if whole. 0 when they are there. */
 int lr_packages_make_folders(const lr_packages *k, char *path, bool whole);
 void lr_packages_trash(const lr_packages *k, const char *id, char *out, size_t cap);
+void lr_packages_aside(const lr_packages *k, const char *id, char *out, size_t cap);   /* where the old version waits while the new one takes its place */
+/* Restores a lone replacement backup before retry, and refuses an unresolved pair. */
+bool lr_packages_prepare_replace(const lr_packages *k, const char *id, bool *had);
 void lr_packages_stop_check(lr_packages *k, const char *id);
 /* Takes a folder that just arrived into the list, in place of an older version. Nothing else is read again. */
 void lr_packages_adopt(lr_packages *k, const char *id);
