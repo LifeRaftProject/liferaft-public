@@ -258,6 +258,13 @@ var DURATIONS = [['0', 'notice.forever'], ['3600', null], ['21600', null], ['864
 var STARTS = [3600, 21600, 86400, 259200, 604800];
 var NOTICE_CATEGORIES = ['general', 'information', 'supplies', 'looking_for', 'help', 'safety', 'community'];
 
+/* A notice write can partially reach storage, even when it is not confirmed. */
+function noticeFailure(problem, place) {
+  if (problem instanceof Problem && problem.kind === 'refused' && problem.code !== 'not_stored' && problem.code !== 'internal') { return false; }
+  if (place.isConnected) { say(place, t('notice.unconfirmed'), 'bad'); }
+  return true;
+}
+
 function noticeForm(notice) {
   var expiry = DURATIONS.map(function (one) { return [one[0], one[1] ? t(one[1]) : formatMinutes(Number(one[0]) / 60)]; });
   if (notice && notice.expires) { expiry.unshift(['keep', t('notice.until', { time: formatTime(notice.expires) })]); }
@@ -317,10 +324,12 @@ function noticeForm(notice) {
     ]),
     el('label', { 'class': 'check' }, [el('input', { type: 'checkbox', id: 'notice-pinned', checked: given.pinned === true }), el('span', { text: t('notice.pinned') })]),
     preview
-  ], t(notice ? 'save' : 'notice.publish'), function (form) {
+  ], t(notice ? 'save' : 'notice.publish'), function (form, place) {
     var body = compose(form);
     if (!body) { return null; }
-    return send(notice ? 'PUT' : 'POST', 'announcements' + (notice ? '/' + notice.id : ''), body).then(function () { showTab('notices', true); say(byId('notice-message'), t(notice ? 'saved' : 'notice.published'), 'good'); });
+    return send(notice ? 'PUT' : 'POST', 'announcements' + (notice ? '/' + notice.id : ''), body).then(function () { showTab('notices', true); say(byId('notice-message'), t(notice ? 'saved' : 'notice.published'), 'good'); }, function (problem) {
+      if (!noticeFailure(problem, place)) { throw problem; }
+    });
   }, [el('button', { type: 'button', 'class': 'btn quiet', id: 'notice-show-preview', text: t('notice.preview'), on: { click: showPreview } }),
     notice ? el('button', { type: 'button', 'class': 'btn quiet', text: t('cancel'), on: { click: function () { showTab('notices', true); } } }) : null])]);
 }
@@ -339,7 +348,10 @@ function noticeList() {
       el('p', { 'class': 'row' }, [
         el('button', { type: 'button', 'class': 'btn quiet', 'data-edit': notice.id, text: t('notice.edit'), on: { click: function () { add(clear(byId('notice-editor')), noticeForm(notice)); byId('notice-title-en').focus(); } } }),
         el('button', { type: 'button', 'class': 'btn quiet', 'data-remove': notice.id, text: t('notice.remove'), on: { click: function () { askFirst(ask, t('notice.remove.ask'), t('notice.remove'), function () {
-          press(place, send('DELETE', 'announcements/' + notice.id)).then(function () { showTab('notices', true); say(byId('notice-message'), t('notice.removed'), 'good'); }, quietly);
+          say(place, t('working'), 'busy');
+          send('DELETE', 'announcements/' + notice.id).then(function () { showTab('notices', true); say(byId('notice-message'), t('notice.removed'), 'good'); }, function (problem) {
+            if (!noticeFailure(problem, place) && place.isConnected) { say(place, explain(problem), 'bad'); }
+          });
         }); } } })
       ]), ask
     ]);
