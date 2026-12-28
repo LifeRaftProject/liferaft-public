@@ -751,6 +751,7 @@ export const WORDS = {
   "e.incident_closed": ["It is closed already.","Ya está cerrado."],
   "e.task_unavailable": ["That task is not here.","Esa tarea no está aquí."],
   "e.integration_off": ["Turn it on first.","Actívalo primero."],
+  "e.integration_changed": ["The Home Assistant setup changed. Read the current selection again.","La configuración de Home Assistant cambió. Vuelve a leer la selección actual."],
   "e.invalid_entity": ["One of the things to read is not written correctly.","Una de las cosas para leer no está bien escrita."],
   "e.home_assistant_unreachable": ["Home Assistant does not answer.","Home Assistant no responde."],
   "e.home_assistant_refused_token": ["Home Assistant did not accept the token.","Home Assistant no aceptó el token."],
