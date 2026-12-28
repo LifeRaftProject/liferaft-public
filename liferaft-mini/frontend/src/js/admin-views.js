@@ -115,7 +115,8 @@ var PANELS = {
   update: function () {
     var state = owner.state;
     var bar = el('progress', { max: '100', value: 0, hidden: true, 'aria-label': t('update.progress') });
-    var parts = [card(t('update.now'), [facts([[t('fact.version'), state.device.firmware], [t('fact.board'), state.device.board]]), el('p', { text: t('update.text') })])];
+    var reportedUpdate = { none: 'update.reported.none', receiving: 'update.reported.receiving', ready: 'update.reported.ready', trial: 'update.reported.trial' };
+    var parts = [card(t('update.now'), [facts([[t('fact.version'), state.device.firmware], [t('fact.board'), state.device.board]]), el('p', { id: 'update-reported-state', role: 'status', text: t(reportedUpdate[state.update.state]) }), el('p', { text: t('update.text') })])];
     parts.push(card(t('update.file'), [sendForm('update-form', [
       el('div', { 'class': 'field' }, [el('label', { 'for': 'update-file', text: t('update.choose') }), el('input', { id: 'update-file', 'data-field': 'file', type: 'file', accept: '.bin' }), el('small', { 'class': 'problem', id: 'update-file-problem', hidden: true })]), bar
     ], t('update.send'), function (form) {
@@ -125,7 +126,7 @@ var PANELS = {
       return sendFirmware(file, function (percent) { bar.value = percent; }).then(function () { showTab('update', true); }, function (problem) { bar.hidden = true; throw problem; });
     })]));
     if (state.update.state === 'ready') {
-      parts.push(card(t('update.ready', { version: state.update.version }), [el('p', { text: t('update.ready.text') }), sendForm('activate-form', [passphraseField('activate-pass')], t('update.start'), function () {
+      parts.push(card(state.update.version === null ? t('update.ready.unknown') : t('update.ready', { version: state.update.version }), [el('p', { text: t('update.ready.text') }), sendForm('activate-form', [passphraseField('activate-pass')], t('update.start'), function () {
         return send('POST', 'firmware/activate', { version: state.update.version, passphrase: byId('activate-pass').value }, 'accepted.json').then(function (result) { goodbye(result, t('update.start'), [el('p', { text: t('update.started') })]); });
       })], 'update-ready'));
     }
