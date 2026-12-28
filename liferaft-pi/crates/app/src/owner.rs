@@ -409,7 +409,10 @@ const PROBLEMS: [(&str, &str); 54] = [
     ("signature", "That update doesn't come from your computer, so the hub didn't take it."),
     ("damaged", "The update file is damaged. Copy it again from your computer."),
     ("other-base", "That update is for another card. Make one that fits this hub's card."),
-    ("same", "That version is already running."),
+    (
+        "same",
+        "That version is already running, waiting to start, or kept for recovery. Restart to try the saved copy, or choose a different version for a new update.",
+    ),
     ("upload", "The file did not arrive in one piece. Stay close to the hub and send it again."),
     ("too-large", "That file is too large."),
     ("not-a-backup", "That file isn't a Life Raft backup."),
@@ -439,6 +442,13 @@ fn no_refusal_leaves_the_owner_without_words() {
     for no in No::ALL {
         assert!(PROBLEMS.iter().any(|(code, _)| *code == no.code()), "{no:?}");
     }
+}
+
+#[test]
+fn protected_update_refusal_explains_safe_retry() {
+    let words = said_about("same").unwrap();
+    assert!(words.contains("running") && words.contains("waiting") && words.contains("recovery"));
+    assert!(words.contains("Restart") && words.contains("different version"));
 }
 
 /// Where to go after a request to the device part.
