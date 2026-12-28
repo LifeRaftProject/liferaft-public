@@ -14,9 +14,30 @@ put() { echo "$2" > ".$1.new" && sync ".$1.new" && mv ".$1.new" "$1" && sync .; 
 
 number() { case $1 in '' | *[!0-9]*) echo 0 ;; *) echo "$1" ;; esac; }
 
-whole() { # NAME: whether this layer is there and undamaged
+# NAME: 0 verified match, 1 confirmed mismatch or invalid name, 2 unresolved
+# verification. Missing or unreadable artifacts, or an incomplete checksum,
+# are not evidence that a queued update is beyond recovery.
+whole() {
     case $1 in '' | .* | -* | *[!A-Za-z0-9.+-]*) return 1 ;; esac
-    [ -s "$1.layer" ] && [ "$(sha256sum < "$1.layer" | cut -c1-64)" = "$(cat "$1.sum" 2>/dev/null)" ]
+    # The writer creates plain files, never pipes or links. Refuse other
+    # types before opening either artifact. A checksum is exactly 65 bytes;
+    # read at most one extra byte in case its size changes before the read.
+    [ -f "$1.layer" ] && [ ! -L "$1.layer" ] && [ -s "$1.layer" ] || return 2
+    [ -f "$1.sum" ] && [ ! -L "$1.sum" ] || return 2
+    bytes=$(stat -c %s "$1.sum" 2>/dev/null) || return 2
+    [ "$bytes" = 65 ] || return 2
+    expected=$(head -c 66 "$1.sum" 2>/dev/null && printf '.') || return 2
+    newline='
+'
+    case $expected in *"$newline".) expected=${expected%"$newline".} ;; *) return 2 ;; esac
+    case $expected in '' | *[!0-9a-f]*) return 2 ;; esac
+    [ "${#expected}" -eq 64 ] || return 2
+    # Only hash a regular nonempty layer with a usable expected checksum.
+    actual=$(sha256sum 2>/dev/null < "$1.layer") || return 2
+    actual=${actual%% *}
+    case $actual in '' | *[!0-9a-f]*) return 2 ;; esac
+    [ "${#actual}" -eq 64 ] || return 2
+    [ "$actual" = "$expected" ]
 }
 
 # The trial count is a decimal u32, just as in update.rs. Compare its
@@ -69,17 +90,26 @@ pick() {
     # A read error or interrupted pointer is not a failed trial. Keep its
     # reference and fall back to current instead of removing a possible update.
     if read_next; then
-        if [ "${#tried}" -le "${#TRIES}" ] && [ "$tried" -lt $TRIES ] && whole "$name"; then
-            put next "$name $((tried + 1))"
-            echo "$name"
-            return
+        state=1  # A valid exhausted trial has already failed.
+        if [ "${#tried}" -le "${#TRIES}" ] && [ "$tried" -lt $TRIES ]; then
+            state=0
+            whole "$name" || state=$?
         fi
-        put failed "$name"
-        rm -f next
-        sync .
+        case $state in
+            0) put next "$name $((tried + 1))"; echo "$name"; return ;;
+            1) put failed "$name"; rm -f next; sync . ;;
+            # Unresolved I/O: do not advance or discard the trial.
+        esac
     fi
-    name=$(cat current 2>/dev/null)
-    if whole "$name"; then echo "$name"; elif [ -n "$name" ]; then put failed "$name"; fi
+    if name=$(cat current 2>/dev/null); then
+        state=0
+        whole "$name" || state=$?
+        case $state in
+            0) echo "$name" ;;
+            1) if [ -n "$name" ]; then put failed "$name"; fi ;;
+        esac
+    fi
+    return 0
 }
 
 [ "$1" = pick ] && { pick "$2"; exit; }   # for the tests
