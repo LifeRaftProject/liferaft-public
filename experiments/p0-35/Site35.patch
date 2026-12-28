@@ -1,0 +1,69 @@
+--- a/flash/installer.js
++++ b/flash/installer.js
+@@ -11,3 +11,3 @@
+  const m=JSON.parse(decode.decode(raw))
+- requireOk(m.board===board && m.version==='0.1.4' && m.flash===8388608 && m.files.length===4,'Profile')
++ requireOk(m.board===board && m.version==='0.1.5' && m.flash===8388608 && m.files.length===4,'Profile')
+  const segments=[]
+--- a/flash/v3/setup.js
++++ b/flash/v3/setup.js
+@@ -58,3 +58,3 @@
+   guard(navigator.serial,'Browser')
+-  say('Verified V3 package 0.1.4. Check the board before continuing.')
++  say('Verified V3 package 0.1.5. Check the board before continuing.')
+   $('ready').hidden=false
+@@ -82,3 +82,3 @@
+   await boot()
+-  say('Mini 0.1.4 started. Use the USB setup helper to continue.')
++  say('Mini 0.1.5 started. Use the USB setup helper to continue.')
+  }catch(e){
+@@ -103,3 +103,3 @@
+  const v=JSON.parse(s.slice(9));if(v.type!=='hello')continue;
+- guard(v.board===board&&v.product==='Life Raft Mini'&&v.firmware==='0.1.4'&&v.provisioned===false,'Unexpected Mini');
++ guard(v.board===board&&v.product==='Life Raft Mini'&&v.firmware==='0.1.5'&&v.provisioned===false,'Unexpected Mini');
+  if(v.network==='owner')return
+--- a/releases/mini-v3-offline.html
++++ b/releases/mini-v3-offline.html
+@@ -1,3 +1,3 @@
+ <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src 'none'; script-src 'sha256-ebZCOlib58bRHbZiVk3xA/f234aHHIpOKB+TCHLmjPw='; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
++<meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src 'none'; script-src 'sha256-uRo2658bNLXm4iN4013yfIgpt9vV501HbjcLH1Su4zY='; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+ <title>Life Raft Mini • V3 offline preview</title>
+@@ -40,3 +40,3 @@
+  const m=JSON.parse(decode.decode(raw))
+- requireOk(m.board===board && m.version==='0.1.4' && m.flash===8388608 && m.files.length===4,'Profile')
++ requireOk(m.board===board && m.version==='0.1.5' && m.flash===8388608 && m.files.length===4,'Profile')
+  const segments=[]
+@@ -143,3 +143,3 @@
+   guard(navigator.serial,'Browser')
+-  say('Verified V3 package 0.1.4. Check the board before continuing.')
++  say('Verified V3 package 0.1.5. Check the board before continuing.')
+   $('ready').hidden=false
+@@ -167,3 +167,3 @@
+   await boot()
+-  say('Mini 0.1.4 started. Use the USB setup helper to continue.')
++  say('Mini 0.1.5 started. Use the USB setup helper to continue.')
+  }catch(e){
+@@ -188,3 +188,3 @@
+  const v=JSON.parse(s.slice(9));if(v.type!=='hello')continue;
+- guard(v.board===board&&v.product==='Life Raft Mini'&&v.firmware==='0.1.4'&&v.provisioned===false,'Unexpected Mini');
++ guard(v.board===board&&v.product==='Life Raft Mini'&&v.firmware==='0.1.5'&&v.provisioned===false,'Unexpected Mini');
+  if(v.network==='owner')return
+--- a/releases/mini-v3-setup.html
++++ b/releases/mini-v3-setup.html
+@@ -1,2 +1,2 @@
+-<!doctype html><html lang="en"><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-ceMrF8EXLF8p48+qESF0I22Dt7LBd9SYnE56lgxwGLQ='; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; connect-src 'none'"><title>Life Raft Mini USB setup</title><style>body{font:1.2rem/1.5 system-ui;color:#083f42;background:#fff7e6;max-width:36rem;margin:8vh auto;padding:1rem}button{color:white;background:#083f42;border:none;border-radius:.6rem;font:inherit;padding:.8rem;margin:.3rem}pre{white-space:pre-wrap;overflow-wrap:anywhere}</style><h1>Find your Mini Wi-Fi</h1><p>For a new V3 Mini only. Use a private screen. Connect the Mini by USB and close any serial monitor. Opening the port may restart the board.</p><button id="read">Select Mini USB port</button><button id="clear">Hide details</button><p role="status" id="status"></p><pre id="details"></pre><script>'use strict';
++<!doctype html><html lang="en"><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-FcawH2bwV4G5eMjIJ0CkuXS5FcZz5jMtTNKdvBQGBm4='; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; connect-src 'none'"><title>Life Raft Mini USB setup</title><style>body{font:1.2rem/1.5 system-ui;color:#083f42;background:#fff7e6;max-width:36rem;margin:8vh auto;padding:1rem}button{color:white;background:#083f42;border:none;border-radius:.6rem;font:inherit;padding:.8rem;margin:.3rem}pre{white-space:pre-wrap;overflow-wrap:anywhere}</style><h1>Find your Mini Wi-Fi</h1><p>For a new V3 Mini only. Use a private screen. Connect the Mini by USB and close any serial monitor. Opening the port may restart the board.</p><button id="read">Select Mini USB port</button><button id="clear">Hide details</button><p role="status" id="status"></p><pre id="details"></pre><script>'use strict';
+ const byId=id=>document.getElementById(id),read=byId('read'),statusLine=byId('status'),detailsBox=byId('details');
+@@ -33,3 +33,3 @@
+  if(mode==='hello'){
+- if(v.product!=='Life Raft Mini'||v.board!=='heltec-v3-us915-8mb'||v.firmware!=='0.1.4'||v.provisioned!==false)throw Error();
++ if(v.product!=='Life Raft Mini'||v.board!=='heltec-v3-us915-8mb'||v.firmware!=='0.1.5'||v.provisioned!==false)throw Error();
+  if(v.network!=='owner')continue;
+--- a/flash/v3/index.html
++++ b/flash/v3/index.html
+@@ -11,3 +11,3 @@
+ <p><a href="/releases/mini-v3-offline.html" download>Download the offline installer preview</a> and <a href="/releases/mini-v3-setup.html" download>save the USB setup helper</a>. Open the installer HTML in desktop Chrome or Edge. Keep both files and the six signed release files together when available. No firmware is included.</p>
+-<details><summary>Offline installer SHA-256</summary><code style="overflow-wrap:anywhere">986aab39b0f2077c538423c09861c869e45e97083e8416d910dd3f5e4a50d552</code></details></section>
++<details><summary>Offline installer SHA-256</summary><code style="overflow-wrap:anywhere">5d4140e5078508e90e92d1ae261c104ebd350316e2d00b6508864f7f888edab3</code></details></section>
+ <section class="route-card kit"><h2>Is your board blank?</h2>

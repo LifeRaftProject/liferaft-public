@@ -1,0 +1,18 @@
+--- a/liferaft-mini/VERSION
++++ b/liferaft-mini/VERSION
+@@ -1 +1 @@
+-0.1.5-alpha.34
++0.1.5
+--- a/liferaft-mini/content/changes.js
++++ b/liferaft-mini/content/changes.js
+@@ -6,8 +6,8 @@
+   /* Where the project will be published. */
+   project: 'https://liferaft.page/',
+   changes: [
+-    { version: '0.1.5-alpha.34', date: '2026-12-27', items: [
+-      ['Lab preview. The guest page checks again after a network change or when you return from Wi-Fi settings. Select the saved Mini network if your phone switched away.', 'Vista previa. La página vuelve a intentarlo al cambiar de red o al regresar de los ajustes Wi-Fi. Si tu teléfono cambió de red, elige la red guardada del Mini.'],
++    { version: '0.1.5', date: '2026-12-27', items: [
++      ['V3 candidate. The guest page checks again after a network change or when you return from Wi-Fi settings. Select the saved Mini network if your phone switched away.', 'Versión candidata V3. La página vuelve a intentarlo al cambiar de red o al regresar de los ajustes Wi-Fi. Si tu teléfono cambió de red, elige la red guardada del Mini.'],
+       ['Send an OK without your name or note. This does not cancel earlier help requests. The network may still identify your device.', 'Puedes avisar que estás bien sin enviar tu nombre ni tu nota. No se cancelan solicitudes anteriores de ayuda. La red aún puede identificar tu dispositivo.']
+     ] },
+     { version: '0.1.4', date: '2026-12-27', items: [

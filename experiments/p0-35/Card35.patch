@@ -1,0 +1,9 @@
+--- a/releases/mini-guest-card.html
++++ b/releases/mini-guest-card.html
+@@ -17,4 +17,5 @@
+ <li>Choose <b>Stay connected</b> if your phone warns there’s no internet.</li>
++<li>If your phone switches Wi-Fi after a Mini restart, select the name printed above again, even on Samsung with Auto reconnect on. Return to the same tab. Check for your last message before sending again.</li>
+ <li>Open <b>http://192.168.219.1/</b> in your browser. Bookmark it to return. Choose a guide from the home screen or search for one.</li></ol>
+-<p lang="es">Escanea el código o elige la red en Ajustes. Si falla una contraseña antigua, olvida solo esta red y vuelve a conectarte. Mantén la conexión sin internet. Abre <b>http://192.168.219.1/</b> en el navegador, guarda la página y elige o busca una guía.</p>
++<p lang="es">Escanea el código o elige la red en Ajustes. Si falla una contraseña antigua, olvida solo esta red y vuelve a conectarte. Mantén la conexión sin internet. Si el teléfono cambia de red al reiniciarse el Mini, vuelve a elegir la red indicada arriba. Regresa a la misma pestaña y comprueba si llegó tu mensaje antes de repetirlo. Abre <b>http://192.168.219.1/</b> en el navegador, guarda la página y elige o busca una guía.</p>
+ <button id="print">Print guest card</button></article>
