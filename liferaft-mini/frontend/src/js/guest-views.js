@@ -252,56 +252,123 @@ function itemView(value) {
   return { title: pick(item.title), topic: item.section, itemState: 'ready', parts: [item.summary ? el('p', { 'class': 'lead', text: pick(item.summary) }) : null, body, itemFacts(found)] };
 }
 
-/* A guide document from a package. Same checks and same look as the built-in guides. */
+/* A guide document from a package. Retry the file itself, not its catalog or
+   the whole reader, so a transient read failure does not lose the route. */
 function remoteGuide(address) {
-  var place = el('div', { role: 'status', text: t('loading') });
-  call('GET', address, { answer: 'guide-document.json', timeout: 30000 }).then(function (document) {
-    clear(place).removeAttribute('role');
-    document.guides.forEach(function (guide) {
-      if (document.guides.length > 1) { place.appendChild(el('h2', { text: guide.title })); }
-      add(place, [el('p', { 'class': 'lead', text: withNumber(guide.summary) }), guideBody(guide, document.language), sourceList(guide.sources, guide.verified || document.verified)]);
+  var place = el('div', {});
+  var retry = null;
+  function load() {
+    var move = retry && document.activeElement === retry;
+    var waiting = el('p', { 'class': 'card', role: 'status', tabindex: '-1', text: t('loading') });
+    add(clear(place), waiting);
+    if (move) { waiting.focus({ preventScroll: true }); }
+    call('GET', address, { answer: 'guide-document.json', timeout: 30000 }).then(function (document) {
+      if (!window.document.documentElement.contains(place)) { return; }
+      var focused = window.document.activeElement === waiting;
+      clear(place);
+      document.guides.forEach(function (guide) {
+        if (document.guides.length > 1) { place.appendChild(el('h2', { text: guide.title })); }
+        add(place, [el('p', { 'class': 'lead', text: withNumber(guide.summary) }), guideBody(guide, document.language), sourceList(guide.sources, guide.verified || document.verified)]);
+      });
+      if (focused) { byId('page-title').focus({ preventScroll: true }); }
+    }, function (problem) {
+      if (!document.documentElement.contains(place)) { return; }
+      var focused = document.activeElement === waiting;
+      retry = el('button', { type: 'button', 'class': 'btn', 'data-testid': 'guide-file-retry', text: t('guide.file.retry'), on: { click: load } });
+      add(clear(place), el('div', { 'class': 'card' }, [el('p', { role: 'alert', text: explain(problem) }), retry]));
+      if (focused) { retry.focus({ preventScroll: true }); }
     });
-  }, function (problem) { add(clear(place), el('p', { 'class': 'card', role: 'alert', text: explain(problem) })); });
+  }
+  load();
   return place;
 }
 
-/* A map is a picture. Zoom changes its size, and the frame scrolls. */
+/* A map is a picture. Zoom changes its size, and the frame scrolls.
+   A file retry replaces only the image, keeping the frame, zoom and places. */
 function mapViewer(item, address) {
   var map = item.map || null;
   var sizes = [100, 150, 220, 320];
-  var at = 0;
+  var at = 0, ready = false, picture = null, placeButtons = [];
   var marker = el('span', { 'class': 'map-marker', hidden: true, 'aria-hidden': 'true' });
-  var picture = el('img', { src: address, alt: t('map.alt', { title: pick(item.title) }), 'data-testid': 'map-picture' });
-  var sheet = el('div', { 'class': 'map-sheet' }, [picture, marker]);
-  var frame = el('div', { 'class': 'map-frame', tabindex: '0', role: 'region', 'aria-label': pick(item.title) }, sheet);
-  var problem = el('p', { 'class': 'card', role: 'alert', hidden: true, text: t('map.failed') });
-  picture.addEventListener('error', function () { frame.hidden = true; problem.hidden = false; });
+  var sheet = el('div', { 'class': 'map-sheet' }, marker);
+  var frame = el('div', { 'class': 'map-frame', tabindex: '0', role: 'region', 'aria-label': pick(item.title), hidden: true }, sheet);
+  var message = el('p', { role: 'status', tabindex: '-1', text: t('map.loading') });
+  var retry = el('button', { type: 'button', 'class': 'btn', 'data-testid': 'map-file-retry', hidden: true, text: t('map.retry'), on: { click: load } });
+  var status = el('div', { 'class': 'card', 'data-testid': 'map-file-status' }, [message, retry]);
+  function controls() {
+    out.disabled = !ready || at === 0;
+    into.disabled = !ready || at === sizes.length - 1;
+    whole.disabled = !ready;
+    placeButtons.forEach(function (button) { button.disabled = !ready; });
+  }
   function zoom(step) {
     at = step === 0 ? 0 : Math.max(0, Math.min(sizes.length - 1, at + step));
     sheet.style.width = sizes[at] + '%';
-    out.disabled = at === 0;
-    into.disabled = at === sizes.length - 1;
+    controls();
   }
   function button(text, step) { return el('button', { type: 'button', 'class': 'btn quiet', text: text, on: { click: function () { zoom(step); } } }); }
   var out = button(t('map.out'), -1);
   var into = button(t('map.in'), 1);
-  zoom(0);
-  return el('div', {}, [
-    el('div', { 'class': 'row no-print' }, [into, out, button(t('map.whole'), 0), el('button', { type: 'button', 'class': 'btn quiet', text: t('guide.print'), on: { click: function () { window.print(); } } })]),
-    problem, frame,
-    map ? el('p', { 'class': 'hint', text: [pick(map.area), map.scale, t('map.north.' + map.north), t('map.drawn', { day: formatDay(map.drawn) })].filter(Boolean).join(' · ') }) : null,
-    map && map.places && map.places.length ? el('section', {}, [el('h2', { text: t('map.places') }), el('ol', { 'class': 'places' }, map.places.map(function (place) {
-      return el('li', {}, el('button', {
-        type: 'button', 'class': 'link-card', on: {
-          click: function () {
-            marker.hidden = false;
-            marker.style.left = place.x + '%';
-            marker.style.top = place.y + '%';
-            marker.scrollIntoView({ block: 'center', inline: 'center' });
-          }
+  var whole = button(t('map.whole'), 0);
+  var places = map && map.places && map.places.length ? el('section', {}, [el('h2', { text: t('map.places') }), el('ol', { 'class': 'places' }, map.places.map(function (place) {
+    var control = el('button', {
+      type: 'button', 'class': 'link-card', on: {
+        click: function () {
+          marker.hidden = false;
+          marker.style.left = place.x + '%';
+          marker.style.top = place.y + '%';
+          marker.scrollIntoView({ block: 'center', inline: 'center' });
         }
-      }, el('span', { 'class': 'link-copy' }, [el('strong', { text: pick(place.name) }), place.detail ? el('span', { text: pick(place.detail) }) : null])));
-    }))]) : null
+      }
+    }, el('span', { 'class': 'link-copy' }, [el('strong', { text: pick(place.name) }), place.detail ? el('span', { text: pick(place.detail) }) : null]));
+    placeButtons.push(control);
+    return el('li', {}, control);
+  }))]) : null;
+  function load() {
+    var move = document.activeElement === retry;
+    ready = false;
+    frame.hidden = true; status.hidden = false; retry.hidden = true;
+    message.setAttribute('role', 'status'); message.textContent = t('map.loading');
+    controls();
+    if (move) { message.focus({ preventScroll: true }); }
+    var next = el('img', { alt: t('map.alt', { title: pick(item.title) }), 'data-testid': 'map-picture' });
+    var pending = true;
+    var deadline = window.setTimeout(function () {
+      fail();
+      next.removeAttribute('src');
+    }, 30000);
+    function finish() {
+      if (picture !== next || !pending) { return false; }
+      pending = false;
+      window.clearTimeout(deadline);
+      return true;
+    }
+    next.addEventListener('load', function () {
+      if (!finish()) { return; }
+      var focused = document.activeElement === message;
+      ready = true; frame.hidden = false; status.hidden = true; controls();
+      if (focused) { frame.focus({ preventScroll: true }); }
+    });
+    function fail() {
+      if (!finish()) { return; }
+      var focused = document.activeElement === message;
+      ready = false; frame.hidden = true; status.hidden = false; retry.hidden = false;
+      message.setAttribute('role', 'alert'); message.textContent = t('map.failed');
+      controls();
+      if (focused) { retry.focus({ preventScroll: true }); }
+    }
+    next.addEventListener('error', fail);
+    if (picture) { sheet.replaceChild(next, picture); } else { sheet.insertBefore(next, marker); }
+    picture = next;
+    picture.src = address;
+  }
+  zoom(0);
+  load();
+  return el('div', {}, [
+    el('div', { 'class': 'row no-print' }, [into, out, whole, el('button', { type: 'button', 'class': 'btn quiet', text: t('guide.print'), on: { click: function () { window.print(); } } })]),
+    status, frame,
+    map ? el('p', { 'class': 'hint', text: [pick(map.area), map.scale, t('map.north.' + map.north), t('map.drawn', { day: formatDay(map.drawn) })].filter(Boolean).join(' · ') }) : null,
+    places
   ]);
 }
 
