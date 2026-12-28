@@ -2,7 +2,9 @@
 @media(prefers-color-scheme:dark){:root{--ink:#fff7e6;--back:#0b2426;--card:#123437;--line:#2f5a5c;--soft:#b9cdc9;--bad:#ffb09a;--good:#9fe0d3}}
 *{box-sizing:border-box}body{margin:0}
 header{background:var(--teal);color:var(--ivory)}header div,main,footer{max-width:820px;margin:auto;padding:14px 5%}
-header div{display:flex;align-items:center;gap:14px;font-size:1.25rem;font-weight:700}
+header div{display:flex;flex-wrap:wrap;align-items:center;gap:14px;font-size:1.25rem;font-weight:700}
+header div>img{flex:none}
+header div>span{min-width:0;max-width:100%;overflow-wrap:anywhere}
 .chip{font-size:.8rem;border:1px solid var(--ivory);border-radius:99px;padding:.1rem .7rem;margin-left:auto}
 main:focus{outline:none}h1{line-height:1.2;font-size:clamp(1.6rem,5vw,2.2rem);margin:1rem 0 .4rem}h2{font-size:1.15rem;margin:1.4rem 0 .5rem}
 p{margin:.5rem 0}.soft{color:var(--soft)}
