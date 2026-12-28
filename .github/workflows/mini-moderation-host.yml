@@ -1,0 +1,39 @@
+name: Mini moderation host tests
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/mini-moderation-host.yml'
+      - 'liferaft-mini/firmware/components/base/**'
+      - 'liferaft-mini/firmware/components/storage/**'
+      - 'liferaft-mini/firmware/tests/host/message_delete_order.c'
+      - 'liferaft-mini/firmware/tests/host/message_moderation_order.c'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  portable:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Portable C message moderation regression tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          src=liferaft-mini/firmware/components/storage/lr_messages.c
+          core=liferaft-mini/firmware/components/base/lr_base.c
+          host=liferaft-mini/firmware/tests/host
+          includes=(-I liferaft-mini/firmware/components/base -I liferaft-mini/firmware/components/storage)
+          flags=(-std=gnu11 -O1 -g -Wall -Wextra -Werror -ffunction-sections -fdata-sections -Wl,--gc-sections)
+          gcc "${flags[@]}" "${includes[@]}" "$src" "$core" "$host/message_moderation_order.c" -o "$RUNNER_TEMP/moderation"
+          for scenario in expiry capacity nested ancestry ordinary; do
+            echo "Moderation: $scenario"
+            timeout 30s "$RUNNER_TEMP/moderation" "$scenario"
+          done
+          gcc "${flags[@]}" "${includes[@]}" "$src" "$host/message_delete_order.c" -o "$RUNNER_TEMP/moderation-delete"
+          for scenario in clear remove; do
+            echo "Deletion: $scenario"
+            timeout 30s "$RUNNER_TEMP/moderation-delete" "$scenario"
+          done
