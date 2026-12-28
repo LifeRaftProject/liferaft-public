@@ -40,6 +40,26 @@ function clearTicks(list, place) {
   Array.prototype.forEach.call(place.querySelectorAll('.checklist input'), function (box) { box.checked = false; });
 }
 
+/* An open guide must also respect a change to the phone's motion preference.
+   Only stop drawings when reduced motion is enabled; never resume them without a guest's choice. */
+var pictureMotion = media('(prefers-reduced-motion: reduce)');
+function stopPicture(svg) {
+  svg.pauseAnimations();
+  svg.setCurrentTime(0);
+}
+function reducePictures(event) {
+  if (!event.matches) { return; }
+  Array.prototype.forEach.call(document.querySelectorAll('.step-picture button'), function (button) {
+    var svg = button.parentNode.querySelector('svg');
+    if (svg) {
+      stopPicture(svg);
+      button.textContent = t('guide.picture.play');
+    }
+  });
+}
+if (pictureMotion.addEventListener) { pictureMotion.addEventListener('change', reducePictures); }
+else if (pictureMotion.addListener) { pictureMotion.addListener(reducePictures); }
+
 /* The drawing for a step. It's part of this page, so it's there without the Mini. A moving one can be
    paused. On a phone that asks for less movement it starts stopped, and plays only when asked. */
 function stepPicture(picture) {
@@ -50,8 +70,17 @@ function stepPicture(picture) {
   svg.setAttribute('aria-label', picture.alt);
   var pause = null;
   if (svg.querySelector('animate, animateTransform')) {
-    var still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (still) { svg.pauseAnimations(); }
+    var still = pictureMotion.matches;
+    if (still) {
+      svg.pauseAnimations();
+      // The SVG was imported off-document; some browsers initialize its clock on insertion.
+      // Freeze the inserted drawing at its first frame before the page can paint.
+      Promise.resolve().then(function () {
+        if (document.documentElement.contains(svg)) {
+          stopPicture(svg);
+        }
+      });
+    }
     pause = el('button', { type: 'button', 'class': 'btn quiet no-print', text: t(still ? 'guide.picture.play' : 'guide.picture.pause'), on: { click: function () {
       var stopped = svg.animationsPaused();
       if (stopped) { svg.unpauseAnimations(); } else { svg.pauseAnimations(); }

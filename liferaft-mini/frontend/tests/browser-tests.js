@@ -146,8 +146,49 @@ const PASS = 'synthetic canary passphrase 7Q';
   await test('a dark phone never flashes light before the script runs', async () => { const p = await browser.tab(); await p.media({ 'prefers-color-scheme': 'dark' }); await p.send('Emulation.setScriptExecutionDisabled', { value: true }); await p.send('Page.navigate', { url: `${device.guest}/` }); await wait(700); await p.send('Emulation.setScriptExecutionDisabled', { value: false }); const c = await p.eval(`getComputedStyle(document.body).backgroundColor`); must(c === 'rgb(11, 19, 24)', c); });
   await test('high contrast works with an automatic dark theme', async () => { await page.media({ 'prefers-color-scheme': 'dark' }); await page.eval(`localStorage.setItem('lrm_prefs', JSON.stringify({ theme: 'auto', contrast: 'high', text: 'normal', lang: 'en' }))`); await page.go('about:blank'); await page.go(`${device.guest}/`); await page.until(`document.querySelectorAll('.shortcut').length === 6`); must(await page.eval(`getComputedStyle(document.body).backgroundColor`) === 'rgb(0, 0, 0)', 'not applied'); await page.media({ 'prefers-color-scheme': 'light' }); });
   await test('no page is too wide and no button too small, 320 to 1280 px, normal and large text', async () => { for (const size of ['normal', 'large']) for (const [w, h] of [[320, 568], [375, 667], [390, 844], [430, 932], [844, 390], [768, 1024], [1280, 800]]) { await page.size(w, h, w < 1000); await page.eval(`localStorage.setItem('lrm_prefs', JSON.stringify({ theme: 'light', contrast: 'normal', text: '${size}', lang: 'es' }))`); await page.send('Page.reload'); await wait(200); for (const v of GUEST_VIEWS) { await guestView(v); const l = await page.eval(LAYOUT); must(!l.wide.length && !l.scroll && !l.small.length, `${v} ${w} px ${size}: ${JSON.stringify(l)}`); } } });
+  // Another tab was opened for the no-flash test. Foreground this tab so keyboard focus
+  // and animation clocks are measured in the page a guest is actually viewing.
+  await page.send('Page.bringToFront');
   await test('keyboard: skip link first, visible focus, Enter opens a guide', async () => { await page.size(390, 844); await page.eval(`localStorage.removeItem('lrm_prefs')`); await page.go('about:blank'); await page.go(`${device.guest}/`); await page.until(`document.querySelectorAll('.shortcut').length === 6`); await page.key('Tab'); must(await page.eval(`document.activeElement.id`) === 'skip', await page.eval(`document.activeElement.outerHTML.slice(0,80)`)); for (let i = 0; i < 25 && !(await page.eval(`document.activeElement.matches('.shortcut')`)); i += 1) { await page.key('Tab'); const s = await page.eval(`getComputedStyle(document.activeElement).outlineStyle`); must(s === 'solid' || s === 'auto', `no focus ring: ${await page.eval('document.activeElement.outerHTML.slice(0,90)')}`); } await page.key('Enter'); await page.until(`document.querySelector('.guide')`); must(await page.eval(`document.activeElement.id`) === 'page-title', 'focus did not move to the title'); });
-  await test('reduced motion is respected', async () => { await page.media({ 'prefers-reduced-motion': 'reduce' }); must(await page.eval(`getComputedStyle(document.querySelector('#lang-toggle')).transitionDuration`) === '0s', 'moves'); await page.eval(`(location.hash = '#guide=cpr-adult', 0)`); await page.until(`document.querySelectorAll('.step-picture svg').length === 4`); await wait(600); must(await page.eval(`[...document.querySelectorAll('.step-picture button')].length === 2 && [...document.querySelectorAll('.step-picture button')].every((b) => b.textContent === 'Play' && b.parentElement.querySelector('svg').animationsPaused() && b.parentElement.querySelector('svg').getCurrentTime() === 0)`), 'a drawing moves unasked'); await page.eval(`(location.hash = '', 0)`); await page.until(`document.querySelectorAll('.shortcut').length === 6`); await page.media({ 'prefers-color-scheme': 'light' }); });
+  await test('reduced motion is respected', async () => {
+    await page.send('Page.bringToFront');
+    await page.media({ 'prefers-reduced-motion': 'no-preference' });
+    const motion = `[...document.querySelectorAll('.step-picture button')].map((b) => { const svg = b.parentElement.querySelector('svg'); return { label: b.textContent, paused: svg.animationsPaused(), time: svg.getCurrentTime() }; })`;
+    const still = async () => {
+      const states = await page.eval(motion);
+      must(states.length === 2 && states.every((s) => s.label === 'Play' && s.paused && s.time === 0), 'a drawing moves unasked: ' + JSON.stringify(states));
+    };
+    // Start with a fresh normal-motion guide, then change the preference while it stays open.
+    await page.eval(`(location.hash = '', 0)`);
+    await page.until(`!document.querySelector('#home').hidden && document.querySelectorAll('.shortcut').length === 6`);
+    await page.eval(`(location.hash = '#guide=cpr-adult', 0)`);
+    await page.until(`!document.querySelector('#page').hidden && document.querySelectorAll('.step-picture svg').length === 4`);
+    await wait(600);
+    const normal = await page.eval(motion);
+    must(normal.length === 2 && normal.every((s) => s.label === 'Pause' && !s.paused && s.time > 0.3), 'normal-motion guide did not autoplay: ' + JSON.stringify(normal));
+    await page.media({ 'prefers-reduced-motion': 'reduce' });
+    must(await page.eval(`getComputedStyle(document.querySelector('#lang-toggle')).transitionDuration`) === '0s', 'moves');
+    await wait(600);
+    await still();
+    await page.click('.step-picture button');
+    await wait(600);
+    const playing = await page.eval(motion);
+    must(playing[0].label === 'Pause' && !playing[0].paused && playing[0].time > 0.3, 'opt-in Play did not start the clock');
+    must(playing[1].label === 'Play' && playing[1].paused && playing[1].time === 0, 'a second drawing started unasked');
+    await page.click('.step-picture button');
+    const paused = (await page.eval(motion))[0];
+    await wait(300);
+    must(paused.label === 'Play' && paused.paused && (await page.eval(motion))[0].time === paused.time, 'opt-in Pause did not freeze the clock');
+    await page.eval(`(location.hash = '', 0)`);
+    await page.until(`!document.querySelector('#home').hidden && document.querySelectorAll('.shortcut').length === 6`);
+    await page.eval(`(location.hash = '#guide=cpr-adult', 0)`);
+    await page.until(`!document.querySelector('#page').hidden && document.querySelectorAll('.step-picture svg').length === 4`);
+    await wait(600);
+    await still();
+    await page.eval(`(location.hash = '', 0)`);
+    await page.until(`!document.querySelector('#home').hidden && document.querySelectorAll('.shortcut').length === 6`);
+    await page.media({ 'prefers-color-scheme': 'light' });
+  });
   await page.eval(`localStorage.setItem('lrm_prefs', JSON.stringify({ theme: 'dark', contrast: 'normal', text: 'normal', lang: 'en' }))`); await page.go('about:blank'); await page.go(`${device.guest}/`); await page.until(`document.querySelectorAll('.shortcut').length === 6`); await shot('guest-390-dark'); await page.size(1280, 800, false); await wait(200); await shot('guest-1280-dark');
   await test('MINI-02: the guest page names no owner address, and guests can\'t load owner files', async () => { const names = device.table.files.filter((f) => !f.surfaces.includes('guest')); for (const f of names) for (const at of f.served_at) must((await fetch(device.guest + at)).status === 404, at); for (const f of device.table.files.filter((x) => x.surfaces.includes('guest') && /\.(html|js|css)$/.test(x.path))) { const body = await (await fetch(device.guest + f.served_at[0])).text(); must(!/api\/v1\/(admin|setup)|['"]\/?(admin|setup)['"]|\bpassphrase\b|\brecovery_code\b|setup-main|admin-main/.test(body), `${f.path} names something private`); } return `${names.length} owner files refused`; });
   await test('unchanged files are not sent again, changed names never collide', async () => { for (const f of device.table.files) { const base = f.surfaces.includes('guest') ? device.guest : null; if (!base) continue; const a = await fetch(base + f.served_at[0]); const b = await fetch(base + f.served_at[0], { headers: { 'If-None-Match': a.headers.get('etag') } }); must(b.status === 304, f.path); must(/immutable/.test(a.headers.get('cache-control')) === /\.[0-9a-f]{10}\./.test(f.path), `${f.path}: ${a.headers.get('cache-control')}`); } });
