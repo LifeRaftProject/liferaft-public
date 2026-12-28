@@ -158,21 +158,33 @@ var PANELS = {
       card(t('recovery.new'), [el('p', { text: t('recovery.new.text') }), sendForm('code-form', [passphraseField('code-pass')], t('recovery.new'), function (form) {
         return send('POST', 'recovery-code', { passphrase: byId('code-pass').value }, 'recovery-code.json').then(function (result) { form.reset(); add(clear(codePlace), [el('p', { text: t('recovery.text') }), secretValue(result.recovery_code, 'new-recovery-code')]); return t('recovery.old_ended'); });
       }), codePlace]),
-      card(t('backup.title'), [el('p', { text: t('backup.text') }), sendForm('backup-form', [passphraseField('backup-pass')], t('backup.save'), function (form) {
-        return send('POST', 'backup', { passphrase: byId('backup-pass').value }, 'settings-backup.json').then(function (backup) { form.reset(); saveFile('life-raft-mini-settings.json', JSON.stringify(backup)); return t('backup.saved'); });
+      card(t('backup.title'), [el('p', { text: t('backup.text') }), sendForm('backup-form', [passphraseField('backup-pass')], t('backup.save'), function (form, place) {
+        return send('POST', 'backup', { passphrase: byId('backup-pass').value }, 'settings-backup.json').then(function (backup) {
+          form.reset();
+          try { saveFile('life-raft-mini-settings.json', JSON.stringify(backup)); }
+          catch (e) { if (form.isConnected) { say(place, t('backup.download_failed'), 'bad'); } return; }
+          return t('backup.saved');
+        });
       })]),
       card(t('restore.title'), [el('p', { text: t('restore.text') }), sendForm('restore-form', [
         el('div', { 'class': 'field' }, [el('label', { 'for': 'restore-file', text: t('restore.choose') }), el('input', { id: 'restore-file', 'data-field': 'backup', type: 'file', accept: '.json' }), el('small', { 'class': 'problem', id: 'restore-file-problem', hidden: true })]),
         field({ id: 'restore-pass', name: 'passphrase', label: t('restore.passphrase'), type: 'password', attrs: { autocomplete: 'off', maxlength: '128' } })
-      ], t('restore.button'), function (form) {
+      ], t('restore.button'), function (form, place) {
         var file = byId('restore-file').files[0];
         if (!file || file.size > 65000) { return fieldProblem(form, 'backup', t('check.backup')) || null; }
         return file.text().then(function (text) {
           var backup = null;
           try { backup = JSON.parse(text); } catch (e) { backup = null; }
           if (!checker.isValid('settings-backup.json', backup)) { fieldProblem(form, 'backup', t('check.backup')); throw new Problem('refused', 400, { error: 'bad_value' }); }
-          return send('POST', 'restore', { passphrase: byId('restore-pass').value, backup: backup });
-        }).then(function () { form.reset(); return t('restore.done'); });
+          return send('POST', 'restore', { passphrase: byId('restore-pass').value, backup: backup }).then(function () {
+            form.reset(); return t('restore.done');
+          }, function (problem) {
+            /* A restore may have written some settings before storage failed,
+               or completed without a readable response. Do not imply rollback. */
+            if (problem instanceof Problem && problem.kind === 'refused' && problem.code !== 'not_stored' && problem.code !== 'internal') { throw problem; }
+            if (form.isConnected) { say(place, t('restore.unconfirmed'), 'bad'); }
+          });
+        });
       })]),
       card(t('setupfile.title'), [el('p', { text: t('setupfile.text') }), el('button', { type: 'button', 'class': 'btn quiet', id: 'save-setup-file', text: t('setupfile.save'), on: { click: function () {
         saveFile('liferaft-mini.yaml', LRSetupConfig.fromState(state), 'text/yaml');
