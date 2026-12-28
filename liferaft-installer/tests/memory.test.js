@@ -23,6 +23,45 @@ test('a full, missing or failing card leaves nothing behind', async (t) => {
   d.free = 1e9; const was = fs.createWriteStream; fs.createWriteStream = () => { throw new Error('locked'); }; try { await assert.rejects(m.write('X:', 'A', step), /could not be written/); } finally { fs.createWriteStream = was; } assert.deepEqual(all(root), ['liferaft', path.join('liferaft', 'packages')]);
   await m.write('X:', 'A', step);
 });
+test('a generated collection name collision never deletes or changes an existing collection', async (t) => {
+  const { m, root } = card(t);
+  const crypto = require('node:crypto');
+  let suffix = 'abcdef';
+  t.mock.method(crypto, 'randomBytes', () => Buffer.from(suffix, 'hex'));
+  const existing = path.join(root, 'liferaft', 'packages', 'own-a-abcdef');
+  fs.mkdirSync(path.join(existing, 'files'), { recursive: true });
+  fs.writeFileSync(path.join(existing, 'files', '01.txt'), 'previous document');
+  fs.writeFileSync(path.join(existing, 'manifest.json'), 'previous manifest');
+  await m.receive('a.txt', Readable.from(['new document']));
+  await assert.rejects(m.write('X:', 'A', step));
+  assert.equal(fs.readFileSync(path.join(existing, 'files', '01.txt'), 'utf8'), 'previous document');
+  assert.equal(fs.readFileSync(path.join(existing, 'manifest.json'), 'utf8'), 'previous manifest');
+  // A conflicting directory without a manifest is still not owned by this write.
+  fs.unlinkSync(path.join(existing, 'manifest.json'));
+  fs.unlinkSync(path.join(existing, 'files', '01.txt'));
+  await assert.rejects(m.write('X:', 'A', step));
+  assert.deepEqual(fs.readdirSync(existing), ['files']);
+  assert.deepEqual(fs.readdirSync(path.join(existing, 'files')), []);
+  // A failed collision does not discard the staged documents.
+  suffix = '123456';
+  const r = await m.write('X:', 'A', step);
+  assert.notEqual(r.id, 'own-a-abcdef');
+  assert.equal(r.count, 1);
+  assert.equal(fs.readFileSync(path.join(root, 'liferaft', 'packages', r.id, 'files', '01.txt'), 'utf8'), 'new document');
+  // A later collision with a legitimately completed collection must not
+  // replace or remove the previous manifest, index, or document.
+  const first = path.join(root, 'liferaft', 'packages', r.id);
+  const paths = ['manifest.json', 'index.json', 'files/01.txt'];
+  const before = paths.map(n => fs.readFileSync(path.join(first, n)));
+  await m.receive('a.txt', Readable.from(['another document']));
+  await assert.rejects(m.write('X:', 'A', step));
+  for (const [i, n] of paths.entries()) assert.deepEqual(fs.readFileSync(path.join(first, n)), before[i]);
+  suffix = '654321';
+  const next = await m.write('X:', 'A', step);
+  assert.equal(next.count, 1);
+  assert.equal(fs.readFileSync(path.join(root, 'liferaft', 'packages', next.id, 'files', '01.txt'), 'utf8'), 'another document');
+});
+
 test('the firmware\'s own code reads and publishes it', { timeout: 60000, skip: process.env.LR_RUN_WSL_INTEGRATION !== '1' && 'Opt in with LR_RUN_WSL_INTEGRATION=1 after preparing the isolated firmware host' }, async (t) => {
   const { start } = require('../../liferaft-mini/firmware/tests/test-firmware-contract.js'), { request, PASS } = require('../../liferaft-mini/frontend/tests/contract.js');
   process.env.LR_WORK = ''; const device = await start({ guestPort: 18380, ownerPort: 18381 }); t.after(() => device.stop());
