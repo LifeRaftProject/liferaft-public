@@ -9,21 +9,27 @@ const root=resolve(process.argv[2]||'.'), manifest='PUBLIC_MANIFEST.json', sums=
 const CHUNK=64*1024, MAX_METADATA=32*1024*1024
 function check(ok){if(!ok)throw Error('Source snapshot is incomplete or has changed.')}
 function safe(p){return typeof p==='string'&&p===p.normalize('NFC')&&p.split('/').every(q=>q&&!/^[.]$|^[.][.]$|[. ]$|[\\:\x00-\x1f<>"|?*]|^(?:con|prn|aux|nul|com\d|lpt\d)(?:\.|$)|^\.git$/i.test(q))}
+function sameFile(a,b){
+  return a.isFile()&&b.isFile()&&a.dev===b.dev&&a.ino===b.ino&&a.mode===b.mode&&a.size===b.size&&a.mtimeNs===b.mtimeNs&&a.ctimeNs===b.ctimeNs
+}
 function withFile(file,expected,limit,consume){
   // Use the real opened-file size before any payload allocation or read.
   // This is a check of an owner-controlled snapshot, not a hostile filesystem
   // sandbox; refuse observed changes, nonregular files and leaf symlinks.
-  check(lstatSync(file).isFile())
+  const named=lstatSync(file,{bigint:true})
+  check(named.isFile())
   const fd=openSync(file,constants.O_RDONLY|(constants.O_NOFOLLOW||0)|(constants.O_NONBLOCK||0))
   try {
     const before=fstatSync(fd,{bigint:true})
-    check(before.isFile()&&before.size>=0n&&before.size<=BigInt(limit))
+    check(sameFile(named,before)&&before.size>=0n&&before.size<=BigInt(limit))
     if(expected!==null)check(before.size===BigInt(expected))
     const length=Number(before.size)
     const result=consume(fd,length)
     check(readSync(fd,Buffer.alloc(1),0,1,null)===0)
     const after=fstatSync(fd,{bigint:true})
-    check(before.dev===after.dev&&before.ino===after.ino&&before.size===after.size&&before.mtimeNs===after.mtimeNs&&before.ctimeNs===after.ctimeNs)
+    // The old descriptor can stay readable after its name was replaced.
+    // Verify the pathname again before reporting success.
+    check(sameFile(before,after)&&sameFile(after,lstatSync(file,{bigint:true})))
     return result
   } finally {closeSync(fd)}
 }

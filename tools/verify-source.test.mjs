@@ -26,15 +26,26 @@ function fixture(t){
  // synthetic observer turns each read request into a measurable contract.
  fs.writeFileSync(hook,`const fs=require('node:fs'), path=require('node:path'), { syncBuiltinESMExports }=require('node:module');
  const target=process.env.LR_MONITORED; const match=p=>typeof p==='string'&&path.resolve(p)===target;
- const bulk=fs.readFileSync, open=fs.openSync, close=fs.closeSync, read=fs.readSync; const tracked=new Set();
+ const bulk=fs.readFileSync, open=fs.openSync, close=fs.closeSync, read=fs.readSync; const tracked=new Set(); let replaced=false;
  fs.readFileSync=function(p,...a){if(match(p)){process.stderr.write('PROHIBITED BULK READ\\n');throw Error('synthetic bulk read guard')}return bulk.call(fs,p,...a)}
- fs.openSync=function(p,...a){const fd=open.call(fs,p,...a);if(match(p))tracked.add(fd);return fd}
+ function substitute(){if(replaced)return;replaced=true;
+   fs.renameSync(target,process.env.LR_HELD);
+   if(process.env.LR_SIM_REPLACE==='link')fs.symlinkSync(process.env.LR_HELD,target);
+   else fs.writeFileSync(target,'different synthetic source');
+ }
+ fs.openSync=function(p,...a){const fd=open.call(fs,p,...a);if(match(p)){
+   tracked.add(fd);
+   if(process.env.LR_SIM_REPLACE&&process.env.LR_SIM_REPLACE!=='final-file')substitute();
+ }return fd}
  const stat=fs.fstatSync;let statCalls=0;
- fs.fstatSync=function(fd,opts){const st=stat.call(fs,fd,opts);if(tracked.has(fd)&&process.env.LR_SIM_CHANGE==='1'&&++statCalls===2)return {...st,mtimeNs:st.mtimeNs+1n};return st}
+ fs.fstatSync=function(fd,opts){const st=stat.call(fs,fd,opts);if(tracked.has(fd)&&++statCalls===2){
+   if(process.env.LR_SIM_CHANGE==='1')return {...st,mtimeNs:st.mtimeNs+1n};
+   if(process.env.LR_SIM_REPLACE==='final-file')substitute();
+ }return st}
  fs.closeSync=function(fd){tracked.delete(fd);return close.call(fs,fd)}
  fs.readSync=function(fd,b,o,n,p){if(tracked.has(fd)){if(n>65536){process.stderr.write('READ TOO LARGE\\n');throw Error('synthetic oversized read guard')}if(process.env.LR_SIM_TRUNCATE==='1')return 0;return read.call(fs,fd,b,o,Math.min(n,3),p)}return read.call(fs,fd,b,o,n,p)}
  syncBuiltinESMExports();`)
- const run=(target=null,truncate=false,change=false)=>spawnSync(process.execPath,[...(target?['--require',hook]:[]),verifier,source],{encoding:'utf8',env:{...process.env,LR_MONITORED:target?path.join(source,target):'',LR_SIM_TRUNCATE:truncate?'1':'0',LR_SIM_CHANGE:change?'1':'0'},timeout:10000})
+ const run=(target=null,truncate=false,change=false,replace='')=>spawnSync(process.execPath,[...(target?['--require',hook]:[]),verifier,source],{encoding:'utf8',env:{...process.env,LR_MONITORED:target?path.join(source,target):'',LR_SIM_TRUNCATE:truncate?'1':'0',LR_SIM_CHANGE:change?'1':'0',LR_SIM_REPLACE:replace,LR_HELD:path.join(root,'held-original')},timeout:10000})
  return {source,entries,manifests,run}
 }
 test('valid snapshot including empty file passes with bounded short payload reads',t=>{
@@ -80,4 +91,34 @@ test('unsafe manifest paths, duplicate folded names and altered sums remain reje
  f.manifests([...f.entries,{path:'../outside.txt',bytes:0,sha256:hash('')}]);assert.equal(f.run().status,1)
  f.manifests([...f.entries,{path:'EMPTY.txt',bytes:0,sha256:hash('')}]);assert.equal(f.run().status,1)
  f.manifests();fs.appendFileSync(path.join(f.source,'SHA256SUMS'),'extra');assert.equal(f.run().status,1)
+})
+
+test('pathname replaced after open does not verify old descriptor bytes',t=>{
+ const f=fixture(t), result=f.run('nested/source.txt',false,false,'file')
+ assert.equal(fs.readFileSync(path.join(f.source,'nested/source.txt'),'utf8'),'different synthetic source')
+ assert.equal(result.status,1,result.stdout+result.stderr)
+ assert.match(result.stderr,/Source verification failed/)
+ assert(!result.stderr.includes(f.source))
+})
+test('pathname changed to a leaf symlink after open is refused',{skip:process.platform==='win32'?'requires POSIX symlink fixture':false},t=>{
+ const f=fixture(t), result=f.run('nested/source.txt',false,false,'link')
+ assert(fs.lstatSync(path.join(f.source,'nested/source.txt')).isSymbolicLink())
+ assert.equal(result.status,1,result.stdout+result.stderr)
+ assert.match(result.stderr,/Source verification failed/)
+ assert(!result.stderr.includes(f.source))
+})
+
+test('pathname replacement after final descriptor stat is refused',t=>{
+ const f=fixture(t), result=f.run('nested/source.txt',false,false,'final-file')
+ assert.equal(fs.readFileSync(path.join(f.source,'nested/source.txt'),'utf8'),'different synthetic source')
+ assert.equal(result.status,1,result.stdout+result.stderr)
+ assert.match(result.stderr,/Source verification failed/)
+ assert(!result.stderr.includes(f.source))
+})
+test('manifest pathname replacement is also refused',t=>{
+ const f=fixture(t), result=f.run('PUBLIC_MANIFEST.json',false,false,'file')
+ assert.equal(fs.readFileSync(path.join(f.source,'PUBLIC_MANIFEST.json'),'utf8'),'different synthetic source')
+ assert.equal(result.status,1,result.stdout+result.stderr)
+ assert.match(result.stderr,/Source verification failed/)
+ assert(!result.stderr.includes(f.source))
 })
