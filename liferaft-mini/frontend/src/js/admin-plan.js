@@ -17,11 +17,24 @@ function lasts(one) {
 }
 
 function loadSupplies() {
+  var items = byId('supply-items');
+  if (!items) { return Promise.resolve(); }
   planRound += 1;
   var mine = planRound;
+  function current() { return mine === planRound && byId('supply-items') === items; }
   return send('GET', 'supplies', undefined, 'admin-supplies.json').then(function (data) {
-    if (mine === planRound && byId('supply-items')) { paintSupplies(data.supplies); }
-  }, function (problem) { if (byId('supply-message')) { say(byId('supply-message'), explain(problem), 'bad'); } });
+    if (current()) { paintSupplies(data.supplies); }
+  }, function (problem) {
+    if (!current()) { return; }
+    add(clear(items), [
+      el('p', { 'class': 'message bad', role: 'alert', text: explain(problem) }),
+      el('button', { type: 'button', 'class': 'btn quiet', text: t('again'), on: { click: function () {
+        if (!current()) { return; }
+        add(clear(items), el('p', { role: 'status', text: t('loading') }));
+        loadSupplies();
+      } } })
+    ]);
+  });
 }
 
 function paintSupplies(list) {
