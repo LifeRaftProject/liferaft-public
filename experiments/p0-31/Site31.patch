@@ -1,0 +1,255 @@
+diff --git a/deploy/index.html b/deploy/index.html
+--- a/deploy/index.html
++++ b/deploy/index.html
+@@ -1,2 +1,2 @@
+-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Deploy Life Raft | Life Raft</title><meta name="description" content="Choose your board and generate a reusable deployment profile."><link rel="icon" href="../assets/favicon.svg"><link rel="stylesheet" href="../site.css?v=14c519c97f56"><script defer src="../routes.js?v=9c869a058720"></script><script defer src="../assets/setup-config.js?v=f1cd0964a499"></script><script defer src="../assets/deployment.js?v=343afa5e3d5c"></script><script defer src="../assets/deployment-packages.js?v=55834e7f5ed1"></script><script defer src="../assets/browser-coordinator.js?v=42c0d9e7882d"></script><script defer src="../assets/ota.js?v=bc17f7b2cb36"></script><script defer src="../assets/release-trust.js?v=ab227f559334"></script><script defer src="../deploy.js?v=f2e824c3ac37466c"></script><link rel="stylesheet" href="../assets/updates.css?v=66e639dfe5b5"></head><body><a class="skip" href="#main">Skip to content</a><header><div class="wrap bar"><a class="brand" href="../"><img src="../assets/mark.svg" alt="">Life Raft</a><a class="btn small" href="../choose/">Get started</a></div></header><main id="main" class="wrap section route"><div class="eyebrow">Life Raft · deploy</div><h1>Deploy Life Raft</h1><p><a href="/releases/mini-guest-card.html" download>Download a Mini guest Wi-Fi card</a> · Open the file offline to print a QR code and English and Spanish reconnect instructions. Match your current guest settings. This does not change your network.</p><p><strong>Changed the guest password?</strong> If your phone remembers the old setting, forget only the Mini guest network and join it again. Choose to stay connected without internet. On a standard Mini, open <strong>http://192.168.219.1/</strong> in your browser. <a href="https://github.com/LifeRaftProject/liferaft-public/releases/tag/p0-preview.30">See the Samsung and Fire tests</a>.</p><p class="route-intro">Choose your board and generate a reusable deployment profile.</p><div class="route-card"><h3>Classic ESP32 with 4 MB?</h3><p class="lr-dates">Released <time datetime="2026-12-27T12:30:00Z">Dec 27, 2026</time> · <a href="https://github.com/LifeRaftProject/liferaft-public/releases/tag/mini-0.1.3">Release notes</a></p><a class="btn orange" href="https://liferaft-aop.pages.dev/flash/">Deploy via USB</a> <a class="btn" href="../releases/">Get Mini 0.1.3 experimental</a><p>Use the separate downloads for first install and wireless updates. The YAML below selects a stable release when available.</p></div><div class="resource-grid"><article class="route-card"><h3>Full Hub</h3><p>Use a fresh card pack for a supported Pi or update an existing Hub from Admin.</p><a href="../releases/#hub">Hub install and release status</a></article><article class="route-card"><h3>Repurpose a phone</h3><a href="../android/">Android installation and compatibility</a><p class="lr-dates">Android 0.3.0-alpha.5 · <time datetime="2026-12-27T15:54:00Z">Dec 27, 2026</time></p></article><article class="route-card"><h3>Windows Host &amp; Command</h3><p>Desktop 0.1.0-alpha.1 · Dec 27, 2026</p><a href="../releases/#desktop">Download for Windows x64</a> · <a href="../docs/#desktop-host">Setup guide</a></article></div><div class="route-card"><h3>Prepare a Mini</h3><form id="deployment-form"><label>Board<select id="deploy-board"><option value="auto">Automatic board detection</option><option value="esp32-classic-4mb">Classic ESP32 · 4 MB</option><option value="xiao-esp32s3-sense">XIAO ESP32-S3 Sense</option></select></label><label>Firmware source<select id="deploy-source"><option value="website">liferaft.page</option><option value="github" selected>Official GitHub</option></select></label><label>Stable firmware version<input id="deploy-version" value="latest" maxlength="24"></label><label>Guest Wi-Fi name<input id="deploy-ssid" placeholder="Life Raft Guest" maxlength="32"></label><label><input type="checkbox" id="owner-custom"> Use my own admin password (private !secret)</label><label><input type="checkbox" id="guest-custom"> Use my own guest Wi-Fi password (private !secret)</label><label>Content preset<select id="deploy-preset"><option value="emergency">Emergency Mini</option><option>household</option><option>apartment</option><option>neighborhood</option><option>school</option><option>remote-community</option><option>relief-center</option><option>offline-library</option></select></label><label>Languages, comma separated<input id="deploy-languages" value="en" maxlength="140"></label><label>Power mode<select id="deploy-power"><option>EMERGENCY</option><option>CONSERVATION</option><option>TRAVEL</option></select></label><fieldset><legend>Guest access and region</legend><label>Access<select id="access"><option value="password">Password protected</option><option value="open">Open to anyone nearby</option></select></label><label>Guest limit (1–10)<input id="limit" type="number" min="1" max="10" value="4" required></label><label>Session minutes (0 for unlimited)<input id="minutes" type="number" min="0" max="1440" value="60" required></label><label>Country code (optional)<input id="country" maxlength="2" placeholder="NL"></label><label>Local emergency number (optional)<input id="emergency" inputmode="numeric" maxlength="6"></label><button type="reset" class="textbtn">Restore defaults</button></fieldset></form><p id="deployment-status" role="status"></p><label><input type="checkbox" id="deploy-explain"> Full YAML guide with examples</label><p>Leave unchecked for concise YAML. Both versions use the same settings. Use the Life Raft installer. ESPHome cannot install this profile.</p><label>Deployment YAML<textarea id="deployment-yaml" rows="18" readonly></textarea></label><button class="btn orange" id="deploy-save">Download deployment YAML</button> <button class="btn" id="deploy-legacy">Download v3 YAML</button> <button class="btn" id="deploy-copy">Copy YAML</button> <button class="btn" id="deploy-setup">Download device setup YAML</button><p>Passwords are generated on the device by default. Custom passwords are referenced by name and entered privately on the first-start page. Content selections are a plan, not an automatic download yet.</p></div><div class="route-card"><h3>Install verified firmware</h3><p id="serial-support"></p><button class="btn orange" id="release-check">Check stable channel</button><p id="release-status" role="status"></p><a class="btn" id="release-link" hidden>Download signed-release installer ZIP</a><p id="release-sha"></p><label>Verify downloaded ZIP<input type="file" id="verify-file" accept=".zip" disabled></label><p>The local installer verifies firmware, identifies the connected device, backs it up and asks before flashing. Check the signed Mini channel above; other product downloads are listed on the release page.</p></div><div class="route-card"><h3>Update an existing Mini (stable OTA)</h3><p>Choose the exact board above. Check a signed release and download only its verified application file, then reconnect to your Mini Admin Wi-Fi and upload it in Updates. No Command server needed. The Mini checks its own app signature and stages the inactive slot; restart is a separate Admin action.</p><button class="btn orange" id="ota-download">Prepare verified OTA file</button><p id="ota-status" role="status"></p><p>For wireless updates, open Admin on your Mini and select the signed update file. Do not use this file on a board with an incompatible signing root.</p></div><div class="route-card"><h3>GitHub package profiles (native Life Raft v4)</h3><ul><li><a href="../profiles/v4/auto.yaml" download>Automatic board selection</a></li><li><a href="../profiles/v4/esp32-classic-4mb.yaml" download>Classic ESP32 4 MB</a></li><li><a href="../profiles/v4/xiao-esp32s3-sense.yaml" download>XIAO ESP32-S3 Sense</a></li></ul><p>These reference <a href="https://github.com/LifeRaftProject/liferaft-public/tree/main/packages">reviewed public GitHub package files</a>; the site mirrors the templates. You can inspect the source and save a profile now. A signed stable firmware release is still required for installation or OTA.</p></div><div class="route-card"><h3>Version 3 deployment profiles</h3><ul><li><a href="../profiles/v3/auto.yaml" download>Automatic board selection</a></li><li><a href="../profiles/v3/esp32-classic-4mb.yaml" download>Classic ESP32 4 MB</a></li><li><a href="../profiles/v3/xiao-esp32s3-sense.yaml" download>XIAO ESP32-S3 Sense</a></li></ul><p>These version 3 files reference the official website and latest stable firmware. A production release must exist before installation.</p></div><p><a href="../configure/">Existing version 2 device setup profiles</a> · <a href="../docs/">Installation documentation</a></p>
++<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Deploy Life Raft | Life Raft</title><meta name="description" content="Choose your board and generate a reusable deployment profile."><link rel="icon" href="../assets/favicon.svg"><link rel="stylesheet" href="../site.css?v=14c519c97f56"><script defer src="../routes.js?v=9c869a058720"></script><script defer src="../assets/setup-config.js?v=f1cd0964a499"></script><script defer src="../assets/deployment.js?v=343afa5e3d5c"></script><script defer src="../assets/deployment-packages.js?v=55834e7f5ed1"></script><script defer src="../assets/browser-coordinator.js?v=42c0d9e7882d"></script><script defer src="../assets/ota.js?v=bc17f7b2cb36"></script><script defer src="../assets/release-trust.js?v=ab227f559334"></script><script defer src="../deploy.js?v=f2e824c3ac37466c"></script><link rel="stylesheet" href="../assets/updates.css?v=66e639dfe5b5"></head><body><a class="skip" href="#main">Skip to content</a><header><div class="wrap bar"><a class="brand" href="../"><img src="../assets/mark.svg" alt="">Life Raft</a><a class="btn small" href="../choose/">Get started</a></div></header><main id="main" class="wrap section route"><div class="eyebrow">Life Raft · deploy</div><h1>Deploy Life Raft</h1><p><a href="/releases/mini-guest-card.html" download>Download a Mini guest Wi-Fi card</a> · Open the file offline to print a QR code and English and Spanish reconnect instructions. Match your current guest settings. This does not change your network.</p><p><strong>Lost Wi-Fi after a restart?</strong> Open Wi-Fi settings and tap the saved Mini network again. On Samsung, check Auto reconnect for that network. On Fire, select the network again if needed. Stay connected without internet, then return to the guest tab. Your phone may prefer another network.</p><p><strong>Changed the guest password?</strong> If your phone remembers the old setting, forget only the Mini guest network and join it again. Choose to stay connected without internet. On a standard Mini, open <strong>http://192.168.219.1/</strong> in your browser. <a href="https://github.com/LifeRaftProject/liferaft-public/releases/tag/p0-preview.30">See the Samsung and Fire tests</a>.</p><p class="route-intro">Choose your board and generate a reusable deployment profile.</p><div class="route-card"><h3>Classic ESP32 with 4 MB?</h3><p class="lr-dates">Released <time datetime="2026-12-27T12:30:00Z">Dec 27, 2026</time> · <a href="https://github.com/LifeRaftProject/liferaft-public/releases/tag/mini-0.1.3">Release notes</a></p><a class="btn orange" href="https://liferaft-aop.pages.dev/flash/">Deploy via USB</a> <a class="btn" href="../releases/">Get Mini 0.1.3 experimental</a><p>Use the separate downloads for first install and wireless updates. The YAML below selects a stable release when available.</p></div><div class="resource-grid"><article class="route-card"><h3>Full Hub</h3><p>Use a fresh card pack for a supported Pi or update an existing Hub from Admin.</p><a href="../releases/#hub">Hub install and release status</a></article><article class="route-card"><h3>Repurpose a phone</h3><a href="../android/">Android installation and compatibility</a><p class="lr-dates">Android 0.3.0-alpha.5 · <time datetime="2026-12-27T15:54:00Z">Dec 27, 2026</time></p></article><article class="route-card"><h3>Windows Host &amp; Command</h3><p>Desktop 0.1.0-alpha.1 · Dec 27, 2026</p><a href="../releases/#desktop">Download for Windows x64</a> · <a href="../docs/#desktop-host">Setup guide</a></article></div><div class="route-card"><h3>Prepare a Mini</h3><form id="deployment-form"><label>Board<select id="deploy-board"><option value="auto">Automatic board detection</option><option value="esp32-classic-4mb">Classic ESP32 · 4 MB</option><option value="xiao-esp32s3-sense">XIAO ESP32-S3 Sense</option></select></label><label>Firmware source<select id="deploy-source"><option value="website">liferaft.page</option><option value="github" selected>Official GitHub</option></select></label><label>Stable firmware version<input id="deploy-version" value="latest" maxlength="24"></label><label>Guest Wi-Fi name<input id="deploy-ssid" placeholder="Life Raft Guest" maxlength="32"></label><label><input type="checkbox" id="owner-custom"> Use my own admin password (private !secret)</label><label><input type="checkbox" id="guest-custom"> Use my own guest Wi-Fi password (private !secret)</label><label>Content preset<select id="deploy-preset"><option value="emergency">Emergency Mini</option><option>household</option><option>apartment</option><option>neighborhood</option><option>school</option><option>remote-community</option><option>relief-center</option><option>offline-library</option></select></label><label>Languages, comma separated<input id="deploy-languages" value="en" maxlength="140"></label><label>Power mode<select id="deploy-power"><option>EMERGENCY</option><option>CONSERVATION</option><option>TRAVEL</option></select></label><fieldset><legend>Guest access and region</legend><label>Access<select id="access"><option value="password">Password protected</option><option value="open">Open to anyone nearby</option></select></label><label>Guest limit (1–10)<input id="limit" type="number" min="1" max="10" value="4" required></label><label>Session minutes (0 for unlimited)<input id="minutes" type="number" min="0" max="1440" value="60" required></label><label>Country code (optional)<input id="country" maxlength="2" placeholder="NL"></label><label>Local emergency number (optional)<input id="emergency" inputmode="numeric" maxlength="6"></label><button type="reset" class="textbtn">Restore defaults</button></fieldset></form><p id="deployment-status" role="status"></p><label><input type="checkbox" id="deploy-explain"> Full YAML guide with examples</label><p>Leave unchecked for concise YAML. Both versions use the same settings. Use the Life Raft installer. ESPHome cannot install this profile.</p><label>Deployment YAML<textarea id="deployment-yaml" rows="18" readonly></textarea></label><button class="btn orange" id="deploy-save">Download deployment YAML</button> <button class="btn" id="deploy-legacy">Download v3 YAML</button> <button class="btn" id="deploy-copy">Copy YAML</button> <button class="btn" id="deploy-setup">Download device setup YAML</button><p>Passwords are generated on the device by default. Custom passwords are referenced by name and entered privately on the first-start page. Content selections are a plan, not an automatic download yet.</p></div><div class="route-card"><h3>Install verified firmware</h3><p id="serial-support"></p><button class="btn orange" id="release-check">Check stable channel</button><p id="release-status" role="status"></p><a class="btn" id="release-link" hidden>Download signed-release installer ZIP</a><p id="release-sha"></p><label>Verify downloaded ZIP<input type="file" id="verify-file" accept=".zip" disabled></label><p>The local installer verifies firmware, identifies the connected device, backs it up and asks before flashing. Check the signed Mini channel above; other product downloads are listed on the release page.</p></div><div class="route-card"><h3>Update an existing Mini (stable OTA)</h3><p>Choose the exact board above. Check a signed release and download only its verified application file, then reconnect to your Mini Admin Wi-Fi and upload it in Updates. No Command server needed. The Mini checks its own app signature and stages the inactive slot; restart is a separate Admin action.</p><button class="btn orange" id="ota-download">Prepare verified OTA file</button><p id="ota-status" role="status"></p><p>For wireless updates, open Admin on your Mini and select the signed update file. Do not use this file on a board with an incompatible signing root.</p></div><div class="route-card"><h3>GitHub package profiles (native Life Raft v4)</h3><ul><li><a href="../profiles/v4/auto.yaml" download>Automatic board selection</a></li><li><a href="../profiles/v4/esp32-classic-4mb.yaml" download>Classic ESP32 4 MB</a></li><li><a href="../profiles/v4/xiao-esp32s3-sense.yaml" download>XIAO ESP32-S3 Sense</a></li></ul><p>These reference <a href="https://github.com/LifeRaftProject/liferaft-public/tree/main/packages">reviewed public GitHub package files</a>; the site mirrors the templates. You can inspect the source and save a profile now. A signed stable firmware release is still required for installation or OTA.</p></div><div class="route-card"><h3>Version 3 deployment profiles</h3><ul><li><a href="../profiles/v3/auto.yaml" download>Automatic board selection</a></li><li><a href="../profiles/v3/esp32-classic-4mb.yaml" download>Classic ESP32 4 MB</a></li><li><a href="../profiles/v3/xiao-esp32s3-sense.yaml" download>XIAO ESP32-S3 Sense</a></li></ul><p>These version 3 files reference the official website and latest stable firmware. A production release must exist before installation.</p></div><p><a href="../configure/">Existing version 2 device setup profiles</a> · <a href="../docs/">Installation documentation</a></p>
+ <nav class="route-links" aria-label="Explore Life Raft"><a href="../choose/">Choose</a><a href="../prints/">Prints</a><a href="../mesh/">Mesh</a><a href="../demo/">Demo</a><a href="../library/">Library</a><a href="../maps/">Maps</a><a href="../configure/">Configure</a><a href="../android/">Android</a><a href="../hardware/">Hardware</a><a href="../docs/">Docs</a><a href="../releases/">Releases</a><a href="../contribute/">Contribute</a></nav></main><div class="lr-foot"><span><a href="../releases/#history">Release history</a></span><span>Mini 0.1.3 · Android 0.3.0-alpha.5</span><span>Site updated <time datetime="2026-12-27">Dec 27, 2026</time></span></div><footer><div class="wrap bar"><a class="brand" href="../"><img src="../assets/mark.svg" alt="">Life Raft</a><span>Created by Robel</span><a href="https://github.com/LifeRaftProject/liferaft-public">GitHub</a></div></footer></body></html>
+\ No newline at end of file
+diff --git a/flash/installer.js b/flash/installer.js
+--- a/flash/installer.js
++++ b/flash/installer.js
+@@ -25,15 +25,7 @@
+  return async function install(loader,confirmation,progress=()=>{}){
+    requireOk(!used && confirmation==='INSTALL '+board,'Confirmation')
+    used=true
+-   await inspectRadio(loader)
+-   await loader.runStub()
+-   requireOk(loader.IS_STUB===true && await loader.detectFlashSize()==='8MB','Capacity')
+-   await loader.changeBaud()
+-   for(let off=0;off<m.flash;off+=131072){
+-     const part=await loader.readFlash(off,131072)
+-     requireOk(part instanceof Uint8Array && part.length===131072 && part.every(x=>x===255),'Existing data or short read')
+-     progress('blank',off+part.length)
+-   }
++   await checkBlank(loader,progress)
+    // Write bootloader last. An interrupted board stays ineligible until manually recovered.
+    for(const i of [3,1,2,0]){
+      const {address,data}=segments[i]
+@@ -47,3 +39,16 @@
+    }
+  }
+ }
++
++export async function checkBlank(loader,progress=()=>{}){
++   await inspectRadio(loader)
++   await loader.runStub()
++   requireOk(loader.IS_STUB===true && await loader.detectFlashSize()==='8MB','Capacity')
++   await loader.changeBaud()
++   for(let off=0;off<8388608;off+=131072){
++     const part=await loader.readFlash(off,131072)
++     requireOk(part instanceof Uint8Array && part.length===131072,'Short read')
++     requireOk(part.every(x=>x===255),'Existing data')
++     progress('blank',off+part.length)
++   }
++}
+diff --git a/flash/v3/index.html b/flash/v3/index.html
+--- a/flash/v3/index.html
++++ b/flash/v3/index.html
+@@ -9,7 +9,12 @@
+ <p><a href="https://github.com/LifeRaftProject/liferaft-public/releases/tag/p0-preview.30">Read the two-board test results</a>. Both lab Minis served English and Spanish guides. One also recovered from two interrupted update trials. These tests used development signatures and a USB test tool. Browser installation still needs qualification.</p>
+ <section class="route-card kit"><h2>Prepare for offline use</h2>
+ <p><a href="/releases/mini-v3-offline.html" download>Download the offline installer preview</a> and <a href="/releases/mini-v3-setup.html" download>save the USB setup helper</a>. Open the installer HTML in desktop Chrome or Edge. Keep both files and the six signed release files together when available. No firmware is included.</p>
+-<details><summary>Offline installer SHA-256</summary><code style="overflow-wrap:anywhere">8b987febd97fe57ce524fc0469bd7f2a0c21628d028b5c3ed7a6167fb8b589b7</code></details></section>
++<details><summary>Offline installer SHA-256</summary><code style="overflow-wrap:anywhere">986aab39b0f2077c538423c09861c869e45e97083e8416d910dd3f5e4a50d552</code></details></section>
++<section class="route-card kit"><h2>Is your board blank?</h2>
++<p>This optional USB check restarts the board and temporarily disconnects guests. It reads flash without writing or erasing anything. Close other serial tools first. A full check can take several minutes.</p>
++<button class="btn" id="inspect" disabled>Check blank flash</button>
++<p role="status" id="inspection">Requires desktop Chrome or Edge with USB serial support.</p>
++<details><summary>Interrupted installation or existing data?</summary><p>Keep your board and files together. If a Mini starts, reconnect to its guest network or use its existing Admin update tools. If it does not start, record the last step and get recovery help. Do not erase the board or try the classic installer. A failed read cannot establish that flash is blank.</p></details></section>
+ <section class="route-card kit"><h2>1. Verify a signed package</h2>
+ <p>Choose the V3 manifest, detached signature and four binary files together. Files stay on this device.</p>
+ <input type="file" multiple id="files" aria-label="Choose six signed release files">
+diff --git a/flash/v3/setup.js b/flash/v3/setup.js
+--- a/flash/v3/setup.js
++++ b/flash/v3/setup.js
+@@ -1,5 +1,5 @@
+ import {ESPLoader,Transport} from '../loader.js'
+-import {prepare} from '../installer.js'
++import {prepare,checkBlank} from '../installer.js'
+ const $=id=>document.getElementById(id),say=s=>$('state').textContent=s
+ const board='heltec-v3-us915-8mb'
+ const guard=(ok,why)=>{if(!ok)throw Error(why)}
+@@ -14,6 +14,34 @@
+  $('install').disabled=!pending || !$('board').checked || $('phrase').value!=='INSTALL '+board
+ }
+ $('board').onchange=$('phrase').oninput=check
++const inspect=$('inspect')
++const report=text=>$('inspection').textContent=text
++if(navigator.serial){
++ inspect.disabled=false
++ report('Ready for a read-only USB check.')
++}
++inspect.onclick=async()=>{
++ if(inspect.disabled || $('files').disabled)return
++ lock()
++ $('files').value=''
++ say('No package selected. USB writing is locked.')
++ inspect.disabled=$('files').disabled=true
++ let tr,loader
++ try{
++  const selected=await navigator.serial.requestPort({filters:[{usbVendorId:0x10c4,usbProductId:0xea60}]})
++  tr=new Transport(selected,false)
++  loader=new ESPLoader({transport:tr,baudrate:460800,romBaudrate:115200,terminal:{clean(){},write(){},writeLine(){}},debugLogging:false})
++  report('Checking chip and flash protection…')
++  await checkBlank(loader,(_,n)=>report('Reading flash · '+Math.floor(100*n/8388608)+'%'))
++  report('Blank 8 MB ESP32-S3. Verify the V3 marking and antenna separately. A signed package is still required.')
++ }catch(e){
++  report(e.name==='NotFoundError'?'Cancelled. Nothing written.':e.message==='Existing data'?'Existing data found. Leave it intact. This installer is for blank boards only.':'Could not confirm blank flash. Check board, port and cable. Nothing written.')
++ }finally{
++  if(loader?.chip)await loader.after('hard_reset',false).catch(()=>{})
++  if(tr)await tr.disconnect().catch(()=>{})
++  inspect.disabled=$('files').disabled=false
++ }
++}
+ $('files').onchange=async()=>{
+  lock()
+  $('files').disabled=true
+@@ -36,6 +64,7 @@
+ $('install').onclick=async()=>{
+  check()
+  if($('install').disabled)return
++ inspect.disabled=true
+  const install=pending,phrase=$('phrase').value
+  lock()
+  $('files').disabled=true
+@@ -53,7 +82,7 @@
+   await boot()
+   say('Mini 0.1.4 started. Use the USB setup helper to continue.')
+  }catch(e){
+-  say(e.name==='NotFoundError'?'Cancelled. Reload to try again.':e.message==='Existing data or short read'?'Existing data or incomplete read. Nothing written.':'Installation or startup unconfirmed. Keep the board connected and check recovery before retrying.')
++  say(e.name==='NotFoundError'?'Cancelled. Reload to try again.':['Existing data','Short read'].includes(e.message)?'Existing data or incomplete read. Nothing written.':'Installation or startup unconfirmed. Keep the board connected and check recovery before retrying.')
+  }finally{
+   if(tr){if(loader?.chip)await loader.after('hard_reset',false).catch(()=>{});await tr.disconnect().catch(()=>{})}
+  }
+diff --git a/releases/mini-v3-offline.html b/releases/mini-v3-offline.html
+--- a/releases/mini-v3-offline.html
++++ b/releases/mini-v3-offline.html
+@@ -1,5 +1,5 @@
+ <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src 'none'; script-src 'sha256-SBpZkEI7WhcjanfrbXLvFo7Srb/deGlIHrRGraMuNMA='; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
++<meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src 'none'; script-src 'sha256-ebZCOlib58bRHbZiVk3xA/f234aHHIpOKB+TCHLmjPw='; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+ <title>Life Raft Mini • V3 offline preview</title>
+ <style>body{background:#e8f1e9;color:#063f40;font:18px/1.5 system-ui;margin:auto;padding:5vw;max-width:42rem}h1{font: bold 2.3em Georgia}section{background:#fffaf0;border-radius:16px;padding:1em;margin-top:1em}input,button,label{max-width:100%;display:block;margin:1em 0;font:inherit}button{background:#ff712e;border:0;padding:12px}pre{white-space:pre-wrap;overflow-wrap:anywhere}</style>
+ <script type="module">'use strict';
+@@ -26,7 +26,7 @@
+   return 'ESP32-S3 · 8 MB detected. This matches the lab capacity. Check the V3 marking and antenna separately. No installer is available for this board yet.'
+ }
+ 
+-const prepare=(()=>{
++const {prepare,checkBlank}=(()=>{
+ // V3 candidate only. The caller supplies a trusted key, never one from the package.
+ 
+ const requireOk=(ok,why)=>{if(!ok)throw Error(why)}
+@@ -54,15 +54,7 @@
+  return async function install(loader,confirmation,progress=()=>{}){
+    requireOk(!used && confirmation==='INSTALL '+board,'Confirmation')
+    used=true
+-   await inspectRadio(loader)
+-   await loader.runStub()
+-   requireOk(loader.IS_STUB===true && await loader.detectFlashSize()==='8MB','Capacity')
+-   await loader.changeBaud()
+-   for(let off=0;off<m.flash;off+=131072){
+-     const part=await loader.readFlash(off,131072)
+-     requireOk(part instanceof Uint8Array && part.length===131072 && part.every(x=>x===255),'Existing data or short read')
+-     progress('blank',off+part.length)
+-   }
++   await checkBlank(loader,progress)
+    // Write bootloader last. An interrupted board stays ineligible until manually recovered.
+    for(const i of [3,1,2,0]){
+      const {address,data}=segments[i]
+@@ -77,7 +69,20 @@
+  }
+ }
+ 
+-return prepare})();
++async function checkBlank(loader,progress=()=>{}){
++   await inspectRadio(loader)
++   await loader.runStub()
++   requireOk(loader.IS_STUB===true && await loader.detectFlashSize()==='8MB','Capacity')
++   await loader.changeBaud()
++   for(let off=0;off<8388608;off+=131072){
++     const part=await loader.readFlash(off,131072)
++     requireOk(part instanceof Uint8Array && part.length===131072,'Short read')
++     requireOk(part.every(x=>x===255),'Existing data')
++     progress('blank',off+part.length)
++   }
++}
++
++return {prepare,checkBlank}})();
+ 
+ 
+ const $=id=>document.getElementById(id),say=s=>$('state').textContent=s
+@@ -94,6 +99,34 @@
+  $('install').disabled=!pending || !$('board').checked || $('phrase').value!=='INSTALL '+board
+ }
+ $('board').onchange=$('phrase').oninput=check
++const inspect=$('inspect')
++const report=text=>$('inspection').textContent=text
++if(navigator.serial){
++ inspect.disabled=false
++ report('Ready for a read-only USB check.')
++}
++inspect.onclick=async()=>{
++ if(inspect.disabled || $('files').disabled)return
++ lock()
++ $('files').value=''
++ say('No package selected. USB writing is locked.')
++ inspect.disabled=$('files').disabled=true
++ let tr,loader
++ try{
++  const selected=await navigator.serial.requestPort({filters:[{usbVendorId:0x10c4,usbProductId:0xea60}]})
++  tr=new Transport(selected,false)
++  loader=new ESPLoader({transport:tr,baudrate:460800,romBaudrate:115200,terminal:{clean(){},write(){},writeLine(){}},debugLogging:false})
++  report('Checking chip and flash protection…')
++  await checkBlank(loader,(_,n)=>report('Reading flash · '+Math.floor(100*n/8388608)+'%'))
++  report('Blank 8 MB ESP32-S3. Verify the V3 marking and antenna separately. A signed package is still required.')
++ }catch(e){
++  report(e.name==='NotFoundError'?'Cancelled. Nothing written.':e.message==='Existing data'?'Existing data found. Leave it intact. This installer is for blank boards only.':'Could not confirm blank flash. Check board, port and cable. Nothing written.')
++ }finally{
++  if(loader?.chip)await loader.after('hard_reset',false).catch(()=>{})
++  if(tr)await tr.disconnect().catch(()=>{})
++  inspect.disabled=$('files').disabled=false
++ }
++}
+ $('files').onchange=async()=>{
+  lock()
+  $('files').disabled=true
+@@ -116,6 +149,7 @@
+ $('install').onclick=async()=>{
+  check()
+  if($('install').disabled)return
++ inspect.disabled=true
+  const install=pending,phrase=$('phrase').value
+  lock()
+  $('files').disabled=true
+@@ -133,7 +167,7 @@
+   await boot()
+   say('Mini 0.1.4 started. Use the USB setup helper to continue.')
+  }catch(e){
+-  say(e.name==='NotFoundError'?'Cancelled. Reload to try again.':e.message==='Existing data or short read'?'Existing data or incomplete read. Nothing written.':'Installation or startup unconfirmed. Keep the board connected and check recovery before retrying.')
++  say(e.name==='NotFoundError'?'Cancelled. Reload to try again.':['Existing data','Short read'].includes(e.message)?'Existing data or incomplete read. Nothing written.':'Installation or startup unconfirmed. Keep the board connected and check recovery before retrying.')
+  }finally{
+   if(tr){if(loader?.chip)await loader.after('hard_reset',false).catch(()=>{});await tr.disconnect().catch(()=>{})}
+  }
+@@ -163,7 +197,12 @@
+ <h1>Install on a V3 radio board</h1>
+ <p><strong>Waiting for a signed V3 release.</strong> The public source patch cannot be installed here. The USB write controls stay locked until a publisher-signed package passes verification.</p>
+ <p>For a spare, blank V3 with 8 MB flash, CP210x USB and US 915 MHz antenna only. A V4, a display board or an existing radio installation cannot use this path. Never erase a working radio to try this preview.</p>
+-<p>Offline copy · Use desktop Chrome or Edge. Save the separate USB setup helper before going offline. This file contains no firmware.</p><section class="route-card kit"><h2>1. Verify a signed package</h2>
++<p>Offline copy. Save the separate USB setup helper before going offline. This file contains no firmware.</p><section class="route-card kit"><h2>Is your board blank?</h2>
++<p>This optional USB check restarts the board and temporarily disconnects guests. It reads flash without writing or erasing anything. Close other serial tools first. A full check can take several minutes.</p>
++<button class="btn" id="inspect" disabled>Check blank flash</button>
++<p role="status" id="inspection">Requires desktop Chrome or Edge with USB serial support.</p>
++<details><summary>Interrupted installation or existing data?</summary><p>Keep your board and files together. If a Mini starts, reconnect to its guest network or use its existing Admin update tools. If it does not start, record the last step and get recovery help. Do not erase the board or try the classic installer. A failed read cannot establish that flash is blank.</p></details></section>
++<section class="route-card kit"><h2>1. Verify a signed package</h2>
+ <p>Choose the V3 manifest, detached signature and four binary files together. Files stay on this device.</p>
+ <input type="file" multiple id="files" aria-label="Choose six signed release files">
+ <p id="state" role="status">No package selected. USB writing is locked.</p>
+@@ -441,4 +480,4 @@
+ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+ THE SOFTWARE.
+-</pre></details></main></body></html>
++</pre></details></main></body></html>
+\ No newline at end of file
