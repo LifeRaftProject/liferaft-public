@@ -1,0 +1,243 @@
+diff --git a/liferaft-server/android/app/src/main/java/page/liferaft/host/core/Shelf.java b/liferaft-server/android/app/src/main/java/page/liferaft/host/core/Shelf.java
+--- a/liferaft-server/android/app/src/main/java/page/liferaft/host/core/Shelf.java
++++ b/liferaft-server/android/app/src/main/java/page/liferaft/host/core/Shelf.java
+@@ -7,6 +7,7 @@
+ import java.io.InputStream;
+ import java.nio.file.Files;
+ import java.nio.file.LinkOption;
++import java.nio.file.attribute.BasicFileAttributes;
+ import java.security.MessageDigest;
+ import java.security.SecureRandom;
+ import java.util.ArrayList;
+@@ -14,10 +15,12 @@
+ import java.util.Collection;
+ import java.util.Collections;
+ import java.util.Iterator;
++import java.util.HashSet;
+ import java.util.LinkedHashMap;
+ import java.util.List;
+ import java.util.Locale;
+ import java.util.Map;
++import java.util.Set;
+ 
+ /**
+  * The files and articles on this phone. Everything new is private until the Admin publishes it. Guests ask for an item by
+@@ -214,15 +217,61 @@
+         Fresh(Item item, File file) { this.item = item; this.file = file; }
+     }
+ 
++    /** Only the successfully moved regular file with a verifiable identity
++     *  belongs to this transaction's rollback. Do not erase an unknown name. */
++    private static final class Placed {
++        final File file;
++        final BasicFileAttributes owned;
++        Placed(File file, BasicFileAttributes owned) { this.file = file; this.owned = owned; }
++        void remove() {
++            if (owned == null) return;
++            try {
++                BasicFileAttributes now = attributes(file);
++                if (sameIdentity(owned, now) && owned.size() == now.size()
++                        && owned.lastModifiedTime().equals(now.lastModifiedTime()) && owned.creationTime().equals(now.creationTime())) {
++                    Files.deleteIfExists(file.toPath());
++                }
++            } catch (IOException | RuntimeException ignored) { /* preserve uncertain bytes */ }
++        }
++    }
++
++    private static BasicFileAttributes attributes(File file) throws IOException {
++        return Files.readAttributes(file.toPath(), BasicFileAttributes.class, LinkOption.NOFOLLOW_LINKS);
++    }
++
++    private static boolean sameIdentity(BasicFileAttributes a, BasicFileAttributes b) {
++        return a.isRegularFile() && b.isRegularFile() && a.fileKey() != null && a.fileKey().equals(b.fileKey());
++    }
++
++    /** Both paths are on the selected storage. The ordinary move must never
++     *  replace a destination; a failure leaves an unfamiliar name untouched. */
++    private static Placed moveInto(File from, File to) throws IOException {
++        if (to == null || !to.getParentFile().isDirectory() && !to.getParentFile().mkdirs()) throw new Refused("storage");
++        try {
++            BasicFileAttributes source = attributes(from);
++            if (!source.isRegularFile() || !Files.notExists(to.toPath(), LinkOption.NOFOLLOW_LINKS)) throw new Refused("storage");
++            Files.move(from.toPath(), to.toPath()); // deliberately no REPLACE_EXISTING or ATOMIC_MOVE
++            BasicFileAttributes moved = attributes(to);
++            if (!moved.isRegularFile() || source.size() != moved.size()) throw new Refused("storage");
++            // Some removable-storage providers cannot identify the same file
++            // across a move. The move can succeed, but uncertain rollback must
++            // leave that payload alone rather than delete a different entry.
++            return new Placed(to, sameIdentity(source, moved) ? moved : null);
++        } catch (IOException | SecurityException e) { throw new Refused("storage"); }
++    }
++
+     /** Puts all of a package in place, and takes its earlier version away. Either everything changes or nothing. */
+     synchronized List<Item> swap(List<Fresh> fresh, String pack) throws IOException {
+         List<Item> before = new ArrayList<>(items), old = new ArrayList<>(), made = new ArrayList<>();
++        List<Placed> placed = new ArrayList<>();
++        Set<String> ids = new HashSet<>();
+         for (Item i : items) if (i.pack.startsWith(pack + " ")) old.add(i);
+         boolean good = true;
+         for (Fresh f : fresh) {
++            if (!f.item.id.matches("[0-9a-f]{12}") || get(f.item.id) != null || !ids.add(f.item.id)) { good = false; break; }
+             for (Item o : old) if (o.part.equals(f.item.part)) { f.item.shown = o.shown && !f.item.closed; f.item.essential = o.essential; f.item.added = o.added; }
+-            File target = file(f.item);
+-            good = good && target != null && (target.getParentFile().isDirectory() || target.getParentFile().mkdirs()) && f.file.renameTo(target);
++            try { placed.add(moveInto(f.file, file(f.item))); }
++            catch (IOException e) { good = false; break; }
+             made.add(f.item);
+         }
+         if (good) {
+@@ -230,8 +279,12 @@
+             items.addAll(made);
+             try { save(); } catch (IOException e) { items.clear(); items.addAll(before); good = false; }
+         }
+-        for (Item i : good ? old : made) if (file(i) != null) Store.remove(file(i));
+-        if (!good) throw new Refused("storage");
++        if (good) {
++            for (Item i : old) if (file(i) != null) Store.remove(file(i));
++        } else {
++            for (Placed file : placed) file.remove();
++            throw new Refused("storage");
++        }
+         return made;
+     }
+ 
+@@ -323,11 +376,10 @@
+         item.section = usualSection(item.kind);
+         File target = file(item);
+         if (target == null) throw new Refused("card");
+-        if (!target.getParentFile().isDirectory() && !target.getParentFile().mkdirs()) throw new Refused("storage");
+-        if (!finished.renameTo(target)) throw new Refused("storage");
++        Placed placed = moveInto(finished, target);
+         items.add(item);
+         try { save(); }
+-        catch (IOException e) { items.remove(item); Store.remove(target); throw new Refused("storage"); }
++        catch (IOException e) { items.remove(item); placed.remove(); throw new Refused("storage"); }
+         return item;
+     }
+ 
+diff --git a/liferaft-server/android/tests/unit/java/page/liferaft/host/core/ShelfPlacementRecoveryTest.java b/liferaft-server/android/tests/unit/java/page/liferaft/host/core/ShelfPlacementRecoveryTest.java
+new file mode 100644
+--- /dev/null
++++ b/liferaft-server/android/tests/unit/java/page/liferaft/host/core/ShelfPlacementRecoveryTest.java
+@@ -0,0 +1,121 @@
++package page.liferaft.host.core;
++
++import static org.junit.Assert.*;
++import java.io.ByteArrayInputStream;
++import java.io.File;
++import java.io.IOException;
++import java.nio.charset.StandardCharsets;
++import java.nio.file.Files;
++import java.util.Arrays;
++import java.util.Collections;
++import org.junit.Test;
++
++public class ShelfPlacementRecoveryTest {
++    private final Bench.FakeClock clock = new Bench.FakeClock();
++    private final File folder = Bench.folder();
++    private final Shelf shelf = new Shelf(folder, clock);
++    public ShelfPlacementRecoveryTest() throws IOException { }
++    private void write(File path, String text) throws IOException { Files.write(path.toPath(), text.getBytes(StandardCharsets.UTF_8)); }
++    private void kept(File path, String value) throws IOException {
++        assertTrue(path.isFile());
++        assertEquals(value, new String(Files.readAllBytes(path.toPath()), StandardCharsets.UTF_8));
++    }
++    private Shelf.Item old() throws Exception {
++        Shelf.Item item = shelf.add(new ByteArrayInputStream("previous package payload".getBytes(StandardCharsets.UTF_8)), "old.txt", -1, "", 1000, null);
++        item.pack = "fixture 1";
++        item.part = "one";
++        assertTrue(shelf.essential(item.id, true));
++        return item;
++    }
++    private Shelf.Fresh fresh(String id, String text) throws Exception {
++        Shelf.Item item = shelf.blank();
++        item.id = id;
++        item.place = "phone";
++        item.name = "fixture.txt";
++        item.title = "Synthetic fixture";
++        item.pack = "fixture 2";
++        item.part = "one";
++        item.size = text.getBytes(StandardCharsets.UTF_8).length;
++        File stage = new File(shelf.coming("phone"), "file");
++        write(stage, text);
++        return new Shelf.Fresh(item, stage);
++    }
++    private File payload(String id) { return new File(folder, "files/" + id); }
++    private void refused(Shelf.Fresh... fresh) throws Exception {
++        try { shelf.swap(Arrays.asList(fresh), "fixture"); fail("preexisting destination must be refused"); }
++        catch (Shelf.Refused e) { assertEquals("storage", e.why); }
++    }
++
++    @Test public void preexistingUnindexedPayloadIsNotOverwrittenByPackagePlacement() throws Exception {
++        Shelf.Item old = old();
++        File unknown = payload("abcdefabcdef");
++        write(unknown, "preserved offline payload");
++        refused(fresh("abcdefabcdef", "replacement package payload"));
++        kept(unknown, "preserved offline payload");
++        kept(shelf.file(old), "previous package payload");
++        assertNotNull(shelf.get(old.id));
++        assertNull(shelf.get("abcdefabcdef"));
++    }
++
++    @Test public void failedLaterPlacementRemovesOnlyItsOwnPreviouslyMovedFiles() throws Exception {
++        Shelf.Item old = old();
++        File blocked = payload("abcdefabcdef");
++        assertTrue(blocked.mkdir());
++        File unknown = new File(blocked, "preserved");
++        write(unknown, "unrelated content");
++        File first = payload("123456789abc");
++        refused(fresh("123456789abc", "first ready payload"), fresh("abcdefabcdef", "later payload"));
++        assertFalse(first.exists());
++        kept(unknown, "unrelated content");
++        kept(shelf.file(old), "previous package payload");
++        assertNotNull(shelf.get(old.id));
++    }
++
++    @Test public void coincidentExistingIndexedIdDoesNotOverwriteKnownPayload() throws Exception {
++        Shelf.Item old = old();
++        refused(fresh(old.id, "not the previous package payload"));
++        kept(shelf.file(old), "previous package payload");
++        assertNotNull(shelf.get(old.id));
++    }
++
++    @Test public void ordinaryDistinctPackageReplacementStillWorks() throws Exception {
++        Shelf.Item old = old();
++        Shelf.Fresh next = fresh("abcdefabcdef", "new package payload");
++        assertEquals(1, shelf.swap(Collections.singletonList(next), "fixture").size());
++        assertNull(shelf.get(old.id));
++        assertFalse(shelf.file(old).exists());
++        assertNotNull(shelf.get(next.item.id));
++        kept(shelf.file(next.item), "new package payload");
++        assertTrue(shelf.get(next.item.id).essential);
++    }
++
++    @Test public void indexedIdWithMissingPayloadStillCannotBeReused() throws Exception {
++        Shelf.Item old = old();
++        File target = shelf.file(old);
++        assertTrue(target.delete());
++        refused(fresh(old.id, "not an authorized replacement"));
++        assertFalse(target.exists());
++        assertTrue(old == shelf.get(old.id));
++    }
++
++    @Test public void duplicateFreshIdsDoNotReplaceEachOther() throws Exception {
++        Shelf.Item old = old();
++        refused(fresh("abcdefabcdef", "first new payload"), fresh("abcdefabcdef", "second new payload"));
++        assertFalse(payload("abcdefabcdef").exists());
++        kept(shelf.file(old), "previous package payload");
++        assertNotNull(shelf.get(old.id));
++    }
++
++    @Test public void saveFailureRemovesOnlyOwnedPlacementAndKeepsPriorPackage() throws Exception {
++        Shelf.Item old = old();
++        File oldIndex = new File(folder, "items.json.old");
++        if (oldIndex.exists()) assertTrue(oldIndex.delete());
++        assertTrue(oldIndex.mkdir());
++        Shelf.Fresh next = fresh("abcdefabcdef", "new package payload");
++        refused(next);
++        assertFalse(payload(next.item.id).exists());
++        kept(shelf.file(old), "previous package payload");
++        assertNotNull(shelf.get(old.id));
++    }
++
++}
