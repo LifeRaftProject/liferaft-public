@@ -66,10 +66,12 @@ export function createCommand(filename, now = Date.now, options = {}) {
     else if (route === 'device/checkin') { const a = store.tx(() => fleet.checkin(req.headers, raw, b)); res.writeHead(200, { 'Content-Type': 'application/json', 'X-Life-Raft-Signature': a.signature, 'Content-Length': a.bytes.length }); res.end(a.bytes) }
     else {
       const d = fleet.device(req.headers, raw, route === 'device/file' ? 'file' : 'manifest')
-      // A device only gets a collection that somebody asked it to copy.
-      const asked = store.all("SELECT params FROM actions WHERE device_id=? AND type='sync_content' AND state IN ('sent','accepted')", d.id).some(a => JSON.parse(a.params).profile_id === b.profile_id)
-      if (!asked) refuse(403, 'device_denied')
+      // A device only gets a collection that somebody asked it to copy, until that request expires.
+      // Check here as well as in the periodic sweep, and again before giving out the answer.
+      const asked = () => store.all("SELECT a.params FROM actions a JOIN devices d ON d.id=a.device_id WHERE a.device_id=? AND d.revoked IS NULL AND a.type='sync_content' AND a.state IN ('sent','accepted') AND a.expires>?", d.id, now()).some(a => JSON.parse(a.params).profile_id === b.profile_id)
+      if (!asked()) refuse(403, 'device_denied')
       const m = await lib.manifest(b.profile_id)
+      if (!asked()) refuse(403, 'device_denied')
       // Private files don't travel over a connection that others can read.
       if (open && !options.secure) m.files = m.files.filter(f => f.public)
       if (route === 'device/manifest') { const a = fleet.answer('manifest', m); res.writeHead(200, { 'Content-Type': 'application/json', 'X-Life-Raft-Signature': a.signature, 'Content-Length': a.bytes.length }); res.end(a.bytes) }
