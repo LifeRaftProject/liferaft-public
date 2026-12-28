@@ -17,24 +17,46 @@ function Problem(kind, status, body) {
 function call(method, path, options) {
   var settings = options || {};
   var controller = window.AbortController ? new AbortController() : null;
-  var timedOut = false;
-  var timer = setTimeout(function () { timedOut = true; if (controller) { controller.abort(); } }, settings.timeout || 10000);
-  if (settings.signal && controller) { settings.signal.addEventListener('abort', function () { controller.abort(); }); }
+  var signal = settings.signal;
   var headers = { Accept: 'application/json' };
   if (method !== 'GET') { headers['X-Life-Raft'] = '1'; }
   if (settings.body !== undefined) { headers['Content-Type'] = 'application/json'; }
   Object.keys(settings.headers || {}).forEach(function (name) { headers[name] = settings.headers[name]; });
-  return fetch(path, {
-    method: method, headers: headers, cache: settings.cache || 'no-store', credentials: 'same-origin', redirect: 'error',
-    body: settings.body === undefined ? undefined : JSON.stringify(settings.body), signal: controller ? controller.signal : undefined
-  }).then(function (response) {
-    return response.text().then(function (text) { clearTimeout(timer); return readAnswer(response.status, text, settings.answer); });
-  }, function () {
-    clearTimeout(timer);
-    throw new Problem(timedOut ? 'timeout' : settings.signal && settings.signal.aborted ? 'stopped' : 'offline');
-  }).then(null, function (error) {
-    clearTimeout(timer);
-    throw error instanceof Problem ? error : new Problem(timedOut ? 'timeout' : settings.signal && settings.signal.aborted ? 'stopped' : 'offline');
+  return new Promise(function (resolve, reject) {
+    var settled = false;
+    var timer = null;
+    function finish(problem, data) {
+      if (settled) { return; }
+      settled = true;
+      clearTimeout(timer);
+      if (signal) { signal.removeEventListener('abort', stopped); }
+      if (problem) { reject(problem); } else { resolve(data); }
+    }
+    function stop(kind) {
+      if (settled) { return; }
+      finish(new Problem(kind));
+      if (controller) { controller.abort(); }
+    }
+    function stopped() { stop('stopped'); }
+    // Some older browsers can fetch but cannot abort. Settle the public call
+    // regardless so recovery can proceed; ignore the late underlying result.
+    if (signal && signal.aborted) { stopped(); return; }
+    if (signal) { signal.addEventListener('abort', stopped); }
+    timer = setTimeout(function () { stop('timeout'); }, settings.timeout || 10000);
+    Promise.resolve().then(function () {
+      if (settled) { return null; }
+      return fetch(path, {
+        method: method, headers: headers, cache: settings.cache || 'no-store', credentials: 'same-origin', redirect: 'error',
+        body: settings.body === undefined ? undefined : JSON.stringify(settings.body), signal: controller ? controller.signal : undefined
+      });
+    }).then(function (response) {
+      if (settled) { return; }
+      return response.text().then(function (text) {
+        if (!settled) { finish(null, readAnswer(response.status, text, settings.answer)); }
+      });
+    }).then(null, function (error) {
+      finish(error instanceof Problem ? error : new Problem('offline'));
+    });
   });
 }
 
