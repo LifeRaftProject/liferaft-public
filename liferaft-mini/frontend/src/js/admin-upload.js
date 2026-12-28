@@ -5,6 +5,9 @@ var PIECE = 524288;             /* small enough that others don't wait long for 
 var toSend = null;              /* the file picked, and what its manifest says */
 var sending = null;             /* the upload in progress */
 var arriving = null;            /* sent completely, and being checked on the Mini */
+var reconcileUpload = false;    /* the picked file needs an explicit check, not another automatic send */
+var cardScan = null;            /* one scan across both content controls */
+var cardScanNotice = null;      /* retain the current scan status across a panel redraw */
 
 function looksLikeManifest(one) {
   return Boolean(one && one.schema === 'liferaft.content-manifest/1' && typeof one.id === 'string' && typeof one.version === 'string' && one.title && typeof one.title.en === 'string' &&
@@ -66,17 +69,71 @@ function uploadProblem(problem) {
 }
 
 /* What the Mini already has of the picked file */
+function matchesIncoming(pack, now) {
+  return now && now.id === pack.manifest.id && now.version === pack.manifest.version && now.total === pack.file.size;
+}
 function arrivedOf(pack) {
   var now = owner.state.content.incoming;
-  return now && now.state === 'partial' && now.id === pack.manifest.id && now.version === pack.manifest.version && now.total === pack.file.size ? now.received : 0;
+  return now && now.state === 'partial' && matchesIncoming(pack, now) ? now.received : 0;
+}
+
+/* Scan messages belong to the current panel, not a node that may have been
+   replaced while the Mini was answering. Both card controls share one scan. */
+function showCardScanNotice(place) {
+  if (place && cardScanNotice && place.id === cardScanNotice.id) {
+    say(place, cardScanNotice.problem ? explain(cardScanNotice.problem) : t(cardScanNotice.key), cardScanNotice.kind);
+  }
+}
+function setCardScanNotice(id, key, kind, problem) {
+  if (cardScanNotice && cardScanNotice.id !== id) { say(byId(cardScanNotice.id), ''); }
+  cardScanNotice = key || problem ? { id: id, key: key, kind: kind, problem: problem } : null;
+  if (cardScanNotice) { showCardScanNotice(byId(id)); } else { say(byId(id), ''); }
+}
+function forgetCardScanNotice(id) {
+  if (!cardScan && cardScanNotice && cardScanNotice.id === id) { cardScanNotice = null; }
+}
+function scanCard(upload) {
+  if (cardScan || sending) { return; }
+  if (upload && owner.state.content.incoming && owner.state.content.incoming.state === 'checking') { reconcileIncoming(); return; }
+  var scan = { id: upload ? 'upload-message' : 'content-message' };
+  cardScan = scan;
+  if (upload) { reconcileUpload = true; } else { packageLists = {}; }
+  setCardScanNotice(scan.id, 'working', 'busy');
+  fillIncoming();
+  send('POST', 'packages/scan').then(function () {
+    if (cardScan !== scan) { return; }
+    cardScan = null;
+    fillPackages(); fillIncoming();
+    // A successful scan is not a successful upload acknowledgement.
+    setCardScanNotice(scan.id, upload ? '' : 'content.scanned', 'good');
+  }, function (problem) {
+    if (cardScan !== scan) { return; }
+    cardScan = null;
+    fillIncoming();
+    setCardScanNotice(scan.id, '', 'bad', problem);
+  });
+}
+function scanUploadState() { scanCard(true); }
+function scanContentCard() { scanCard(false); }
+
+/* Retain the picked file. A later inspection or explicit owner choice decides. */
+function reconcileIncoming() {
+  sending = null;
+  arriving = null;
+  reconcileUpload = true;
+  fillPackages(); fillIncoming();
 }
 
 function startUpload() {
+  if (cardScan || sending || !toSend) { return; }
+  if (owner.state.content.incoming && owner.state.content.incoming.state === 'checking') { reconcileIncoming(); return; }
+  forgetCardScanNotice('upload-message');
   say(byId('upload-message'), '');
   arriving = null;
+  reconcileUpload = false;
   var offset = arrivedOf(toSend);
   if (offset >= toSend.file.size) {          /* everything is there already: the Mini checks it again */
-    press(byId('upload-message'), send('POST', 'packages/scan'), '').then(function () { fillPackages(); fillIncoming(); }, quietly);
+    scanUploadState();
     return;
   }
   sending = { pack: toSend, offset: offset, moved: 0, since: Date.now(), tries: 0, stop: null };
@@ -86,6 +143,12 @@ function startUpload() {
 function sendNext() {
   var one = sending;
   var from = one.offset;
+  if (from >= one.pack.file.size) {
+    // A refreshed partial can include the final piece whose reply was lost.
+    sending = null;
+    scanUploadState();
+    return;
+  }
   var to = Math.min(one.pack.file.size, from + PIECE);
   var piece = sendPiece(from, one.pack.file.slice(from, to), function (at) { showProgress(at, one.moved + at - from); });
   one.stop = piece.stop;
@@ -94,7 +157,10 @@ function sendNext() {
     var now = owner.state.content.incoming;
     one.moved += to - from;
     one.tries = 0;
-    if (now && now.state === 'partial' && now.received < one.pack.file.size) { one.offset = now.received; sendNext(); return; }
+    if (now && now.state === 'partial') {
+      if (!matchesIncoming(one.pack, now)) { reconcileIncoming(); return; }
+      one.offset = now.received; sendNext(); return;
+    }
     sending = null;
     toSend = null;
     arriving = { id: one.pack.manifest.id, title: pick(one.pack.manifest.title) };
@@ -108,7 +174,16 @@ function sendNext() {
       if (one.tries <= 3) {
         setTimeout(function () {
           if (sending !== one) { return; }
-          send('GET', 'state').then(function () { if (sending === one) { one.offset = arrivedOf(one.pack); sendNext(); } }, function (later) { if (sending === one) { stopUpload(uploadProblem(later)); } });
+          send('GET', 'state').then(function () {
+            if (sending !== one) { return; }
+            var now = owner.state.content.incoming;
+            // An inspection, another unfinished file, or no record after a
+            // final piece is not proof that this file should be sent again.
+            if (now ? now.state !== 'partial' || !matchesIncoming(one.pack, now) : to === one.pack.file.size) {
+              reconcileIncoming(); return;
+            }
+            one.offset = arrivedOf(one.pack); sendNext();
+          }, function (later) { if (sending === one) { stopUpload(uploadProblem(later)); } });
         }, 2000 * one.tries);
         return;
       }
@@ -129,6 +204,9 @@ function stopSending() {
   sending = null;
   toSend = null;
   arriving = null;
+  reconcileUpload = false;
+  cardScan = null;
+  cardScanNotice = null;
   if (one && one.stop) { one.stop(); }
 }
 
@@ -151,7 +229,8 @@ function pauseUpload() {
   }, 500);
 }
 function discardIncoming() {
-  press(byId('upload-message'), send('DELETE', 'incoming'), '').then(function () { arriving = null; fillIncoming(); }, quietly);
+  if (cardScan) { return; }
+  press(byId('upload-message'), send('DELETE', 'incoming'), '').then(function () { arriving = null; reconcileUpload = false; forgetCardScanNotice('upload-message'); fillIncoming(); say(byId('upload-message'), ''); }, quietly);
 }
 
 function sendingParts() {
@@ -181,7 +260,11 @@ function incomingParts() {
     var words = now.state === 'damaged' ? t('upload.bad', { title: pick(now.title) })
       : t('upload.partial', { title: pick(now.title) + ' ' + now.version, done: formatBytes(now.received), total: formatBytes(now.total) });
     parts.push(el('p', { id: 'upload-unfinished', 'class': 'callout caution', text: words }));
-    parts.push(el('p', { 'class': 'row' }, el('button', { type: 'button', 'class': 'btn quiet', id: 'upload-discard', text: t('upload.discard'), on: { click: discardIncoming } })));
+    parts.push(el('p', { 'class': 'row' }, el('button', { type: 'button', 'class': 'btn quiet', id: 'upload-discard', text: t('upload.discard'), disabled: Boolean(cardScan), on: { click: discardIncoming } })));
+  }
+  if (reconcileUpload && toSend) {
+    parts.push(el('p', { id: 'upload-reconcile', 'class': 'callout caution', role: 'status', text: t(cardScan ? 'working' : 'upload.reconcile') }));
+    parts.push(el('p', { 'class': 'row' }, el('button', { type: 'button', 'class': 'btn quiet', id: 'upload-reconcile-scan', text: t('content.scan'), disabled: Boolean(cardScan), on: { click: scanUploadState } })));
   }
   var picked = el('p', { 'class': 'hint', id: 'upload-chosen' });
   var button = el('button', { type: 'button', 'class': 'btn', id: 'upload-send', text: t('upload.send'), disabled: true, on: { click: startUpload } });
@@ -193,11 +276,14 @@ function incomingParts() {
     picked.textContent = [pick(manifest.title) + ' ' + manifest.version, formatBytes(toSend.file.size),
       there ? t('upload.updates', { version: there.version }) : null, other ? t('upload.replaces', { title: pick(now.title) }) : null].filter(Boolean).join(' · ');
     button.textContent = arrivedOf(toSend) ? t('upload.go_on') : t('upload.send');
-    button.disabled = false;
+    button.disabled = Boolean(cardScan);
   }
-  var input = el('input', { id: 'upload-file', type: 'file', on: { change: function () {
+  var input = el('input', { id: 'upload-file', type: 'file', disabled: Boolean(cardScan), on: { change: function () {
+    if (cardScan) { return; }
     var file = input.files[0];
     toSend = null;
+    reconcileUpload = false;
+    forgetCardScanNotice('upload-message');
     button.disabled = true;
     picked.textContent = '';
     say(byId('upload-message'), '');
@@ -208,4 +294,8 @@ function incomingParts() {
   parts.push(el('div', { 'class': 'field' }, [el('label', { 'for': 'upload-file', text: t('upload.choose') }), input]), picked, el('p', { 'class': 'row' }, button));
   return parts;
 }
-function fillIncoming() { if (byId('incoming')) { add(clear(byId('incoming')), incomingParts()); } }
+function fillIncoming() {
+  var lower = byId('scan');
+  if (lower) { lower.disabled = Boolean(cardScan || sending); }
+  if (byId('incoming')) { add(clear(byId('incoming')), incomingParts()); }
+}

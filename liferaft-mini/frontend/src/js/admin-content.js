@@ -93,6 +93,7 @@ function packageRows() {
     function remove() {
       press(place, send('DELETE', 'packages/' + one.id, { manifest_sha256: one.manifest_sha256 })).then(function () {
         fillPackages();
+        forgetCardScanNotice('content-message');
         say(byId('content-message'), t('content.deleted'), 'good');
         byId('content-message').focus();
       }, quietly);
@@ -112,18 +113,18 @@ function packageRows() {
 
 PANELS.content = function () {
   var place = el('p', { 'class': 'message', id: 'content-message', tabindex: '-1', hidden: true });
+  var uploadPlace = el('p', { 'class': 'message', id: 'upload-message', hidden: true });
+  showCardScanNotice(place);
+  showCardScanNotice(uploadPlace);
   var state = owner.state;
   setTimeout(readLists, 0);   /* after the panel is on the page */
   return [
     card(t('content.core'), [facts([[t('fact.version'), state.content.core_version], [t('content.checked'), formatDay(state.content.core_verified)]])]),
     card(t('content.storage'), [el('div', { id: 'storage-summary' }, storageSummary())]),
-    card(t('upload.title'), [el('div', { id: 'incoming' }, incomingParts()), el('p', { 'class': 'message', id: 'upload-message', hidden: true })]),
+    card(t('upload.title'), [el('div', { id: 'incoming' }, incomingParts()), uploadPlace]),
     card(t('content.card'), [
       el('p', { text: t('content.text') }), el('div', { id: 'package-list', 'class': 'rows' }, packageRows()), place,
-      el('button', { type: 'button', 'class': 'btn quiet', id: 'scan', text: t('content.scan'), on: { click: function () {
-        packageLists = {};   /* read every list again */
-        press(place, send('POST', 'packages/scan'), t('content.scanned')).then(function () { fillPackages(); fillIncoming(); }, quietly);
-      } } })
+      el('button', { type: 'button', 'class': 'btn quiet', id: 'scan', text: t('content.scan'), disabled: Boolean(cardScan || sending), on: { click: scanContentCard } })
     ])
   ];
 };
