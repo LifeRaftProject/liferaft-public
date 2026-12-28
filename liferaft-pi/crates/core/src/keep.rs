@@ -162,13 +162,17 @@ pub fn load_from<T>(card: &impl Card, path: &Path, read: impl Fn(&[u8]) -> Optio
     if let Ok(Some(Some(t))) = newest {
         return Ok(Found::Newest(t));
     }
-    if let Ok(Some(Some(t))) = open(&before) {
+    let older = open(&before);
+    if let Ok(Some(Some(t))) = older {
         return Ok(Found::Older(t));
     }
-    if matches!(newest, Ok(None)) && matches!(open(&before), Ok(None)) {
+    if matches!(newest, Ok(None)) && matches!(older, Ok(None)) {
         return Ok(Found::Nothing);
     }
+    // An I/O failure does not establish damage. Preserve both names so
+    // a later readable retry can still recover the previous state.
     newest?;
+    older?;
     for file in [path, &before] {
         let _ = card.rename(file, &file.with_extension("damaged"));
     }
@@ -218,6 +222,7 @@ mod tests {
         pending: RefCell<Vec<Change>>,
         steps: RefCell<usize>,
         cut_at: Option<usize>,
+        read_failure: Option<PathBuf>,
     }
 
     fn apply(names: &mut Names, change: &Change) {
@@ -260,6 +265,9 @@ mod tests {
 
     impl Card for Unlucky {
         fn read(&self, path: &Path) -> io::Result<Vec<u8>> {
+            if self.read_failure.as_deref() == Some(path) {
+                return Err(io::ErrorKind::PermissionDenied.into());
+            }
             let file = self.names().get(path).copied().ok_or(io::ErrorKind::NotFound)?;
             Ok(self.files.borrow()[file].clone())
         }
@@ -367,6 +375,50 @@ mod tests {
         save(&path, b"third", true).unwrap();
         fs::write(&path, "junk").unwrap();
         assert_eq!(load(&path).unwrap(), Found::Older(b"first".to_vec()));
+    }
+
+    fn fallback_read_error(missing: bool) {
+        let path = Path::new("/state/state.json");
+        let before = beside(path, "before").unwrap();
+        let mut card = Unlucky::default();
+        save_on(&card, path, b"older", true).unwrap();
+        save_on(&card, path, b"newest", true).unwrap();
+        card.remove(path).unwrap();
+        if !missing {
+            card.write(path, b"corrupt", true).unwrap();
+        }
+        card.settle(folder(path).unwrap()).unwrap();
+        let names = card.names();
+        let saved = card.read(&before).unwrap();
+        card.read_failure = Some(before.clone());
+        let result = load_from(&card, path, text);
+        assert_eq!(card.names(), names, "an unreadable copy must stay where it was");
+        assert_eq!(result.unwrap_err().kind(), io::ErrorKind::PermissionDenied);
+        card.read_failure = None;
+        assert_eq!(card.read(&before).unwrap(), saved);
+        assert_eq!(load_from(&card, path, text).unwrap(), Found::Older("older".into()));
+    }
+
+    #[test]
+    fn a_fallback_read_error_with_corrupt_newest_never_moves_the_saved_copies() {
+        fallback_read_error(false);
+    }
+
+    #[test]
+    fn a_fallback_read_error_with_missing_newest_never_moves_the_saved_copies() {
+        fallback_read_error(true);
+    }
+
+    #[test]
+    fn a_newest_read_error_still_allows_a_sound_fallback() {
+        let path = Path::new("/state/state.json");
+        let mut card = Unlucky::default();
+        save_on(&card, path, b"older", true).unwrap();
+        save_on(&card, path, b"newest", true).unwrap();
+        let names = card.names();
+        card.read_failure = Some(path.into());
+        assert_eq!(load_from(&card, path, text).unwrap(), Found::Older("older".into()));
+        assert_eq!(card.names(), names);
     }
 
     #[test]
