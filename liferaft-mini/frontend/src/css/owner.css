@@ -26,6 +26,8 @@ progress { display: block; width: 100%; height: 1.2rem; margin: 0 0 .85rem; acce
 .notice-text { white-space: pre-line; } .danger-card { border: 2px solid var(--crit); }
 /* The guest card stays black on white in every display setting, so that cameras can read it. */
 .guest-card { max-width: 26rem; margin: 0 0 1rem; padding: 1rem; border: 1px solid #666666; border-radius: 12px; background: #FFFFFF; color: #000000; }
+.guest-card h3 { margin: 0 0 .65rem; color: #000000; font-size: 1.2rem; }
+.guest-card .card-instructions p { margin: 0 0 .5rem; color: #000000; }
 .guest-card img { display: block; height: 2.4rem; width: auto; margin: 0 0 .7rem; } .guest-card .hint, .guest-card dt { color: #333333; }
 .codes { display: grid; grid-template-columns: 1fr 1fr; gap: .8rem; } .codes figure { margin: 0 0 .7rem; } .codes figcaption { font-weight: 700; font-size: .92rem; } .code { display: block; width: 100%; height: auto; }
 @media print { body.print-card * { visibility: hidden; } body.print-card .guest-card, body.print-card .guest-card * { visibility: visible; } body.print-card .guest-card { position: absolute; left: 0; top: 0; } }
