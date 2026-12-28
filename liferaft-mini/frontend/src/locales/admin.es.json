@@ -407,6 +407,7 @@
   "home.topics.hint": "Los temas sin marcar no aparecen allí. La búsqueda sigue encontrando sus guías.",
   "home.featured": "Lo primero",
   "home.featured.hint": "Hasta cuatro guías o paquetes de la tarjeta. Los invitados solo ven los paquetes publicados.",
+  "home.featured.load_failed": "No se pudo cargar la lista de guías. Sus opciones actuales siguen en la lista. Intente de nuevo para elegir una guía por su título.",
   "home.featured.slot": "Elemento {n}",
   "home.featured.none": "Nada",
   "home.featured.guide": "Guía: {title}",

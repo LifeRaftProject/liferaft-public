@@ -4,21 +4,25 @@ var HOME_TOPICS = ['first_aid', 'checklists', 'water', 'food', 'power', 'shelter
 var HOME_THEMES = ['harbor', 'forest', 'indigo'];
 var HOME_FEATURED = 4;
 var guideTitles = {};
+var guideTitleRounds = {};
 
 /* The built-in guides, so that the owner can pick one by its title. */
 function loadGuideTitles() {
   var id = CONFIG.guides[language] ? language : 'en';
   if (guideTitles[id]) { return Promise.resolve(guideTitles[id]); }
+  var round = guideTitleRounds[id] = (guideTitleRounds[id] || 0) + 1;
   return call('GET', CONFIG.guides[id], { answer: 'guide-document.json', timeout: 30000, cache: 'default' }).then(function (document) {
-    guideTitles[id] = document.guides.map(function (guide) { return ['guide:' + guide.id, t('home.featured.guide', { title: guide.title })]; });
-    return guideTitles[id];
+    var titles = document.guides.map(function (guide) { return ['guide:' + guide.id, guide.title]; });
+    if (round === guideTitleRounds[id]) { guideTitles[id] = titles; }
+    return titles;
   });
 }
 
 /* Everything that can come first. A stored entry that is no longer there stays listed, so that saving doesn't drop it unseen. */
 function featuredChoices(guides, chosenNow) {
   var packages = owner.state.content.packages.map(function (one) { return ['package:' + one.id, t('home.featured.package', { title: pick(one.title) })]; });
-  var all = [['', t('home.featured.none')]].concat(guides || [], packages);
+  var named = (guides || []).map(function (one) { return [one[0], t('home.featured.guide', { title: one[1] })]; });
+  var all = [['', t('home.featured.none')]].concat(named, packages);
   chosenNow.forEach(function (ref) { if (!all.some(function (one) { return one[0] === ref; })) { all.push([ref, ref.slice(ref.indexOf(':') + 1)]); } });
   return all;
 }
@@ -37,8 +41,10 @@ function fillFeatured(place, guides, stored) {
   if (!place.isConnected) { return; }
   var picked = stored.slice();
   var selects = place.querySelectorAll('select');
+  var focused = Array.prototype.indexOf.call(selects, document.activeElement);
   if (selects.length) { picked = Array.prototype.map.call(selects, function (one) { return one.value; }); }
   add(clear(place), featuredSelects(guides, picked));
+  if (focused !== -1) { place.querySelectorAll('select')[focused].focus(); }
 }
 
 function homeBody(form) {
@@ -62,7 +68,33 @@ PANELS.home = function () {
   var home = owner.state.home;
   var welcome = home.welcome || {};
   var featured = el('div', { 'class': 'fields', id: 'home-featured' }, featuredSelects(null, home.featured));
-  loadGuideTitles().then(function (guides) { fillFeatured(featured, guides, home.featured); }, function () { return; });
+  var status = el('p', { 'class': 'message', id: 'home-featured-status', role: 'status', text: t('loading') });
+  var waiting = false;
+  var retry = el('button', { type: 'button', 'class': 'btn quiet', id: 'home-featured-retry', text: t('again'), hidden: true, on: { click: function () {
+    if (featured.isConnected && !waiting && !retry.hidden) { readFeatured(); }
+  } } });
+  function readFeatured() {
+    waiting = true;
+    var retryFocused = document.activeElement === retry;
+    retry.disabled = true;
+    say(status, t('loading'), 'busy');
+    loadGuideTitles().then(function (guides) {
+      waiting = false;
+      if (!featured.isConnected) { return; }
+      fillFeatured(featured, guides, home.featured);
+      if (document.activeElement === retry || (retryFocused && (!document.activeElement || document.activeElement === document.body))) { featured.querySelector('select').focus(); }
+      retry.hidden = true;
+      retry.disabled = false;
+      say(status, '');
+    }, function () {
+      waiting = false;
+      if (!featured.isConnected) { return; }
+      say(status, t('home.featured.load_failed'), 'bad');
+      retry.disabled = false;
+      retry.hidden = false;
+    });
+  }
+  readFeatured();
   return [el('p', { 'class': 'message', id: 'home-message', role: 'status', hidden: true }), card(t('home.title.admin'), [sendForm('home-form', [
     field({ id: 'home-name', name: 'name', label: t('home.name'), value: home.name || '', hint: t('home.name.hint'), attrs: { maxlength: '40' } }),
     field({ id: 'home-welcome-en', name: 'welcome', label: t('home.welcome.en'), type: 'textarea', value: welcome.en, hint: t('home.welcome.hint'), attrs: { maxlength: '280' } }),
@@ -74,7 +106,7 @@ PANELS.home = function () {
         return el('label', { 'class': 'check' }, [el('input', { type: 'checkbox', name: 'topic', value: topic, checked: home.hidden.indexOf(topic) === -1 }), el('span', { text: t('topic.' + topic) })]);
       }))
     ]),
-    el('fieldset', { 'class': 'choices' }, [el('legend', { text: t('home.featured') }), el('p', { 'class': 'hint', text: t('home.featured.hint') }), featured])
+    el('fieldset', { 'class': 'choices' }, [el('legend', { text: t('home.featured') }), el('p', { 'class': 'hint', text: t('home.featured.hint') }), status, el('p', { 'class': 'row' }, retry), featured])
   ], t('save'), function (form) {
     var body = homeBody(form);
     if (!body) { return null; }
