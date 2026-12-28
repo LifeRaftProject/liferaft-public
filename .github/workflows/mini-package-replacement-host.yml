@@ -1,0 +1,30 @@
+name: Mini package replacement host checks
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/mini-package-replacement-host.yml'
+      - 'liferaft-mini/firmware/components/content/**'
+      - 'liferaft-mini/firmware/components/base/**'
+      - 'liferaft-mini/firmware/components/storage/**'
+      - 'liferaft-mini/firmware/components/security/**'
+      - 'liferaft-mini/firmware/tests/host/package_replacement.c'
+      - 'liferaft-mini/firmware/tests/host/run-package-replacement.sh'
+      - 'liferaft-mini/firmware/tests/host/replace-test-stubs/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  host:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Run synthetic package replacement faults with sanitizers
+        env:
+          LR_PACKAGE_SANITIZERS: '1'
+        run: bash liferaft-mini/firmware/tests/host/run-package-replacement.sh
