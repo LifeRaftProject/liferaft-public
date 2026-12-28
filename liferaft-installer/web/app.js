@@ -19,9 +19,9 @@
   const when = (iso) => new Date(iso).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
   function show(title, ...kids) { screen++; main.replaceChildren(el('h1', null, title), ...kids.flat().filter(Boolean)); document.title = title + ' · Life Raft Installer'; main.focus(); scrollTo(0, 0); return screen; }
 
-  async function ask(name, body) {
+  async function ask(name, body, collection) {
     let r;
-    try { r = await fetch('/api/' + name, { method: 'POST', headers: { 'Content-Type': body instanceof File ? 'application/octet-stream' : 'application/json', 'X-Life-Raft-Key': key, ...(body instanceof File ? { 'X-Life-Raft-Name': encodeURIComponent(body.name) } : {}) }, body: body instanceof File ? body : JSON.stringify(body || {}) }); }
+    try { r = await fetch('/api/' + name, { method: 'POST', headers: { 'Content-Type': body instanceof File ? 'application/octet-stream' : 'application/json', 'X-Life-Raft-Key': key, ...(name === 'card-file' && typeof collection === 'string' ? { 'X-Life-Raft-Collection': collection } : {}), ...(body instanceof File ? { 'X-Life-Raft-Name': encodeURIComponent(body.name) } : {}) }, body: body instanceof File ? body : JSON.stringify(body || {}) }); }
     catch { throw { title: 'The installer is no longer running.', help: 'Its window was closed. Open "Install Life Raft" again.' }; }
     if (r.status === 403) throw { title: 'This page belongs to an earlier start of the installer.', help: 'Close it and open "Install Life Raft" again.' };
     const v = await r.json().catch(() => ({}));

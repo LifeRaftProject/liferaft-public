@@ -26,21 +26,69 @@ function problem(d) {
 const hash = async (file) => { const h = crypto.createHash('sha256'); for await (const c of fs.createReadStream(file, { highWaterMark: 1048576 })) h.update(c); return h.digest('hex'); };
 
 function memory({ incoming, drives = windowsDrives }) {
-  const stage = path.join(incoming, 'card'); let files = [];
-  function clear() { for (const f of files) fs.rmSync(f.at, { force: true }); files = []; }
+  const stage = path.join(incoming, 'card'); let files = [], writing = false, collection = crypto.randomUUID();
+  const receiving = new Set(), cleanup = new Set();
+  function clean() {
+    let first = null;
+    for (const folder of cleanup) {
+      try { fs.rmSync(folder, { recursive: true, force: true }); cleanup.delete(folder); }
+      catch (e) { first ||= e; }
+    }
+    return first;
+  }
+  const busy = () => new Plain('The collection is busy.', 'Wait for the current document or card write to finish.');
+  const canceled = () => new Plain('The collection was reset.', 'Choose the documents again.');
+  function current(token) { if (typeof token !== 'string' || token !== collection) throw canceled(); }
+  function discard() {
+    // Abort old-session receipts before starting another collection. Each
+    // receipt owns its own temporary folder and removes it on failure.
+    collection = crypto.randomUUID();
+    for (const receipt of receiving) receipt.abort();
+    receiving.clear();
+    const old = files; files = [];
+    for (const f of old) cleanup.add(f.folder);
+    return clean();
+  }
+  function clear() {
+    if (writing) throw busy();
+    const failure = discard();
+    if (failure) throw new Plain('Temporary documents could not be removed.', 'Try again to finish cleaning up this PC before starting another collection.', failure.message);
+    return collection;
+  }
   async function list() { return (await drives()).map((d) => ({ id: d.id, name: d.name, system: d.system, gb: Math.round(d.size / GB * 10) / 10, free_mb: Math.floor(d.free / 1048576), problem: problem(d) })); }
   /* One document from the page. Only kinds that a phone shows or saves, nothing that runs. */
-  async function receive(name, stream) {
+  async function receive(name, stream, token = collection) {
+    current(token);
     const plain = String(name).normalize('NFC').replace(/[\u0000-\u001f\u007f]/g, '').trim(), end = /\.([a-z0-9]+)$/i.exec(plain)?.[1].toLowerCase();
     if (!Object.hasOwn(KINDS, end || '')) throw new Plain(`"${plain.slice(0, 60)}" cannot go on the card.`, `These kinds work: ${Object.keys(KINDS).join(', ')}.`);
-    if (files.length >= MOST) throw new Plain(`At most ${MOST} documents fit in one collection.`);
+    if (writing) throw busy();
+    if (files.length + receiving.size >= MOST) throw new Plain(`At most ${MOST} documents fit in one collection.`);
     fs.mkdirSync(stage, { recursive: true });
-    const one = { at: path.join(stage, crypto.randomUUID()), end, title: plain.slice(0, -end.length - 1).replace(/[_\s]+/g, ' ').trim().slice(0, 80) || 'Document', size: 0 }, h = crypto.createHash('sha256');
-    try { await pipeline(stream, async function* (s) { for await (const c of s) { one.size += c.length; if (one.size > LARGEST) throw new Plain('This document is larger than 2 GB.'); h.update(c); yield c; } }, fs.createWriteStream(one.at, { flags: 'wx' })); if (!one.size) throw new Plain(`"${one.title}" is empty.`); }
-    catch (e) { fs.rmSync(one.at, { force: true }); throw e; }
-    one.sha256 = h.digest('hex'); files.push(one); return { title: one.title, kb: Math.ceil(one.size / 1024) };
+    const receipt = new AbortController();
+    receiving.add(receipt);
+    let folder;
+    try {
+      folder = fs.mkdtempSync(path.join(stage, 'document-'));
+      const one = { folder, at: path.join(folder, 'file'), end, title: plain.slice(0, -end.length - 1).replace(/[_\s]+/g, ' ').trim().slice(0, 80) || 'Document', size: 0 }, h = crypto.createHash('sha256');
+      await pipeline(stream, async function* (s) { for await (const c of s) { one.size += c.length; if (one.size > LARGEST) throw new Plain('This document is larger than 2 GB.'); h.update(c); yield c; } }, fs.createWriteStream(one.at, { flags: 'wx' }), { signal: receipt.signal });
+      if (receipt.signal.aborted) throw canceled();
+      current(token);
+      if (!one.size) throw new Plain(`"${one.title}" is empty.`);
+      one.sha256 = h.digest('hex'); files.push(one); return { title: one.title, kb: Math.ceil(one.size / 1024) };
+    } catch (e) {
+      if (folder) { cleanup.add(folder); clean(); }
+      if (receipt.signal.aborted) throw canceled();
+      throw e;
+    } finally { receiving.delete(receipt); }
   }
-  async function write(id, title, step) {
+  async function write(id, title, step, token = collection) {
+    current(token);
+    if (writing || receiving.size) throw busy();
+    writing = true;
+    try { return await writeCollection(id, title, step); }
+    finally { writing = false; }
+  }
+  async function writeCollection(id, title, step) {
     const name = String(title || '').replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 80);
     if (!name) throw new Plain('Give the collection a name first.'); if (!files.length) throw new Plain('Choose at least one document first.');
     step('Looking at the card...');
@@ -70,11 +118,12 @@ function memory({ incoming, drives = windowsDrives }) {
       /* Last, so that the Mini never sees half a collection */
       put('manifest.json', { schema: 'liferaft.content-manifest/1', id: pack, version, title: { en: name }, publisher: 'The owner of this device', created: day, visibility: 'public', compatibility: { products: ['mini'] }, index: 'index.json', files: listed });
     } catch (e) { fs.rmSync(folder, { recursive: true, force: true }); throw e instanceof Plain ? e : new Plain('The card could not be written.', 'Look if it is locked or full. What was on it before is unchanged.', e.message); }
-    const count = files.length; clear(); return { id: pack, title: name, count, mb: Math.ceil(need / 1048576) };
+    const count = files.length, cleanup_pending = !!discard();
+    return { id: pack, title: name, count, mb: Math.ceil(need / 1048576), cleanup_pending };
   }
   const actions = ({ run }) => ({
-    'card-drives': async () => { clear(); return { drives: await list() }; },
-    'card-write': (b) => { if (b.yes !== true) throw new Plain('This step was not confirmed.', 'Nothing was written.'); return run('card-write', (step) => write(b.drive, b.title, step)); }
+    'card-drives': async () => { const token = clear(); return { drives: await list(), collection: token }; },
+    'card-write': (b) => { if (b.yes !== true) throw new Plain('This step was not confirmed.', 'Nothing was written.'); const token = b.collection; current(token); return run('card-write', (step) => write(b.drive, b.title, step, token)); }
   });
   return { list, receive, write, clear, actions };
 }

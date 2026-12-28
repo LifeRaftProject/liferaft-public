@@ -80,9 +80,9 @@ function server({ tools, mini, pack = null, packError = null, pi = null, memory 
     if (req.method !== 'POST') return res.writeHead(405).end();
     if (given.length !== want.length || !crypto.timingSafeEqual(given, want)) return res.writeHead(403).end();
     if (name === 'card-file' && memory && req.headers['content-type'] === 'application/octet-stream') {
-      if (job && job.state === 'working') return res.writeHead(409).end();
+      if (job && job.state === 'working') { req.resume(); return res.writeHead(409).end(); }
       let called = ''; try { called = decodeURIComponent(String(req.headers['x-life-raft-name'] || '')); } catch { /* refused below */ }
-      return memory.receive(called, req).then((u) => res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify(u)), (e) => { req.resume(); if (!res.headersSent) res.writeHead(409, { 'Content-Type': 'application/json' }).end(JSON.stringify({ error: shown(e) })); });
+      return memory.receive(called, req, String(req.headers['x-life-raft-collection'] || '')).then((u) => res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify(u)), (e) => { req.resume(); if (!res.headersSent) res.writeHead(409, { 'Content-Type': 'application/json' }).end(JSON.stringify({ error: shown(e) })); });
     }
     if (name === 'pi-file' && pi && req.headers['content-type'] === 'application/octet-stream') {
       if (job && job.state === 'working') return res.writeHead(409).end();
