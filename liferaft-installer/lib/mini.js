@@ -2,7 +2,7 @@
 /* Everything that is done to a Mini: look, save, install, put back, erase the settings. The caller gives steps to report to. */
 const fs = require('node:fs'), path = require('node:path'), os = require('node:os'), crypto = require('node:crypto');
 const { Plain, sha } = require('./tools');
-const { whole } = require('./firmware');
+const { whole, verifiedFile } = require('./firmware');
 const MB = 1048576, SECTOR = 4096;
 /* Speeds, and how much goes over the cable in one piece: about 25 seconds each. Not every cable, USB part and PC keeps up with the first
    speed. A fault then costs one piece, and the rest goes on more slowly. */
@@ -185,7 +185,7 @@ function mini({ tools, pack, backups, now = () => new Date(), wait = 1500 }) {
     const b = pack.boards.find((x) => x.id === (device.running?.board || device.resume));
     if (!b) return false;
     const t = b.files.find((f) => f.role === 'partition-table');
-    return copy.data.subarray(t.offset, t.offset + t.size).equals(fs.readFileSync(t.path));
+    return copy.data.subarray(t.offset, t.offset + t.size).equals(verifiedFile(t));
   }
   async function install(port, device, boardId, keep, copyName, step) {
     const board = pack.boards.find((b) => b.id === boardId), copy = saved(copyName);
@@ -198,7 +198,14 @@ function mini({ tools, pack, backups, now = () => new Date(), wait = 1500 }) {
       if (!await unlocked(port, device.family)) throw new Plain('This board is locked against new programs.', 'Nothing was written.');
       await change({ what: 'install', device: device.id, copy: copyName, board: boardId, keep }, (state) => temp(async (dir) => {
         let pairs;
-        if (keep) pairs = board.files.map((f) => [f.offset, f.path]);
+        if (keep) {
+          /* Prepare every file before the first write and verify the same private copy afterwards. */
+          pairs = board.files.map((f, i) => {
+            const file = path.join(dir, i + '.bin');
+            fs.writeFileSync(file, verifiedFile(f), { flag: 'wx' });
+            return [f.offset, file];
+          });
+        }
         else { const file = path.join(dir, 'whole.bin'); fs.writeFileSync(file, whole(board)); pairs = [[0, file]]; }
         await write(port, device, pairs, step, 'Installing Life Raft Mini...', state);
       }));
