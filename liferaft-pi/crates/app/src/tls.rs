@@ -6,7 +6,7 @@
 //! own addresses, so nobody could use it for a bank's website, even with a
 //! stolen card.
 
-use liferaft_core::keep::{self, Found};
+use liferaft_core::keep;
 use liferaft_core::net::{LONG_NAME, SHORT_NAME, Zone};
 use rcgen::{
     BasicConstraints, CertificateParams, CidrSubnet, DnType, ExtendedKeyUsagePurpose, GeneralSubtree, IsCa, Issuer,
@@ -143,8 +143,16 @@ impl Saved {
     fn certified(&self, provider: &CryptoProvider) -> Made<Arc<CertifiedKey>> {
         let chain = [&self.site, &self.authority].map(|pem| CertificateDer::from_pem_slice(pem.as_bytes()));
         let [site, authority] = chain;
+        let authority = authority?;
+        // Decoding PEM does not establish that the root is usable or that
+        // its signing key belongs to it. Check both before trusting a saved
+        // pair, but don't reject an expired site before it can be renewed.
+        let mut roots = rustls::RootCertStore::empty();
+        roots.add(authority.clone())?;
+        let authority_key = PrivateKeyDer::from_pem_slice(self.authority_key.as_bytes())?;
+        CertifiedKey::from_der(vec![authority.clone()], authority_key, provider)?.keys_match()?;
         let key = PrivateKeyDer::from_pem_slice(self.site_key.as_bytes())?;
-        Ok(Arc::new(CertifiedKey::from_der(vec![site?, authority?], key, provider)?))
+        Ok(Arc::new(CertifiedKey::from_der(vec![site?, authority], key, provider)?))
     }
 }
 
@@ -159,8 +167,13 @@ impl Certificates {
         let mut provider = encryption();
         // The Pi 4 has no fast AES, and this one is quicker without it.
         provider.cipher_suites.sort_by_key(|s| !format!("{:?}", s.suite()).contains("CHACHA20"));
-        let known = keep::load_json::<Saved>(&path).unwrap_or(Found::Nothing).into_option();
-        let usable = known.and_then(|saved| Some((saved.certified(&provider).ok()?, saved)));
+        // A readable JSON record is not necessarily a usable certificate.
+        // The loader must try the older copy, and an I/O error must not mint
+        // a new authority that would break existing owner trust.
+        let usable = keep::load_from(&keep::Disk, &path, |bytes| {
+            let saved = serde_json::from_slice::<Saved>(bytes).ok()?;
+            Some((saved.certified(&provider).ok()?, saved))
+        })?.into_option();
         let (current, saved) = match usable {
             Some(both) => both,
             None => {
@@ -297,6 +310,149 @@ mod tests {
             c.renew_if_due(at);
             assert!(accepts(&c, "192.168.51.1", at) && accepts(&c, LONG_NAME, at) && !accepts(&c, SHORT_NAME, at));
         }
+    }
+
+    #[cfg(unix)]
+    fn unreadable_fallback(newest: &str) {
+        use std::fs;
+        use std::os::unix::fs::symlink;
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("certificates.json");
+        let before = dir.path().join(".certificates.json.before");
+        let held = dir.path().join("held-certificate");
+        let first = Certificates::open(dir.path(), NOW).unwrap();
+        let print = first.fingerprint();
+        let mut invalid = first.saved.read().unwrap().clone();
+        invalid.site_key = "not a private key".into();
+        drop(first);
+        fs::rename(&path, &held).unwrap();
+        match newest {
+            "missing" => {}
+            "corrupt" => fs::write(&path, "junk").unwrap(),
+            "unusable" => keep::save_json(&path, &invalid, true).unwrap(),
+            _ => panic!("invalid fixture"),
+        }
+        // A symlink loop gives a deterministic read error independent of
+        // whether the test process can bypass file permissions.
+        symlink(&before, &before).unwrap();
+        let saved = fs::read(&held).unwrap();
+        let newest_bytes = fs::read(&path).ok();
+        assert!(Certificates::open(dir.path(), NOW).is_err(), "an unreadable fallback is not permission to create a new authority");
+        assert_eq!(fs::read(&path).ok(), newest_bytes, "the current name must stay as it was");
+        assert_eq!(fs::read_link(&before).unwrap(), before);
+        assert_eq!(fs::read(&held).unwrap(), saved);
+        // Restore the temporarily inaccessible copy and retry, preserving
+        // the certificate that an owner's other devices already trust.
+        fs::remove_file(&before).unwrap();
+        fs::rename(&held, &before).unwrap();
+        assert_eq!(Certificates::open(dir.path(), NOW).unwrap().fingerprint(), print);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn missing_newest_with_unreadable_fallback_keeps_authority() {
+        unreadable_fallback("missing");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn corrupt_newest_with_unreadable_fallback_keeps_authority() {
+        unreadable_fallback("corrupt");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn unusable_newest_with_unreadable_fallback_keeps_authority() {
+        unreadable_fallback("unusable");
+    }
+
+    #[test]
+    fn unusable_newest_can_recover_the_older_authority() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("certificates.json");
+        let before = dir.path().join(".certificates.json.before");
+        let first = Certificates::open(dir.path(), NOW).unwrap();
+        let print = first.fingerprint();
+        let mut invalid = first.saved.read().unwrap().clone();
+        invalid.site_key = "not a private key".into();
+        drop(first);
+        std::fs::rename(&path, &before).unwrap();
+        keep::save_json(&path, &invalid, true).unwrap();
+        assert_eq!(Certificates::open(dir.path(), NOW).unwrap().fingerprint(), print);
+    }
+
+    fn malformed_authority(saved: &mut Saved, fault: &str) {
+        match fault {
+            "der" => saved.authority = "-----BEGIN CERTIFICATE-----\nAA==\n-----END CERTIFICATE-----\n".into(),
+            "key" => saved.authority_key = "not a private key".into(),
+            "mismatch" => saved.authority_key = KeyPair::generate().unwrap().serialize_pem(),
+            _ => panic!("invalid fixture"),
+        }
+    }
+
+    fn recover_authority(fault: &str) {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("certificates.json");
+        let first = Certificates::open(dir.path(), NOW).unwrap();
+        let print = first.fingerprint();
+        let original = first.saved.read().unwrap().clone();
+        assert!(usable(&serde_json::to_vec(&original).unwrap()));
+        let mut invalid = original.clone();
+        malformed_authority(&mut invalid, fault);
+        drop(first);
+        keep::save_json(&path, &invalid, true).unwrap();
+
+        let recovered = Certificates::open(dir.path(), NOW).unwrap();
+        let saved = recovered.saved.read().unwrap().clone();
+        assert!(saved.authority == original.authority && saved.authority_key == original.authority_key,
+            "a malformed authority must yield to the sound older pair");
+        assert_eq!(recovered.fingerprint(), print);
+        assert!(!usable(&serde_json::to_vec(&invalid).unwrap()), "an unusable authority must not be accepted from a backup");
+        let later = NOW + 1100 * DAY;
+        recovered.renew_if_due(later);
+        assert!(accepts(&recovered, LONG_NAME, later) && recovered.fingerprint() == print);
+    }
+
+    #[test]
+    fn malformed_authority_der_recovers_older_pair() {
+        recover_authority("der");
+    }
+
+    #[test]
+    fn malformed_authority_key_recovers_older_pair() {
+        recover_authority("key");
+    }
+
+    #[test]
+    fn mismatched_authority_key_recovers_older_pair() {
+        recover_authority("mismatch");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn malformed_authority_with_unreadable_fallback_preserves_both_names() {
+        use std::fs;
+        use std::os::unix::fs::symlink;
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("certificates.json");
+        let before = dir.path().join(".certificates.json.before");
+        let held = dir.path().join("held-certificate");
+        let first = Certificates::open(dir.path(), NOW).unwrap();
+        let print = first.fingerprint();
+        let mut invalid = first.saved.read().unwrap().clone();
+        malformed_authority(&mut invalid, "mismatch");
+        drop(first);
+        fs::rename(&path, &held).unwrap();
+        keep::save_json(&path, &invalid, true).unwrap();
+        symlink(&before, &before).unwrap();
+        let saved = fs::read(&held).unwrap();
+        let newest = fs::read(&path).unwrap();
+        assert!(Certificates::open(dir.path(), NOW).is_err(), "unreadable fallback is not permission to replace the authority");
+        assert!(fs::read(&path).unwrap() == newest && fs::read(&held).unwrap() == saved);
+        assert_eq!(fs::read_link(&before).unwrap(), before);
+        fs::remove_file(&before).unwrap();
+        fs::rename(&held, &before).unwrap();
+        assert_eq!(Certificates::open(dir.path(), NOW).unwrap().fingerprint(), print);
     }
 
     #[test]
