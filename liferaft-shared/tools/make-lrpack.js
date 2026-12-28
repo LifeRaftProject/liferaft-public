@@ -97,26 +97,40 @@ function write(folder, out) {
   folder = fs.realpathSync(folder);
   const { manifest, text, signature } = read(folder);
   const target = out || `${manifest.id}-${manifest.version}.lrpack`;
-  const to = fs.openSync(target, 'wx');
   const block = Buffer.alloc(1 << 20);
+  const to = fs.openSync(target, 'wx');
   try {
-    writeAll(to, head(text, signature));
-    for (const one of manifest.files) {
-      const from = openInput(folder, one.path);
-      const hash = crypto.createHash('sha256');
-      let size = 0;
-      try {
-        for (let got; (got = fs.readSync(from, block, 0, block.length, null)) > 0;) { hash.update(block.subarray(0, got)); writeAll(to, block.subarray(0, got)); size += got; }
-      } finally { fs.closeSync(from); }
-      if (size !== one.size) throw new Error(`${one.path}: the manifest says ${one.size} bytes, the file has ${size}.`);
-      if (hash.digest('hex') !== one.sha256) throw new Error(`${one.path}: doesn't match its SHA-256 in the manifest.`);
-    }
+    try {
+      writeAll(to, head(text, signature));
+      for (const one of manifest.files) {
+        const hash = crypto.createHash('sha256');
+        const from = openInput(folder, one.path);
+        let size = 0;
+        try {
+          // Even if a regular source grew after the manifest was made, never
+          // copy more than its declared length into the new package.
+          while (size < one.size) {
+            const got = fs.readSync(from, block, 0, Math.min(block.length, one.size - size), null);
+            if (!got) break;
+            const bytes = block.subarray(0, got);
+            hash.update(bytes);
+            writeAll(to, bytes);
+            size += got;
+          }
+          if (size !== one.size) throw new Error(`${one.path}: the manifest says ${one.size} bytes, the file has ${size}.`);
+          // One extra byte is enough to reject an overlong source. Do not
+          // hash or write this probe byte.
+          if (fs.readSync(from, block, 0, 1, null)) throw new Error(`${one.path}: the manifest says ${one.size} bytes, the file exceeds that size.`);
+          if (hash.digest('hex') !== one.sha256) throw new Error(`${one.path}: doesn't match its SHA-256 in the manifest.`);
+        } finally { fs.closeSync(from); }
+      }
+    } finally { fs.closeSync(to); }
   } catch (e) {
-    fs.closeSync(to);
+    // Closing the output can itself report a storage error. The new path
+    // must not survive any failed write or close.
     fs.unlinkSync(target);
     throw e;
   }
-  fs.closeSync(to);
   return { target, manifest, signed: signature.length > 0 };
 }
 
