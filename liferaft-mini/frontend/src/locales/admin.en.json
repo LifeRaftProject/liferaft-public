@@ -126,6 +126,7 @@
   "notice.remove": "Remove",
   "notice.remove.ask": "Remove this notice for good?",
   "notice.removed": "Removed.",
+  "notice.unconfirmed": "Notice change could not be confirmed. The saved notices may differ from the current list and may appear differently after a restart. Review the notices before making another change.",
   "notice.none": "There are no notices.",
   "content.core": "Built-in guides",
   "content.checked": "Checked",

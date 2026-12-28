@@ -126,6 +126,7 @@
   "notice.remove": "Quitar",
   "notice.remove.ask": "¿Quitar este aviso definitivamente?",
   "notice.removed": "Quitado.",
+  "notice.unconfirmed": "No se pudo confirmar el cambio del aviso. Los avisos guardados pueden ser distintos de la lista actual y pueden aparecer de otra manera después de un reinicio. Revise los avisos antes de hacer otro cambio.",
   "notice.none": "No hay avisos.",
   "content.core": "Guías incluidas",
   "content.checked": "Comprobadas",
