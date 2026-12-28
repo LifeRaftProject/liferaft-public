@@ -73,6 +73,7 @@ pub struct Shelf {
 /// An unreadable private state is not a new installation. Until a readable
 /// restart prepares the shelf successfully, only built-in guides are served.
 const STATE_UNREADABLE: &str = "hub-state-unreadable";
+const SELECTION_UNCERTAIN: &str = "hub-selection-uncertain";
 
 /// A fallback that has been checked against the new explicit selection. The
 /// legacy `previous` pointer may contain deselected keys and is never served.
@@ -114,14 +115,24 @@ fn open_target(root: &Path, target: &Path) -> io::Result<Shelf> {
     Ok(shelf)
 }
 
+fn marker_present(root: &Path, name: &str) -> bool {
+    !matches!(fs::symlink_metadata(root.join(name)), Err(e) if e.kind() == io::ErrorKind::NotFound)
+}
+
 pub fn state_reads_restricted(root: &Path) -> bool {
-    !matches!(fs::symlink_metadata(root.join(STATE_UNREADABLE)), Err(e) if e.kind() == io::ErrorKind::NotFound)
+    marker_present(root, STATE_UNREADABLE) || selection_reads_uncertain(root)
+}
+
+/// A pending withdrawal has not yet durably recorded its private intent. A
+/// preceding shelf alone can no longer establish what the owner authorized.
+pub fn selection_reads_uncertain(root: &Path) -> bool {
+    marker_present(root, SELECTION_UNCERTAIN)
 }
 
 /// Empty durable marker; never contains private settings and never follows a
 /// pre-existing link.
-pub fn restrict_state_reads(root: &Path) -> io::Result<()> {
-    match fs::OpenOptions::new().create_new(true).write(true).open(root.join(STATE_UNREADABLE)) {
+fn restrict_reads(root: &Path, name: &str) -> io::Result<()> {
+    match fs::OpenOptions::new().create_new(true).write(true).open(root.join(name)) {
         Ok(marker) => marker.sync_all()?,
         Err(e) if e.kind() == io::ErrorKind::AlreadyExists => {}
         Err(e) => return Err(e),
@@ -129,12 +140,28 @@ pub fn restrict_state_reads(root: &Path) -> io::Result<()> {
     fs::File::open(root)?.sync_all()
 }
 
-pub fn allow_state_reads(root: &Path) -> io::Result<()> {
-    match fs::remove_file(root.join(STATE_UNREADABLE)) {
+pub fn restrict_state_reads(root: &Path) -> io::Result<()> {
+    restrict_reads(root, STATE_UNREADABLE)
+}
+
+pub fn restrict_selection_reads(root: &Path) -> io::Result<()> {
+    restrict_reads(root, SELECTION_UNCERTAIN)
+}
+
+fn allow_reads(root: &Path, name: &str) -> io::Result<()> {
+    match fs::remove_file(root.join(name)) {
         Ok(()) => fs::File::open(root)?.sync_all(),
         Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(()),
         Err(e) => Err(e),
     }
+}
+
+pub fn allow_state_reads(root: &Path) -> io::Result<()> {
+    allow_reads(root, STATE_UNREADABLE)
+}
+
+pub fn allow_selection_reads(root: &Path) -> io::Result<()> {
+    allow_reads(root, SELECTION_UNCERTAIN)
 }
 
 impl Shelf {
@@ -234,6 +261,13 @@ impl Store {
     /// Builds a new shelf and makes it the current one. On any error the
     /// current shelf stays as it was. `text` is the folder of text copies.
     pub fn publish(&self, catalog: &Catalog, selection: &Selection, text: Option<&Path>) -> io::Result<Manifest> {
+        self.publish_with(catalog, selection, text, || Ok(()))
+    }
+
+    /// Records owner authority after a verified shelf is built but before its
+    /// reference is changed. A failed build never changes owner authority.
+    pub fn publish_with(&self, catalog: &Catalog, selection: &Selection, text: Option<&Path>,
+        before_switch: impl FnOnce() -> io::Result<()>) -> io::Result<Manifest> {
         let mut chosen = Vec::new();
         for key in selection {
             let item = catalog
@@ -278,6 +312,7 @@ impl Store {
             // the new name before anything older is thrown away.
             Disk.settle(&shelves)?;
             open_target(&self.root, &relative)?;
+            before_switch()?;
             self.switch(&manifest.rev, selection)?;
             Ok(manifest)
         });
