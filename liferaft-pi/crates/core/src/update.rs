@@ -568,6 +568,224 @@ mod tests {
         }
     }
 
+
+    fn queued_update(at: &Path) {
+        let public = key().verifying_key();
+        put(at, None).install(&file("2.0.1", b"known good layer")[..], &public).unwrap();
+        put(at, Some("2.0.1")).all_is_well().unwrap();
+        put(at, Some("2.0.1")).install(&file("2.0.2", b"queued trial")[..], &public).unwrap();
+    }
+
+    fn trial_name_kept(at: &Path) {
+        assert_eq!(fs::read(at.join("next")).ok().as_deref(), Some(b"2.0.2 0\n".as_slice()), "unresolved verification must keep the original trial and count");
+        assert!(!at.join("failed").exists(), "unresolved verification is not a failed update");
+    }
+
+    #[test]
+    fn unreadable_trial_layer_does_not_discard_its_reference() {
+        let dir = tempfile::tempdir().unwrap();
+        let at = dir.path();
+        queued_update(at);
+        let layer = at.join("2.0.2.layer");
+        let held = at.join("held-layer");
+        let kept = keep_layer_bytes(at, "2.0.2");
+        fs::rename(&layer, &held).unwrap();
+        std::os::unix::fs::symlink(&layer, &layer).unwrap();
+        assert_eq!(start(at).as_deref(), Some("2.0.1"));
+        trial_name_kept(at);
+        put(at, Some("2.0.1")).all_is_well().unwrap();
+        assert!(fs::symlink_metadata(&layer).unwrap().file_type().is_symlink());
+        fs::remove_file(&layer).unwrap();
+        fs::rename(&held, &layer).unwrap();
+        assert_layer_kept(&kept);
+        assert_eq!(start(at).as_deref(), Some("2.0.2"), "recovered layer can be tried");
+    }
+
+    #[test]
+    fn unreadable_trial_checksum_does_not_discard_its_reference() {
+        let dir = tempfile::tempdir().unwrap();
+        let at = dir.path();
+        queued_update(at);
+        let sum = at.join("2.0.2.sum");
+        let held = at.join("held-sum");
+        let kept = keep_layer_bytes(at, "2.0.2");
+        fs::rename(&sum, &held).unwrap();
+        std::os::unix::fs::symlink(&sum, &sum).unwrap();
+        assert_eq!(start(at).as_deref(), Some("2.0.1"));
+        trial_name_kept(at);
+        put(at, Some("2.0.1")).all_is_well().unwrap();
+        assert!(fs::symlink_metadata(&sum).unwrap().file_type().is_symlink());
+        fs::remove_file(&sum).unwrap();
+        fs::rename(&held, &sum).unwrap();
+        assert_layer_kept(&kept);
+        assert_eq!(start(at).as_deref(), Some("2.0.2"), "recovered checksum permits the trial");
+    }
+
+    #[test]
+    fn missing_or_incomplete_trial_checksum_is_not_permission_to_discard() {
+        let dir = tempfile::tempdir().unwrap();
+        let at = dir.path();
+        queued_update(at);
+        let sum = at.join("2.0.2.sum");
+        let original = fs::read(&sum).unwrap();
+        fs::remove_file(&sum).unwrap();
+        assert_eq!(start(at).as_deref(), Some("2.0.1"));
+        trial_name_kept(at);
+        let mut nul = original.clone();
+        nul[3] = 0;
+        for damaged in [b"".as_slice(), b"not a digest\n".as_slice(), &original[..original.len() - 1], &nul] {
+            fs::write(at.join("starts"), b"0\n").unwrap();
+            fs::write(&sum, damaged).unwrap();
+            assert_eq!(start(at).as_deref(), Some("2.0.1"));
+            trial_name_kept(at);
+        }
+        fs::write(&sum, original).unwrap();
+        assert_eq!(start(at).as_deref(), Some("2.0.2"));
+    }
+
+    fn start_with_failed_trial_hash(at: &Path) -> (String, bool) {
+        use std::os::unix::fs::PermissionsExt;
+        // Fault injection in this process only: the hash command fails
+        // without output on the synthetic trial bytes, and delegates real
+        // verification for the known-good synthetic fallback.
+        let bin = at.join("fixture-bin");
+        fs::create_dir(&bin).unwrap();
+        let flag = at.join("fixture-hash-failed");
+        let input = at.join("fixture-hash-input");
+        let hash = bin.join("sha256sum");
+        fs::write(&hash, "#!/bin/sh\ncat > \"$FIXTURE_INPUT\" || exit 1\nif [ \"$(cat \"$FIXTURE_INPUT\")\" = \"queued trial\" ]; then : > \"$FIXTURE_FAILED\"; exit 1; fi\nPATH=\"$FIXTURE_SYSTEM_PATH\" exec sha256sum < \"$FIXTURE_INPUT\"\n").unwrap();
+        fs::set_permissions(&hash, fs::Permissions::from_mode(0o755)).unwrap();
+        let system_path = std::env::var_os("PATH").unwrap();
+        let fixture_path = std::env::join_paths(std::iter::once(bin).chain(std::env::split_paths(&system_path))).unwrap();
+        let script = concat!(env!("CARGO_MANIFEST_DIR"), "/../../image/init");
+        let out = std::process::Command::new("sh").arg(script).arg("pick").arg(at)
+            .env("PATH", fixture_path).env("FIXTURE_FAILED", &flag).env("FIXTURE_INPUT", input)
+            .env("FIXTURE_SYSTEM_PATH", system_path).output().unwrap();
+        assert!(out.status.success() && out.stderr.is_empty());
+        (String::from_utf8(out.stdout).unwrap().trim().to_string(), flag.exists())
+    }
+
+    #[test]
+    fn failed_hash_and_unreadable_checksum_cannot_verify_a_trial() {
+        let dir = tempfile::tempdir().unwrap();
+        let at = dir.path();
+        queued_update(at);
+        let sum = at.join("2.0.2.sum");
+        let held = at.join("held-sum");
+        fs::rename(&sum, &held).unwrap();
+        std::os::unix::fs::symlink(&sum, &sum).unwrap();
+        let (picked, hashed) = start_with_failed_trial_hash(at);
+        assert_eq!(picked, "2.0.1", "two empty results must never verify a layer");
+        assert!(!hashed, "unusable expected checksum should not trigger a trial hash");
+        trial_name_kept(at);
+        fs::remove_file(&sum).unwrap();
+        fs::rename(&held, &sum).unwrap();
+        assert_eq!(start(at).as_deref(), Some("2.0.2"));
+    }
+
+    #[test]
+    fn failed_hash_with_readable_checksum_keeps_the_trial() {
+        let dir = tempfile::tempdir().unwrap();
+        let at = dir.path();
+        queued_update(at);
+        let (picked, hashed) = start_with_failed_trial_hash(at);
+        assert!(hashed, "actual trial hash failure must be exercised");
+        assert_eq!(picked, "2.0.1");
+        trial_name_kept(at);
+        assert_eq!(start(at).as_deref(), Some("2.0.2"), "a normal retry verifies the original layer");
+    }
+
+    #[test]
+    fn nonregular_artifacts_do_not_block_or_discard_the_trial() {
+        let dir = tempfile::tempdir().unwrap();
+        let at = dir.path();
+        queued_update(at);
+        let script = concat!(env!("CARGO_MANIFEST_DIR"), "/../../image/init");
+        for suffix in ["sum", "layer"] {
+            let file = at.join(format!("2.0.2.{suffix}"));
+            let held = at.join(format!("held-{suffix}"));
+            fs::rename(&file, &held).unwrap();
+            assert!(std::process::Command::new("mkfifo").arg(&file).status().unwrap().success());
+            // The old picker blocks forever reading a checksum pipe without
+            // a writer. Bound the test process itself, including its children.
+            let out = std::process::Command::new("timeout").arg("5s").arg("sh").arg(script).arg("pick").arg(at).output().unwrap();
+            assert!(out.status.success(), "picker must not block on a nonregular artifact");
+            assert!(out.stderr.is_empty());
+            assert_eq!(String::from_utf8(out.stdout).unwrap().trim(), "2.0.1");
+            trial_name_kept(at);
+            fs::remove_file(&file).unwrap();
+            fs::rename(&held, &file).unwrap();
+        }
+        assert_eq!(start(at).as_deref(), Some("2.0.2"));
+    }
+
+    #[test]
+    fn oversized_checksum_does_not_discard_the_trial() {
+        let dir = tempfile::tempdir().unwrap();
+        let at = dir.path();
+        queued_update(at);
+        let sum = at.join("2.0.2.sum");
+        let original = fs::read(&sum).unwrap();
+        let mut oversized = original.clone();
+        oversized.extend(std::iter::repeat_n(b'a', 128 * 1024));
+        fs::write(&sum, &oversized).unwrap();
+        assert_eq!(start(at).as_deref(), Some("2.0.1"));
+        trial_name_kept(at);
+        assert!(fs::read(&sum).is_ok_and(|bytes| bytes == oversized));
+        fs::write(&sum, original).unwrap();
+        assert_eq!(start(at).as_deref(), Some("2.0.2"));
+    }
+
+    #[test]
+    fn linked_artifacts_remain_unresolved_even_when_readable() {
+        let dir = tempfile::tempdir().unwrap();
+        let at = dir.path();
+        queued_update(at);
+        for suffix in ["sum", "layer"] {
+            let file = at.join(format!("2.0.2.{suffix}"));
+            let held = at.join(format!("held-{suffix}"));
+            fs::rename(&file, &held).unwrap();
+            std::os::unix::fs::symlink(&held, &file).unwrap();
+            assert_eq!(start(at).as_deref(), Some("2.0.1"), "the update writer never produces linked artifacts");
+            trial_name_kept(at);
+            fs::remove_file(&file).unwrap();
+            fs::rename(&held, &file).unwrap();
+        }
+        assert_eq!(start(at).as_deref(), Some("2.0.2"));
+    }
+
+    #[test]
+    fn unreadable_current_checksum_boots_base_without_declaring_damage() {
+        let dir = tempfile::tempdir().unwrap();
+        let at = dir.path();
+        let public = key().verifying_key();
+        put(at, None).install(&file("2.0.1", b"known good layer")[..], &public).unwrap();
+        put(at, Some("2.0.1")).all_is_well().unwrap();
+        let sum = at.join("2.0.1.sum");
+        let held = at.join("held-sum");
+        fs::rename(&sum, &held).unwrap();
+        std::os::unix::fs::symlink(&sum, &sum).unwrap();
+        assert_eq!(start(at), None, "unverified current must not boot");
+        assert!(!at.join("failed").exists(), "unresolved current is not confirmed damaged");
+        put(at, None).all_is_well().unwrap();
+        fs::remove_file(&sum).unwrap();
+        fs::rename(&held, &sum).unwrap();
+        assert_eq!(start(at).as_deref(), Some("2.0.1"));
+    }
+
+    #[test]
+    fn confirmed_trial_checksum_mismatch_still_rolls_back() {
+        let dir = tempfile::tempdir().unwrap();
+        let at = dir.path();
+        queued_update(at);
+        fs::write(at.join("2.0.2.layer"), b"confirmed changed bytes").unwrap();
+        assert_eq!(start(at).as_deref(), Some("2.0.1"));
+        assert!(!at.join("next").exists(), "verified mismatch still abandons a trial");
+        assert_eq!(fs::read(at.join("failed")).unwrap(), b"2.0.2\n");
+        put(at, Some("2.0.1")).all_is_well().unwrap();
+        assert!(!at.join("2.0.2.layer").exists());
+    }
+
     #[test]
     fn files_that_were_changed_are_refused() {
         let dir = tempfile::tempdir().unwrap();
