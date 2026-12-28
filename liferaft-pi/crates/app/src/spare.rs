@@ -277,12 +277,15 @@ const LEFT_OUT: [&str; 6] =
 impl Mirror {
     /// Bytes that have to be copied, roughly.
     fn missing(from: &Path, to: &Path, seen: &mut BTreeSet<(u64, u64)>) -> u64 {
-        let entries = fs::read_dir(from).into_iter().flatten().flatten();
-        let each = entries.filter_map(|e| {
-            let meta = fs::symlink_metadata(e.path()).ok()?;
-            let there = to.join(e.file_name());
+        // Visit paths in the same order as folder(): the first name of a
+        // multiply linked file determines whether its bytes must be copied.
+        let mut paths: Vec<PathBuf> = fs::read_dir(from).into_iter().flatten().flatten().map(|e| e.path()).collect();
+        paths.sort();
+        let each = paths.into_iter().filter_map(|path| {
+            let meta = fs::symlink_metadata(&path).ok()?;
+            let there = to.join(path.file_name()?);
             Some(if meta.is_dir() {
-                Mirror::missing(&e.path(), &there, seen)
+                Mirror::missing(&path, &there, seen)
             } else if meta.is_file() && seen.insert((meta.dev(), meta.ino())) && !is_same(&meta, &there) {
                 meta.len()
             } else {
@@ -823,6 +826,30 @@ mod tests {
         let (copied, bytes) = copy();
         assert_eq!((copied, bytes), (2, 14 + 3 + 1 + 5 + 4 + 1), "what is left out counts, but it is small");
         assert_eq!(tree(&to), wanted());
+    }
+
+    #[test]
+    fn a_new_shelf_link_does_not_count_an_already_copied_document_twice() {
+        let dir = tempfile::tempdir().unwrap();
+        let (from, to) = (dir.path().join("from"), dir.path().join("to"));
+        fs::create_dir(&to).unwrap();
+        hub(&from);
+        let mut mirror = Mirror::default();
+        let mut report = report(dir.path());
+        mirror.run(&from, &to, &mut report).unwrap();
+        mirror.check(&mut report).unwrap();
+        let before = Mirror::missing(&from, &to, &mut BTreeSet::new());
+
+        // The library file is already copied. Only another directory entry
+        // is needed when the selection gains a second name for that file.
+        fs::create_dir_all(from.join("share/shelves/2/files")).unwrap();
+        fs::hard_link(from.join("library/documents/map.pdf"), from.join("share/shelves/2/files/map.pdf")).unwrap();
+        assert_eq!(Mirror::missing(&from, &to, &mut BTreeSet::new()), before);
+        let mut mirror = Mirror::default();
+        mirror.run(&from, &to, &mut report).unwrap();
+        mirror.check(&mut report).unwrap();
+        assert!(mirror.copied.is_empty(), "adding only a hard link copies no file bytes");
+        assert!(tree(&to)["share/shelves/2/files/map.pdf"].starts_with("644 2 "));
     }
 
     #[test]
