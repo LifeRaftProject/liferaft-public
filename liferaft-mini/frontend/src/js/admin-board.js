@@ -11,16 +11,24 @@ function choicesWith(list, current, label) {
   return values.map(function (n) { return [String(n), label(n)]; });
 }
 
-/* Every page of the board, newest first. At most five. */
+/* Every page of the board, newest first. The Mini holds 48 messages, ten per answer.
+   Refuse inconsistent pagination rather than querying endlessly or calling a partial list complete. */
 function allMessages() {
-  var all = [];
-  function page(before) {
+  var all = [], seen = Object.create(null);
+  function page(before, pages) {
     return send('GET', before ? 'messages-before/' + before : 'messages', undefined, 'admin-messages.json').then(function (data) {
+      if (all.length + data.messages.length > 48) { throw new Problem('invalid'); }
+      data.messages.forEach(function (one) {
+        if (seen[one.id]) { throw new Problem('invalid'); }
+        seen[one.id] = true;
+      });
       all = all.concat(data.messages);
-      return data.older === null ? all : page(data.older);
+      if (data.older === null) { return all; }
+      if (pages >= 5 || !Number.isInteger(data.older) || data.older < 1 || data.older > 999999999 || before !== null && data.older >= before) { throw new Problem('invalid'); }
+      return page(data.older, pages + 1);
     });
   }
-  return page(null);
+  return page(null, 1);
 }
 
 function loadBoardItems() {
