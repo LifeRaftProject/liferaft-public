@@ -1,0 +1,450 @@
+--- a/liferaft-server/android/tools/local-build.js
++++ b/liferaft-server/android/tools/local-build.js
+@@ -38,7 +38,11 @@
+ const compiled = path.join(out, 'res.zip'), apk = path.join(out, 'unsigned.apk');
+ run(tool('aapt2'), ['compile', '--legacy', '--dir', path.join(main, 'res'), '-o', compiled]);
+ run(tool('aapt2'), ['link', '-o', apk, '-I', platform, '--manifest', manifest, '--java', path.join(out, 'gen'), '--min-sdk-version', min, '--target-sdk-version', target,
+-  '--version-code', code, '--version-name', version, '--debug-mode', '-A', path.join(main, 'assets'), compiled]);
++  '--version-code', code, '--version-name', version, '--debug-mode', compiled]);
++// Windows aapt2 can emit assets/portal\file, which AssetManager cannot open.
++const assets = walk(path.join(main, 'assets'), '').map(f => path.relative(main, f).split(path.sep).join('/'));
++if (!assets.includes('assets/portal/text.en.json')) throw new Error('missing portal assets');
++run(tool('aapt'), ['add', apk, ...assets], { cwd: main });
+ 
+ const sources = path.join(out, 'sources.txt');
+ fs.writeFileSync(sources, [...walk(path.join(main, 'java'), '.java'), ...walk(path.join(out, 'gen'), '.java')].map((f) => `"${f.replace(/\\/g, '/')}"`).join('\n'));
+@@ -57,6 +61,8 @@
+ run(java, ['-jar', signer, 'sign', '--ks', key, '--ks-pass', 'pass:android', '--key-pass', 'pass:android', '--min-sdk-version', min, '--v1-signing-enabled', 'false', '--v4-signing-enabled', 'false', '--out', done, aligned]);
+ const checked = run(java, ['-jar', signer, 'verify', '--verbose', '--print-certs', '--min-sdk-version', min, done]);
+ if (!/Verified using v2 scheme[^\n]*true/.test(checked)) throw new Error('the signature does not verify');
++const entries = new Set(run(tool('aapt'), ['list', done]).split(/\r?\n/));
++for (const asset of assets) if (!entries.has(asset)) throw new Error('unreadable APK asset path: ' + asset);
+ const badging = run(tool('aapt2'), ['dump', 'badging', done]).split('\n').filter((l) => /^(package|sdkVersion|minSdk|targetSdk|uses-permission|application-label|launchable)/.test(l));
+ fs.writeFileSync(path.join(out, 'BADGING.txt'), badging.join('\n') + '\n');
+ for (const spare of [apk, aligned, compiled, jar, sources]) fs.rmSync(spare, { force: true });
+--- a/liferaft-server/android/app/src/main/AndroidManifest.xml
++++ b/liferaft-server/android/app/src/main/AndroidManifest.xml
+@@ -36,6 +36,7 @@
+         android:fullBackupContent="false"
+         android:dataExtractionRules="@xml/data_extraction_rules"
+         android:networkSecurityConfig="@xml/network_security_config">
++        <activity android:name=".MiniGuestActivity" android:exported="false" android:windowSoftInputMode="adjustResize"/>
+         <activity android:name=".NodeActivity" android:exported="false" android:windowSoftInputMode="adjustResize"/>
+         <activity
+             android:name=".MainActivity"
+--- a/liferaft-server/android/app/src/main/res/values/strings.xml
++++ b/liferaft-server/android/app/src/main/res/values/strings.xml
+@@ -548,4 +548,6 @@
+     <string name="stage_zim">Find a Kiwix book</string>
+     <string name="mini_notice">Mini · Post a notice without a card</string>
+     <string name="pair_node">Pair and send to Hub or Mini</string>
++    <string name="mini_guest">Join a Mini</string>
++    <string name="mini_guest_about">Read guest notices and guides. Reconnect while this screen is open.</string>
+ </resources>
+--- a/liferaft-server/android/app/src/main/res/values-es/strings.xml
++++ b/liferaft-server/android/app/src/main/res/values-es/strings.xml
+@@ -559,4 +559,6 @@
+     <string name="stage_zim">Buscar un libro de Kiwix</string>
+     <string name="mini_notice">Mini · Publicar un aviso sin tarjeta</string>
+     <string name="pair_node">Conectar y enviar al Hub o Mini</string>
++    <string name="mini_guest">Conectar a un Mini</string>
++    <string name="mini_guest_about">Lee avisos y guías. Reconecta mientras esta pantalla esté abierta.</string>
+ </resources>
+--- a/liferaft-server/android/app/src/main/java/page/liferaft/host/StartScreen.java
++++ b/liferaft-server/android/app/src/main/java/page/liferaft/host/StartScreen.java
+@@ -5,7 +5,7 @@
+ import android.widget.ImageView;
+ import android.widget.LinearLayout;
+ 
+-/** The first screen: three ways of using the app, and nothing that has to be decided for good. */
++/** The first screen: several ways of using the app, and nothing that has to be decided for good. */
+ final class StartScreen extends Screen {
+     @Override CharSequence title() { return say(R.string.app_name); }
+ 
+@@ -27,6 +27,8 @@
+         boolean ready = hub().settings.ready;
+         String now = a.app().hosting.state == Hosting.State.ON ? say(R.string.sharing_now) : say(R.string.not_sharing);
+         ui.row(page, R.drawable.ic_host, R.string.mode_host, ready ? hub().settings.name + " · " + now : say(R.string.mode_host_about), () -> a.mode("host"));
++        ui.row(page, R.drawable.ic_open, R.string.mini_guest, say(R.string.mini_guest_about),
++                () -> a.startActivity(new android.content.Intent(a, MiniGuestActivity.class)));
+         ui.row(page, R.drawable.ic_manage, R.string.mode_manage, say(R.string.mode_manage_about), () -> a.mode("manage"));
+         ui.row(page, R.drawable.ic_guides, R.string.mode_browse, say(R.string.mode_browse_about), () -> a.mode("browse"));
+ 
+--- /dev/null
++++ b/liferaft-server/android/app/src/main/java/page/liferaft/host/MiniGuestActivity.java
+@@ -0,0 +1,296 @@
++package page.liferaft.host;
++
++import android.app.Activity;
++import page.liferaft.host.core.MiniSession;
++import android.content.Context;
++import android.content.pm.PackageManager;
++import android.net.*;
++import android.net.wifi.WifiNetworkSpecifier;
++import android.os.*;
++import android.text.InputType;
++import android.view.*;
++import android.webkit.*;
++import android.widget.*;
++import java.io.*;
++import java.net.*;
++import java.nio.charset.StandardCharsets;
++import java.util.concurrent.*;
++import org.json.*;
++
++/** A temporary guest session. Never send private data or bind the rest of the app. */
++public final class MiniGuestActivity extends Activity {
++    private final Handler ui = new Handler(Looper.getMainLooper());
++    private final ExecutorService io = Executors.newSingleThreadExecutor();
++    private ConnectivityManager cm;
++    private ConnectivityManager.NetworkCallback callback;
++    private Network current;
++    private volatile HttpURLConnection reading;
++    private volatile int generation;
++    private final MiniSession session = new MiniSession();
++    private boolean spanish, visible, pendingPermission;
++    private LinearLayout form;
++    private EditText ssid, address, password;
++    private TextView status, notices;
++    private Button start, stop, read, joined;
++    private boolean manual;
++    private WebView guides;
++
++    protected void attachBaseContext(Context base) { super.attachBaseContext(Look.wrap(base)); }
++    private String t(String en, String es) { return spanish ? es : en; }
++    private int dp(int n) { return Math.round(n * getResources().getDisplayMetrics().density); }
++    private TextView label(String text, int size) {
++        TextView v = new TextView(this);
++        v.setTextSize(size); v.setText(text); v.setTextColor(getColor(R.color.ink));
++        v.setPadding(0,dp(8),0,dp(8)); form.addView(v,-1,-2); return v;
++    }
++    private EditText field(String hint, boolean secret) {
++        EditText e = new EditText(this);
++        e.setTextColor(getColor(R.color.ink)); e.setHintTextColor(getColor(R.color.soft));
++        e.setHint(hint); e.setContentDescription(hint); e.setSingleLine(); e.setSaveEnabled(false);
++        e.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO);
++        e.setInputType(InputType.TYPE_CLASS_TEXT | (secret ? InputType.TYPE_TEXT_VARIATION_PASSWORD : InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS));
++        e.setMinHeight(dp(50)); form.addView(e,-1,-2); return e;
++    }
++    private Button button(String text, Runnable action) {
++        Button b = new Button(this); b.setText(text); b.setAllCaps(false); b.setMinHeight(dp(52));
++        b.setOnClickListener(v -> action.run()); form.addView(b,-1,-2); return b;
++    }
++    protected void onCreate(Bundle state) {
++        super.onCreate(state);
++        getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
++        spanish = "es".equals(getResources().getConfiguration().getLocales().get(0).getLanguage());
++        cm = getSystemService(ConnectivityManager.class);
++        ScrollView scroll = new ScrollView(this);
++        scroll.setFitsSystemWindows(true);
++        form = new LinearLayout(this); form.setOrientation(LinearLayout.VERTICAL);
++        form.setBackgroundColor(getColor(R.color.ground));
++        form.setPadding(dp(20),dp(18),dp(20),dp(24)); scroll.addView(form); setContentView(scroll);
++        label(getString(R.string.mini_guest),26);
++        label(t("Use guest Wi-Fi only. Never enter an Admin password. Keep this screen open.",
++                "Usa solo la red de invitados. Nunca escribas la clave de Admin. Mantén esta pantalla abierta."),16);
++        if (Build.VERSION.SDK_INT < 29 || ((App)getApplication()).hosting.state != Hosting.State.OFF) {
++            label(t("Stop hosting first. On Android 8–9 join in Settings and open http://192.168.219.1/.",
++                    "Deja de compartir primero. En Android 8–9 conéctate en Ajustes y abre http://192.168.219.1/."),17);
++            return;
++        }
++        if(Build.VERSION.SDK_INT<33)label(t("Android may ask for location to connect to Wi-Fi. Life Raft does not read GPS.",
++                "Android puede pedir ubicación para usar Wi-Fi. Life Raft no lee el GPS."),15);
++        ssid = field(t("Guest Wi-Fi name","Red de invitados"),false);
++        password = field(t("Guest password, if needed","Clave de invitados, si hace falta"),true);
++        address = field(t("Mini BSSID (optional)","BSSID del Mini (opcional)"),false);
++        label(t("For automatic retries, enter the access point’s BSSID from its Wi-Fi details, not your phone’s MAC. Without it Android may ask again.",
++                "Para reintentar usa el BSSID de la red, no la MAC del teléfono. Sin él Android puede pedir confirmación otra vez."),15);
++        start = button(t("Connect to Mini","Conectar al Mini"),this::connect);
++        start.setBackgroundColor(getColor(R.color.orange)); start.setTextColor(0xff083f42);
++        joined = button(t("Already joined in Settings? Use current Mini Wi-Fi",
++                "¿Ya te conectaste en Ajustes? Usar la red Mini actual"),()->begin(true));
++        status = label("",17); status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
++        stop = button(t("Disconnect","Desconectar"),()->finishSession(t("Disconnected","Desconectado")));
++        stop.setVisibility(View.GONE);
++        read = button(t("Read essential guides","Leer guías esenciales"),this::readGuides);
++        read.setVisibility(View.GONE);
++        notices = label("",16);
++    }
++    protected void onStart(){ super.onStart(); visible=true; }
++    protected void onStop(){
++        visible=false; pendingPermission=false;
++        if (start!=null) finishSession(t("Session ended","Sesión finalizada"));
++        super.onStop();
++    }
++    protected void onDestroy(){ io.shutdownNow(); super.onDestroy(); }
++
++    private String text(EditText e){return e.getText().toString();}
++    private void connect(){
++        if (!visible || session.active() || Build.VERSION.SDK_INT<29) return;
++        String name=text(ssid), mac=text(address).trim(), key=text(password);
++        if (!MiniSession.valid(name,mac,key)) {
++            status.setText(t("Check guest name, BSSID and password (8–63 characters or blank).",
++                    "Revisa la red, el BSSID y la clave (8–63 caracteres o en blanco).")); return;
++        }
++        String perm=Build.VERSION.SDK_INT>=33?"android.permission.NEARBY_WIFI_DEVICES":"android.permission.ACCESS_FINE_LOCATION";
++        if (checkSelfPermission(perm)!=PackageManager.PERMISSION_GRANTED) {
++            pendingPermission=true;
++            requestPermissions(Build.VERSION.SDK_INT>=33?new String[]{perm}:new String[]{"android.permission.ACCESS_COARSE_LOCATION",perm},38);
++            return;
++        }
++        if (((App)getApplication()).hosting.state != Hosting.State.OFF) {
++            status.setText(t("Stop hosting first.","Deja de compartir primero.")); return;
++        }
++        begin(false);
++    }
++    private void begin(boolean useJoined){
++        if(!visible || session.active() || pendingPermission || ((App)getApplication()).hosting.state!=Hosting.State.OFF)return;
++        manual=useJoined;
++        if(manual)password.setText("");
++        stop.setText(manual?t("End reading (Wi-Fi stays on)","Cerrar lectura (Wi-Fi sigue activa)"):t("Disconnect","Desconectar"));
++        joined.setVisibility(View.GONE);
++        session.start();
++        for(EditText e:new EditText[]{ssid,password,address})e.setEnabled(false);
++        start.setVisibility(View.GONE); stop.setVisibility(View.VISIBLE);
++        request();
++    }
++    public void onRequestPermissionsResult(int code,String[] perms,int[] grants){
++        super.onRequestPermissionsResult(code,perms,grants);
++        if(code!=38 || !pendingPermission)return;
++        pendingPermission=false;
++        if(grants.length>0 && grants[grants.length-1]==PackageManager.PERMISSION_GRANTED)connect();
++        else status.setText(t("Wi-Fi permission declined. Join in Settings instead.","Permiso denegado. Usa Ajustes para conectarte."));
++    }
++    private void release(){
++        generation++; current=null; ui.removeCallbacksAndMessages(null);
++        HttpURLConnection c=reading; if(c!=null)c.disconnect();
++        ConnectivityManager.NetworkCallback old=callback; callback=null;
++        if(old!=null)try{cm.unregisterNetworkCallback(old);}catch(IllegalArgumentException ignored){}
++        notices.setText(""); read.setEnabled(true); read.setVisibility(View.GONE);
++    }
++    private void finishSession(String message){
++        session.stop(); release(); password.setText("");
++        if(guides!=null){form.removeView(guides);guides.destroy();guides=null;}
++        for(EditText e:new EditText[]{ssid,password,address})e.setEnabled(true);
++        joined.setVisibility(View.VISIBLE); start.setVisibility(View.VISIBLE);stop.setVisibility(View.GONE);status.setText(message);
++    }
++    private void retry(){
++        release();
++        if(!session.canRequest()){finishSession(t("Connection lost. Select the guest network again.","Conexión perdida. Vuelve a elegir la red."));return;}
++        status.setText(t("Mini disconnected. Retrying in 4 seconds…","Mini desconectado. Nuevo intento en 4 segundos…"));
++        ui.postDelayed(this::request,4000);
++    }
++    @android.annotation.TargetApi(29)
++    private void request(){
++        if(!visible || !session.request())return;
++        status.setText(t("Connecting · ","Conectando · ")+session.attempts()+"/4");
++        try{
++            if(manual){observeJoined();return;}
++            WifiNetworkSpecifier.Builder b=new WifiNetworkSpecifier.Builder().setSsid(text(ssid));
++            if(address.length()>0 && !text(address).trim().isEmpty())b.setBssid(MacAddress.fromString(text(address).trim()));
++            if(password.length()>0)b.setWpa2Passphrase(text(password));
++            NetworkRequest req=new NetworkRequest.Builder().addTransportType(NetworkCapabilities.TRANSPORT_WIFI)
++                    .removeCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET).setNetworkSpecifier(b.build()).build();
++            callback=new ConnectivityManager.NetworkCallback(){
++                public void onAvailable(Network n){
++                    if(this!=callback || !session.active() || current!=null)return;
++                    current=n; poll();
++                }
++                public void onLost(Network n){if(this==callback && n.equals(current))retry();}
++                public void onUnavailable(){
++                    if(this!=callback)return;
++                    callback=null; finishSession(t("Cancelled or unavailable. Check Wi-Fi and try again.","Cancelado o no disponible. Comprueba el Wi-Fi."));
++                }
++            };
++            cm.requestNetwork(req,callback,ui,45000);
++        }catch(RuntimeException ex){callback=null;finishSession(t("Use Wi-Fi settings to join this Mini.","Usa Ajustes para conectarte al Mini."));}
++    }
++    // Observe only Wi-Fi with the Mini gateway. Android owns association and rejoin.
++    private void observeJoined(){
++        NetworkRequest req=new NetworkRequest.Builder().addTransportType(NetworkCapabilities.TRANSPORT_WIFI)
++                .removeCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET).build();
++        callback=new ConnectivityManager.NetworkCallback(){
++            public void onLinkPropertiesChanged(Network n,LinkProperties links){
++                if(this!=callback || !session.active())return;
++                boolean matches=false;
++                for(RouteInfo r:links.getRoutes()){
++                    if(r.isDefaultRoute() && r.getGateway()!=null && "192.168.219.1".equals(r.getGateway().getHostAddress()))matches=true;
++                }
++                if(n.equals(current) && !matches){retry();return;}
++                if(current==null && matches){current=n;poll();}
++            }
++            public void onLost(Network n){if(this==callback && n.equals(current))retry();}
++        };
++        cm.registerNetworkCallback(req,callback,ui);
++        int id=generation;
++        ui.postDelayed(()->{
++            if(id==generation && current==null)finishSession(t("Join Mini Wi-Fi in Settings first.","Conéctate a la red Mini en Ajustes primero."));
++        },30000);
++    }
++    private String get(Network n, String path, int limit, int id) throws IOException {
++        HttpURLConnection c=(HttpURLConnection)n.openConnection(new URL("http://192.168.219.1"+path),java.net.Proxy.NO_PROXY);
++        reading=c;
++        try{
++            if(id!=generation)throw new IOException();
++            c.setInstanceFollowRedirects(false); c.setUseCaches(false);
++            c.setConnectTimeout(3000); c.setReadTimeout(6000);
++            if(c.getResponseCode()!=200)throw new IOException();
++            try(InputStream stream=c.getInputStream(); ByteArrayOutputStream buf=new ByteArrayOutputStream()){
++                byte[] part=new byte[4096]; int count;
++                while((count=stream.read(part))!=-1){
++                    if(id!=generation || buf.size()+count>limit)throw new IOException();
++                    buf.write(part,0,count);
++                }
++                return buf.toString("UTF-8");
++            }
++        }finally{reading=null;c.disconnect();}
++    }
++    private String localized(JSONObject item,String field){
++        JSONObject v=item.optJSONObject(field);
++        if(v==null)return item.optString(field,"");
++        return v.optString(spanish?"es":"en",v.optString(spanish?"en":"es",""));
++    }
++    private void poll(){
++        final Network n=current;final int id=generation;
++        if(n==null)return;
++        io.execute(()->{
++            try{
++                JSONObject doc=new JSONObject(get(n,"/api/v1/public/bootstrap",131072,id));
++                if(!"Life Raft Mini".equals(doc.getString("product")) || !"liferaft.public-catalog/1".equals(doc.getString("schema")))
++                    throw new JSONException("Wrong catalog");
++                JSONArray items=doc.getJSONArray("announcements");
++                StringBuilder list=new StringBuilder();
++                for(int i=0;i<items.length();i++){
++                    JSONObject item=items.getJSONObject(i);
++                    list.append(localized(item,"title")).append("\n").append(localized(item,"message")).append("\n\n");
++                }
++                String version=doc.getString("firmware");
++                if(!version.matches("[0-9][0-9A-Za-z.+-]{0,47}"))throw new JSONException("Invalid version");
++                ui.post(()->{
++                    if(id!=generation)return;
++                    session.success();
++                    status.setText(t("Connected · ","Conectado · ")+version+" · "+session.attempts()+"/4");
++                    notices.setText(list.length()==0?t("No guest notices","Sin avisos"):list.toString());
++                    if(guides==null)read.setVisibility(View.VISIBLE);
++                    ui.postDelayed(this::poll,8000);
++                });
++            }catch(JSONException ex){
++                ui.post(()->{if(id==generation)finishSession(t("Unexpected guest response. Check the Mini.","Respuesta inesperada. Comprueba el Mini."));});
++            }catch(IOException|RuntimeException ex){
++                ui.post(()->{
++                    if(id!=generation)return;
++                    notices.setText(""); read.setEnabled(true); read.setVisibility(View.GONE);
++                    status.setText(t("Waiting for Mini…","Esperando al Mini…"));
++                    if(session.failed())retry(); else ui.postDelayed(this::poll,2000);
++                });
++            }
++        });
++    }
++    private void readGuides(){
++        final Network n=current;final int id=generation;
++        if(n==null || guides!=null)return;
++        read.setEnabled(false);
++        io.execute(()->{
++            try{
++                String doc=get(n,"/offline.html",524288,id);
++                if(!doc.contains("Life Raft Mini") || !doc.contains("</html>"))throw new IOException();
++                ui.post(()->{
++                    if(id!=generation)return;
++                    read.setEnabled(true);read.setVisibility(View.GONE);
++                    try { guides=new WebView(this); }
++                    catch(RuntimeException missing){
++                        read.setVisibility(View.VISIBLE);
++                        status.setText(t("WebView unavailable. Use the offline library.","WebView no disponible. Usa la biblioteca local."));return;
++                    }
++                    WebSettings s=guides.getSettings();
++                    s.setJavaScriptEnabled(false);s.setAllowFileAccess(false);s.setAllowContentAccess(false);
++                    s.setBlockNetworkLoads(true);s.setDomStorageEnabled(false);
++                    guides.setWebViewClient(new WebViewClient(){
++                        public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest req){return true;}
++                    });
++                    form.addView(guides,-1,dp(480));
++                    guides.loadData(android.util.Base64.encodeToString(doc.getBytes(StandardCharsets.UTF_8),android.util.Base64.NO_WRAP),"text/html","base64");
++                    guides.requestFocus();
++                    guides.post(()->{if(id==generation && guides!=null)guides.requestRectangleOnScreen(new android.graphics.Rect(0,0,1,dp(150)));});
++                });
++            }catch(IOException|RuntimeException ex){
++                ui.post(()->{if(id==generation){read.setEnabled(true);status.setText(t("Guide download failed. Try again.","No se pudo descargar. Reintenta."));}});
++            }
++        });
++    }
++}
+--- /dev/null
++++ b/liferaft-server/android/app/src/main/java/page/liferaft/host/core/MiniSession.java
+@@ -0,0 +1,32 @@
++package page.liferaft.host.core;
++
++import java.nio.charset.StandardCharsets;
++
++/** One user-initiated session. No network name or password is retained here. */
++public final class MiniSession {
++    private int attempts, failures;
++    private boolean active;
++    public boolean active(){ return active; }
++    public void start(){ active=true; attempts=failures=0; }
++    public void stop(){ active=false; }
++    public int attempts(){ return attempts; }
++    public boolean canRequest(){ return active && attempts < 4; }
++    public boolean request(){
++        if (!canRequest()) return false;
++        attempts++; failures=0; return true;
++    }
++    public void success(){ failures=0; }
++    public boolean failed(){ return active && ++failures>=3; }
++
++    public static boolean valid(String name,String mac,String key){
++        if (name.matches("(?s).*\\p{Cntrl}.*")) return false;
++        if (name.trim().isEmpty() || name.getBytes(StandardCharsets.UTF_8).length>32 ||
++                name.matches("(?i).*\\b(owner|admin)\\b.*") ||
++                (!mac.isEmpty() && (!mac.matches("(?i)([0-9a-f]{2}:){5}[0-9a-f]{2}") ||
++                 (Integer.parseInt(mac.substring(0,2),16)&1)!=0 || mac.equals("00:00:00:00:00:00") || mac.equals("02:00:00:00:00:00"))) ||
++                (!key.isEmpty() && !key.matches("[ -~]{8,63}"))) {
++            return false;
++        }
++        return true;
++    }
++}
+--- /dev/null
++++ b/liferaft-server/android/tests/unit/java/page/liferaft/host/core/MiniSessionTest.java
+@@ -0,0 +1,41 @@
++package page.liferaft.host.core;
++
++import static org.junit.Assert.*;
++import org.junit.Test;
++
++public class MiniSessionTest {
++    @Test public void openGuest() {
++        assertTrue(MiniSession.valid("Mini A","",""));
++        assertTrue(MiniSession.valid("Mini A","12:34:56:78:9a:bc",""));
++    }
++    @Test public void password() {
++        assertFalse(MiniSession.valid("Mini","","short"));
++        assertTrue(MiniSession.valid("Mini","","test-key"));
++        assertFalse(MiniSession.valid("Mini","","a".repeat(64)));
++    }
++    @Test public void rejectWrongRadio() {
++        for (String mac:new String[]{"11:22:33:44:55:66","bad","02:00:00:00:00:00","00:00:00:00:00:00"})
++            assertFalse(MiniSession.valid("Mini",mac,""));
++    }
++    @Test public void guestOnly() {
++        for(String name:new String[]{"Admin","Life Raft Owner XYZ"," ","é".repeat(17),"bad\nname"})
++            assertFalse(MiniSession.valid(name,"",""));
++    }
++    @Test public void retryLimit(){
++        MiniSession s=new MiniSession();
++        s.start();
++        for(int i=1;i<=4;i++){assertTrue(s.request());assertEquals(i,s.attempts());}
++        assertFalse(s.request());
++    }
++    @Test public void stopCancelsRetry(){
++        MiniSession s=new MiniSession();s.start();s.request();s.stop();
++        assertFalse(s.canRequest());assertFalse(s.request());assertFalse(s.failed());
++        s.start();assertTrue(s.request());assertEquals(1,s.attempts());
++    }
++    @Test public void transientFailures(){
++        MiniSession s=new MiniSession();s.start();s.request();
++        assertFalse(s.failed());assertFalse(s.failed());s.success();
++        assertFalse(s.failed());assertFalse(s.failed());assertTrue(s.failed());
++        assertTrue(s.request());assertFalse(s.failed());
++    }
++}
