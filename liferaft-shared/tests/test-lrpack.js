@@ -148,3 +148,100 @@ test('non-regular listed inputs and oversized metadata are refused', () => {
   assert.throws(() => write(oversized.root, second), /manifest.json exceeds/);
   assert.equal(fs.existsSync(second), false);
 });
+
+test('a payload that has grown beyond its declared length is never copied past that length', (t) => {
+  const body = 'small fixture';
+  const f = folder({ 'index.json': body });
+  const input = path.join(f.root, 'index.json'), out = path.join(f.root, 'out.lrpack');
+  // Synthetic data only: simulate a file growing after the manifest was made.
+  fs.writeFileSync(input, Buffer.alloc(2 * 1024 * 1024, 0x61));
+  const originalOpen = fs.openSync, originalRead = fs.readSync, originalWrite = fs.writeSync;
+  let inputFd, outputFd, inputBytes = 0, outputBytes = 0, largestRead = 0;
+  t.mock.method(fs, 'openSync', (name, ...args) => {
+    const fd = originalOpen(name, ...args);
+    if (name === input) inputFd = fd;
+    if (name === out) outputFd = fd;
+    return fd;
+  });
+  t.mock.method(fs, 'readSync', (fd, bytes, offset, length, position) => {
+    const got = originalRead(fd, bytes, offset, length, position);
+    if (fd === inputFd) { inputBytes += got; largestRead = Math.max(largestRead, length); }
+    return got;
+  });
+  t.mock.method(fs, 'writeSync', (fd, bytes, offset, length, position) => {
+    const written = originalWrite(fd, bytes, offset, length, position);
+    if (fd === outputFd) outputBytes += written;
+    return written;
+  });
+  assert.throws(() => write(f.root, out), /manifest says/);
+  assert.equal(fs.existsSync(out), false);
+  const declared = Buffer.byteLength(body);
+  assert.ok(inputBytes <= declared + 1, 'reads the declared bytes and at most one EOF probe byte');
+  assert.ok(largestRead <= declared, 'never requests a block larger than the remaining payload');
+  assert.ok(outputBytes <= 16 + Buffer.byteLength(f.manifest) + declared, 'does not write bytes beyond the manifest');
+});
+
+test('short payload reads still produce the exact pack and short or empty files fail cleanly', (t) => {
+  const f = folder({ 'index.json': 'synthetic fixture' });
+  const input = path.join(f.root, 'index.json'), out = path.join(f.root, 'out.lrpack');
+  const originalOpen = fs.openSync, originalRead = fs.readSync;
+  let inputFd;
+  t.mock.method(fs, 'openSync', (name, ...args) => {
+    const fd = originalOpen(name, ...args);
+    if (name === input) inputFd = fd;
+    return fd;
+  });
+  t.mock.method(fs, 'readSync', (fd, bytes, offset, length, position) =>
+    originalRead(fd, bytes, offset, fd === inputFd ? Math.min(3, length) : length, position));
+  write(f.root, out);
+  assert.deepEqual(fs.readFileSync(out), pack(f.manifest, f.files));
+  fs.unlinkSync(out);
+  for (const body of ['short', '']) {
+    fs.writeFileSync(input, body);
+    assert.throws(() => write(f.root, out), /manifest says.*file has/);
+    assert.equal(fs.existsSync(out), false);
+  }
+});
+
+test('a zero-length manifest entry is rejected before creating an output and a same-length wrong hash is rejected', () => {
+  const empty = folder({ 'index.json': '' }), out = path.join(empty.root, 'out.lrpack');
+  assert.throws(() => write(empty.root, out), /manifest.json is not valid/);
+  assert.equal(fs.existsSync(out), false);
+  const f = folder({ 'index.json': 'abc' }), wrong = path.join(f.root, 'out.lrpack');
+  fs.writeFileSync(path.join(f.root, 'index.json'), 'xyz');
+  assert.throws(() => write(f.root, wrong), /doesn't match its SHA-256/);
+  assert.equal(fs.existsSync(wrong), false);
+});
+
+test('a source read error and an output close error leave no partial package', (t) => {
+  const f = folder({ 'index.json': 'synthetic fixture' });
+  const input = path.join(f.root, 'index.json'), out = path.join(f.root, 'out.lrpack');
+  const originalOpen = fs.openSync, originalRead = fs.readSync, originalClose = fs.closeSync;
+  let inputFd, outputFd, mode = 'read', reads = 0;
+  t.mock.method(fs, 'openSync', (name, ...args) => {
+    const fd = originalOpen(name, ...args);
+    if (name === input) inputFd = fd;
+    if (name === out) outputFd = fd;
+    return fd;
+  });
+  t.mock.method(fs, 'readSync', (fd, bytes, offset, length, position) => {
+    if (mode === 'read' && fd === inputFd) {
+      if (++reads === 2) throw new Error('Synthetic input read error');
+      return originalRead(fd, bytes, offset, Math.min(3, length), position);
+    }
+    return originalRead(fd, bytes, offset, length, position);
+  });
+  t.mock.method(fs, 'closeSync', (fd) => {
+    const result = originalClose(fd);
+    if (mode === 'close' && fd === outputFd) throw new Error('Synthetic output close error');
+    return result;
+  });
+  assert.throws(() => write(f.root, out), /Synthetic input read error/);
+  assert.equal(fs.existsSync(out), false);
+  mode = 'close';
+  // Start a new attempt so an independently reused file descriptor is not
+  // mistaken for the old output's descriptor.
+  inputFd = outputFd = undefined;
+  assert.throws(() => write(f.root, out), /Synthetic output close error/);
+  assert.equal(fs.existsSync(out), false);
+});
