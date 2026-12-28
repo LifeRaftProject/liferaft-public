@@ -89,7 +89,8 @@
           "version": { "$ref": "common.json#/$defs/version" },
           "title": { "$ref": "common.json#/$defs/shortText" },
           "index": { "$ref": "common.json#/$defs/filePath" },
-          "signed": { "type": "boolean" }
+          "signed": { "type": "boolean" },
+          "manifest_sha256": { "$comment": "Optional identity of the already-published, verified content manifest. Older firmware may omit it.", "$ref": "common.json#/$defs/sha256" }
         }
       }
     }
