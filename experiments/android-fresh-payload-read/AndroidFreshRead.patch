@@ -1,0 +1,87 @@
+diff --git a/liferaft-server/android/app/src/main/java/page/liferaft/host/core/NodeClient.java b/liferaft-server/android/app/src/main/java/page/liferaft/host/core/NodeClient.java
+--- a/liferaft-server/android/app/src/main/java/page/liferaft/host/core/NodeClient.java
++++ b/liferaft-server/android/app/src/main/java/page/liferaft/host/core/NodeClient.java
+@@ -98,7 +98,14 @@
+         return n;
+     }
+     private static void read(InputStream in,byte[] b)throws IOException{
+-        new DataInputStream(in).readFully(b);
++        // A broken provider can report no progress for a positive-length
++        // read. Do not spin, accept impossible counts, or send partial bytes.
++        for(int at=0;at<b.length;){
++            int wanted=b.length-at;
++            int n=in.read(b,at,wanted);
++            require(n>0&&n<=wanted,"file");
++            at+=n;
++        }
+     }
+     public void send(String name,String title,String language,long size,InputStream stream,Progress progress)throws IOException{
+         require(!key.isEmpty(),"auth");
+diff --git a/liferaft-server/android/tests/unit/java/page/liferaft/host/core/NodeClientTest.java b/liferaft-server/android/tests/unit/java/page/liferaft/host/core/NodeClientTest.java
+--- a/liferaft-server/android/tests/unit/java/page/liferaft/host/core/NodeClientTest.java
++++ b/liferaft-server/android/tests/unit/java/page/liferaft/host/core/NodeClientTest.java
+@@ -102,6 +102,64 @@
+         assertTrue(f.finish);
+         assertEquals(0,f.stored.size());
+     }
++    @Test public void freshHubRejectsZeroReadBeforeWriting()throws Exception{
++        Fake f=new Fake();final int[] reads={0};
++        InputStream stream=new InputStream(){
++            public int read(){return -1;}
++            public int read(byte[] b,int off,int len)throws IOException{
++                if(++reads[0]>3)throw new IOException("test guard: would keep reading forever");
++                return 0;
++            }
++        };
++        expect("file",()->open(f,false,false).send(f.file,"A&B","hi",5,stream,(n,total)->{}));
++        assertEquals(1,reads[0]);assertEquals(0,f.stored.size());assertFalse(f.finish);
++    }
++    @Test public void freshHubRejectsImpossibleReadCountBeforeWriting()throws Exception{
++        Fake f=new Fake();
++        InputStream stream=new InputStream(){
++            public int read(){return -1;}
++            public int read(byte[] b,int off,int len){return len+1;}
++        };
++        expect("file",()->open(f,false,false).send(f.file,"A&B","hi",5,stream,(n,total)->{}));
++        assertEquals(0,f.stored.size());assertFalse(f.finish);
++    }
++    @Test public void freshHubRejectsPrematureEndBeforeWriting()throws Exception{
++        Fake f=new Fake();
++        expect("file",()->open(f,false,false).send(f.file,"A&B","hi",5,
++            new ByteArrayInputStream(new byte[]{1,2,3}),(n,total)->{}));
++        assertEquals(0,f.stored.size());assertFalse(f.finish);
++    }
++    @Test public void laterChunkZeroReadKeepsOnlyAcknowledgedBytes()throws Exception{
++        Fake f=new Fake();final int[] reads={0};final long[] progress={0};
++        InputStream stream=new InputStream(){
++            public int read(){return -1;}
++            public int read(byte[] b,int off,int len)throws IOException{
++                if(++reads[0]==1){java.util.Arrays.fill(b,off,off+len,(byte)7);return len;}
++                if(reads[0]>4)throw new IOException("test guard: would keep reading forever");
++                return 0;
++            }
++        };
++        expect("file",()->open(f,false,false).send(f.file,"A&B","hi",524289,stream,(n,total)->progress[0]=n));
++        assertEquals(2,reads[0]);assertEquals(524288,f.stored.size());assertEquals(524288L,f.have);
++        assertEquals(524288L,progress[0]);assertFalse(f.finish);
++    }
++    @Test public void freshHubAcceptsShortPositiveReads()throws Exception{
++        Fake f=new Fake();byte[] bytes={1,2,3,4,5};
++        InputStream stream=new ByteArrayInputStream(bytes){
++            public int read(byte[] b,int off,int len){return super.read(b,off,Math.min(2,len));}
++        };
++        open(f,false,false).send(f.file,"A&B","hi",bytes.length,stream,(n,total)->{});
++        assertTrue(java.util.Arrays.equals(bytes,f.stored.toByteArray()));assertTrue(f.finish);
++    }
++    @Test public void miniFramingRefusesZeroReadWithoutSending()throws Exception{
++        Fake f=new Fake();
++        InputStream stream=new InputStream(){
++            public int read(){return -1;}
++            public int read(byte[] b,int off,int len){return 0;}
++        };
++        expect("file",()->open(f,true,false).send("city.lrpack","A&B","hi",20,stream,(n,total)->{}));
++        assertEquals(0,f.stored.size());assertFalse(f.finish);
++    }
+     @Test public void stopIfOffsetWrong()throws Exception{
+         Fake f=new Fake();f.broken=true;expect("verify",()->upload(open(f,false,false),f.file,new byte[600000]));assertFalse(f.finish);
+     }
