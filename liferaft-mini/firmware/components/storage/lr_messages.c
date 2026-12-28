@@ -82,13 +82,32 @@ int lr_messages_find(const lr_messages *m, uint32_t seq) {
 static bool expired(const lr_messages *m, const lr_message_head *h, uint32_t now) {
     return now && h->posted && now > h->posted && now - h->posted >= m->rules.hours * 3600u;
 }
+/* Missing ancestors can be ordinary older messages. Every known ancestor
+   must be visible; a malformed cycle cannot become public. */
+static bool moderation_visible(const lr_messages *m, int at) {
+    for (int steps = 0; steps < LR_MESSAGES; steps++) {
+        const lr_message_head *h = &m->heads[at];
+        if (h->state != LR_MSG_VISIBLE) return false;
+        at = lr_messages_find(m, h->parent);
+        if (at < 0) return true;
+    }
+    return false;
+}
+/* Is this record a descendant of a known sequence? Bound legacy/malformed chains. */
+static bool under_sequence(const lr_messages *m, int at, uint32_t seq) {
+    for (int steps = 0; steps < LR_MESSAGES; steps++) {
+        uint32_t parent = m->heads[at].parent;
+        if (!parent) return false;
+        if (parent == seq) return true;
+        at = lr_messages_find(m, parent);
+        if (at < 0) return false;
+    }
+    return false;
+}
 bool lr_messages_shown(const lr_messages *m, int at, uint32_t now, bool owner) {
     const lr_message_head *h = &m->heads[at];
     if (!h->seq || expired(m, h, now)) return false;
-    if (owner) return true;
-    if (h->state != LR_MSG_VISIBLE) return false;
-    int parent = lr_messages_find(m, h->parent);
-    return parent < 0 || m->heads[parent].state == LR_MSG_VISIBLE;
+    return owner || moderation_visible(m, at);
 }
 
 int lr_messages_page(const lr_messages *m, uint32_t before, bool owner, uint32_t now, int *places, int most, bool *more) {
@@ -151,14 +170,50 @@ int lr_messages_reported(const lr_messages *m) {
     return n;
 }
 
+static bool drop(lr_messages *m, int at) {
+    char k[8];
+    if (!m->p->save(m->p->ctx, key(at, k), NULL, 0)) return false;
+    memset(&m->heads[at], 0, sizeof m->heads[at]);
+    m->sender[at] = 0;
+    return true;
+}
+/* Remove known descendants leaf-first, leaving ancestors in place on
+   failed writes. A bounded walk tolerates legacy nested replies without
+   guessing how to repair a malformed cycle. */
+static bool drop_replies(lr_messages *m, uint32_t seq) {
+    bool pending[LR_MESSAGES] = { 0 };
+    int left = 0;
+    for (int i = 0; i < LR_MESSAGES; i++) {
+        uint32_t one = m->heads[i].seq;
+        if (one && one != seq && under_sequence(m, i, seq)) { pending[i] = true; left++; }
+    }
+    while (left) {
+        bool moved = false;
+        for (int i = 0; i < LR_MESSAGES; i++) {
+            if (!pending[i]) continue;
+            bool has_reply = false;
+            for (int j = 0; j < LR_MESSAGES; j++) if (m->heads[j].seq && m->heads[j].parent == m->heads[i].seq) { has_reply = true; break; }
+            if (has_reply) continue;
+            if (!drop(m, i)) return false;
+            pending[i] = false; left--; moved = true;
+        }
+        if (!moved) return false;
+    }
+    return true;
+}
 /* A free place, else the oldest too old one, else the oldest hidden one, else the oldest shown, else the oldest. */
-static int room(const lr_messages *m, uint32_t now) {
-    int best = 0, rank = 9;
+static int room(const lr_messages *m, uint32_t now, uint32_t parent) {
+    int best = -1, rank = 9;
+    int reply_at = lr_messages_find(m, parent);
     for (int i = 0; i < LR_MESSAGES; i++) {
         const lr_message_head *h = &m->heads[i];
         if (!h->seq) return i;
+        /* A reply cannot evict its own moderated parent, or an ancestor
+           whose removal would also erase that parent. */
+        if (reply_at >= 0 && (h->seq == parent || under_sequence(m, reply_at, h->seq))
+            && !moderation_visible(m, i)) continue;
         int r = expired(m, h, now) ? 0 : h->state == LR_MSG_HIDDEN ? 1 : h->state == LR_MSG_VISIBLE ? 2 : 3;
-        if (r < rank || (r == rank && h->seq < m->heads[best].seq)) { best = i; rank = r; }
+        if (r < rank || (r == rank && (best < 0 || h->seq < m->heads[best].seq))) { best = i; rank = r; }
     }
     return best;
 }
@@ -181,7 +236,9 @@ lr_post_result lr_messages_post(lr_messages *m, uint32_t phone, uint32_t now, ui
     if (!m->all.tokens) { *wait = ALL_EVERY - (t - m->all.stamp) % ALL_EVERY; return LR_POST_SLOW; }
     mine->tokens--; m->all.tokens--;
 
-    int at = room(m, now);
+    int at = room(m, now, parent);
+    if (at < 0) return LR_POST_FULL;
+    if (m->heads[at].seq && !moderation_visible(m, at) && !drop_replies(m, m->heads[at].seq)) return LR_POST_NOT_STORED;
     uint8_t *raw = lr_alloc(RECORD_MOST);
     if (!raw) return LR_POST_NOT_STORED;
     record_head h = { m->next, now, parent, category, (uint8_t)(m->rules.approve ? LR_MSG_WAITING : LR_MSG_VISIBLE), 0, (uint8_t)name_len, (uint16_t)text_len, 0 };
@@ -224,24 +281,26 @@ bool lr_messages_set_state(lr_messages *m, int at, uint8_t state) {
     return rewrite(m, at, &head);
 }
 
-static bool drop(lr_messages *m, int at) {
-    char k[8];
-    if (!m->p->save(m->p->ctx, key(at, k), NULL, 0)) return false;
-    memset(&m->heads[at], 0, sizeof m->heads[at]);
-    m->sender[at] = 0;
-    return true;
-}
-bool lr_messages_remove(lr_messages *m, int at) {
-    uint32_t seq = m->heads[at].seq;
-    bool ok = drop(m, at);
-    for (int i = 0; ok && i < LR_MESSAGES; i++) if (m->heads[i].seq && m->heads[i].parent == seq) ok = drop(m, i);
-    return ok;
-}
+bool lr_messages_remove(lr_messages *m, int at) { return drop_replies(m, m->heads[at].seq) && drop(m, at); }
 bool lr_messages_clear(lr_messages *m) {
-    bool ok = true;
-    for (int i = 0; i < LR_MESSAGES; i++) if (m->heads[i].seq) ok = drop(m, i) && ok;
+    bool failed[LR_MESSAGES] = { 0 }, moved;
+    /* Leave a parent until its replies are gone. If a deletion fails, a
+       hidden thread must not reappear as visible orphan replies. Each pass
+       either removes a record or stops; damaged cycles are left in place. */
+    do {
+        moved = false;
+        for (int i = 0; i < LR_MESSAGES; i++) {
+            uint32_t seq = m->heads[i].seq;
+            if (!seq || failed[i]) continue;
+            bool has_reply = false;
+            for (int j = 0; j < LR_MESSAGES; j++) if (m->heads[j].seq && m->heads[j].parent == seq) { has_reply = true; break; }
+            if (has_reply) continue;
+            if (drop(m, i)) moved = true; else failed[i] = true;
+        }
+    } while (moved);
     memset(m->reported, 0, sizeof m->reported);
-    return ok;
+    for (int i = 0; i < LR_MESSAGES; i++) if (m->heads[i].seq) return false;
+    return true;
 }
 bool lr_messages_stop_sender(lr_messages *m, int at) {
     uint32_t phone = m->sender[at];
@@ -254,7 +313,7 @@ bool lr_messages_tidy(lr_messages *m, uint32_t now) {
     for (int i = 0; i < LR_MESSAGES; i++) {
         lr_message_head head = m->heads[i];
         if (!head.seq) continue;
-        if (expired(m, &head, now)) return drop(m, i);
+        if (expired(m, &head, now)) return (moderation_visible(m, i) || drop_replies(m, head.seq)) && drop(m, i);
         if (!head.posted) { head.posted = now; return rewrite(m, i, &head); }    /* its hours start now */
     }
     return false;
