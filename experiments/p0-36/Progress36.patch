@@ -1,0 +1,80 @@
+--- a/flash/installer.js
++++ b/flash/installer.js
+@@ -31,3 +31,5 @@
+      const {address,data}=segments[i]
++     progress('write',address)
+      await loader.writeFlash({fileArray:[{address,data:data.slice()}],flashMode:'keep',flashFreq:'keep',flashSize:'keep',compress:true,eraseAll:false,reportProgress:()=>{}})
++     progress('verify',address,0)
+      for(let off=0;off<data.length;off+=65536){
+@@ -36,2 +38,3 @@
+        requireOk(got.length===expected.length && expected.every((v,j)=>got[j]===v),'Readback mismatch')
++       progress('verify',address,Math.floor(100*(off+expected.length)/data.length))
+      }
+--- a/flash/v3/setup.js
++++ b/flash/v3/setup.js
+@@ -67,2 +67,3 @@
+  inspect.disabled=true
++ let writing=false
+  const install=pending,phrase=$('phrase').value
+@@ -76,3 +77,10 @@
+   say('Checking chip and protection settings…')
+-  await install(loader,phrase,(step,n)=>say(step==='blank'&&n<8388608?'Checking blank flash · '+Math.floor(100*n/8388608)+'%':'Writing and verifying. Keep the cable connected.'))
++  const names={131072:'1/4 · application',32768:'2/4 · partitions',61440:'3/4 · update data',0:'4/4 · bootloader'}
++  await install(loader,phrase,(step,n,pct)=>{
++    if(step==='blank')say('Checking blank flash · '+Math.floor(100*n/8388608)+'%')
++    if(step==='write')writing=true
++    if(step==='write')say('Writing '+names[n]+'. Keep the cable connected.')
++    if(step==='verify')say('Verifying '+names[n]+' · '+pct+'%. Keep the cable connected.')
++    if(step==='verified'&&n===0)say('All four parts verified. Restarting Mini…')
++  })
+   await loader.after('hard_reset',false)
+@@ -84,3 +92,3 @@
+  }catch(e){
+-  say(e.name==='NotFoundError'?'Cancelled. Reload to try again.':['Existing data','Short read'].includes(e.message)?'Existing data or incomplete read. Nothing written.':'Installation or startup unconfirmed. Keep the board connected and check recovery before retrying.')
++  say(writing?'Installation or startup unconfirmed. Keep the board connected and check recovery before retrying.':e.name==='NotFoundError'?'Cancelled. Reload to try again.':['Existing data','Short read'].includes(e.message)?'Existing data or incomplete read. Nothing written.':'USB check stopped before writing. Check the cable, close other serial tools and reload to retry. Nothing written.')
+  }finally{
+--- a/releases/mini-v3-offline.html
++++ b/releases/mini-v3-offline.html
+@@ -1,3 +1,3 @@
+ <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src 'none'; script-src 'sha256-uRo2658bNLXm4iN4013yfIgpt9vV501HbjcLH1Su4zY='; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
++<meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src 'none'; script-src 'sha256-xVpMCDivmGFmY+imN5Qai1syR7SZasaUepD0+PAjTHA='; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+ <title>Life Raft Mini • V3 offline preview</title>
+@@ -60,3 +60,5 @@
+      const {address,data}=segments[i]
++     progress('write',address)
+      await loader.writeFlash({fileArray:[{address,data:data.slice()}],flashMode:'keep',flashFreq:'keep',flashSize:'keep',compress:true,eraseAll:false,reportProgress:()=>{}})
++     progress('verify',address,0)
+      for(let off=0;off<data.length;off+=65536){
+@@ -65,2 +67,3 @@
+        requireOk(got.length===expected.length && expected.every((v,j)=>got[j]===v),'Readback mismatch')
++       progress('verify',address,Math.floor(100*(off+expected.length)/data.length))
+      }
+@@ -152,2 +155,3 @@
+  inspect.disabled=true
++ let writing=false
+  const install=pending,phrase=$('phrase').value
+@@ -161,3 +165,10 @@
+   say('Checking chip and protection settings…')
+-  await install(loader,phrase,(step,n)=>say(step==='blank'&&n<8388608?'Checking blank flash · '+Math.floor(100*n/8388608)+'%':'Writing and verifying. Keep the cable connected.'))
++  const names={131072:'1/4 · application',32768:'2/4 · partitions',61440:'3/4 · update data',0:'4/4 · bootloader'}
++  await install(loader,phrase,(step,n,pct)=>{
++    if(step==='blank')say('Checking blank flash · '+Math.floor(100*n/8388608)+'%')
++    if(step==='write')writing=true
++    if(step==='write')say('Writing '+names[n]+'. Keep the cable connected.')
++    if(step==='verify')say('Verifying '+names[n]+' · '+pct+'%. Keep the cable connected.')
++    if(step==='verified'&&n===0)say('All four parts verified. Restarting Mini…')
++  })
+   await loader.after('hard_reset',false)
+@@ -169,3 +180,3 @@
+  }catch(e){
+-  say(e.name==='NotFoundError'?'Cancelled. Reload to try again.':['Existing data','Short read'].includes(e.message)?'Existing data or incomplete read. Nothing written.':'Installation or startup unconfirmed. Keep the board connected and check recovery before retrying.')
++  say(writing?'Installation or startup unconfirmed. Keep the board connected and check recovery before retrying.':e.name==='NotFoundError'?'Cancelled. Reload to try again.':['Existing data','Short read'].includes(e.message)?'Existing data or incomplete read. Nothing written.':'USB check stopped before writing. Check the cable, close other serial tools and reload to retry. Nothing written.')
+  }finally{
+--- a/flash/v3/index.html
++++ b/flash/v3/index.html
+@@ -11,3 +11,3 @@
+ <p><a href="/releases/mini-v3-offline.html" download>Download the offline installer preview</a> and <a href="/releases/mini-v3-setup.html" download>save the USB setup helper</a>. Open the installer HTML in desktop Chrome or Edge. Keep both files and the six signed release files together when available. No firmware is included.</p>
+-<details><summary>Offline installer SHA-256</summary><code style="overflow-wrap:anywhere">5d4140e5078508e90e92d1ae261c104ebd350316e2d00b6508864f7f888edab3</code></details></section>
++<details><summary>Offline installer SHA-256</summary><code style="overflow-wrap:anywhere">35cd270eb7908f30d8e7b142a4dd67ec25dbed01130871809e0c2b986dc9176a</code></details></section>
+ <section class="route-card kit"><h2>Is your board blank?</h2>
