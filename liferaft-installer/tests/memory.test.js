@@ -62,6 +62,211 @@ test('a generated collection name collision never deletes or changes an existing
   assert.equal(fs.readFileSync(path.join(root, 'liferaft', 'packages', next.id, 'files', '01.txt'), 'utf8'), 'another document');
 });
 
+test('reset cancels a pending receipt and excludes its document from the next collection', async (t) => {
+  const { m, root, dir } = card(t), { PassThrough } = require('node:stream');
+  const stream = new PassThrough();
+  const receipt = m.receive('old private.txt', stream).then(value => ({ value }), error => ({ error }));
+  stream.write('old private bytes');
+  m.clear();
+  stream.end('more old bytes');
+  const outcome = await receipt;
+  assert.match(outcome.error?.message || '', /collection was reset/);
+  await m.receive('new.txt', Readable.from(['new synthetic document']));
+  const r = await m.write('X:', 'New', step);
+  assert.equal(r.count, 1);
+  const folder = path.join(root, 'liferaft', 'packages', r.id);
+  assert.deepEqual(fs.readdirSync(path.join(folder, 'files')), ['01.txt']);
+  assert.equal(fs.readFileSync(path.join(folder, 'files', '01.txt'), 'utf8'), 'new synthetic document');
+  assert.deepEqual(fs.readdirSync(path.join(dir, 'in', 'card')), []);
+});
+
+test('pending receipt reserves its place and prevents a premature collection write', async (t) => {
+  const { m, root } = card(t), { PassThrough } = require('node:stream');
+  for (let i = 0; i < 59; i++) await m.receive(i + '.txt', Readable.from(['synthetic']));
+  const stream = new PassThrough();
+  const receipt = m.receive('last.txt', stream);
+  try {
+    await assert.rejects(m.receive('too-many.txt', Readable.from(['synthetic'])), /At most 60/);
+    await assert.rejects(m.write('X:', 'Premature', step), /collection is busy/);
+    assert.deepEqual(fs.readdirSync(root), []);
+  } finally { stream.end('last synthetic'); await receipt; }
+  const r = await m.write('X:', 'Complete', step);
+  assert.equal(r.count, 60);
+});
+
+test('a card write keeps the selected documents stable and refuses reset or new receipts', async (t) => {
+  const { dir, root, d } = card(t);
+  let release;
+  const drives = () => new Promise(resolve => { release = () => resolve([d]); });
+  const m = memory({ incoming: path.join(dir, 'stable'), drives });
+  await m.receive('selected.txt', Readable.from(['selected synthetic document']));
+  const writing = m.write('X:', 'Stable', step);
+  let r;
+  try {
+    await assert.rejects(m.receive('late.txt', Readable.from(['not selected'])), /collection is busy/);
+    assert.throws(() => m.clear(), /collection is busy/);
+    await assert.rejects(m.write('X:', 'Second', step), /collection is busy/);
+  } finally { release(); r = await writing; }
+  assert.equal(r.count, 1);
+  assert.equal(fs.readFileSync(path.join(root, 'liferaft', 'packages', r.id, 'files', '01.txt'), 'utf8'), 'selected synthetic document');
+  assert.deepEqual(fs.readdirSync(path.join(dir, 'stable', 'card')), []);
+});
+
+test('local installer routes report a busy pending collection and allow reset', async (t) => {
+  const { m, root } = card(t), { PassThrough } = require('node:stream');
+  const { server } = require('../server');
+  const s = server({ tools: { ports: async () => [] }, mini: null, memory: m });
+  await new Promise(resolve => s.listen(0, '127.0.0.1', resolve));
+  t.after(() => new Promise(resolve => { s.closeAllConnections(); s.close(resolve); }));
+  const post = async (name, value) => fetch('http://127.0.0.1:' + s.address().port + '/api/' + name, {
+    method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Life-Raft-Key': s.key }, body: JSON.stringify(value)
+  });
+  const { collection } = await (await post('card-drives', {})).json();
+  const stream = new PassThrough();
+  const receipt = m.receive('unfinished.txt', stream).then(value => ({ value }), error => ({ error }));
+  try {
+    const response = await post('card-write', { drive: 'X:', title: 'Busy', yes: true, collection });
+    assert.equal(response.status, 200);
+    const { job } = await response.json();
+    let state;
+    for (let i = 0; i < 100; i++) {
+      state = await (await post('job', { job })).json();
+      if (state.state !== 'working') break;
+      await new Promise(resolve => setTimeout(resolve, 10));
+    }
+    assert.equal(state.state, 'failed');
+    assert.match(state.error.title, /collection is busy/);
+    assert.deepEqual(fs.readdirSync(root), []);
+    assert.equal((await post('card-drives', {})).status, 200);
+  } finally { stream.end('synthetic'); }
+  const outcome = await receipt;
+  assert.match(outcome.error?.message || '', /collection was reset/);
+});
+
+test('cleanup failure retains only failed temporary folders for retry, never staged selection', async (t) => {
+  const { m, root, dir } = card(t), stage = path.join(dir, 'in', 'card');
+  await m.receive('one.txt', Readable.from(['old one']));
+  await m.receive('two.txt', Readable.from(['old two']));
+  const folders = fs.readdirSync(stage).map(n => path.join(stage, n));
+  const bad = folders.find(f => fs.readFileSync(path.join(f, 'file'), 'utf8') === 'old one');
+  const real = fs.rmSync; let locked = true;
+  t.mock.method(fs, 'rmSync', (f, opts) => { if (locked && f === bad) throw Error('synthetic cleanup failure'); return real(f, opts); });
+  assert.throws(() => m.clear(), /Temporary documents could not be removed/);
+  assert.deepEqual(fs.readdirSync(stage), [path.basename(bad)]);
+  await assert.rejects(m.write('X:', 'Old', step), /Choose at least one/);
+  locked = false;
+  m.clear();
+  assert.deepEqual(fs.readdirSync(stage), []);
+  await m.receive('new.txt', Readable.from(['new only']));
+  const result = await m.write('X:', 'New', step);
+  assert.equal(result.count, 1);
+  assert.equal(fs.readFileSync(path.join(root, 'liferaft', 'packages', result.id, 'files', '01.txt'), 'utf8'), 'new only');
+});
+
+test('successful card write reports cleanup pending without falsely failing the write', async (t) => {
+  const { m, root, dir } = card(t), stage = path.join(dir, 'in', 'card');
+  await m.receive('selected.txt', Readable.from(['safe card copy']));
+  const bad = path.join(stage, fs.readdirSync(stage)[0]), real = fs.rmSync; let locked = true;
+  t.mock.method(fs, 'rmSync', (f, opts) => { if (locked && f === bad) throw Error('synthetic cleanup failure'); return real(f, opts); });
+  const result = await m.write('X:', 'Saved', step);
+  assert.equal(result.cleanup_pending, true);
+  assert.equal(result.count, 1);
+  assert.equal(fs.readFileSync(path.join(root, 'liferaft', 'packages', result.id, 'files', '01.txt'), 'utf8'), 'safe card copy');
+  await assert.rejects(m.write('X:', 'Duplicate', step), /Choose at least one/);
+  locked = false;
+  m.clear();
+  assert.deepEqual(fs.readdirSync(stage), []);
+});
+
+test('a canceled receipt preserves its reset error and retries failed folder cleanup', async (t) => {
+  const { m, dir } = card(t), { PassThrough } = require('node:stream'), stage = path.join(dir, 'in', 'card');
+  const stream = new PassThrough();
+  const receipt = m.receive('old.txt', stream).then(value => ({ value }), error => ({ error }));
+  const bad = path.join(stage, fs.readdirSync(stage)[0]), real = fs.rmSync; let locked = true;
+  t.mock.method(fs, 'rmSync', (f, opts) => { if (locked && f === bad) throw Error('synthetic cleanup failure'); return real(f, opts); });
+  m.clear(); stream.end('old synthetic');
+  const outcome = await receipt;
+  assert.match(outcome.error?.message || '', /collection was reset/);
+  assert.deepEqual(fs.readdirSync(stage), [path.basename(bad)]);
+  locked = false;
+  m.clear();
+  assert.deepEqual(fs.readdirSync(stage), []);
+});
+
+test('actual interrupted card-file socket cannot repopulate a reset collection', { timeout: 15000 }, async (t) => {
+  const { m, root, dir } = card(t), http = require('node:http'), { server } = require('../server');
+  const s = server({ tools: { ports: async () => [] }, mini: null, memory: m });
+  await new Promise(resolve => s.listen(0, '127.0.0.1', resolve));
+  t.after(() => new Promise(resolve => { s.closeAllConnections(); s.close(resolve); }));
+  const url = 'http://127.0.0.1:' + s.address().port + '/api/';
+  const post = (name, value) => fetch(url + name, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Life-Raft-Key': s.key }, body: JSON.stringify(value) });
+  const initial = await (await post('card-drives', {})).json();
+  assert.equal(typeof initial.collection, 'string');
+  const headers = { 'Content-Type': 'application/octet-stream', 'X-Life-Raft-Key': s.key, 'X-Life-Raft-Name': 'old.txt', 'X-Life-Raft-Collection': initial.collection, 'Content-Length': 200 };
+  let old;
+  const ended = new Promise(resolve => {
+    old = http.request(url + 'card-file', { method: 'POST', headers }, response => {
+      response.resume(); response.on('end', () => resolve(response.statusCode)); response.on('aborted', () => resolve('aborted'));
+    });
+    old.on('error', () => resolve('aborted'));
+    old.write('old synthetic fragment');
+  });
+  t.after(() => old.destroy());
+  const stage = path.join(dir, 'in', 'card');
+  for (let i = 0; i < 100 && (!fs.existsSync(stage) || !fs.readdirSync(stage).length); i++) await new Promise(resolve => setTimeout(resolve, 10));
+  assert.ok(fs.existsSync(stage) && fs.readdirSync(stage).length, 'receipt began before reset');
+  const reset = await post('card-drives', {});
+  assert.equal(reset.status, 200);
+  const { collection } = await reset.json();
+  assert.notEqual(collection, initial.collection);
+  // The reset invalidates this actual socket; the server may abort rather than
+  // return a JSON error once the upload stream has been canceled.
+  const end = await Promise.race([ended, new Promise(resolve => setTimeout(() => resolve('timeout'), 2000))]);
+  if (end === 'timeout') old.destroy();
+  assert.ok(end === 'aborted' || end === 409, 'old socket must not survive reset: ' + end);
+  const sendDocument = (token, body) => fetch(url + 'card-file', { method: 'POST', headers: { 'Content-Type': 'application/octet-stream', 'X-Life-Raft-Key': s.key, 'X-Life-Raft-Name': 'new.txt', ...(token ? { 'X-Life-Raft-Collection': token } : {}) }, body });
+  // A real fresh HTTP request replaying the retired token is not a new receipt.
+  for (const token of [initial.collection, undefined]) {
+    const stale = await sendDocument(token, 'old replay must not stage');
+    assert.equal(stale.status, 409);
+    assert.match((await stale.json()).error.title, /collection was reset/);
+    assert.equal((await post('card-write', { drive: 'X:', title: 'Stale', yes: true, collection: token })).status, 409);
+  }
+  const current = await sendDocument(collection, 'new synthetic only');
+  assert.equal(current.status, 200);
+  const response = await post('card-write', { drive: 'X:', title: 'New', yes: true, collection });
+  const { job } = await response.json();
+  let state;
+  for (let i = 0; i < 100; i++) {
+    state = await (await post('job', { job })).json();
+    if (state.state !== 'working') break;
+    await new Promise(resolve => setTimeout(resolve, 10));
+  }
+  assert.equal(state.state, 'done');
+  assert.equal(state.result.count, 1);
+  assert.equal(fs.readFileSync(path.join(root, 'liferaft', 'packages', state.result.id, 'files', '01.txt'), 'utf8'), 'new synthetic only');
+  assert.deepEqual(fs.readdirSync(stage), []);
+  assert.equal((await sendDocument(collection, 'replay after completed write')).status, 409);
+  assert.equal((await post('card-write', { drive: 'X:', title: 'Replay', yes: true, collection })).status, 409);
+});
+
+test('a late HTTP upload from an earlier reset cannot be admitted as a new receipt', async (t) => {
+  const { m, root } = card(t), { server } = require('../server');
+  const s = server({ tools: { ports: async () => [] }, mini: null, memory: m });
+  await new Promise(resolve => s.listen(0, '127.0.0.1', resolve));
+  t.after(() => new Promise(resolve => { s.closeAllConnections(); s.close(resolve); }));
+  const url = 'http://127.0.0.1:' + s.address().port + '/api/';
+  const reset = () => fetch(url + 'card-drives', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Life-Raft-Key': s.key }, body: '{}' });
+  const before = await (await reset()).json();
+  await reset();
+  // On the prior implementation reset returned no token and the server
+  // ignored the supplied header, accepting this retired intent as fresh.
+  const late = await fetch(url + 'card-file', { method: 'POST', headers: { 'Content-Type': 'application/octet-stream', 'X-Life-Raft-Key': s.key, 'X-Life-Raft-Name': 'retired.txt', 'X-Life-Raft-Collection': before.collection || 'retired-synthetic-generation' }, body: 'retired synthetic' });
+  assert.equal(late.status, 409);
+  assert.match((await late.json()).error.title, /collection was reset/);
+  assert.deepEqual(fs.readdirSync(root), []);
+});
+
 test('the firmware\'s own code reads and publishes it', { timeout: 60000, skip: process.env.LR_RUN_WSL_INTEGRATION !== '1' && 'Opt in with LR_RUN_WSL_INTEGRATION=1 after preparing the isolated firmware host' }, async (t) => {
   const { start } = require('../../liferaft-mini/firmware/tests/test-firmware-contract.js'), { request, PASS } = require('../../liferaft-mini/frontend/tests/contract.js');
   process.env.LR_WORK = ''; const device = await start({ guestPort: 18380, ownerPort: 18381 }); t.after(() => device.stop());

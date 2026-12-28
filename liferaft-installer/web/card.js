@@ -16,10 +16,18 @@ window.liferaftCard = () => {
       p('Nothing on the card is erased or replaced.'),
       button('Write to the card', go(async () => {
         const drive = document.querySelector('input[name=drive]:checked'); if (!drive) return document.querySelector('input[name=drive]').focus(); if (!title.value.trim()) return title.focus(); if (!files.files.length) return files.focus(); if (!yes.checked) return yes.focus();
-        const chosen = [...files.files], called = title.value; let n = 0; await ask('card-drives');
-        for (const f of chosen) { show('Reading your documents', p(`${++n} of ${chosen.length}: ${f.name}`)); await ask('card-file', f); }
-        const r = await work('Writing to the card', 'card-write', { drive: drive.value, title: called, yes: true }, 'Do not take the card out until this is done.');
+        const chosen = [...files.files], called = title.value; let n = 0; const { collection } = await ask('card-drives');
+        for (const f of chosen) {
+          show('Reading your documents', p(`${++n} of ${chosen.length}: ${f.name}`));
+          try { await ask('card-file', f, collection); }
+          catch (e) {
+            if (e.title === 'The installer is no longer running.') throw { title: 'The document upload was interrupted.', help: 'Return to memory-card setup and choose the documents again.' };
+            throw e;
+          }
+        }
+        const r = await work('Writing to the card', 'card-write', { drive: drive.value, title: called, yes: true, collection }, 'Do not take the card out until this is done.');
         show('The card is ready', box('good', p(`"${r.title}" with ${r.count} ${r.count === 1 ? 'document' : 'documents'}. Everything was read back and compared.`)),
+          r.cleanup_pending ? box('warn', p('The card is ready, but some temporary documents on this PC could not be removed. Choose Add another collection to retry cleanup.')) : null,
           box('', el('h2', null, 'Next'), el('ol', null, el('li', null, 'Eject the card in Windows and put it into the Mini.'), el('li', null, 'Open the owner page, then "Content".'), el('li', null, `Publish "${r.title}". Before that, guests can't see it.`))), button('Add another collection', again, true), home());
       }, again)), home());
   }, again);
