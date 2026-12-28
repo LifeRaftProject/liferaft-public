@@ -161,6 +161,7 @@ function guestCard(access) {
   var open = access.access === 'open';
   return el('div', { 'class': 'guest-card', 'data-testid': 'guest-card' }, [
     el('img', { src: 'assets/mini-print.svg', alt: 'Life Raft Mini', width: '218', height: '44' }),
+    el('h3', { text: t('card.heading') }),
     el('div', { 'class': 'codes' }, [
       el('figure', {}, [codePicture(LRQr.wifi({ access: access.access, ssid: access.ssid, password: access.password }), t('card.join')), el('figcaption', { text: '1. ' + t('card.join') })]),
       el('figure', {}, [codePicture('http://{{address}}/', t('card.open')), el('figcaption', { text: '2. ' + t('card.open') })])
@@ -170,7 +171,11 @@ function guestCard(access) {
       el('dt', { text: t('card.password') }), el('dd', { text: open ? t('card.none') : access.password }),
       el('dt', { text: t('card.address') }), el('dd', { text: 'http://liferaft/  http://{{address}}/' })
     ]),
-    el('p', { text: t('card.text') }),
+    el('div', { 'class': 'card-instructions' }, [
+      el('p', { text: t('card.text') }),
+      el('p', { text: t('card.ios') }),
+      el('p', { text: t('card.manual') })
+    ]),
     el('p', { 'class': 'hint', text: 'Created by Robel' })
   ]);
 }
