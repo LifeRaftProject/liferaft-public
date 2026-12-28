@@ -49,13 +49,18 @@ function refreshTickStatus() {
   recheckTicks();
   if (ticked !== null) { updateTickStatus(); }
 }
-window.addEventListener('storage', function (event) {
-  if (event.key === 'lrm_ticks' || event.key === null) { refreshTickStatus(); }
-});
-window.addEventListener('focus', refreshTickStatus);
-document.addEventListener('visibilitychange', function () {
-  if (!document.hidden) { refreshTickStatus(); }
-});
+// Reminder: view entry still rechecks storage on browsers without these events.
+if (typeof window.addEventListener === 'function') {
+  window.addEventListener('storage', function (event) {
+    if (event.key === 'lrm_ticks' || event.key === null) { refreshTickStatus(); }
+  });
+  window.addEventListener('focus', refreshTickStatus);
+}
+if (typeof document.addEventListener === 'function') {
+  document.addEventListener('visibilitychange', function () {
+    if (!document.hidden) { refreshTickStatus(); }
+  });
+}
 
 function tickStatusText() {
   if (tickProblem === 'read') { return t('checks.read'); }
