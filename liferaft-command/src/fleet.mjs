@@ -138,7 +138,8 @@ export function fleet(store, now, keys) {
     const t = now(), first = !d.seen
     for (const ack of b.acks) {
       const a = get('SELECT * FROM actions WHERE id=? AND device_id=?', ack.id, d.id)
-      if (!a || !['sent', 'accepted'].includes(a.state)) continue
+      // The deadline is authoritative even if the periodic expiry sweep has not run yet.
+      if (!a || a.expires <= t || !['sent', 'accepted'].includes(a.state)) continue
       if (ack.state === 'accepted') { run("UPDATE actions SET state='accepted', detail=? WHERE id=?", ack.detail ?? '', a.id); continue }
       finish(a, ack.state, ack.detail ?? '')
       audit('device', `Action ${ack.state}`, a.id, `${a.type}, ${d.name}`)
