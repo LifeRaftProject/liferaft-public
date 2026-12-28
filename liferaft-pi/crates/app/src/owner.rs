@@ -196,6 +196,12 @@ async fn door(State(owner): App, request: Request, next: Next) -> Response {
             "<!doctype html><p>That form did not come from this dashboard. <a href=\"/\">Open the dashboard</a> and try again.</p>".into(),
         );
     }
+    if owner.hub.state_unreadable() {
+        return web::html(
+            StatusCode::SERVICE_UNAVAILABLE,
+            "<!doctype html><h1>Saved hub settings cannot be read</h1><p>Settings have not been replaced. Make the memory card readable and restart the hub to try again.</p>".into(),
+        );
+    }
     next.run(request).await
 }
 

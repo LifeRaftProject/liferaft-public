@@ -117,7 +117,11 @@ pub struct Power {
 
 impl Posted {
     pub fn read(share: &std::path::Path) -> Posted {
-        keep::load_json(&share.join("notices.json")).unwrap_or(Found::Nothing).into_option().unwrap_or_default()
+        if liferaft_core::shelf::state_reads_restricted(share) {
+            return Posted::default();
+        }
+        let posted = keep::load_json(&share.join("notices.json")).unwrap_or(Found::Nothing).into_option().unwrap_or_default();
+        if liferaft_core::shelf::state_reads_restricted(share) { Posted::default() } else { posted }
     }
 }
 
@@ -152,16 +156,32 @@ impl Guest {
     fn loaded(&self) -> Arc<Loaded> {
         let names = ["current", "previous"].map(|name| std::fs::read_link(self.share.join(name)).ok());
         let site = self.texts.now();
+        let restricted = liferaft_core::shelf::state_reads_restricted(&self.share);
+        if restricted {
+            *self.loaded.write().unwrap_or_else(|e| e.into_inner()) = None;
+        }
         let known = self.loaded.read().unwrap_or_else(|e| e.into_inner()).clone();
-        if let Some(known) = known.filter(|k| k.names == names && Arc::ptr_eq(&k.site, &site)) {
+        if !restricted
+            && let Some(known) = known.filter(|k| k.names == names && Arc::ptr_eq(&k.site, &site))
+            && !liferaft_core::shelf::state_reads_restricted(&self.share)
+        {
             return known;
         }
         let shelf = Shelf::best(&self.share);
         let fresh = Arc::new(Loaded { site, names, shelf, index: Default::default(), maps: OnceLock::new() });
-        // An empty one may only be a card that needs another try.
-        if !fresh.shelf.manifest.items.is_empty() {
-            *self.loaded.write().unwrap_or_else(|e| e.into_inner()) = Some(Arc::clone(&fresh));
-        }
+        // Do not cache an earlier shelf: a repaired manifest can become
+        // readable without changing either pointer. Also discard a cache
+        // left over from before a restriction was recorded.
+        let current = self.share.join("current").canonicalize().ok();
+        let mut cache = self.loaded.write().unwrap_or_else(|e| e.into_inner());
+        *cache = if !liferaft_core::shelf::state_reads_restricted(&self.share)
+            && !fresh.shelf.manifest.items.is_empty()
+            && current.as_ref() == Some(&fresh.shelf.dir)
+        {
+            Some(Arc::clone(&fresh))
+        } else {
+            None
+        };
         fresh
     }
 
