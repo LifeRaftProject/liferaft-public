@@ -20,7 +20,9 @@ function session(root,{catalogBytes,signature,trustedKey,minimumRevision=0,id,ap
  function append(offset,bytes){if(finishing.has(part))throw Error('busy');const s=status();if(s.state!=='staging'||offset!==s.received||!Buffer.isBuffer(bytes)||bytes.length<1||bytes.length>MAX_CHUNK||offset+bytes.length>e.download_bytes)throw Error('chunk');
  if(e.download_bytes-s.received>availableBytes)throw Error('budget');
  const fd=fs.openSync(part,offset===0&&size(part)===null?'wx':'r+');
- try{if(fs.fstatSync(fd).size!==offset)throw Error('offset');let n=0;while(n<bytes.length)n+=fs.writeSync(fd,bytes,n,bytes.length-n,offset+n);fs.fsyncSync(fd)}finally{fs.closeSync(fd)}
+ // Short writes may succeed, but a stalled write must return control to the caller.
+ // On failure, status() reports the actual staged prefix for an exact-offset retry.
+ try{if(fs.fstatSync(fd).size!==offset)throw Error('offset');let n=0;while(n<bytes.length){const written=fs.writeSync(fd,bytes,n,bytes.length-n,offset+n);if(written<=0)throw Error('write-no-progress');n+=written}fs.fsyncSync(fd)}finally{fs.closeSync(fd)}
  return status()}
  async function verify(file){const hash=crypto.createHash('sha256');let length=0;for await(const b of fs.createReadStream(file,{highWaterMark:MAX_CHUNK})){length+=b.length;if(length>e.download_bytes)throw Error('integrity');hash.update(b)}if(length!==e.download_bytes||hash.digest('hex')!==e.media_hash)throw Error('integrity')}
  async function finish(){if(finishing.has(part))throw Error('busy');finishing.add(part);try{const s=status();if(s.received!==e.download_bytes)throw Error('incomplete');
