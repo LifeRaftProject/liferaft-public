@@ -1,0 +1,1562 @@
+--- a/liferaft-mini/frontend/demo/backend.js
++++ b/liferaft-mini/frontend/demo/backend.js
+@@ -97,7 +97,7 @@
+       return {
+         provisioned: false, label: label, device_id: uuid(), passphrase: null, recovery: null,
+         owner_network: { ssid: 'Life Raft Owner ' + label, password: letters(KEY_LETTERS, 16) },
+-        hotspot: { ssid: 'Life Raft Guest', access: 'password', session_minutes: 120, max_guests: 8, channel: 6 }, password: letters(KEY_LETTERS, 10),
++        hotspot: { ssid: 'Life Raft Guest', access: 'open', session_minutes: 120, max_guests: 8, channel: 6 }, password: letters(KEY_LETTERS, 10),
+         region: { country: null, emergency_number: null },
+         power: { mode: 'EMERGENCY', conservation_on_minutes: 15, conservation_period_minutes: 60, standby_checkin_minutes: 30, storage_checkin_hours: 24, schedule_start_minute: 0, schedule_minutes: 720 },
+         notices: [], approved: {}, log: [], seq: 0, selftest: null, update: { state: 'none', version: null }, version: options.version, storage: 'ok',
+--- a/liferaft-mini/content/changes.js
++++ b/liferaft-mini/content/changes.js
+@@ -5,9 +5,14 @@
+ module.exports = {
+   /* Where the project will be published. */
+   project: 'https://liferaft.page/',
+-  changes: [
+-    { version: '0.1.2', date: '2026-12-26', items: [['Private acceptance candidate: one-screen initial setup, optional advanced YAML and recovery download.', 'Candidato privado: configuracion inicial en una pantalla, YAML avanzado y descarga de recuperacion opcionales.']] },
+-    { version: '0.1.1', date: '2026-12-26', items: [['Signed update candidate for hardware acceptance; not released.', 'Candidato de actualización firmada para validación del equipo; no publicado.']] },
++  changes: [
++    { version: '0.1.4', date: '2026-12-27', items: [
++      ['Preview only. New guest networks start open with an optional password. Existing settings are preserved.', 'Solo vista previa. Las redes nuevas de invitados empiezan abiertas con contraseña opcional. Se mantienen los ajustes existentes.'],
++      ['Guest layouts, offline reconnection help and daily solar estimates. V3 radio testing is experimental.', 'Diseños para invitados, ayuda para volver a conectarse y estimaciones solares diarias. Las pruebas de radio V3 son experimentales.']
++    ] },
++    { version: '0.1.3', date: '2026-12-27', items: [['Experimental public release for original ESP32 revision 3 or newer with 4 MiB of flash. Display boards are excluded.', 'Versión pública experimental para ESP32 original de revisión 3 o posterior con 4 MiB de memoria flash. No incluye placas con pantalla.']] },
++    { version: '0.1.2', date: '2026-12-26', items: [['Private acceptance candidate: one-screen initial setup, optional advanced YAML and recovery download.', 'Candidato privado: configuracion inicial en una pantalla, YAML avanzado y descarga de recuperacion opcionales.']] },
++    { version: '0.1.1', date: '2026-12-26', items: [['Signed update candidate for hardware acceptance; not released.', 'Candidato de actualización firmada para validación del equipo; no publicado.']] },
+     { version: '0.1.0', date: '2026-12-26', items: [['Signed installation candidate for hardware acceptance; not released.', 'Candidato de instalación firmada para validación del equipo; no publicado.']] },
+     {
+       version: '0.1.0-alpha.14', date: '2026-12-26', items: [
+--- a/liferaft-mini/frontend/src/css/guest.css
++++ b/liferaft-mini/frontend/src/css/guest.css
+@@ -82,3 +82,6 @@
+ .pic .g, .pic .pl, .pic .hl, .pic .al, .pic .dl, .pic .wj, .pic .wl { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+ .pic .g { stroke: var(--border); } .pic .pl { stroke: var(--pic-p); } .pic .hl { stroke: var(--pic-h); } .pic .al { stroke: var(--crit); } .pic .wl { stroke: var(--pic-w); } .pic .dl { stroke: var(--ink); } .pic .wj { stroke: var(--ink); opacity: .45; stroke-width: 3; }
+ @media print { .sos, .search, .back { display: none !important; } .card, .link-card { border-color: #999; } .map-frame { max-height: none; overflow: visible; } .map-sheet { width: 100% !important; } }
++
++.info-line span { white-space: normal; overflow-wrap: anywhere; }
++#safety-form .btn { min-height: 46px; }
+--- a/liferaft-mini/frontend/src/js/admin-home.js
++++ b/liferaft-mini/frontend/src/js/admin-home.js
+@@ -1,225 +1,248 @@
+-/* The guest home page: its name and welcome, its colors, which topics show and what comes first. */
+-
+-var HOME_TOPICS = ['first_aid', 'checklists', 'water', 'food', 'power', 'shelter', 'comms', 'meet', 'maps', 'guides', 'calculators', 'reference', 'downloads', 'games'];
+-var HOME_THEMES = ['harbor', 'forest', 'indigo'];
+-var HOME_FEATURED = 4;
+-var guideTitles = {};
+-
+-/* The built-in guides, so that the owner can pick one by its title. */
+-function loadGuideTitles() {
+-  var id = CONFIG.guides[language] ? language : 'en';
+-  if (guideTitles[id]) { return Promise.resolve(guideTitles[id]); }
+-  return call('GET', CONFIG.guides[id], { answer: 'guide-document.json', timeout: 30000, cache: 'default' }).then(function (document) {
+-    guideTitles[id] = document.guides.map(function (guide) { return ['guide:' + guide.id, t('home.featured.guide', { title: guide.title })]; });
+-    return guideTitles[id];
+-  });
+-}
+-
+-/* Everything that can come first. A stored entry that is no longer there stays listed, so that saving doesn't drop it unseen. */
+-function featuredChoices(guides, chosenNow) {
+-  var packages = owner.state.content.packages.map(function (one) { return ['package:' + one.id, t('home.featured.package', { title: pick(one.title) })]; });
+-  var all = [['', t('home.featured.none')]].concat(guides || [], packages);
+-  chosenNow.forEach(function (ref) { if (!all.some(function (one) { return one[0] === ref; })) { all.push([ref, ref.slice(ref.indexOf(':') + 1)]); } });
+-  return all;
+-}
+-
+-function featuredSelects(guides, chosenNow) {
+-  var choices = featuredChoices(guides, chosenNow);
+-  var slots = [];
+-  for (var i = 0; i < HOME_FEATURED; i++) {
+-    slots.push(field({ id: 'home-featured-' + i, name: i ? 'featured-' + i : 'featured', label: t('home.featured.slot', { n: i + 1 }), value: chosenNow[i] || '', choices: choices }));
+-  }
+-  return slots;
+-}
+-
+-/* Guides arrive a moment later. Whatever the owner picked meanwhile stays picked. */
+-function fillFeatured(place, guides, stored) {
+-  if (!place.isConnected) { return; }
+-  var picked = stored.slice();
+-  var selects = place.querySelectorAll('select');
+-  if (selects.length) { picked = Array.prototype.map.call(selects, function (one) { return one.value; }); }
+-  add(clear(place), featuredSelects(guides, picked));
+-}
+-
+-function homeBody(form) {
+-  var body = { theme: chosen(form, 'theme') || 'harbor' };
+-  var name = byId('home-name').value.trim();
+-  if (name) { body.name = name; }
+-  var en = byId('home-welcome-en').value.trim();
+-  var es = byId('home-welcome-es').value.trim();
+-  if (es && !en) { return fieldProblem(form, 'welcome', t('check.empty')) || null; }
+-  if (en) { body.welcome = es ? { en: en, es: es } : { en: en }; }
+-  body.hidden = HOME_TOPICS.filter(function (topic) { return !form.querySelector('input[name="topic"][value="' + topic + '"]').checked; });
+-  body.featured = [];
+-  for (var i = 0; i < HOME_FEATURED; i++) {
+-    var ref = byId('home-featured-' + i).value;
+-    if (ref && body.featured.indexOf(ref) === -1) { body.featured.push(ref); }
+-  }
+-  return body;
+-}
+-
+-PANELS.home = function () {
+-  var home = owner.state.home;
+-  var welcome = home.welcome || {};
+-  var featured = el('div', { 'class': 'fields', id: 'home-featured' }, featuredSelects(null, home.featured));
+-  loadGuideTitles().then(function (guides) { fillFeatured(featured, guides, home.featured); }, function () { return; });
+-  return [el('p', { 'class': 'message', id: 'home-message', role: 'status', hidden: true }), card(t('home.title.admin'), [sendForm('home-form', [
+-    field({ id: 'home-name', name: 'name', label: t('home.name'), value: home.name || '', hint: t('home.name.hint'), attrs: { maxlength: '40' } }),
+-    field({ id: 'home-welcome-en', name: 'welcome', label: t('home.welcome.en'), type: 'textarea', value: welcome.en, hint: t('home.welcome.hint'), attrs: { maxlength: '280' } }),
+-    field({ id: 'home-welcome-es', label: t('home.welcome.es'), type: 'textarea', value: welcome.es, attrs: { maxlength: '280', lang: 'es' } }),
+-    choiceCards('theme', t('home.theme'), HOME_THEMES.map(function (theme) { return [theme, t('home.theme.' + theme)]; }), home.theme),
+-    el('fieldset', { 'class': 'choices', 'data-field': 'hidden' }, [
+-      el('legend', { text: t('home.topics') }), el('p', { 'class': 'hint', text: t('home.topics.hint') }),
+-      el('div', { 'class': 'checks' }, HOME_TOPICS.map(function (topic) {
+-        return el('label', { 'class': 'check' }, [el('input', { type: 'checkbox', name: 'topic', value: topic, checked: home.hidden.indexOf(topic) === -1 }), el('span', { text: t('topic.' + topic) })]);
+-      }))
+-    ]),
+-    el('fieldset', { 'class': 'choices' }, [el('legend', { text: t('home.featured') }), el('p', { 'class': 'hint', text: t('home.featured.hint') }), featured])
+-  ], t('save'), function (form) {
+-    var body = homeBody(form);
+-    if (!body) { return null; }
+-    return send('PUT', 'home', body).then(function () { showTab('home', true); say(byId('home-message'), t('home.saved'), 'good'); });
+-  }, el('a', { 'class': 'btn quiet', href: CONFIG.pages.guest, target: '_blank', rel: 'noopener', id: 'home-see', text: t('home.see') }))]), meshPanel(), meshGuidePanel()];
+-};
+-
+-function meshPanel() {
+-  function words(en, es) { return language === 'es' ? es : en; }
+-  var chat = el('input', { type: 'checkbox', disabled: true });
+-  var mode = el('select', { id: 'mesh-mode', disabled: true });
+-  [['wifi','Life Raft · Wi-Fi'],['lora','Life Raft · LoRa US 915'],['meshtastic','Meshtastic'],['meshcore','MeshCore'],['rnode','Reticulum · RNode']].forEach(function (pair) {
+-    mode.appendChild(el('option', { value: pair[0], text: pair[1] }));
+-  });
+-  var warning = el('p', { role: 'status' });
+-  function external() { return ['meshtastic','meshcore','rnode'].indexOf(mode.value) >= 0; }
+-  var confirmBand = el('input', { type: 'checkbox', disabled: true });
+-  var safety = el('label', { hidden: true }, [confirmBand, words(' I am in the US with a 915 MHz antenna attached to this V3. Direct LoRa pauses Wi-Fi guide sharing. Public text only, one post per minute.', ' Estoy en EE. UU. con una antena de 915 MHz conectada a esta V3. LoRa pausa las guías por Wi-Fi. Solo texto público, un mensaje por minuto.')]);
+-  function controls() {
+-    var other = external();
+-    on.disabled = other;
+-    chat.disabled = other || !on.checked || mode.value === 'lora';
+-    warning.textContent = other ? words('Companion disconnected. Saving pauses Life Raft mesh and clears shared items. Selection lasts until restart. No forwarding.', 'Radio externa sin conexión. Guardar pausa la malla y borra los elementos compartidos. Selección hasta reiniciar. Sin reenvío.') : '';
+-    safety.hidden = confirmBand.disabled = mode.value !== 'lora' || !on.checked;
+-    if (safety.hidden) confirmBand.checked = false;
+-    save.disabled = !safety.hidden && !confirmBand.checked;
+-    text.disabled = !on.checked || mode.value !== 'wifi';
+-  }
+-  var radioLabel = el('label', { for: 'mesh-mode', text: words('Network or companion', 'Red o radio externa') });
+-  var on = el('input', { type: 'checkbox', id: 'mesh-on', disabled: true });
+-  var text = el('textarea', { rows: '3', maxlength: '180', id: 'mesh-text', disabled: true });
+-  var status = el('p', { role: 'status' });
+-  var list = el('ul', { style: 'overflow-wrap:anywhere' });
+-  var save = el('button', { type: 'button', 'class': 'btn', disabled: true, text: words('Save mesh settings', 'Guardar ajustes de malla') });
+-  function refresh(write) {
+-    var headers = { Accept: 'application/json', 'X-Life-Raft-Token': owner.token };
+-    var options = { method: write ? 'PUT' : 'GET', cache: 'no-store', credentials: 'same-origin', redirect: 'error', headers: headers };
+-    if (write) {
+-      var value = on.checked && mode.value === 'wifi' ? text.value.trim() : '';
+-      if (new Blob([value]).size > 180 || /[\x00-\x1f\x7f]/.test(value)) {
+-        status.textContent = words('Use one line, up to 180 bytes.', 'Usa una línea de hasta 180 bytes.');
+-        return;
+-      }
+-      headers['X-Life-Raft'] = '1';
+-      headers['Content-Type'] = 'application/json';
+-      var enabled = on.checked && !external();
+-      var choice = { on: enabled, mode: external() || enabled ? mode.value : 'off', chat: enabled && chat.checked, lora: enabled && mode.value === 'lora' };
+-      if (choice.lora) {
+-        if (!confirmBand.checked) return;
+-        choice.us915_antenna = true;
+-      }
+-      if (value) choice.text = value;
+-      options.body = JSON.stringify(choice);
+-    }
+-    chat.disabled = mode.disabled = confirmBand.disabled = save.disabled = on.disabled = text.disabled = true;
+-    fetch('/api/v1/admin/mesh', options).then(function (response) {
+-      if (!response.ok) { throw new Error(); }
+-      return response.json();
+-    }).then(function (data) {
+-      if (typeof data.on !== 'boolean' || !Array.isArray(data.cards)) { throw new Error(); }
+-      on.checked = data.on;
+-      chat.checked = data.chat;
+-      chat.disabled = !data.on;
+-      mode.options[1].disabled = !data.radio_available;
+-      mode.value = data.mode && data.mode !== 'off' ? data.mode : (data.lora ? 'lora' : 'wifi');
+-      mode.disabled = false;
+-      text.value = data.text;
+-      list.textContent = '';
+-      data.cards.forEach(function (c) {
+-        list.appendChild(el('li', { text: c.text + ' · ' + c.hops + words(' hops', ' saltos') + ' · ' + c.age + ' s' }));
+-      });
+-      status.textContent = (write ? words('Saved. ', 'Guardado. ') : '') + words('Channel ', 'Canal ') + data.channel + words(' · Unverified cards: ', ' · Fichas sin verificar: ') + data.cards.length;
+-      on.disabled = save.disabled = false;
+-      confirmBand.checked = false;
+-      controls();
+-    }).catch(function () {
+-      if (write) { mode.disabled = on.disabled = false; controls(); }
+-      status.textContent = words('Check open posting without approval and your radio settings. Retry or reload.', 'Comprueba las publicaciones sin aprobación y los ajustes de radio. Reintenta o recarga.');
+-    });
+-  }
+-  mode.onchange = function () {
+-    confirmBand.checked = false;
+-    on.checked = !external();
+-    chat.checked = mode.value === 'lora';
+-    controls();
+-  };
+-  on.onchange = function () {
+-    if (mode.value === 'lora') chat.checked = on.checked;
+-    controls();
+-  };
+-  chat.onchange = confirmBand.onchange = controls;
+-  save.onclick = function () { refresh(true); };
+-  refresh(false);
+-  return card(words('Nearby resources · Experimental', 'Recursos cercanos · Experimental'), [
+-    el('p', { text: words('When guests are active, relay public text from nearby Minis on the same channel. This pauses in owner mode. Anyone nearby can read or imitate a card.', 'En modo de invitados, retransmite texto público de Minis en el mismo canal. Se pausa en modo propietario. Cualquiera puede leer o imitar una ficha.') }),
+-    el('label', { 'class': 'check' }, [on, el('span', { text: words('Enable public mesh', 'Activar malla pública') })]),
+-    el('label', { 'class': 'check' }, [chat, words('Public cross-Mini messages for one hour', 'Mensajes públicos entre Minis por una hora')]),
+-    radioLabel, mode, warning, safety,
+-    el('p', { text: words('Requires open posting without approval. Anyone nearby can read and post. Ordinary board posts stay local. Disable to clear this channel.', 'Requiere publicaciones abiertas sin aprobación. Cualquiera puede leer y publicar. El tablón normal sigue siendo local. Desactiva para vaciar el canal.') }),
+-    el('label', { for: 'mesh-text', text: words('Optional public resource · one line, 180 bytes. Sent for up to one hour or until restart. Leave blank to relay only.', 'Recurso público opcional · una línea de 180 bytes. Hasta una hora o el reinicio. Déjalo vacío para solo retransmitir.') }),
+-    text, save, status, list
+-  ]);
+-}
+-
+-function meshGuidePanel() {
+-  function words(en, es) { return language === 'es' ? es : en; }
+-  var input = el('textarea', { rows: 5, maxlength: 480, 'aria-label': words('Public guide text', 'Texto de la guía pública') });
+-  var list = el('div');
+-  var status = el('p', { role: 'status' });
+-  var busy = false;
+-  function requestGuide(body) {
+-    if (busy) return;
+-    busy = true;
+-    var options = { method: body ? 'PUT' : 'GET', cache: 'no-store', redirect: 'error', credentials: 'same-origin',
+-      headers: { 'X-Life-Raft-Token': owner.token, 'X-Life-Raft': '1', 'Content-Type': 'application/json' } };
+-    if (body) options.body = JSON.stringify(body);
+-    fetch('/api/v1/admin/mesh-guides', options).then(function (response) {
+-      if (!response.ok) throw Error();
+-      return response.json();
+-    }).then(function (data) {
+-      clear(list);
+-      status.textContent = words('Sharing ', 'Compartiendo ') + data.shared.length + '/3 · ' + words('Nearby ', 'Cerca ') + data.offers.length + '/3';
+-      data.shared.forEach(function (item) { list.appendChild(el('p', { text: '↑ ' + item.title })); });
+-      data.offers.forEach(function (item) {
+-        list.appendChild(el('p', { text: '↓ ' + item.title + ' · ' + item.bytes + ' B' }));
+-        if (item.ready) list.appendChild(el('pre', { style: 'white-space:pre-wrap;overflow-wrap:anywhere', text: item.preview }));
+-        if (item.approved) list.appendChild(el('p', { text: words('Visible to guests', 'Visible a invitados') }));
+-        else list.appendChild(el('button', { type: 'button', 'class': 'btn',
+-          text: item.ready ? words('Approve for guests', 'Aprobar para invitados') :
+-            item.requested ? words('Queued · retry', 'En cola · reintentar') : words('Fetch guide', 'Solicitar guía'),
+-          on: { click: function () { requestGuide(item.ready ? { approve: item.id } : { fetch: item.id }); } } }));
+-      });
+-      if (body && body.text) input.value = '';
+-    }).catch(function () {
+-      status.textContent = words('Check mesh, available slots and guide limits.', 'Comprueba la malla, el espacio y los límites.');
+-    }).then(function () { busy = false; });
+-  }
+-  requestGuide();
+-  return card(words('Public mesh guides', 'Guías públicas de malla'), [
+-    el('p', { text: words('Title on the first line, plain text below, 480 bytes total. Sharing starts in guest mode.', 'Título en la primera línea y texto debajo, 480 bytes en total. Se comparte en modo invitado.') }),
+-    input, el('button', { type: 'button', 'class': 'btn', text: words('Share guide', 'Compartir guía'),
+-      on: { click: function () { requestGuide({ text: input.value.trim() }); } } }),
+-    el('button', { type: 'button', 'class': 'btn quiet', text: words('Clear guide slots', 'Vaciar guías'),
+-      on: { click: function () { requestGuide({ clear: true }); } } }),
+-    el('p', { text: words('Public and unverified. Return to guest mode to transfer, then reopen owner mode to review. Clearing removes all guides.', 'Público y sin verificar. Vuelve al modo invitado para transferir y después al modo propietario para revisar. Vaciar elimina todas las guías.') }),
+-    status, list
+-  ]);
+-}
++/* The guest home page: its name and welcome, its colors, which topics show and what comes first. */
++
++var HOME_TOPICS = ['first_aid', 'checklists', 'water', 'food', 'power', 'shelter', 'comms', 'meet', 'maps', 'guides', 'calculators', 'reference', 'downloads', 'games'];
++var HOME_THEMES = ['harbor', 'forest', 'indigo'];
++var HOME_FEATURED = 4;
++var guideTitles = {};
++
++/* The built-in guides, so that the owner can pick one by its title. */
++function loadGuideTitles() {
++  var id = CONFIG.guides[language] ? language : 'en';
++  if (guideTitles[id]) { return Promise.resolve(guideTitles[id]); }
++  return call('GET', CONFIG.guides[id], { answer: 'guide-document.json', timeout: 30000, cache: 'default' }).then(function (document) {
++    guideTitles[id] = document.guides.map(function (guide) { return ['guide:' + guide.id, t('home.featured.guide', { title: guide.title })]; });
++    return guideTitles[id];
++  });
++}
++
++/* Everything that can come first. A stored entry that is no longer there stays listed, so that saving doesn't drop it unseen. */
++function featuredChoices(guides, chosenNow) {
++  var packages = owner.state.content.packages.map(function (one) { return ['package:' + one.id, t('home.featured.package', { title: pick(one.title) })]; });
++  var all = [['', t('home.featured.none')]].concat(guides || [], packages);
++  chosenNow.forEach(function (ref) { if (!all.some(function (one) { return one[0] === ref; })) { all.push([ref, ref.slice(ref.indexOf(':') + 1)]); } });
++  return all;
++}
++
++function featuredSelects(guides, chosenNow) {
++  var choices = featuredChoices(guides, chosenNow);
++  var slots = [];
++  for (var i = 0; i < HOME_FEATURED; i++) {
++    slots.push(field({ id: 'home-featured-' + i, name: i ? 'featured-' + i : 'featured', label: t('home.featured.slot', { n: i + 1 }), value: chosenNow[i] || '', choices: choices }));
++  }
++  return slots;
++}
++
++/* Guides arrive a moment later. Whatever the owner picked meanwhile stays picked. */
++function fillFeatured(place, guides, stored) {
++  if (!place.isConnected) { return; }
++  var picked = stored.slice();
++  var selects = place.querySelectorAll('select');
++  if (selects.length) { picked = Array.prototype.map.call(selects, function (one) { return one.value; }); }
++  add(clear(place), featuredSelects(guides, picked));
++}
++
++function homeBody(form) {
++  var body = { theme: chosen(form, 'theme') || 'harbor' };
++  var name = byId('home-name').value.trim();
++  if (name) { body.name = name; }
++  var en = byId('home-welcome-en').value.trim();
++  var es = byId('home-welcome-es').value.trim();
++  if (es && !en) { return fieldProblem(form, 'welcome', t('check.empty')) || null; }
++  if (en) { body.welcome = es ? { en: en, es: es } : { en: en }; }
++  body.hidden = HOME_TOPICS.filter(function (topic) { return !form.querySelector('input[name="topic"][value="' + topic + '"]').checked; });
++  body.featured = [];
++  for (var i = 0; i < HOME_FEATURED; i++) {
++    var ref = byId('home-featured-' + i).value;
++    if (ref && body.featured.indexOf(ref) === -1) { body.featured.push(ref); }
++  }
++  return body;
++}
++
++PANELS.home = function () {
++  var home = owner.state.home;
++  var welcome = home.welcome || {};
++  var featured = el('div', { 'class': 'fields', id: 'home-featured' }, featuredSelects(null, home.featured));
++  loadGuideTitles().then(function (guides) { fillFeatured(featured, guides, home.featured); }, function () { return; });
++  return [el('p', { 'class': 'message', id: 'home-message', role: 'status', hidden: true }), card(t('home.title.admin'), [sendForm('home-form', [
++    guestLayouts(featured),
++    field({ id: 'home-name', name: 'name', label: t('home.name'), value: home.name || '', hint: t('home.name.hint'), attrs: { maxlength: '40' } }),
++    field({ id: 'home-welcome-en', name: 'welcome', label: t('home.welcome.en'), type: 'textarea', value: welcome.en, hint: t('home.welcome.hint'), attrs: { maxlength: '280' } }),
++    field({ id: 'home-welcome-es', label: t('home.welcome.es'), type: 'textarea', value: welcome.es, attrs: { maxlength: '280', lang: 'es' } }),
++    choiceCards('theme', t('home.theme'), HOME_THEMES.map(function (theme) { return [theme, t('home.theme.' + theme)]; }), home.theme),
++    el('fieldset', { 'class': 'choices', 'data-field': 'hidden' }, [
++      el('legend', { text: t('home.topics') }), el('p', { 'class': 'hint', text: t('home.topics.hint') }),
++      el('div', { 'class': 'checks' }, HOME_TOPICS.map(function (topic) {
++        return el('label', { 'class': 'check' }, [el('input', { type: 'checkbox', name: 'topic', value: topic, checked: home.hidden.indexOf(topic) === -1 }), el('span', { text: t('topic.' + topic) })]);
++      }))
++    ]),
++    el('fieldset', { 'class': 'choices' }, [el('legend', { text: t('home.featured') }), el('p', { 'class': 'hint', text: t('home.featured.hint') }), featured])
++  ], t('save'), function (form) {
++    var body = homeBody(form);
++    if (!body) { return null; }
++    return send('PUT', 'home', body).then(function () { showTab('home', true); say(byId('home-message'), t('home.saved'), 'good'); });
++  }, el('a', { 'class': 'btn quiet', href: CONFIG.pages.guest, target: '_blank', rel: 'noopener', id: 'home-see', text: t('home.see') }))]), meshPanel(), meshGuidePanel()];
++};
++
++function meshPanel() {
++  function words(en, es) { return language === 'es' ? es : en; }
++  var chat = el('input', { type: 'checkbox', disabled: true });
++  var mode = el('select', { id: 'mesh-mode', disabled: true });
++  [['wifi','Life Raft · Wi-Fi'],['lora','Life Raft · LoRa US 915'],['meshtastic','Meshtastic'],['meshcore','MeshCore'],['rnode','Reticulum · RNode']].forEach(function (pair) {
++    mode.appendChild(el('option', { value: pair[0], text: pair[1] }));
++  });
++  var warning = el('p', { role: 'status' });
++  function external() { return ['meshtastic','meshcore','rnode'].indexOf(mode.value) >= 0; }
++  var confirmBand = el('input', { type: 'checkbox', disabled: true });
++  var safety = el('label', { hidden: true }, [confirmBand, words(' I am in the US with a 915 MHz antenna attached to this V3. Direct LoRa pauses Wi-Fi guide sharing. Public text only, one post per minute.', ' Estoy en EE. UU. con una antena de 915 MHz conectada a esta V3. LoRa pausa las guías por Wi-Fi. Solo texto público, un mensaje por minuto.')]);
++  function controls() {
++    var other = external();
++    on.disabled = other;
++    chat.disabled = other || !on.checked || mode.value === 'lora';
++    warning.textContent = other ? words('Companion disconnected. Saving pauses Life Raft mesh and clears shared items. Selection lasts until restart. No forwarding.', 'Radio externa sin conexión. Guardar pausa la malla y borra los elementos compartidos. Selección hasta reiniciar. Sin reenvío.') : '';
++    safety.hidden = confirmBand.disabled = mode.value !== 'lora' || !on.checked;
++    if (safety.hidden) confirmBand.checked = false;
++    save.disabled = !safety.hidden && !confirmBand.checked;
++    text.disabled = !on.checked || mode.value !== 'wifi';
++  }
++  var radioLabel = el('label', { for: 'mesh-mode', text: words('Network or companion', 'Red o radio externa') });
++  var on = el('input', { type: 'checkbox', id: 'mesh-on', disabled: true });
++  var text = el('textarea', { rows: '3', maxlength: '180', id: 'mesh-text', disabled: true });
++  var status = el('p', { role: 'status' });
++  var list = el('ul', { style: 'overflow-wrap:anywhere' });
++  var save = el('button', { type: 'button', 'class': 'btn', disabled: true, text: words('Save mesh settings', 'Guardar ajustes de malla') });
++  function refresh(write) {
++    var headers = { Accept: 'application/json', 'X-Life-Raft-Token': owner.token };
++    var options = { method: write ? 'PUT' : 'GET', cache: 'no-store', credentials: 'same-origin', redirect: 'error', headers: headers };
++    if (write) {
++      var value = on.checked && mode.value === 'wifi' ? text.value.trim() : '';
++      if (new Blob([value]).size > 180 || /[\x00-\x1f\x7f]/.test(value)) {
++        status.textContent = words('Use one line, up to 180 bytes.', 'Usa una línea de hasta 180 bytes.');
++        return;
++      }
++      headers['X-Life-Raft'] = '1';
++      headers['Content-Type'] = 'application/json';
++      var enabled = on.checked && !external();
++      var choice = { on: enabled, mode: external() || enabled ? mode.value : 'off', chat: enabled && chat.checked, lora: enabled && mode.value === 'lora' };
++      if (choice.lora) {
++        if (!confirmBand.checked) return;
++        choice.us915_antenna = true;
++      }
++      if (value) choice.text = value;
++      options.body = JSON.stringify(choice);
++    }
++    chat.disabled = mode.disabled = confirmBand.disabled = save.disabled = on.disabled = text.disabled = true;
++    fetch('/api/v1/admin/mesh', options).then(function (response) {
++      if (!response.ok) { throw new Error(); }
++      return response.json();
++    }).then(function (data) {
++      if (typeof data.on !== 'boolean' || !Array.isArray(data.cards)) { throw new Error(); }
++      on.checked = data.on;
++      chat.checked = data.chat;
++      chat.disabled = !data.on;
++      mode.options[1].disabled = !data.radio_available;
++      mode.value = data.mode && data.mode !== 'off' ? data.mode : (data.lora ? 'lora' : 'wifi');
++      mode.disabled = false;
++      text.value = data.text;
++      list.textContent = '';
++      data.cards.forEach(function (c) {
++        list.appendChild(el('li', { text: c.text + ' · ' + c.hops + words(' hops', ' saltos') + ' · ' + c.age + ' s' }));
++      });
++      status.textContent = (write ? words('Saved. ', 'Guardado. ') : '') + words('Channel ', 'Canal ') + data.channel + words(' · Unverified cards: ', ' · Fichas sin verificar: ') + data.cards.length;
++      on.disabled = save.disabled = false;
++      confirmBand.checked = false;
++      controls();
++    }).catch(function () {
++      if (write) { mode.disabled = on.disabled = false; controls(); }
++      status.textContent = words('Check open posting without approval and your radio settings. Retry or reload.', 'Comprueba las publicaciones sin aprobación y los ajustes de radio. Reintenta o recarga.');
++    });
++  }
++  mode.onchange = function () {
++    confirmBand.checked = false;
++    on.checked = !external();
++    chat.checked = mode.value === 'lora';
++    controls();
++  };
++  on.onchange = function () {
++    if (mode.value === 'lora') chat.checked = on.checked;
++    controls();
++  };
++  chat.onchange = confirmBand.onchange = controls;
++  save.onclick = function () { refresh(true); };
++  refresh(false);
++  return card(words('Nearby resources · Experimental', 'Recursos cercanos · Experimental'), [
++    el('p', { text: words('When guests are active, relay public text from nearby Minis on the same channel. This pauses in owner mode. Anyone nearby can read or imitate a card.', 'En modo de invitados, retransmite texto público de Minis en el mismo canal. Se pausa en modo propietario. Cualquiera puede leer o imitar una ficha.') }),
++    el('label', { 'class': 'check' }, [on, el('span', { text: words('Enable public mesh', 'Activar malla pública') })]),
++    el('label', { 'class': 'check' }, [chat, words('Public cross-Mini messages for one hour', 'Mensajes públicos entre Minis por una hora')]),
++    radioLabel, mode, warning, safety,
++    el('p', { text: words('Requires open posting without approval. Anyone nearby can read and post. Ordinary board posts stay local. Disable to clear this channel.', 'Requiere publicaciones abiertas sin aprobación. Cualquiera puede leer y publicar. El tablón normal sigue siendo local. Desactiva para vaciar el canal.') }),
++    el('label', { for: 'mesh-text', text: words('Optional public resource · one line, 180 bytes. Sent for up to one hour or until restart. Leave blank to relay only.', 'Recurso público opcional · una línea de 180 bytes. Hasta una hora o el reinicio. Déjalo vacío para solo retransmitir.') }),
++    text, save, status, list
++  ]);
++}
++
++function meshGuidePanel() {
++  function words(en, es) { return language === 'es' ? es : en; }
++  var input = el('textarea', { rows: 5, maxlength: 480, 'aria-label': words('Public guide text', 'Texto de la guía pública') });
++  var list = el('div');
++  var status = el('p', { role: 'status' });
++  var busy = false;
++  function requestGuide(body) {
++    if (busy) return;
++    busy = true;
++    var options = { method: body ? 'PUT' : 'GET', cache: 'no-store', redirect: 'error', credentials: 'same-origin',
++      headers: { 'X-Life-Raft-Token': owner.token, 'X-Life-Raft': '1', 'Content-Type': 'application/json' } };
++    if (body) options.body = JSON.stringify(body);
++    fetch('/api/v1/admin/mesh-guides', options).then(function (response) {
++      if (!response.ok) throw Error();
++      return response.json();
++    }).then(function (data) {
++      clear(list);
++      status.textContent = words('Sharing ', 'Compartiendo ') + data.shared.length + '/3 · ' + words('Nearby ', 'Cerca ') + data.offers.length + '/3';
++      data.shared.forEach(function (item) { list.appendChild(el('p', { text: '↑ ' + item.title })); });
++      data.offers.forEach(function (item) {
++        list.appendChild(el('p', { text: '↓ ' + item.title + ' · ' + item.bytes + ' B' }));
++        if (item.ready) list.appendChild(el('pre', { style: 'white-space:pre-wrap;overflow-wrap:anywhere', text: item.preview }));
++        if (item.approved) list.appendChild(el('p', { text: words('Visible to guests', 'Visible a invitados') }));
++        else list.appendChild(el('button', { type: 'button', 'class': 'btn',
++          text: item.ready ? words('Approve for guests', 'Aprobar para invitados') :
++            item.requested ? words('Queued · retry', 'En cola · reintentar') : words('Fetch guide', 'Solicitar guía'),
++          on: { click: function () { requestGuide(item.ready ? { approve: item.id } : { fetch: item.id }); } } }));
++      });
++      if (body && body.text) input.value = '';
++    }).catch(function () {
++      status.textContent = words('Check mesh, available slots and guide limits.', 'Comprueba la malla, el espacio y los límites.');
++    }).then(function () { busy = false; });
++  }
++  requestGuide();
++  return card(words('Public mesh guides', 'Guías públicas de malla'), [
++    el('p', { text: words('Title on the first line, plain text below, 480 bytes total. Sharing starts in guest mode.', 'Título en la primera línea y texto debajo, 480 bytes en total. Se comparte en modo invitado.') }),
++    input, el('button', { type: 'button', 'class': 'btn', text: words('Share guide', 'Compartir guía'),
++      on: { click: function () { requestGuide({ text: input.value.trim() }); } } }),
++    el('button', { type: 'button', 'class': 'btn quiet', text: words('Clear guide slots', 'Vaciar guías'),
++      on: { click: function () { requestGuide({ clear: true }); } } }),
++    el('p', { text: words('Public and unverified. Return to guest mode to transfer, then reopen owner mode to review. Clearing removes all guides.', 'Público y sin verificar. Vuelve al modo invitado para transferir y después al modo propietario para revisar. Vaciar elimina todas las guías.') }),
++    status, list
++  ]);
++}
++
++
++function guestLayouts(place) {
++  var presets = [["household",["guide:family-plan","guide:water-store","guide:food-outage"],[""]],["community",["guide:messages","guide:water-safe","guide:weather-radio"],["games"]],["shelter",["guide:shelter-in-place","guide:water-safe","guide:food-store"],["games","reference"]],["travel",["guide:evacuate","guide:phone-battery","guide:messages"],["games","reference","shelter"]],["info",["guide:water-advisory","guide:weather-radio","guide:power-outage"],["games","meet","calculators"]]];
++  var names = { household: t('layout.household'), community: t('layout.community'), shelter: t('layout.shelter'), travel: t('layout.travel'), info: t('layout.info') };
++  var status = el('p', { role: 'status' });
++  return el('fieldset', { 'class': 'choices' }, [
++    el('legend', { text: t('layout.title') }),
++    el('p', { 'class': 'hint', text: t('layout.help') }),
++    el('div', { 'class': 'fields' }, presets.map(function (preset) {
++      return el('button', { type: 'button', 'class': 'btn quiet', id: 'layout-' + preset[0], text: names[preset[0]], on: { click: function () {
++        var form = byId('home-form');
++        Array.prototype.forEach.call(form.querySelectorAll('input[name="topic"]'), function (input) {
++          if (input.value !== 'maps' && input.value !== 'downloads') { input.checked = preset[2].indexOf(input.value) === -1; }
++        });
++        add(clear(place), featuredSelects(guideTitles[CONFIG.guides[language] ? language : 'en'] || [], preset[1]));
++        status.textContent = t('layout.ready');
++      } } });
++    })),
++    status
++  ]);
++}
+--- a/liferaft-mini/frontend/src/js/guest-main.js
++++ b/liferaft-mini/frontend/src/js/guest-main.js
+@@ -1,353 +1,367 @@
+-/* Home page and the way between pages. The address after # names the page,
+-   so the phone's own back button works. */
+-
+-function readRoute() {
+-  var hash = location.hash.replace(/^#/, '');
+-  try { hash = decodeURIComponent(hash); } catch (e) { return { name: 'home', value: '' }; }
+-  var at = hash.indexOf('=');
+-  var name = at === -1 ? hash : hash.slice(0, at);
+-  var value = at === -1 ? '' : hash.slice(at + 1, at + 161);
+-  return ['view', 'guide', 'item', 'search'].indexOf(name) !== -1 && value ? { name: name, value: value } : { name: 'home', value: '' };
+-}
+-
+-var shown = '';
+-var stepsInside = 0;
+-
+-function render(moved) {
+-  var route = readRoute();
+-  var home = route.name === 'home';
+-  byId('home').hidden = !home;
+-  byId('page').hidden = home;
+-  byId('search-box').hidden = !(home || route.name === 'search');
+-  renderUrgent();
+-  if (route.name === 'search') { byId('search-input').value = route.value; }
+-  if (home && moved) { byId('search-input').value = ''; }
+-  if (home) { renderHome(); } else { renderPage(route); }
+-  if (moved) {
+-    window.scrollTo(0, 0);
+-    if (!home) { byId('page-title').focus({ preventScroll: true }); } else if (shown) { byId('main').focus({ preventScroll: true }); }
+-  }
+-  shown = home ? 'home' : 'page';
+-}
+-
+-function pageName() { var home = homeSettings(); return home && home.name ? home.name + ' · Life Raft Mini' : 'Life Raft Mini'; }
+-
+-function renderPage(route) {
+-  var view = route.name === 'view' ? topicView(route.value) : route.name === 'guide' ? guideView(route.value) : route.name === 'item' ? itemView(route.value) : searchView(route.value);
+-  var after = null;
+-  var parts = view.parts.filter(function (part) { if (typeof part === 'function') { after = part; return false; } return Boolean(part); });
+-  var back = view.topic ? { href: '#view=' + view.topic, text: t('topic.' + view.topic) } : { href: '#', text: t('home') };
+-  add(clear(byId('page')), [
+-    el('nav', { 'class': 'back no-print', 'aria-label': t('back') }, [
+-      el('a', { 'class': 'btn quiet', href: back.href, 'data-testid': 'back-btn', on: { click: goBack } }, [icon('back'), back.text]),
+-      view.topic ? el('a', { 'class': 'btn quiet', href: '#', text: t('home') }) : null
+-    ]),
+-    el('h1', { id: 'page-title', tabindex: '-1', text: view.title })
+-  ].concat(parts));
+-  document.title = view.title + ' · Life Raft Mini';
+-  if (after) { after(); }
+-}
+-
+-/* The back link goes to the page before, if that is what it names. */
+-function goBack(event) {
+-  var target = event.currentTarget.getAttribute('href');
+-  if (stepsInside > 0 && previous === (target === '#' ? '' : target)) { event.preventDefault(); history.back(); }
+-}
+-var previous = null;
+-var here = location.hash;
+-
+-function homeSettings() { return (known.catalog && known.catalog.home) || null; }
+-
+-/* Urgent notices stand above every page, except the page that lists them all. */
+-function renderUrgent() {
+-  var route = readRoute();
+-  var urgent = route.name === 'view' && route.value === 'notices' ? [] : orderNotices(currentNotices('urgent'));
+-  var place = clear(byId('urgent'));
+-  urgent.slice(0, 1).forEach(function (notice) { place.appendChild(noticeCard(notice, true)); });
+-  if (urgent.length > 1) { place.appendChild(el('a', { 'class': 'more-urgent', href: '#view=notices', text: t2('notice.more', urgent.length - 1) })); }
+-}
+-
+-/* The owner's choice of colors. A guest's high contrast stays above it. */
+-var PALETTES = { harbor: '#083F42', forest: '#1D4A2A', indigo: '#22386B' };
+-function applyPalette() {
+-  var home = homeSettings();
+-  var palette = home && PALETTES[home.theme] ? home.theme : 'harbor';
+-  document.documentElement.setAttribute('data-palette', palette);
+-  var meta = document.querySelector('meta[name="theme-color"]');
+-  if (meta) { meta.setAttribute('content', PALETTES[palette]); }
+-}
+-
+-/* The name and welcome that the owner wrote, as plain text. */
+-function renderWelcome() {
+-  var home = homeSettings();
+-  var name = home && home.name;
+-  var title = byId('home-title');
+-  title.textContent = name || t('home.title');
+-  title.className = name ? 'hub-name' : 'visually-hidden';
+-  document.title = pageName();
+-  var welcome = byId('welcome-text');
+-  var words = home && home.welcome ? home.welcome : null;
+-  welcome.textContent = words ? pick(words) : '';
+-  welcome.hidden = !words;
+-  if (words) { welcome.setAttribute('lang', pickLanguage(words)); }
+-}
+-
+-/* What the owner put first: a built-in guide, or what a published package holds. */
+-function featuredCards() {
+-  var home = homeSettings();
+-  var cards = [];
+-  ((home && home.featured) || []).forEach(function (ref) {
+-    var at = ref.indexOf(':'), id = ref.slice(at + 1);
+-    if (ref.slice(0, at) === 'guide') {
+-      var guide = findGuide(id);
+-      if (guide) { cards.push(guideCard(guide)); }
+-    } else {
+-      packageItems().filter(function (found) { return found.entry.id === id; }).slice(0, 4).forEach(function (found) { cards.push(itemCard(found)); });
+-    }
+-  });
+-  return cards;
+-}
+-
+-function renderHome() {
+-  var home = homeSettings();
+-  var hidden = (home && home.hidden) || [];
+-  renderWelcome();
+-
+-  add(clear(byId('shortcuts')), shortcuts());
+-  var nearby = el('div');
+-  byId('shortcuts').appendChild(nearby);
+-  publicMeshChat(nearby);
+-  fetch('/api/v1/public/mesh-guides', { cache: 'no-store' }).then(function (response) {
+-    return response.ok ? response.json() : null;
+-  }).then(function (data) {
+-    if (!nearby.isConnected || !data || !data.guides) return;
+-    data.guides.forEach(function (item) {
+-    nearby.appendChild(el('a', { 'class': 'tile', href: '/api/v1/public/mesh-file/' + item.id.slice(0, 32),
+-      text: (language === 'es' ? 'Descargar guía comunitaria · ' : 'Download community guide · ') + item.title }));
+-    });
+-  }).catch(function () {});
+-
+-  var pinned = orderNotices(currentNotices()).filter(function (notice) { return notice.level !== 'urgent' && (notice.level === 'important' || notice.pinned); });
+-  add(clear(byId('pinned')), pinned.map(function (notice) { return noticeCard(notice, true); }));
+-  var featured = featuredCards();
+-  byId('featured').hidden = !featured.length;
+-  add(clear(byId('featured-list')), featured);
+-  var topics = TOPICS.filter(function (topic) { return hidden.indexOf(topic.id) === -1; });
+-  byId('topics-title').hidden = !topics.length;
+-  add(clear(byId('topics')), topics.map(function (topic) {
+-    return el('a', { 'class': 'tile', href: '#view=' + topic.id, 'data-topic': topic.id }, [
+-      el('span', { 'class': 'tile-icon' }, icon(topic.icon)), el('strong', { text: t('topic.' + topic.id) }), el('span', { text: t('topic.' + topic.id + '.about') })
+-    ]);
+-  }));
+-
+-  byId('safety-line').hidden = safetyOn() !== true;
+-  if (safetyOn() === true) { add(clear(byId('safety-line')), [icon('meet'), el('span', { text: t('safety.home') })]); }
+-
+-  var messages = boardMode();
+-  byId('board-line').hidden = !messages || messages === 'off';
+-  if (messages && messages !== 'off') { add(clear(byId('board-line')), [icon('chat'), el('span', { text: t(messages === 'read_only' ? 'board.home.readonly' : 'board.home') })]); }
+-
+-  var info = orderNotices(currentNotices('info').filter(function (notice) { return !notice.pinned; }));
+-  byId('info-line').hidden = !info.length;
+-  if (info.length) { add(clear(byId('info-line')), [icon('notice'), el('span', { text: t2('notice.count', info.length) + ': ' + pick(info[0].title) })]); }
+-  renderHotspot();
+-}
+-
+-function shortcuts() {
+-  var document = currentGuides();
+-  if (!document) { return [guidesMissing()]; }
+-  return document.guides.filter(function (guide) { return guide.shortcut; }).map(function (guide) {
+-    return el('a', { 'class': 'shortcut', href: '#guide=' + guide.id, 'data-shortcut': guide.id }, [icon(SHORTCUT_ICONS[guide.id] || 'medical'), el('span', { text: guide.shortcut })]);
+-  });
+-}
+-
+-function renderHotspot() {
+-  var catalog = known.catalog;
+-  var lines = [];
+-  if (catalog) {
+-    var hotspot = catalog.hotspot;
+-    if (hotspot.session_minutes) { lines.push(t('hotspot.session', { time: formatMinutes(hotspot.session_minutes) })); }
+-    if (hotspot.schedule) { lines.push(t('hotspot.schedule', { on: formatMinutes(hotspot.schedule.on_minutes), period: formatMinutes(hotspot.schedule.period_minutes) })); }
+-    if (hotspot.hours && hotspot.hours.minutes < 1440) { lines.push(t('hotspot.hours', { from: clockOfMinute(hotspot.hours.start_minute), to: clockOfMinute(hotspot.hours.start_minute + hotspot.hours.minutes) })); }
+-    if (!hotspot.password_required) { lines.push(t('hotspot.open')); }
+-    if (catalog.content.storage === 'error') { lines.push(t('hotspot.card')); }
+-  }
+-  add(clear(byId('hotspot-lines')), lines.map(function (line) { return el('p', { text: line }); }));
+-}
+-
+-/* The strip on top: whom to call. Without a known region there is no button. */
+-function renderEmergency() {
+-  var number = emergencyNumber();
+-  var button = byId('sos-call');
+-  byId('sos-title').textContent = number ? t('sos.title', { number: number }) : t('sos.title.unknown');
+-  byId('sos-note').textContent = t('sos.note');
+-  button.hidden = !number;
+-  if (number) { button.href = 'tel:' + number; clear(button); add(button, [icon('phone'), t('sos.call', { number: number })]); } else { button.removeAttribute('href'); }
+-}
+-
+-/* Says plainly when something shown is old or missing. */
+-function renderState() {
+-  var banner = byId('state');
+-  var status = byId('hotspot-status');
+-  status.textContent = t('state.' + known.state);
+-  byId('hotspot-led').setAttribute('data-state', known.state);
+-  var text = null;
+-  var action = null;
+-  if (known.state === 'saved') { text = t('state.saved.text', { time: formatTime(Math.floor(known.receivedAt / 1000)) }); }
+-  if (known.state === 'none') { text = t(known.problem && known.problem.kind === 'invalid' ? 'state.invalid.text' : 'state.none.text'); }
+-  if (known.state === 'live' && known.catalog.firmware !== CONFIG.version) {
+-    text = t('state.newer.text');
+-    action = el('button', { type: 'button', 'class': 'btn', text: t('reload'), on: { click: function () { location.reload(); } } });
+-  }
+-  if (text && !action) { action = el('button', { type: 'button', 'class': 'btn', id: 'state-retry', text: t('again'), on: { click: refresh } }); }
+-  var next = text || '';
+-  if (banner.getAttribute('data-text') !== next) {
+-    banner.setAttribute('data-text', next);
+-    clear(banner);
+-    if (text) { add(banner, [el('p', { text: text }), action]); }
+-  }
+-  banner.hidden = !text;
+-  banner.setAttribute('data-state', known.state);
+-}
+-
+-/* New data must not take the page away from somebody who is typing, playing or reading. */
+-function onChange(what) {
+-  renderEmergency();
+-  renderState();
+-  applyPalette();
+-  if (what === 'catalog') { renderUrgent(); }
+-  var route = readRoute();
+-  if (route.name === 'home') { renderHome(); return; }
+-  if (route.name === 'view' && route.value === 'messages') { if (what === 'catalog') { boardChanged(); } return; }
+-  /* What a person typed stays on the page. */
+-  if (route.name === 'view' && route.value === 'meet') { return; }
+-  if (route.name === 'view' && route.value === 'safety') {
+-    var shownState = byId('page').querySelector('[data-safety]');
+-    if (shownState && shownState.getAttribute('data-safety') !== safetyState()) { render(false); }
+-    return;
+-  }
+-  var needsGuides = route.name === 'guide' || route.name === 'search' || (route.name === 'view' && GUIDE_SECTIONS.indexOf(route.value) !== -1);
+-  if (what === 'guides' && needsGuides) { render(false); return; }
+-  if (what === 'packages' && (route.name === 'item' ? !findItemShown(route.value) : ['calculators', 'games', 'bookmark', 'notices'].indexOf(route.value) === -1 && route.name !== 'guide')) { render(false); return; }
+-  if (what === 'catalog' && route.value === 'notices') { render(false); }
+-  /* A maps page opened before the Mini answered doesn't know yet why there are no maps. */
+-  if (what === 'catalog' && route.value === 'maps' && byId('page').querySelector('[data-testid="no-maps"]')) { render(false); }
+-}
+-var itemShown = null;
+-function findItemShown(value) {
+-  if (itemShown === value) { return true; }
+-  var parts = value.split('/');
+-  if (findItem(parts[0], parts[1] || '')) { itemShown = value; }
+-  return false;
+-}
+-
+-function start() {
+-  loadPreferences();
+-  translatePage();
+-  setUpDisplayControls();
+-  languageListeners.push(function (id) {
+-    renderEmergency();
+-    byId('state').removeAttribute('data-text');
+-    renderState();
+-    render(false);
+-    loadGuides(id);
+-  });
+-  changeListeners.push(onChange);
+-  byId('search-form').addEventListener('submit', function (event) {
+-    event.preventDefault();
+-    var query = byId('search-input').value.trim();
+-    if (query) { location.hash = '#search=' + encodeURIComponent(query); } else { byId('search-input').focus(); }
+-  });
+-  byId('skip').addEventListener('click', function (event) { event.preventDefault(); byId('main').focus(); });
+-  window.addEventListener('hashchange', function () {
+-    previous = here;
+-    here = location.hash;
+-    stepsInside += 1;
+-    itemShown = null;
+-    render(true);
+-  });
+-  document.addEventListener('visibilitychange', function () { if (document.hidden) { clearTimeout(timer); } else { refresh(); } });
+-  window.addEventListener('online', refresh);
+-  renderEmergency();
+-  renderState();
+-  render(false);
+-  refresh();
+-  loadGuides(language).then(function () { LANGUAGES.forEach(function (one) { loadGuides(one.id); }); });
+-}
+-
+-if (document.readyState === 'loading') { document.addEventListener('DOMContentLoaded', start); } else { start(); }
+-
+-function publicMeshChat(host) {
+-  var es = language === 'es';
+-  var url = '/api/v1/public/mesh-chat';
+-  var box = el('details', { 'class': 'card' });
+-  var rows = el('div', { style: 'overflow-wrap:anywhere' });
+-  var retryAt = 0;
+-  var label = '';
+-  function cooldown() {
+-    var wait = Math.max(0, Math.ceil((retryAt - Date.now()) / 1000));
+-    send.disabled = busy || wait > 0;
+-    send.textContent = label + (wait ? ' · ' + wait + ' s' : '');
+-  }
+-  var prompt = el('p', { role: 'status' });
+-  var input = el('input', { type: 'text', maxlength: 120, autocomplete: 'off', 'aria-label': es ? 'Mensaje público' : 'Public message' });
+-  var reply = '';
+-  var target = el('button', { type: 'button', 'class': 'btn quiet', hidden: true, on: { click: function () { reply = ''; target.hidden = true; } } });
+-  var send = el('button', { type: 'button', 'class': 'btn', text: es ? 'Enviar en público' : 'Send publicly' });
+-  var refresh = el('button', { type: 'button', 'class': 'btn quiet', text: es ? 'Actualizar' : 'Refresh', on: { click: function () { load(false); } } });
+-  var title = el('summary');
+-  add(box, [title, el('p', { text: es ? 'Público, sin verificar. Cualquier persona cercana puede leer o imitar mensajes. Hasta 120 bytes. Sin confirmación de entrega.' : 'Public and unverified. Anyone nearby can read or imitate posts. One line, 120 bytes. Delivery is not guaranteed.' }), rows, target, input, send, refresh, prompt]);
+-  box.hidden = true;
+-  host.appendChild(box);
+-  var busy = false;
+-  function load(write) {
+-    if (busy) return;
+-    var options = { cache: 'no-store', redirect: 'error' };
+-    if (write) {
+-      var data = { text: input.value.trim() };
+-      if (!data.text || new Blob([data.text]).size > 120) { prompt.textContent = es ? 'Usa entre 1 y 120 bytes.' : 'Use 1–120 bytes.'; return; }
+-      if (reply) data.reply = reply;
+-      options.method = 'POST';
+-      options.headers = { 'Content-Type': 'application/json', 'X-Life-Raft': '1' };
+-      options.body = JSON.stringify(data);
+-    }
+-    busy = send.disabled = true;
+-    fetch(url, options).then(function (r) {
+-      if (!r.ok) throw Error();
+-      return r.json();
+-    }).then(function (data) {
+-      if (!label) label = send.textContent;
+-      retryAt = Date.now() + 1000 * (data.retry_seconds || 0);
+-      box.hidden = !data.medium && !data.paused_for;
+-      if (data.paused_for) {
+-        clear(rows);
+-        title.textContent = (es ? 'Radio externa sin conexión · ' : 'Companion disconnected · ') + ({meshtastic:'Meshtastic',meshcore:'MeshCore',rnode:'Reticulum / RNode'})[data.paused_for];
+-        Array.prototype.forEach.call(box.children,function (c) { c.hidden = c !== title; });
+-        return;
+-      }
+-      if (input.hidden) Array.prototype.forEach.call(box.children,function (c) { c.hidden = c === target; });
+-      clear(rows);
+-      title.textContent = (es ? 'Mensajes entre Minis · ' : 'Cross-Mini messages · ') + (data.medium === 2 ? 'LoRa' : 'Wi-Fi');
+-      data.messages.forEach(function (m) {
+-        var label = (m.hops ? 'Mini ' + m.id.slice(0, 6) : (es ? 'Este Mini' : 'This Mini')) + ' #' + m.id.slice(-4);
+-        if (m.reply !== '0000000000000000') label += ' ↪ #' + m.reply.slice(-4);
+-        rows.appendChild(el('p', {}, [el('strong', { text: label }), el('br'), m.text]));
+-        rows.appendChild(el('button', { type: 'button', 'class': 'btn quiet', text: es ? 'Responder' : 'Reply', on: { click: function () {
+-          reply = m.id; target.hidden = false; target.textContent = '↪ #' + reply.slice(-4) + ' ×'; input.focus();
+-        } } }));
+-      });
+-      if (write) { input.value = ''; reply = ''; target.hidden = true; prompt.textContent = es ? 'En cola' : 'Queued on this Mini'; }
+-    }).catch(function () { prompt.textContent = es ? 'Espera y actualiza antes de reintentar.' : 'Wait and refresh before retrying.'; })
+-      .then(function () { busy = false; if (label) cooldown(); else send.disabled = false; });
+-  }
+-  var tick = setInterval(function () {
+-    if (!box.isConnected) clearInterval(tick);
+-    else if (label) cooldown();
+-  }, 1000);
+-  send.onclick = function () { load(true); };
+-  load(false);
+-  var timer = setInterval(function () {
+-    if (!box.isConnected) clearInterval(timer);
+-    else if (box.open && !document.hidden && !rows.contains(document.activeElement)) load(false);
+-  }, 6000);
+-}
++/* Home page and the way between pages. The address after # names the page,
++   so the phone's own back button works. */
++
++function readRoute() {
++  var hash = location.hash.replace(/^#/, '');
++  try { hash = decodeURIComponent(hash); } catch (e) { return { name: 'home', value: '' }; }
++  var at = hash.indexOf('=');
++  var name = at === -1 ? hash : hash.slice(0, at);
++  var value = at === -1 ? '' : hash.slice(at + 1, at + 161);
++  return ['view', 'guide', 'item', 'search'].indexOf(name) !== -1 && value ? { name: name, value: value } : { name: 'home', value: '' };
++}
++
++var shown = '';
++var stepsInside = 0;
++
++function render(moved) {
++  var route = readRoute();
++  var home = route.name === 'home';
++  byId('home').hidden = !home;
++  byId('page').hidden = home;
++  byId('search-box').hidden = !(home || route.name === 'search');
++  renderUrgent();
++  if (route.name === 'search') { byId('search-input').value = route.value; }
++  if (home && moved) { byId('search-input').value = ''; }
++  if (home) { renderHome(); } else { renderPage(route); }
++  if (moved) {
++    window.scrollTo(0, 0);
++    if (!home) { byId('page-title').focus({ preventScroll: true }); } else if (shown) { byId('main').focus({ preventScroll: true }); }
++  }
++  shown = home ? 'home' : 'page';
++}
++
++function pageName() { var home = homeSettings(); return home && home.name ? home.name + ' · Life Raft Mini' : 'Life Raft Mini'; }
++
++function renderPage(route) {
++  var view = route.name === 'view' ? topicView(route.value) : route.name === 'guide' ? guideView(route.value) : route.name === 'item' ? itemView(route.value) : searchView(route.value);
++  var after = null;
++  var parts = view.parts.filter(function (part) { if (typeof part === 'function') { after = part; return false; } return Boolean(part); });
++  var back = view.topic ? { href: '#view=' + view.topic, text: t('topic.' + view.topic) } : { href: '#', text: t('home') };
++  add(clear(byId('page')), [
++    el('nav', { 'class': 'back no-print', 'aria-label': t('back') }, [
++      el('a', { 'class': 'btn quiet', href: back.href, 'data-testid': 'back-btn', on: { click: goBack } }, [icon('back'), back.text]),
++      view.topic ? el('a', { 'class': 'btn quiet', href: '#', text: t('home') }) : null
++    ]),
++    el('h1', { id: 'page-title', tabindex: '-1', text: view.title })
++  ].concat(parts));
++  document.title = view.title + ' · Life Raft Mini';
++  if (after) { after(); }
++}
++
++/* The back link goes to the page before, if that is what it names. */
++function goBack(event) {
++  var target = event.currentTarget.getAttribute('href');
++  if (stepsInside > 0 && previous === (target === '#' ? '' : target)) { event.preventDefault(); history.back(); }
++}
++var previous = null;
++var here = location.hash;
++
++function homeSettings() { return (known.catalog && known.catalog.home) || null; }
++
++/* Urgent notices stand above every page, except the page that lists them all. */
++function renderUrgent() {
++  var route = readRoute();
++  var urgent = route.name === 'view' && route.value === 'notices' ? [] : orderNotices(currentNotices('urgent'));
++  var place = clear(byId('urgent'));
++  urgent.slice(0, 1).forEach(function (notice) { place.appendChild(noticeCard(notice, true)); });
++  if (urgent.length > 1) { place.appendChild(el('a', { 'class': 'more-urgent', href: '#view=notices', text: t2('notice.more', urgent.length - 1) })); }
++}
++
++/* The owner's choice of colors. A guest's high contrast stays above it. */
++var PALETTES = { harbor: '#083F42', forest: '#1D4A2A', indigo: '#22386B' };
++function applyPalette() {
++  var home = homeSettings();
++  var palette = home && PALETTES[home.theme] ? home.theme : 'harbor';
++  document.documentElement.setAttribute('data-palette', palette);
++  var meta = document.querySelector('meta[name="theme-color"]');
++  if (meta) { meta.setAttribute('content', PALETTES[palette]); }
++}
++
++/* The name and welcome that the owner wrote, as plain text. */
++function renderWelcome() {
++  var home = homeSettings();
++  var name = home && home.name;
++  var title = byId('home-title');
++  title.textContent = name || t('home.title');
++  title.className = name ? 'hub-name' : 'visually-hidden';
++  document.title = pageName();
++  var welcome = byId('welcome-text');
++  var words = home && home.welcome ? home.welcome : null;
++  welcome.textContent = words ? pick(words) : '';
++  welcome.hidden = !words;
++  if (words) { welcome.setAttribute('lang', pickLanguage(words)); }
++}
++
++/* What the owner put first: a built-in guide, or what a published package holds. */
++function featuredCards() {
++  var home = homeSettings();
++  var cards = [];
++  ((home && home.featured) || []).forEach(function (ref) {
++    var at = ref.indexOf(':'), id = ref.slice(at + 1);
++    if (ref.slice(0, at) === 'guide') {
++      var guide = findGuide(id);
++      if (guide) { cards.push(guideCard(guide)); }
++    } else {
++      packageItems().filter(function (found) { return found.entry.id === id; }).slice(0, 4).forEach(function (found) { cards.push(itemCard(found)); });
++    }
++  });
++  return cards;
++}
++
++function renderHome() {
++  var home = homeSettings();
++  var hidden = (home && home.hidden) || [];
++  renderWelcome();
++
++  add(clear(byId('shortcuts')), shortcuts());
++  var nearby = el('div');
++  byId('shortcuts').appendChild(nearby);
++  publicMeshChat(nearby);
++  fetch('/api/v1/public/mesh-guides', { cache: 'no-store' }).then(function (response) {
++    return response.ok ? response.json() : null;
++  }).then(function (data) {
++    if (!nearby.isConnected || !data || !data.guides) return;
++    data.guides.forEach(function (item) {
++    nearby.appendChild(el('a', { 'class': 'tile', href: '/api/v1/public/mesh-file/' + item.id.slice(0, 32),
++      text: (language === 'es' ? 'Descargar guía comunitaria · ' : 'Download community guide · ') + item.title }));
++    });
++  }).catch(function () {});
++
++  var pinned = orderNotices(currentNotices()).filter(function (notice) { return notice.level !== 'urgent' && (notice.level === 'important' || notice.pinned); });
++  add(clear(byId('pinned')), pinned.map(function (notice) { return noticeCard(notice, true); }));
++  var featured = featuredCards();
++  byId('featured').hidden = !featured.length;
++  add(clear(byId('featured-list')), featured);
++  var topics = TOPICS.filter(function (topic) { return hidden.indexOf(topic.id) === -1; });
++  byId('topics-title').hidden = !topics.length;
++  add(clear(byId('topics')), topics.map(function (topic) {
++    return el('a', { 'class': 'tile', href: '#view=' + topic.id, 'data-topic': topic.id }, [
++      el('span', { 'class': 'tile-icon' }, icon(topic.icon)), el('strong', { text: t('topic.' + topic.id) }), el('span', { text: t('topic.' + topic.id + '.about') })
++    ]);
++  }));
++
++  byId('safety-line').hidden = safetyOn() !== true;
++  if (safetyOn() === true) { add(clear(byId('safety-line')), [icon('meet'), el('span', { text: t('safety.home') })]); }
++
++  var messages = boardMode();
++  byId('board-line').hidden = !messages || messages === 'off';
++  if (messages && messages !== 'off') { add(clear(byId('board-line')), [icon('chat'), el('span', { text: t(messages === 'read_only' ? 'board.home.readonly' : 'board.home') })]); }
++
++  var info = orderNotices(currentNotices('info').filter(function (notice) { return !notice.pinned; }));
++  byId('info-line').hidden = !info.length;
++  if (info.length) { add(clear(byId('info-line')), [icon('notice'), el('span', { text: t2('notice.count', info.length) + ': ' + pick(info[0].title) })]); }
++  renderHotspot();
++}
++
++function shortcuts() {
++  var document = currentGuides();
++  if (!document) { return [guidesMissing()]; }
++  return document.guides.filter(function (guide) { return guide.shortcut; }).map(function (guide) {
++    return el('a', { 'class': 'shortcut', href: '#guide=' + guide.id, 'data-shortcut': guide.id }, [icon(SHORTCUT_ICONS[guide.id] || 'medical'), el('span', { text: guide.shortcut })]);
++  });
++}
++
++function renderHotspot() {
++  var catalog = known.catalog;
++  var lines = [];
++  if (catalog) {
++    var hotspot = catalog.hotspot;
++    if (hotspot.session_minutes) { lines.push(t('hotspot.session', { time: formatMinutes(hotspot.session_minutes) })); }
++    if (hotspot.schedule) { lines.push(t('hotspot.schedule', { on: formatMinutes(hotspot.schedule.on_minutes), period: formatMinutes(hotspot.schedule.period_minutes) })); }
++    if (hotspot.hours && hotspot.hours.minutes < 1440) { lines.push(t('hotspot.hours', { from: clockOfMinute(hotspot.hours.start_minute), to: clockOfMinute(hotspot.hours.start_minute + hotspot.hours.minutes) })); }
++    if (!hotspot.password_required) { lines.push(t('hotspot.open')); }
++    if (catalog.content.storage === 'error') { lines.push(t('hotspot.card')); }
++  }
++  add(clear(byId('hotspot-lines')), lines.map(function (line) { return el('p', { text: line }); }));
++}
++
++/* The strip on top: whom to call. Without a known region there is no button. */
++function renderEmergency() {
++  var number = emergencyNumber();
++  var button = byId('sos-call');
++  byId('sos-title').textContent = number ? t('sos.title', { number: number }) : t('sos.title.unknown');
++  byId('sos-note').textContent = t('sos.note');
++  button.hidden = !number;
++  if (number) { button.href = 'tel:' + number; clear(button); add(button, [icon('phone'), t('sos.call', { number: number })]); } else { button.removeAttribute('href'); }
++}
++
++/* Says plainly when something shown is old or missing. */
++function renderState() {
++  var banner = byId('state');
++  var status = byId('hotspot-status');
++  status.textContent = t('state.' + known.state);
++  byId('hotspot-led').setAttribute('data-state', known.state);
++  var text = null;
++  var action = null;
++  if (known.state === 'saved') { text = t('state.saved.text', { time: formatTime(Math.floor(known.receivedAt / 1000)) }); }
++  if (known.state === 'none') { text = t(known.problem && known.problem.kind === 'invalid' ? 'state.invalid.text' : 'state.none.text'); }
++  if (known.state === 'live' && known.catalog.firmware !== CONFIG.version) {
++    text = t('state.newer.text');
++    action = el('button', { type: 'button', 'class': 'btn', text: t('reload'), on: { click: function () { location.reload(); } } });
++  }
++  if (text && !action) { action = el('button', { type: 'button', 'class': 'btn', id: 'state-retry', text: t('again'), on: { click: refresh } }); }
++  var next = text || '';
++  if (banner.getAttribute('data-text') !== next) {
++    banner.setAttribute('data-text', next);
++    clear(banner);
++    if (text) { add(banner, [el('p', { text: text }), action]); }
++  }
++  banner.hidden = !text;
++  banner.setAttribute('data-state', known.state);
++}
++
++/* New data must not take the page away from somebody who is typing, playing or reading. */
++function onChange(what) {
++  renderEmergency();
++  renderState();
++  applyPalette();
++  if (what === 'catalog') { renderUrgent(); }
++  var route = readRoute();
++  if (route.name === 'home') { renderHome(); return; }
++  if (route.name === 'view' && route.value === 'messages') { if (what === 'catalog') { boardChanged(); } return; }
++  /* What a person typed stays on the page. */
++  if (route.name === 'view' && route.value === 'meet') { return; }
++  if (route.name === 'view' && route.value === 'safety') {
++    var shownState = byId('page').querySelector('[data-safety]');
++    if (shownState && shownState.getAttribute('data-safety') !== safetyState()) { render(false); }
++    return;
++  }
++  var needsGuides = route.name === 'guide' || route.name === 'search' || (route.name === 'view' && GUIDE_SECTIONS.indexOf(route.value) !== -1);
++  if (what === 'guides' && needsGuides) { render(false); return; }
++  if (what === 'packages' && (route.name === 'item' ? !findItemShown(route.value) : ['calculators', 'games', 'bookmark', 'notices'].indexOf(route.value) === -1 && route.name !== 'guide')) { render(false); return; }
++  if (what === 'catalog' && route.value === 'notices') { render(false); }
++  /* A maps page opened before the Mini answered doesn't know yet why there are no maps. */
++  if (what === 'catalog' && route.value === 'maps' && byId('page').querySelector('[data-testid="no-maps"]')) { render(false); }
++}
++var itemShown = null;
++function findItemShown(value) {
++  if (itemShown === value) { return true; }
++  var parts = value.split('/');
++  if (findItem(parts[0], parts[1] || '')) { itemShown = value; }
++  return false;
++}
++
++function start() {
++  loadPreferences();
++  translatePage();
++  setUpDisplayControls();
++  languageListeners.push(function (id) {
++    renderEmergency();
++    byId('state').removeAttribute('data-text');
++    renderState();
++    render(false);
++    loadGuides(id);
++  });
++  changeListeners.push(onChange);
++  byId('search-form').addEventListener('submit', function (event) {
++    event.preventDefault();
++    var query = byId('search-input').value.trim();
++    if (query) { location.hash = '#search=' + encodeURIComponent(query); } else { byId('search-input').focus(); }
++  });
++  byId('skip').addEventListener('click', function (event) { event.preventDefault(); byId('main').focus(); });
++  window.addEventListener('hashchange', function () {
++    previous = here;
++    here = location.hash;
++    stepsInside += 1;
++    itemShown = null;
++    render(true);
++  });
++  document.addEventListener('visibilitychange', function () { if (document.hidden) { clearTimeout(timer); } else { refresh(); } });
++  window.addEventListener('online', refresh);
++  renderEmergency();
++  renderState();
++  render(false);
++  refresh();
++  loadGuides(language).then(function () { LANGUAGES.forEach(function (one) { loadGuides(one.id); }); });
++}
++
++if (document.readyState === 'loading') { document.addEventListener('DOMContentLoaded', start); } else { start(); }
++
++document.addEventListener('click', function (event) {
++  if (event.target.id !== 'forget-guest') { return; }
++  if (safetySending) { window.alert(t('guest.wait')); return; }
++  if (!window.confirm(t('guest.confirm'))) { return; }
++  var keys = ['safety', 'meet', 'board_name', 'ticks'];
++  keys.forEach(function (key) { keep.remove(key); });
++  try {
++    if (keys.some(function (key) { return localStorage.getItem('lrm_' + key) !== null; })) {
++      window.alert(t('guest.failed')); return;
++    }
++  } catch (err) { window.alert(t('guest.failed')); return; }
++  window.location.replace(window.location.pathname);
++});
++
++function publicMeshChat(host) {
++  var es = language === 'es';
++  var url = '/api/v1/public/mesh-chat';
++  var box = el('details', { 'class': 'card' });
++  var rows = el('div', { style: 'overflow-wrap:anywhere' });
++  var retryAt = 0;
++  var label = '';
++  function cooldown() {
++    var wait = Math.max(0, Math.ceil((retryAt - Date.now()) / 1000));
++    send.disabled = busy || wait > 0;
++    send.textContent = label + (wait ? ' · ' + wait + ' s' : '');
++  }
++  var prompt = el('p', { role: 'status' });
++  var input = el('input', { type: 'text', maxlength: 120, autocomplete: 'off', 'aria-label': es ? 'Mensaje público' : 'Public message' });
++  var reply = '';
++  var target = el('button', { type: 'button', 'class': 'btn quiet', hidden: true, on: { click: function () { reply = ''; target.hidden = true; } } });
++  var send = el('button', { type: 'button', 'class': 'btn', text: es ? 'Enviar en público' : 'Send publicly' });
++  var refresh = el('button', { type: 'button', 'class': 'btn quiet', text: es ? 'Actualizar' : 'Refresh', on: { click: function () { load(false); } } });
++  var title = el('summary');
++  add(box, [title, el('p', { text: es ? 'Público, sin verificar. Cualquier persona cercana puede leer o imitar mensajes. Hasta 120 bytes. Sin confirmación de entrega.' : 'Public and unverified. Anyone nearby can read or imitate posts. One line, 120 bytes. Delivery is not guaranteed.' }), rows, target, input, send, refresh, prompt]);
++  box.hidden = true;
++  host.appendChild(box);
++  var busy = false;
++  function load(write) {
++    if (busy) return;
++    var options = { cache: 'no-store', redirect: 'error' };
++    if (write) {
++      var data = { text: input.value.trim() };
++      if (!data.text || new Blob([data.text]).size > 120) { prompt.textContent = es ? 'Usa entre 1 y 120 bytes.' : 'Use 1–120 bytes.'; return; }
++      if (reply) data.reply = reply;
++      options.method = 'POST';
++      options.headers = { 'Content-Type': 'application/json', 'X-Life-Raft': '1' };
++      options.body = JSON.stringify(data);
++    }
++    busy = send.disabled = true;
++    fetch(url, options).then(function (r) {
++      if (!r.ok) throw Error();
++      return r.json();
++    }).then(function (data) {
++      if (!label) label = send.textContent;
++      retryAt = Date.now() + 1000 * (data.retry_seconds || 0);
++      box.hidden = !data.medium && !data.paused_for;
++      if (data.paused_for) {
++        clear(rows);
++        title.textContent = (es ? 'Radio externa sin conexión · ' : 'Companion disconnected · ') + ({meshtastic:'Meshtastic',meshcore:'MeshCore',rnode:'Reticulum / RNode'})[data.paused_for];
++        Array.prototype.forEach.call(box.children,function (c) { c.hidden = c !== title; });
++        return;
++      }
++      if (input.hidden) Array.prototype.forEach.call(box.children,function (c) { c.hidden = c === target; });
++      clear(rows);
++      title.textContent = (es ? 'Mensajes entre Minis · ' : 'Cross-Mini messages · ') + (data.medium === 2 ? 'LoRa' : 'Wi-Fi');
++      data.messages.forEach(function (m) {
++        var label = (m.hops ? 'Mini ' + m.id.slice(0, 6) : (es ? 'Este Mini' : 'This Mini')) + ' #' + m.id.slice(-4);
++        if (m.reply !== '0000000000000000') label += ' ↪ #' + m.reply.slice(-4);
++        rows.appendChild(el('p', {}, [el('strong', { text: label }), el('br'), m.text]));
++        rows.appendChild(el('button', { type: 'button', 'class': 'btn quiet', text: es ? 'Responder' : 'Reply', on: { click: function () {
++          reply = m.id; target.hidden = false; target.textContent = '↪ #' + reply.slice(-4) + ' ×'; input.focus();
++        } } }));
++      });
++      if (write) { input.value = ''; reply = ''; target.hidden = true; prompt.textContent = es ? 'En cola' : 'Queued on this Mini'; }
++    }).catch(function () { prompt.textContent = es ? 'Espera y actualiza antes de reintentar.' : 'Wait and refresh before retrying.'; })
++      .then(function () { busy = false; if (label) cooldown(); else send.disabled = false; });
++  }
++  var tick = setInterval(function () {
++    if (!box.isConnected) clearInterval(tick);
++    else if (label) cooldown();
++  }, 1000);
++  send.onclick = function () { load(true); };
++  load(false);
++  var timer = setInterval(function () {
++    if (!box.isConnected) clearInterval(timer);
++    else if (box.open && !document.hidden && !rows.contains(document.activeElement)) load(false);
++  }, 6000);
++}
+--- a/liferaft-mini/frontend/src/js/guest-people.js
++++ b/liferaft-mini/frontend/src/js/guest-people.js
+@@ -7,7 +7,7 @@
+ function safetyMine() {
+   if (!mySafety) {
+     var saved = keep.get('safety');
+-    mySafety = saved && typeof saved === 'object' ? saved : { name: keep.get('board_name') || '', note: '', status: null, time: null };
++    mySafety = saved && typeof saved === 'object' ? saved : { name: '', note: '', status: null, time: null };
+   }
+   return mySafety;
+ }
+@@ -70,13 +70,28 @@
+   }
+   var mine = safetyMine();
+   function field(id, label, key, most) {
+-    var input = el('input', { id: id, type: 'text', maxlength: most, autocomplete: key === 'name' ? 'nickname' : 'off', value: mine[key] || '', on: { input: function (event) { mine[key] = event.target.value; keep.set('safety', mine); } } });
++    var input = el('input', { id: id, type: 'text', maxlength: most, autocomplete: 'off', value: mine[key] || '', on: { input: function (event) { mine[key] = event.target.value; keep.set('safety', mine); } } });
+     return el('div', { 'class': 'field' }, [el('label', { 'for': id, text: label }), input]);
+   }
+   return { title: title, parts: [
+     el('p', { 'class': 'callout warning', text: t('safety.warning', { number: emergencyNumber() || t('emergency.unknown') }) }),
+     el('form', { 'class': 'card', id: 'safety-form', 'data-safety': state, 'data-testid': 'safety-form', novalidate: true, on: { submit: function (event) { event.preventDefault(); } } }, [
+       el('p', { text: t('safety.intro') }),
++el('button', { type: 'button', 'class': 'btn quiet', id: 'clear-checkin',
++        text: t('safety.clear'),
++        on: { click: function () {
++          if (safetySending) { return; }
++          if (!window.confirm(t('safety.clearConfirm'))) { return; }
++          keep.remove('safety');
++          mySafety = null;
++          window.location.replace(window.location.pathname);
++        } }
++      }),
++      el('button', { type: 'button', 'class': 'btn quiet', id: 'alias-checkin', text: t('board.nickname'), on: { click: function () {
++        var alias = byId('safety-name');
++        alias.value = makeNickname();
++        alias.dispatchEvent(new Event('input'));
++      } } }),
+       field('safety-name', t('board.name'), 'name', '24'),
+       field('safety-note', t('safety.note'), 'note', '120'),
+       el('p', { 'class': 'row' }, [
+--- a/liferaft-mini/frontend/src/js/guest-tools.js
++++ b/liferaft-mini/frontend/src/js/guest-tools.js
+@@ -19,7 +19,61 @@
+   return fine ? value : null;
+ }
+ 
++/* Compact daily balance for the guest calculator. All estimates stay on the phone. */
++function dailyBalance() {
++  var result = el('p', { role: 'status', 'class': 'result', id: 'solar-result' });
++  var rows = el('div', { id: 'energy-items' });
++  var plus = el('button', { type: 'button', 'class': 'btn quiet', id: 'add-load', text: t('solar.add'), on: { click: addLoad } });
++  var next = 0;
++  function addLoad() {
++    var id = 'daily-' + next++;
++    var row = el('fieldset', { 'class': 'fields', 'data-load': id }, [
++      el('legend', { text: t('solar.device') }),
++      numberField(id + '-watts', t('solar.watts'), 50, [0, 100000, 'any']),
++      numberField(id + '-hours', t('calc.hoursDaily'), 4, [0, 24, 'any']),
++      el('button', { type: 'button', 'class': 'btn quiet', text: t('solar.remove'), on: { click: function () {
++        rows.removeChild(row);
++        plus.disabled = false;
++        update();
++      } } })
++    ]);
++    rows.appendChild(row);
++    plus.disabled = rows.children.length >= 12;
++    if (document.getElementById('energy-items')) { update(); }
++  }
++  function update() {
++    var values = ['count', 'watts', 'sun', 'yield', 'cap'].map(function (key) { return readNumber('solar-' + key); });
++    var valid = values.indexOf(null) === -1 && Number.isInteger(values[0]);
++    byId('solar-count').setAttribute('aria-invalid', Number.isInteger(values[0]) ? 'false' : 'true');
++    var use = 0;
++    Array.prototype.forEach.call(rows.children, function (row) {
++      var id = row.getAttribute('data-load');
++      var watts = readNumber(id + '-watts');
++      var hours = readNumber(id + '-hours');
++      if (watts === null || hours === null) { valid = false; }
++      else { use += watts * hours; }
++    });
++    if (!valid) { result.textContent = t('calc.check'); return; }
++    var incoming = Math.min(values[4], values[0] * values[1] * values[3] / 100) * values[2];
++    result.textContent = t('solar.result', { input: formatNumber(incoming, 1), use: formatNumber(use, 1), balance: formatNumber(incoming - use, 1) });
++  }
++  addLoad();
++  var panel = el('section', { 'class': 'card', on: { input: update } }, [
++    el('h2', { text: t('solar.title') }),
++    el('div', { 'class': 'fields' }, [
++      numberField('solar-count', t('solar.count'), 1, [0, 100, 1]),
++      numberField('solar-watts', t('solar.panel'), 200, [0, 5000, 'any']),
++      numberField('solar-sun', t('solar.sun'), 5, [0, 12, 'any']),
++      numberField('solar-yield', t('solar.yield'), 75, [0, 100, 'any']),
++      numberField('solar-cap', t('solar.cap'), 800, [0, 100000, 'any'])
++    ]),
++    rows, plus, result, el('p', { 'class': 'hint', text: t('solar.hint') })
++  ]);
++  return { panel: panel, update: update };
++}
++
+ function calculators() {
++  var energy = dailyBalance();
+   var water = el('p', { 'class': 'result', role: 'status', 'data-testid': 'water-result' });
+   var battery = el('p', { 'class': 'result', role: 'status', 'data-testid': 'battery-result' });
+ 
+@@ -37,8 +91,7 @@
+     if (size === null || load === null || share === null) { battery.textContent = t('calc.check'); return; }
+     var wattHours = byId('battery-unit').value === 'mah' ? size * 3.7 / 1000 : size;
+     var minutes = Math.floor(wattHours * share / 100 / load * 60);
+-    var hours = Math.floor(minutes / 60);
+-    battery.textContent = t('calc.battery.result', { time: hours >= 48 ? t2('hours', hours) : formatMinutes(Math.max(1, hours >= 10 ? hours * 60 : minutes)), energy: formatNumber(wattHours, 1) });
++    battery.textContent = t('calc.battery.result', { time: minutes < 1 ? t('solar.under') : formatMinutes(minutes), energy: formatNumber(wattHours, 1) });
+   }
+ 
+   return [
+@@ -65,7 +118,8 @@
+       battery,
+       el('p', { 'class': 'hint', text: t('calc.battery.basis') })
+     ]),
+-    function () { showWater(); showBattery(); }
++    energy.panel,
++    function () { showWater(); showBattery(); energy.update(); }
+   ];
+ }
+ 
+--- a/liferaft-mini/frontend/src/js/setup-main.js
++++ b/liferaft-mini/frontend/src/js/setup-main.js
+@@ -56,12 +56,14 @@
+   add(clear(byId('wizard')), form);
+ }
+ function showQuick() {
++  var access = choiceCards('access', t('hotspot.access'), [['password', t('access.password'), t('access.password.about')], ['open', t('access.open'), t('access.open.about')]], wish.access);
++  access.addEventListener('change', function () { wish.access = chosen(access, 'access'); });
+   byId('steps').hidden = true;
+   var form = el('form', { id: 'setup-form', novalidate: true, on: { submit: next } }, [
+     el('h1', { id: 'step-title', tabindex: '-1', text: t('setup.quick.title') }),
+     el('p', { text: t('setup.quick.text') }),
+     field({ id: 'wiz-quick-ssid', name: 'hotspot/ssid', label: t('setup.quick.name'), value: wish.ssid, attrs: { maxlength: '32', autocomplete: 'off' } })
+-  ].concat(VIEWS.passphrase(), [
++  ].concat([access], VIEWS.passphrase(), [
+     el('p', { text: t('setup.quick.defaults'), 'class': 'hint' }),
+     el('p', { id: 'setup-problem', 'class': 'message', hidden: true }),
+     el('button', { type: 'submit', 'class': 'btn', id: 'setup-next', text: t('setup.finish') }),
+@@ -252,7 +254,7 @@
+     wish.ssid = byId('wiz-quick-ssid').value.trim() || device.suggested.ssid;
+     if (!READ.passphrase()) return;
+     if (wifiNameProblem(wish.ssid)) return fieldProblem(byId('setup-form'), 'hotspot/ssid', wifiNameProblem(wish.ssid));
+-    if (wish.passphrase === wish.password) return fieldProblem(byId('setup-form'), 'passphrase', t('check.same'));
++    if (wish.access === 'password' && wish.passphrase === wish.password) return fieldProblem(byId('setup-form'), 'passphrase', t('check.same'));
+     commit(); return;
+   }
+   if (!READ[STEPS[step]]()) { return; }
+--- a/liferaft-mini/frontend/src/locales/admin.en.json
++++ b/liferaft-mini/frontend/src/locales/admin.en.json
+@@ -475,5 +475,13 @@
+   "plan.saved": "Copy saved.",
+   "plan.clear": "Delete all notes",
+   "plan.clear.ask": "Delete every note?",
+-  "plan.cleared": "All notes deleted."
++  "plan.cleared": "All notes deleted.",
++  "layout.title": "Start with a guest layout",
++  "layout.help": "Replaces featured guides and topic choices only. Review before saving. Information only does not disable posts or check-ins. Set those separately in Messages.",
++  "layout.ready": "Layout applied. Review the choices below and save.",
++  "layout.household": "Household",
++  "layout.community": "Community",
++  "layout.shelter": "Shelter",
++  "layout.travel": "Travel",
++  "layout.info": "Information only"
+ }
+--- a/liferaft-mini/frontend/src/locales/admin.es.json
++++ b/liferaft-mini/frontend/src/locales/admin.es.json
+@@ -475,5 +475,13 @@
+   "plan.saved": "Copia guardada.",
+   "plan.clear": "Borrar todas las notas",
+   "plan.clear.ask": "¿Borrar todas las notas?",
+-  "plan.cleared": "Se borraron todas las notas."
++  "plan.cleared": "Se borraron todas las notas.",
++  "layout.title": "Elige un diseño para visitantes",
++  "layout.help": "Cambia solo las guías destacadas y los temas. Revisa antes de guardar. Solo información no desactiva mensajes ni avisos personales. Configúralos en Mensajes.",
++  "layout.ready": "Diseño aplicado. Revisa las opciones y guarda.",
++  "layout.household": "Hogar",
++  "layout.community": "Comunidad",
++  "layout.shelter": "Refugio",
++  "layout.travel": "Viaje",
++  "layout.info": "Solo información"
+ }
+--- a/liferaft-mini/frontend/src/locales/guest.en.json
++++ b/liferaft-mini/frontend/src/locales/guest.en.json
+@@ -1,4 +1,26 @@
+ {
++  "join.title": "How to return offline",
++  "join.steps": "Choose Stay connected when warned there is no internet. Bookmark this page. If the portal closes, rejoin the guest Wi-Fi and open http://192.168.219.1/ on a standard Mini. If the password changed, forget only that network and ask the owner for the new code.",
++  "safety.clear": "Clear check-in on this phone",
++  "safety.clearConfirm": "Clear this local copy? The owner keeps any answer already sent.",
++  "guest.forget": "Clear my guest details",
++  "guest.confirm": "Clear this phone’s check-in, meeting card, board nickname and checklist progress? You will lose access to the check-in reply. Sent posts and owner records remain. Close other tabs first.",
++  "guest.failed": "Could not clear all saved details. Check browser storage before sharing this phone.",
++  "guest.wait": "Wait for your check-in to finish.",
++  "solar.title": "Daily solar and device use",
++  "solar.count": "Number of panels",
++  "solar.panel": "Watts per panel",
++  "solar.sun": "Peak sun hours per day",
++  "solar.yield": "Yield after shade and losses (%)",
++  "solar.cap": "Solar input limit (W)",
++  "solar.device": "Device",
++  "solar.watts": "Average watts",
++  "calc.hoursDaily": "Hours per day",
++  "solar.add": "Add device",
++  "solar.remove": "Remove device",
++  "solar.under": "less than one minute",
++  "solar.result": "Solar {input} Wh · Use {use} Wh · Net {balance} Wh per day",
++  "solar.hint": "Estimate only. A daily surplus does not guarantee overnight power. Check panel and charger compatibility separately.",
+   "home": "Home",
+   "back": "Back",
+   "home.title": "Emergency information",
+--- a/liferaft-mini/frontend/src/locales/guest.es.json
++++ b/liferaft-mini/frontend/src/locales/guest.es.json
+@@ -1,4 +1,26 @@
+ {
++  "join.title": "Cómo volver sin internet",
++  "join.steps": "Mantén la conexión sin internet. Guarda esta página. Si se cierra, vuelve a la red de invitados y abre http://192.168.219.1/ en un Mini estándar. Si cambió la contraseña, olvida solo esa red y pide el nuevo código.",
++  "safety.clear": "Borrar mi copia local",
++  "safety.clearConfirm": "Esto borra la copia local. El administrador conserva la respuesta enviada.",
++  "guest.forget": "Borrar mis datos de visitante",
++  "guest.confirm": "¿Borrar de este teléfono tu aviso, tarjeta de encuentro, apodo y progreso en las listas? Perderás acceso a la respuesta. Los mensajes enviados y registros del administrador se conservan. Cierra antes las otras pestañas.",
++  "guest.failed": "No se pudieron borrar todos los datos. Revisa el almacenamiento del navegador antes de compartir el teléfono.",
++  "guest.wait": "Espera a que termine el envío.",
++  "solar.title": "Energía solar y consumo diario",
++  "solar.count": "Número de paneles",
++  "solar.panel": "Vatios por panel",
++  "solar.sun": "Horas de sol pico al día",
++  "solar.yield": "Rendimiento tras sombra y pérdidas (%)",
++  "solar.cap": "Límite de entrada solar (W)",
++  "solar.device": "Dispositivo",
++  "solar.watts": "Vatios medios",
++  "calc.hoursDaily": "Horas por día",
++  "solar.add": "Añadir dispositivo",
++  "solar.remove": "Quitar dispositivo",
++  "solar.under": "menos de un minuto",
++  "solar.result": "Solar {input} Wh · Consumo {use} Wh · Saldo {balance} Wh al día",
++  "solar.hint": "Estimación diaria. Un saldo positivo no garantiza energía toda la noche. Compruebe por separado la compatibilidad del panel y del cargador.",
+   "home": "Inicio",
+   "back": "Volver",
+   "home.title": "Información de emergencia",
+--- a/liferaft-mini/frontend/src/locales/owner.en.json
++++ b/liferaft-mini/frontend/src/locales/owner.en.json
+@@ -12,7 +12,7 @@
+   "hotspot.name.hint": "Everybody nearby can see this name. Don't use your own name or address.",
+   "hotspot.access": "Who can join",
+   "access.password": "With a password",
+-  "access.password.about": "Recommended. You give the guest card to the people you choose.",
++  "access.password.about": "You give the guest card to the people you choose.",
+   "access.open": "Open for everybody nearby",
+   "access.open.about": "Nobody needs a password. Others nearby could read along.",
+   "hotspot.session": "Length of a visit",
+--- a/liferaft-mini/frontend/src/locales/owner.es.json
++++ b/liferaft-mini/frontend/src/locales/owner.es.json
+@@ -12,7 +12,7 @@
+   "hotspot.name.hint": "Todos los que estén cerca ven este nombre. No use su nombre ni su dirección.",
+   "hotspot.access": "Quién puede entrar",
+   "access.password": "Con contraseña",
+-  "access.password.about": "Recomendado. Usted da la tarjeta a las personas que elija.",
++  "access.password.about": "Usted da la tarjeta a las personas que elija.",
+   "access.open": "Abierto para todos los que estén cerca",
+   "access.open.about": "Nadie necesita contraseña. Otras personas cercanas podrían leer lo que se envía.",
+   "hotspot.session": "Duración de una visita",
+--- a/liferaft-mini/frontend/src/locales/setup.en.json
++++ b/liferaft-mini/frontend/src/locales/setup.en.json
+@@ -78,7 +78,7 @@
+   "setup.quick.title": "Set up your Life Raft Mini",
+   "setup.quick.text": "You are connected to the private setup Wi-Fi. Choose your permanent Admin password. No separate login is needed yet.",
+   "setup.quick.name": "Guest Wi-Fi name (optional)",
+-  "setup.quick.defaults": "Guest Wi-Fi starts open. You can set a guest password in Advanced setup or later in Admin.",
++  "setup.quick.defaults": "Open access lets anyone nearby join. Choose With a password for a generated guest password. Admin stays private.",
+   "setup.quick.advanced": "Advanced settings or import YAML",
+   "setup.quick.save": "Download private recovery details (optional)",
+   "setup.quick.private": "PRIVATE — do not share with guests."
+--- a/liferaft-mini/frontend/src/locales/setup.es.json
++++ b/liferaft-mini/frontend/src/locales/setup.es.json
+@@ -78,7 +78,7 @@
+   "setup.quick.title": "Configura tu Life Raft Mini",
+   "setup.quick.text": "Estás conectado a la red privada de configuración. Elige tu contraseña de administración permanente. Aún no necesitas iniciar sesión.",
+   "setup.quick.name": "Nombre de Wi-Fi para invitados (opcional)",
+-  "setup.quick.defaults": "La red de invitados empieza abierta. Puedes configurar una contraseña en la configuración avanzada o más tarde en Administración.",
++  "setup.quick.defaults": "Con acceso abierto, cualquiera cerca puede entrar. Elige una contraseña generada para limitar el acceso. Admin sigue siendo privado.",
+   "setup.quick.advanced": "Ajustes avanzados o importar YAML",
+   "setup.quick.save": "Descargar datos privados de recuperación (opcional)",
+   "setup.quick.private": "PRIVADO — no compartir con invitados."
+--- a/liferaft-mini/frontend/src/pages/guest.html
++++ b/liferaft-mini/frontend/src/pages/guest.html
+@@ -52,10 +52,13 @@
+   <div id="home" data-testid="home-view">
+     <h1 class="visually-hidden" id="home-title" data-testid="hub-name" data-i18n="home.title">Emergency information</h1>
+     <p class="welcome" id="welcome-text" data-testid="welcome-text" hidden></p>
++    <details class="card" id="join-help">
++      <summary data-i18n="join.title">How to return offline</summary>
++      <p data-i18n="join.steps">Stay connected to the guest Wi-Fi and reopen this page in your browser.</p>
++      <a class="btn quiet" href="offline.html" data-i18n="offline.open">Open the essential guides</a>
++    </details>
+     <h2 class="visually-hidden" data-i18n="home.first">First help</h2>
+     <nav class="shortcuts" id="shortcuts" data-i18n-label="home.first" aria-label="First help"></nav>
+-    <div id="pinned" data-testid="pinned-notices"></div>
+-    <a class="info-line" id="info-line" href="#view=notices" hidden></a>
+     <a class="info-line" id="safety-line" href="#view=safety" data-testid="safety-link" hidden></a>
+     <a class="info-line" id="board-line" href="#view=messages" data-testid="board-link" hidden></a>
+     <section id="featured" data-testid="featured" hidden>
+@@ -64,6 +67,8 @@
+     </section>
+     <h2 id="topics-title" data-i18n="home.topics">Topics</h2>
+     <nav class="tiles" id="topics" data-testid="topic-grid" data-i18n-label="home.topics" aria-label="Topics"></nav>
++    <div id="pinned" data-testid="pinned-notices"></div>
++    <a class="info-line" id="info-line" href="#view=notices" hidden></a>
+     <section class="card" id="hotspot">
+       <h2 data-i18n="hotspot.title">This Wi-Fi</h2>
+       <p class="led-line"><span class="led" id="hotspot-led" data-testid="hotspot-led" data-state="loading" aria-hidden="true"></span><span id="hotspot-status" data-testid="hotspot-status-text"></span></p>
+@@ -76,6 +81,7 @@
+   <div id="page" data-testid="sub-view" hidden></div>
+ </main>
+ <footer class="foot">
++  <button type="button" class="btn quiet" id="forget-guest" data-i18n="guest.forget">Clear my guest details</button>
+   <p data-i18n="foot.note">No internet, no account, no tracking.</p>
+   <p><a href="offline.html" data-i18n="offline.open">Open the essential guides</a></p>
+   <p>Life Raft Mini {{version}} · <a href="changes.html" data-i18n="foot.changes">What’s new</a></p>

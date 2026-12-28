@@ -1,0 +1,531 @@
+diff --git a/demo/energy.js b/demo/energy.js
+--- a/demo/energy.js
++++ b/demo/energy.js
+@@ -143,9 +143,38 @@
+   const spanish=['Refrigerador','Starlink','Life Raft','Teléfono','Portátil','CPAP','Ventilador','Radio','Iluminación','Servidor','Personalizado','Radio en espera','Radio en recepción','Radio en transmisión']
+   const device=name=>es?spanish[deviceNames.indexOf(name)]:name
+   const fresh=()=>({wh:2048,soc:100,usable:90,efficiency:100,reserve:0,idle:0,start:18,days:1,panels:0,panelWatts:200,sun:5,yield:75,charging:0,chargeStart:0,chargeHours:24,cap:800,limit:0,peak:0,loads:[{name:'Server',watts:110,hours:24,duty:100,start:0,surge:0}]})
+-  let plan=fresh(),baseline
++  let plan=fresh(),baseline,copies=[],serial=0
++  const saved=node(box,'details')
++  node(saved,'summary',t('Compare saved plans','Comparar planes guardados'))
++  node(saved,'p',t('Up to 10 copies in this session. Reload clears them. Use a plan code to keep a copy offline.','Hasta 10 copias por sesión. Se borran al recargar. Usa un código para conservar una copia.'))
++  const pick=node(node(saved,'label',t('Saved plan','Plan guardado')),'select')
++  pick.setAttribute('aria-label',t('Saved plan','Plan guardado'))
++  const tools=node(saved,'div',null,{className:'actions'})
++  const note=node(saved,'p');note.setAttribute('role','status')
++  const add=button(tools,t('Keep a copy','Guardar copia'),()=>{
++   try{validate(plan)}catch{note.textContent=t('Check inputs before saving.','Revisa los datos antes de guardar.');return}
++   if(copies.length>=10)return
++   copies.push({id:++serial,plan:structuredClone(plan)})
++   refresh();pick.selectedIndex=copies.length-1;note.textContent=t('Copy saved.','Copia guardada.');remember()
++  })
++  const load=button(tools,t('Load copy','Cargar copia'),()=>{plan=structuredClone(copies[pick.selectedIndex].plan);baseline=null;render();note.textContent=t('Copy loaded.','Copia cargada.')})
++  const compare=button(tools,t('Compare with copy','Comparar con copia'),()=>{
++   try{validate(plan)}catch{note.textContent=t('Check inputs before comparing.','Revisa los datos antes de comparar.');return}
++   baseline=validate(copies[pick.selectedIndex].plan);update();note.textContent=t('Comparing with plan ','Comparando con el plan ')+pick.value
++  })
++  const remove=button(tools,t('Delete copy','Borrar copia'),()=>{
++   copies.splice(pick.selectedIndex,1);refresh();note.textContent=t('Copy deleted.','Copia borrada.');remember()
++  })
++  function refresh(){
++   pick.replaceChildren()
++   for(const c of copies)pick.add(new Option('Plan '+c.id+' · '+c.plan.days*24+' h · '+wh(c.plan.wh),c.id))
++   add.disabled=copies.length>=10
++   pick.disabled=load.disabled=compare.disabled=remove.disabled=!copies.length
++  }
++  function remember(){root.host.onEstimate?.({plan:structuredClone(plan),baseline,copies:structuredClone(copies),serial})}
++  refresh()
+   this.restorePreview=state=>{
+-   if(state){plan=structuredClone(state.plan);baseline=state.baseline;render()}
++   if(state){plan=structuredClone(state.plan);baseline=state.baseline;copies=structuredClone(state.copies||[]);serial=state.serial||0;refresh();render()}
+   }
+   const wh=n=>n.toLocaleString(es?'es-ES':'en-US',{maximumFractionDigits:1})+' Wh'
+   const elapsed=n=>Math.floor(n)+' h '+Math.floor(n*60%60)+' min'
+@@ -172,7 +201,7 @@
+    }catch{status.textContent=t('Invalid code. Current plan unchanged.','Código no válido. El plan no cambió.')}
+   })
+   button(actions,t('Compare this plan','Comparar este plan'),()=>{try{baseline=validate(plan)}catch{}update()})
+-  button(actions,t('Reset example','Restablecer ejemplo'),()=>{plan=fresh();baseline=null;code.value='';status.textContent='';render()})
++  button(actions,t('Reset example','Restablecer ejemplo'),()=>{plan=fresh();baseline=null;code.value='';status.textContent='';note.textContent='';render()})
+   function group(title){
+    const set=node(settings,'fieldset');node(set,'legend',title)
+    return node(set,'div',null,{className:'grid'})
+@@ -188,6 +217,7 @@
+    settings.replaceChildren()
+    const battery=group(t('Battery','Batería'))
+    const duration=node(node(battery,'label',t('Duration','Duración')),'select')
++   duration.setAttribute('aria-label',t('Duration','Duración'))
+    for(const n of [1,3,7])duration.add(new Option(n*24+' h',n,false,n===plan.days))
+    duration.onchange=()=>{plan.days=Number(duration.value);update()}
+    inputs(battery,plan,[
+@@ -220,7 +250,7 @@
+     node(output,'strong',t('Check the ranges and startup watts. Startup must cover running watts or be zero.','Revisa los límites y la potencia de arranque. Debe cubrir la de uso o ser cero.'));return
+    }
+    const runtime=v=>v.initial<v.reserve?t('Below reserve','Por debajo de la reserva'):v.breach===null?t('Covered for ','Cubierto por ')+v.rows.length+' h':elapsed(v.breach)+t(' to reserve',' hasta la reserva')
+-   root.host.onEstimate?.({plan:structuredClone(plan),baseline})
++   remember()
+    node(output,'strong',runtime(r))
+    const summary=v=>[t('Start ','Inicio ')+wh(v.initial),t('End ','Fin ')+wh(v.energy),t('Demand ','Demanda ')+wh(v.consumption),t('Input ','Entrada ')+wh(v.incoming),t('Unmet ','Déficit ')+wh(v.unmet)].join(' · ')
+    node(output,'p',summary(r))
+@@ -403,4 +433,4 @@
+ customElements.define('lr-field',Field)
+ })()
+ 
+-})()
+\ No newline at end of file
++})()
+diff --git a/demo/hub.js b/demo/hub.js
+--- a/demo/hub.js
++++ b/demo/hub.js
+@@ -1,6 +1,7 @@
+ 'use strict'
+ function createHub(seed={}){
+  const state={name:'Harbor Point',notice:'Water pickup at 4 PM in the school courtyard.',map:true,document:true,mode:'Normal',radio:'Disconnected',log:[],stock:18,...seed}
++ const available={map:true,radio:true}
+  const lists={guest:{lang:'en',done:new Set()},admin:{lang:'en',done:new Set()}}
+  const board={mode:'Moderated',posts:[{name:'River',message:'The hall has charging outlets.',visible:true}]}
+  let refreshAdminBoard=null
+@@ -261,6 +262,12 @@
+  }else if(tab==='Library'){
+   if(admin){
+    const el=card('Guest permissions','Private items stay on the owner dashboard.')
++   const outage=card('Practice an outage','Simulate missing resources without changing guest permissions. Restore each resource to recover.')
++   for(const [key,label] of [['map','Map file available'],['radio','Radio link available']]){
++    const toggleAsset=input(outage,label,'','checkbox')
++    toggleAsset.checked=available[key]
++    toggleAsset.onchange=()=>{available[key]=toggleAsset.checked;demoNote('Sample availability updated.')}
++   }
+    toggle(el,'Publish neighborhood map','map');toggle(el,'Publish local directory','document')
+    toggle(el,'Publish sample book','book')
+    toggle(el,'Publish walking route video','media')
+@@ -301,10 +308,18 @@
+   el.append('Page '+(page+1)+' of '+book.length+' ')
+   button(el,page?'Previous page':'Next page',()=>render('Book',1-page))
+   button(el,'Back to library',()=>render('Library'))
++ }else if(tab==='Map'&&state.map&&!available.map){
++  const fallback=card('Map unavailable','The sample map file is missing. The rest of the hub still works.')
++  if(state.document)button(fallback,'Open local directory',()=>render('Directory'))
++  button(fallback,'Open checklists',()=>render('Checklists'))
+  }else if(tab==='Map'&&state.map){
+   const el=card('Harbor Point','Fictional sample map · Select a location for details.')
+   el.insertAdjacentHTML('beforeend','<svg viewBox="0 0 320 155" role="img" aria-label="Park west of the river, library and hall to the east"><rect width="320" height="155" fill="#e0eee4"/><path stroke="#94d1df" stroke-width="22" fill="none" d="M140 0Q180 80 130 160"/><path stroke="white" stroke-width="12" d="M0 75H320M230 0V155"/><g fill="#083f42" font-size="14"><text x="22" y="62">1 · Park</text><text x="238" y="42">2 · Library</text><text x="238" y="121">3 · Hall</text></g></svg>')
+   for(const [i,t] of ['Park · West trailhead','Library · Footbridge entrance','Hall · Oak Street'].entries())button(el,String(i+1)+' '+t.split(' · ')[0],()=>demoNote(t))
++ }else if(tab==='Radio'&&!available.radio){
++  card('Radio link unavailable','No message was sent. Check the local board or try again later.')
++  if(admin)button(body,'Review resource availability',()=>render('Library'))
++  else if(board.mode!=='Off')button(body,'Open local board',()=>render('Board'))
+  }else if(tab==='Radio'){
+   if(!admin){
+    for(const [kind,r] of Object.entries(radios))if(r.published)
+@@ -396,9 +411,10 @@
+  }else render(pages[0])
+  }
+  // Only changes to shared content should interrupt a guest using the second pane.
+- display.guestState=()=>JSON.stringify([state.name,state.notice,state.mode,state.map,state.document,
++ display.guestState=()=>JSON.stringify([available.map,available.radio,state.name,state.notice,state.mode,state.map,state.document,
+   state.book,state.media,board.mode,board.posts.filter(post=>post.visible).map(post=>[post.name,post.message]),
+   Object.keys(radios).filter(kind=>radios[kind].published)])
+  return display
+ }
+ let drawHub=createHub()
++
+diff --git a/demo/planner.html b/demo/planner.html
+--- a/demo/planner.html
++++ b/demo/planner.html
+@@ -9,7 +9,7 @@
+ <p>Each example compares two sample plans. Save a copy first to keep your edits in this tab.</p>
+ <div class="row"><select id="case" aria-label="Comparison example"></select><button id="example">Try comparison</button></div>
+ <p id="difference" aria-live="polite"></p>
+-<div class="row"><button id="keep">Keep a copy</button><select aria-label="Saved plan" id="copies"></select><button id="load">Load copy</button><button id="forget">Delete copy</button></div>
++<div class="row"><button id="keep">Keep a copy</button><select aria-label="Saved plan" id="copies"></select><button id="vs" disabled>Compare with copy</button><button id="load">Load copy</button><button id="forget">Delete copy</button></div>
+ <p id="feedback" role="status"></p></section>
+ <details class="card"><summary>Keep a plan after closing this page</summary>
+ <p>Create a plan code and copy it to your own notes. Paste it here later to restore your inputs. No account or browser storage is used.</p>
+diff --git a/demo/planner.js b/demo/planner.js
+--- a/demo/planner.js
++++ b/demo/planner.js
+@@ -102,7 +102,7 @@
+ const copies=new Map()
+ let serial=0
+ function syncCopies(message){
+- $('load').disabled=$('forget').disabled=$('copies').disabled=!copies.size
++ $('vs').disabled=$('load').disabled=$('forget').disabled=$('copies').disabled=!copies.size
+  $('feedback').textContent=message
+ }
+ $('keep').onclick=()=>{
+@@ -111,6 +111,12 @@
+  copies.set(key,JSON.stringify(p))
+  $('copies').add(new Option('Plan '+key+' · '+p.days+'d · '+p.loads.length+(p.loads.length===1?' load':' loads'),key,false,true))
+  syncCopies('Saved plan '+key+' until reload.')
++}
++$('vs').onclick=()=>{
++ const key=$('copies').value
++ if(!copies.has(key))return
++ try{forecast(p);base=forecast(JSON.parse(copies.get(key)));update();syncCopies('Comparing with plan '+key+'. Your inputs are unchanged.')}
++ catch(e){syncCopies(e.message)}
+ }
+ $('load').onclick=()=>{
+  const key=$('copies').value
+diff --git a/deploy/index.html b/deploy/index.html
+--- a/deploy/index.html
++++ b/deploy/index.html
+@@ -1,2 +1,2 @@
+-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Deploy Life Raft | Life Raft</title><meta name="description" content="Choose your board and generate a reusable deployment profile."><link rel="icon" href="../assets/favicon.svg"><link rel="stylesheet" href="../site.css?v=14c519c97f56"><script defer src="../routes.js?v=9c869a058720"></script><script defer src="../assets/setup-config.js?v=f1cd0964a499"></script><script defer src="../assets/deployment.js?v=343afa5e3d5c"></script><script defer src="../assets/deployment-packages.js?v=55834e7f5ed1"></script><script defer src="../assets/browser-coordinator.js?v=42c0d9e7882d"></script><script defer src="../assets/ota.js?v=bc17f7b2cb36"></script><script defer src="../assets/release-trust.js?v=ab227f559334"></script><script defer src="../deploy.js?v=f2e824c3ac37466c"></script><link rel="stylesheet" href="../assets/updates.css?v=66e639dfe5b5"></head><body><a class="skip" href="#main">Skip to content</a><header><div class="wrap bar"><a class="brand" href="../"><img src="../assets/mark.svg" alt="">Life Raft</a><a class="btn small" href="../choose/">Get started</a></div></header><main id="main" class="wrap section route"><div class="eyebrow">Life Raft · deploy</div><h1>Deploy Life Raft</h1><p class="route-intro">Choose your board and generate a reusable deployment profile.</p><div class="route-card"><h3>Classic ESP32 with 4 MB?</h3><p class="lr-dates">Released <time datetime="2026-12-27T12:30:00Z">Dec 27, 2026</time> · <a href="https://github.com/LifeRaftProject/liferaft-public/releases/tag/mini-0.1.3">Release notes</a></p><a class="btn orange" href="https://liferaft-aop.pages.dev/flash/">Deploy via USB</a> <a class="btn" href="../releases/">Get Mini 0.1.3 experimental</a><p>Use the separate downloads for first install and wireless updates. The YAML below selects a stable release when available.</p></div><div class="resource-grid"><article class="route-card"><h3>Full Hub</h3><p>Use a fresh card pack for a supported Pi or update an existing Hub from Admin.</p><a href="../releases/#hub">Hub install and release status</a></article><article class="route-card"><h3>Repurpose a phone</h3><a href="../android/">Android installation and compatibility</a><p class="lr-dates">Android 0.3.0-alpha.5 · <time datetime="2026-12-27T15:54:00Z">Dec 27, 2026</time></p></article><article class="route-card"><h3>Windows Host &amp; Command</h3><p>Desktop 0.1.0-alpha.1 · Dec 27, 2026</p><a href="../releases/#desktop">Download for Windows x64</a> · <a href="../docs/#desktop-host">Setup guide</a></article></div><div class="route-card"><h3>Prepare a Mini</h3><form id="deployment-form"><label>Board<select id="deploy-board"><option value="auto">Automatic board detection</option><option value="esp32-classic-4mb">Classic ESP32 · 4 MB</option><option value="xiao-esp32s3-sense">XIAO ESP32-S3 Sense</option></select></label><label>Firmware source<select id="deploy-source"><option value="website">liferaft.page</option><option value="github" selected>Official GitHub</option></select></label><label>Stable firmware version<input id="deploy-version" value="latest" maxlength="24"></label><label>Guest Wi-Fi name<input id="deploy-ssid" placeholder="Life Raft Guest" maxlength="32"></label><label><input type="checkbox" id="owner-custom"> Use my own admin password (private !secret)</label><label><input type="checkbox" id="guest-custom"> Use my own guest Wi-Fi password (private !secret)</label><label>Content preset<select id="deploy-preset"><option value="emergency">Emergency Mini</option><option>household</option><option>apartment</option><option>neighborhood</option><option>school</option><option>remote-community</option><option>relief-center</option><option>offline-library</option></select></label><label>Languages, comma separated<input id="deploy-languages" value="en" maxlength="140"></label><label>Power mode<select id="deploy-power"><option>EMERGENCY</option><option>CONSERVATION</option><option>TRAVEL</option></select></label><fieldset><legend>Guest access and region</legend><label>Access<select id="access"><option value="password">Password protected</option><option value="open">Open to anyone nearby</option></select></label><label>Guest limit (1–10)<input id="limit" type="number" min="1" max="10" value="4" required></label><label>Session minutes (0 for unlimited)<input id="minutes" type="number" min="0" max="1440" value="60" required></label><label>Country code (optional)<input id="country" maxlength="2" placeholder="NL"></label><label>Local emergency number (optional)<input id="emergency" inputmode="numeric" maxlength="6"></label><button type="reset" class="textbtn">Restore defaults</button></fieldset></form><p id="deployment-status" role="status"></p><label><input type="checkbox" id="deploy-explain"> Full YAML guide with examples</label><p>Leave unchecked for concise YAML. Both versions use the same settings. Use the Life Raft installer. ESPHome cannot install this profile.</p><label>Deployment YAML<textarea id="deployment-yaml" rows="18" readonly></textarea></label><button class="btn orange" id="deploy-save">Download deployment YAML</button> <button class="btn" id="deploy-legacy">Download v3 YAML</button> <button class="btn" id="deploy-copy">Copy YAML</button> <button class="btn" id="deploy-setup">Download device setup YAML</button><p>Passwords are generated on the device by default. Custom passwords are referenced by name and entered privately on the first-start page. Content selections are a plan, not an automatic download yet.</p></div><div class="route-card"><h3>Install verified firmware</h3><p id="serial-support"></p><button class="btn orange" id="release-check">Check stable channel</button><p id="release-status" role="status"></p><a class="btn" id="release-link" hidden>Download signed-release installer ZIP</a><p id="release-sha"></p><label>Verify downloaded ZIP<input type="file" id="verify-file" accept=".zip" disabled></label><p>The local installer verifies firmware, identifies the connected device, backs it up and asks before flashing. Check the signed Mini channel above; other product downloads are listed on the release page.</p></div><div class="route-card"><h3>Update an existing Mini (stable OTA)</h3><p>Choose the exact board above. Check a signed release and download only its verified application file, then reconnect to your Mini Admin Wi-Fi and upload it in Updates. No Command server needed. The Mini checks its own app signature and stages the inactive slot; restart is a separate Admin action.</p><button class="btn orange" id="ota-download">Prepare verified OTA file</button><p id="ota-status" role="status"></p><p>For wireless updates, open Admin on your Mini and select the signed update file. Do not use this file on a board with an incompatible signing root.</p></div><div class="route-card"><h3>GitHub package profiles (native Life Raft v4)</h3><ul><li><a href="../profiles/v4/auto.yaml" download>Automatic board selection</a></li><li><a href="../profiles/v4/esp32-classic-4mb.yaml" download>Classic ESP32 4 MB</a></li><li><a href="../profiles/v4/xiao-esp32s3-sense.yaml" download>XIAO ESP32-S3 Sense</a></li></ul><p>These reference <a href="https://github.com/LifeRaftProject/liferaft-public/tree/main/packages">reviewed public GitHub package files</a>; the site mirrors the templates. You can inspect the source and save a profile now. A signed stable firmware release is still required for installation or OTA.</p></div><div class="route-card"><h3>Version 3 deployment profiles</h3><ul><li><a href="../profiles/v3/auto.yaml" download>Automatic board selection</a></li><li><a href="../profiles/v3/esp32-classic-4mb.yaml" download>Classic ESP32 4 MB</a></li><li><a href="../profiles/v3/xiao-esp32s3-sense.yaml" download>XIAO ESP32-S3 Sense</a></li></ul><p>These version 3 files reference the official website and latest stable firmware. A production release must exist before installation.</p></div><p><a href="../configure/">Existing version 2 device setup profiles</a> · <a href="../docs/">Installation documentation</a></p>
++<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Deploy Life Raft | Life Raft</title><meta name="description" content="Choose your board and generate a reusable deployment profile."><link rel="icon" href="../assets/favicon.svg"><link rel="stylesheet" href="../site.css?v=14c519c97f56"><script defer src="../routes.js?v=9c869a058720"></script><script defer src="../assets/setup-config.js?v=f1cd0964a499"></script><script defer src="../assets/deployment.js?v=343afa5e3d5c"></script><script defer src="../assets/deployment-packages.js?v=55834e7f5ed1"></script><script defer src="../assets/browser-coordinator.js?v=42c0d9e7882d"></script><script defer src="../assets/ota.js?v=bc17f7b2cb36"></script><script defer src="../assets/release-trust.js?v=ab227f559334"></script><script defer src="../deploy.js?v=f2e824c3ac37466c"></script><link rel="stylesheet" href="../assets/updates.css?v=66e639dfe5b5"></head><body><a class="skip" href="#main">Skip to content</a><header><div class="wrap bar"><a class="brand" href="../"><img src="../assets/mark.svg" alt="">Life Raft</a><a class="btn small" href="../choose/">Get started</a></div></header><main id="main" class="wrap section route"><div class="eyebrow">Life Raft · deploy</div><h1>Deploy Life Raft</h1><p><a href="/releases/mini-guest-card.html" download>Download a Mini guest Wi-Fi card</a> · Open the file offline to print a QR code and English and Spanish reconnect instructions. Match your current guest settings. This does not change your network.</p><p class="route-intro">Choose your board and generate a reusable deployment profile.</p><div class="route-card"><h3>Classic ESP32 with 4 MB?</h3><p class="lr-dates">Released <time datetime="2026-12-27T12:30:00Z">Dec 27, 2026</time> · <a href="https://github.com/LifeRaftProject/liferaft-public/releases/tag/mini-0.1.3">Release notes</a></p><a class="btn orange" href="https://liferaft-aop.pages.dev/flash/">Deploy via USB</a> <a class="btn" href="../releases/">Get Mini 0.1.3 experimental</a><p>Use the separate downloads for first install and wireless updates. The YAML below selects a stable release when available.</p></div><div class="resource-grid"><article class="route-card"><h3>Full Hub</h3><p>Use a fresh card pack for a supported Pi or update an existing Hub from Admin.</p><a href="../releases/#hub">Hub install and release status</a></article><article class="route-card"><h3>Repurpose a phone</h3><a href="../android/">Android installation and compatibility</a><p class="lr-dates">Android 0.3.0-alpha.5 · <time datetime="2026-12-27T15:54:00Z">Dec 27, 2026</time></p></article><article class="route-card"><h3>Windows Host &amp; Command</h3><p>Desktop 0.1.0-alpha.1 · Dec 27, 2026</p><a href="../releases/#desktop">Download for Windows x64</a> · <a href="../docs/#desktop-host">Setup guide</a></article></div><div class="route-card"><h3>Prepare a Mini</h3><form id="deployment-form"><label>Board<select id="deploy-board"><option value="auto">Automatic board detection</option><option value="esp32-classic-4mb">Classic ESP32 · 4 MB</option><option value="xiao-esp32s3-sense">XIAO ESP32-S3 Sense</option></select></label><label>Firmware source<select id="deploy-source"><option value="website">liferaft.page</option><option value="github" selected>Official GitHub</option></select></label><label>Stable firmware version<input id="deploy-version" value="latest" maxlength="24"></label><label>Guest Wi-Fi name<input id="deploy-ssid" placeholder="Life Raft Guest" maxlength="32"></label><label><input type="checkbox" id="owner-custom"> Use my own admin password (private !secret)</label><label><input type="checkbox" id="guest-custom"> Use my own guest Wi-Fi password (private !secret)</label><label>Content preset<select id="deploy-preset"><option value="emergency">Emergency Mini</option><option>household</option><option>apartment</option><option>neighborhood</option><option>school</option><option>remote-community</option><option>relief-center</option><option>offline-library</option></select></label><label>Languages, comma separated<input id="deploy-languages" value="en" maxlength="140"></label><label>Power mode<select id="deploy-power"><option>EMERGENCY</option><option>CONSERVATION</option><option>TRAVEL</option></select></label><fieldset><legend>Guest access and region</legend><label>Access<select id="access"><option value="password">Password protected</option><option value="open">Open to anyone nearby</option></select></label><label>Guest limit (1–10)<input id="limit" type="number" min="1" max="10" value="4" required></label><label>Session minutes (0 for unlimited)<input id="minutes" type="number" min="0" max="1440" value="60" required></label><label>Country code (optional)<input id="country" maxlength="2" placeholder="NL"></label><label>Local emergency number (optional)<input id="emergency" inputmode="numeric" maxlength="6"></label><button type="reset" class="textbtn">Restore defaults</button></fieldset></form><p id="deployment-status" role="status"></p><label><input type="checkbox" id="deploy-explain"> Full YAML guide with examples</label><p>Leave unchecked for concise YAML. Both versions use the same settings. Use the Life Raft installer. ESPHome cannot install this profile.</p><label>Deployment YAML<textarea id="deployment-yaml" rows="18" readonly></textarea></label><button class="btn orange" id="deploy-save">Download deployment YAML</button> <button class="btn" id="deploy-legacy">Download v3 YAML</button> <button class="btn" id="deploy-copy">Copy YAML</button> <button class="btn" id="deploy-setup">Download device setup YAML</button><p>Passwords are generated on the device by default. Custom passwords are referenced by name and entered privately on the first-start page. Content selections are a plan, not an automatic download yet.</p></div><div class="route-card"><h3>Install verified firmware</h3><p id="serial-support"></p><button class="btn orange" id="release-check">Check stable channel</button><p id="release-status" role="status"></p><a class="btn" id="release-link" hidden>Download signed-release installer ZIP</a><p id="release-sha"></p><label>Verify downloaded ZIP<input type="file" id="verify-file" accept=".zip" disabled></label><p>The local installer verifies firmware, identifies the connected device, backs it up and asks before flashing. Check the signed Mini channel above; other product downloads are listed on the release page.</p></div><div class="route-card"><h3>Update an existing Mini (stable OTA)</h3><p>Choose the exact board above. Check a signed release and download only its verified application file, then reconnect to your Mini Admin Wi-Fi and upload it in Updates. No Command server needed. The Mini checks its own app signature and stages the inactive slot; restart is a separate Admin action.</p><button class="btn orange" id="ota-download">Prepare verified OTA file</button><p id="ota-status" role="status"></p><p>For wireless updates, open Admin on your Mini and select the signed update file. Do not use this file on a board with an incompatible signing root.</p></div><div class="route-card"><h3>GitHub package profiles (native Life Raft v4)</h3><ul><li><a href="../profiles/v4/auto.yaml" download>Automatic board selection</a></li><li><a href="../profiles/v4/esp32-classic-4mb.yaml" download>Classic ESP32 4 MB</a></li><li><a href="../profiles/v4/xiao-esp32s3-sense.yaml" download>XIAO ESP32-S3 Sense</a></li></ul><p>These reference <a href="https://github.com/LifeRaftProject/liferaft-public/tree/main/packages">reviewed public GitHub package files</a>; the site mirrors the templates. You can inspect the source and save a profile now. A signed stable firmware release is still required for installation or OTA.</p></div><div class="route-card"><h3>Version 3 deployment profiles</h3><ul><li><a href="../profiles/v3/auto.yaml" download>Automatic board selection</a></li><li><a href="../profiles/v3/esp32-classic-4mb.yaml" download>Classic ESP32 4 MB</a></li><li><a href="../profiles/v3/xiao-esp32s3-sense.yaml" download>XIAO ESP32-S3 Sense</a></li></ul><p>These version 3 files reference the official website and latest stable firmware. A production release must exist before installation.</p></div><p><a href="../configure/">Existing version 2 device setup profiles</a> · <a href="../docs/">Installation documentation</a></p>
+ <nav class="route-links" aria-label="Explore Life Raft"><a href="../choose/">Choose</a><a href="../prints/">Prints</a><a href="../mesh/">Mesh</a><a href="../demo/">Demo</a><a href="../library/">Library</a><a href="../maps/">Maps</a><a href="../configure/">Configure</a><a href="../android/">Android</a><a href="../hardware/">Hardware</a><a href="../docs/">Docs</a><a href="../releases/">Releases</a><a href="../contribute/">Contribute</a></nav></main><div class="lr-foot"><span><a href="../releases/#history">Release history</a></span><span>Mini 0.1.3 · Android 0.3.0-alpha.5</span><span>Site updated <time datetime="2026-12-27">Dec 27, 2026</time></span></div><footer><div class="wrap bar"><a class="brand" href="../"><img src="../assets/mark.svg" alt="">Life Raft</a><span>Created by Robel</span><a href="https://github.com/LifeRaftProject/liferaft-public">GitHub</a></div></footer></body></html>
+\ No newline at end of file
+diff --git a/releases/mini-guest-card.html b/releases/mini-guest-card.html
+new file mode 100644
+--- /dev/null
++++ b/releases/mini-guest-card.html
+@@ -0,0 +1,349 @@
++<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
++<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-PDRoNcQd/lNkSQ8SvQeaRZCveHha4BdOUvOZImeWvCQ='; style-src 'unsafe-inline'; form-action 'none'; base-uri 'none'">
++<title>Life Raft · Guest Wi-Fi card</title>
++<style>
++*{box-sizing:border-box}body{margin:0 auto;max-width:38rem;padding:1rem;background:#e8f1e9;color:#083f42;font:1.1rem/1.45 system-ui}h1,h2{font-family:Georgia,serif;line-height:1.1}section,article{background:#fffaf0;padding:1.2rem;border-radius:1rem;margin:1rem 0}label{display:block;margin:.8rem 0}input,button{font:inherit;max-width:100%;padding:.65rem;border:1px solid;border-radius:.5rem}input:not([type=checkbox]){width:100%}button{background:#083f42;color:white;margin:.25rem 0}button:first-of-type{background:#ff743b;color:#092e30;font-weight:bold}article{overflow-wrap:anywhere}svg{display:block;width:17rem;max-width:100%;margin:auto;background:white}li{margin-bottom:.7rem}small{font-weight:bold;letter-spacing:.1em}strong{white-space:pre-wrap}a{color:inherit} @media print{section,button{display:none}body,article{background:white}article{break-inside:avoid}}
++</style>
++<section><small>LIFE RAFT MINI</small><h1>Guest Wi-Fi card</h1>
++<p>Open this file offline on a private device. Copy the exact guest settings from your Mini. This card cannot change them. Never enter owner credentials.</p>
++<label>Guest network name<input id="ssid" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="32"></label>
++<label><input id="locked" type="checkbox"> This network requires a guest password</label>
++<label id="key" hidden>Guest password<input id="pw" type="password" autocomplete="new-password" maxlength="63"></label>
++<p>Anyone with the card can join. A protected QR includes the password. Only share it with intended guests. Clear or replace old copies after changes.</p>
++<button id="show">Create card</button> <button id="clear">Clear</button><div id="status" role="status"></div></section>
++<article id="card" hidden><small>LIFE RAFT MINI · OFFLINE</small><h2>Join the guest Wi-Fi</h2><div id="qr" role="img" aria-label="Guest Wi-Fi QR code"></div>
++<p><strong id="name"></strong><br><span id="kind"></span></p>
++<ol><li>Scan the code or select the network in Wi-Fi settings. If an old password fails, forget just this network and reconnect.</li>
++<li>Choose <b>Stay connected</b> if your phone warns there’s no internet.</li>
++<li>Open <b>http://192.168.219.1/</b> in your browser. Bookmark it to return. Choose a guide from the home screen or search for one.</li></ol>
++<p lang="es">Escanea el código o elige la red en Ajustes. Si falla una contraseña antigua, olvida solo esta red y vuelve a conectarte. Mantén la conexión sin internet. Abre <b>http://192.168.219.1/</b> en el navegador, guarda la página y elige o busca una guía.</p>
++<button id="print">Print guest card</button></article>
++<script>/* Life Raft: QR codes without any outside library or network.
++   Byte mode, versions 1 to 20, error correction L, M, Q or H, as in ISO/IEC 18004.
++   The same file runs in the pages, in the installer and in the build tools.
++   Created by Robel. */
++(function (root, factory) {
++  'use strict';
++  var made = factory();
++  if (typeof module === 'object' && module.exports) { module.exports = made; } else { root.LRQr = made; }
++})(typeof self !== 'undefined' ? self : this, function () {
++  'use strict';
++
++  var MAX_VERSION = 20;
++  // Error correction codewords in each block, and number of blocks, by level and version 1 to 20.
++  var EC_PER_BLOCK = {
++    L: [7, 10, 15, 20, 26, 18, 20, 24, 30, 18, 20, 24, 26, 30, 22, 24, 28, 30, 28, 28],
++    M: [10, 16, 26, 18, 24, 16, 18, 22, 22, 26, 30, 22, 22, 24, 24, 28, 28, 26, 26, 26],
++    Q: [13, 22, 18, 26, 18, 24, 18, 22, 20, 24, 28, 26, 24, 20, 30, 24, 28, 28, 26, 30],
++    H: [17, 28, 22, 16, 22, 28, 26, 26, 24, 28, 24, 28, 22, 24, 24, 30, 28, 28, 26, 28]
++  };
++  var BLOCKS = {
++    L: [1, 1, 1, 1, 1, 2, 2, 2, 2, 4, 4, 4, 4, 4, 6, 6, 6, 6, 7, 8],
++    M: [1, 1, 1, 2, 2, 4, 4, 4, 5, 5, 5, 8, 9, 9, 10, 10, 11, 13, 14, 16],
++    Q: [1, 1, 2, 2, 4, 4, 6, 6, 8, 8, 8, 10, 12, 16, 12, 17, 16, 18, 21, 20],
++    H: [1, 1, 2, 4, 4, 4, 5, 6, 8, 8, 11, 11, 16, 16, 18, 16, 19, 21, 25, 25]
++  };
++  var LEVEL_BITS = { L: 1, M: 0, Q: 3, H: 2 };
++
++  // Numbers of the finite field with 256 elements that QR codes use.
++  var EXP = [];
++  var LOG = [];
++  (function () {
++    var x = 1;
++    for (var i = 0; i < 255; i++) { EXP[i] = x; LOG[x] = i; x <<= 1; if (x & 256) { x ^= 285; } }
++    for (var j = 255; j < 512; j++) { EXP[j] = EXP[j - 255]; }
++  })();
++  function multiply(a, b) { return a && b ? EXP[LOG[a] + LOG[b]] : 0; }
++
++  // How many modules carry data in a symbol of this version, before error correction.
++  function rawModules(version) {
++    var size = version * 4 + 17;
++    var total = size * size - 3 * 64 - 2 * 15 - 1 - 2 * (size - 16);
++    if (version >= 2) {
++      var align = Math.floor(version / 7) + 2;
++      total -= (align * align - 3) * 25;
++      total += 2 * (align - 2) * 5; // Alignment patterns on the timing lines overlap them.
++      if (version >= 7) { total -= 36; }
++    }
++    return total;
++  }
++  function dataCodewords(version, level) {
++    return Math.floor(rawModules(version) / 8) - EC_PER_BLOCK[level][version - 1] * BLOCKS[level][version - 1];
++  }
++
++  function alignmentPositions(version) {
++    if (version === 1) { return []; }
++    var count = Math.floor(version / 7) + 2;
++    var last = version * 4 + 10;
++    var step = version === 32 ? 26 : Math.ceil((last - 6) / (count * 2 - 2)) * 2;
++    var out = [6];
++    for (var pos = last; out.length < count; pos -= step) { out.splice(1, 0, pos); }
++    return out;
++  }
++
++  function utf8(text) {
++    var out = [];
++    var bytes = unescape(encodeURIComponent(text));
++    for (var i = 0; i < bytes.length; i++) { out.push(bytes.charCodeAt(i)); }
++    return out;
++  }
++
++  function errorCorrection(data, count) {
++    var generator = [1];
++    for (var i = 0; i < count; i++) {
++      var next = generator.concat([0]);
++      for (var j = 0; j < generator.length; j++) { next[j + 1] ^= multiply(generator[j], EXP[i]); }
++      generator = next;
++    }
++    var rest = data.concat(new Array(count).fill(0));
++    for (var k = 0; k < data.length; k++) {
++      var factor = rest[k];
++      if (!factor) { continue; }
++      for (var m = 0; m < generator.length; m++) { rest[k + m] ^= multiply(generator[m], factor); }
++    }
++    return rest.slice(data.length);
++  }
++
++  /* Splits the data into blocks, adds error correction and mixes the blocks. */
++  function codewords(data, version, level) {
++    var blocks = BLOCKS[level][version - 1];
++    var ec = EC_PER_BLOCK[level][version - 1];
++    var total = Math.floor(rawModules(version) / 8);
++    var shortBlocks = blocks - total % blocks;
++    var shortLength = Math.floor(total / blocks) - ec;
++    var parts = [];
++    var offset = 0;
++    for (var b = 0; b < blocks; b++) {
++      var length = shortLength + (b < shortBlocks ? 0 : 1);
++      var part = data.slice(offset, offset + length);
++      offset += length;
++      parts.push({ data: part, ec: errorCorrection(part, ec) });
++    }
++    var out = [];
++    for (var i = 0; i <= shortLength; i++) {
++      parts.forEach(function (part) { if (i < part.data.length) { out.push(part.data[i]); } });
++    }
++    for (var e = 0; e < ec; e++) { parts.forEach(function (part) { out.push(part.ec[e]); }); }
++    return out;
++  }
++
++  function mask(kind, x, y) {
++    switch (kind) {
++      case 0: return (x + y) % 2 === 0;
++      case 1: return y % 2 === 0;
++      case 2: return x % 3 === 0;
++      case 3: return (x + y) % 3 === 0;
++      case 4: return (Math.floor(y / 2) + Math.floor(x / 3)) % 2 === 0;
++      case 5: return (x * y) % 2 + (x * y) % 3 === 0;
++      case 6: return ((x * y) % 2 + (x * y) % 3) % 2 === 0;
++      default: return ((x + y) % 2 + (x * y) % 3) % 2 === 0;
++    }
++  }
++
++  function bchRemainder(value, generator, bits) {
++    var top = Math.floor(Math.log(generator) / Math.LN2 + 1e-9);
++    var rest = value << bits;
++    for (var i = Math.floor(Math.log(rest || 1) / Math.LN2 + 1e-9); i >= top; i--) {
++      if (rest & (1 << i)) { rest ^= generator << (i - top); }
++    }
++    return rest;
++  }
++  function formatBits(level, kind) {
++    var data = LEVEL_BITS[level] << 3 | kind;
++    return (data << 10 | bchRemainder(data, 0x537, 10)) ^ 0x5412;
++  }
++  function versionBits(version) { return version << 12 | bchRemainder(version, 0x1F25, 12); }
++
++  function build(words, version, level, forcedMask) {
++    var size = version * 4 + 17;
++    var dark = [];
++    var fixed = [];
++    for (var r = 0; r < size; r++) { dark.push(new Array(size).fill(false)); fixed.push(new Array(size).fill(false)); }
++    function set(x, y, on) { dark[y][x] = on; fixed[y][x] = true; }
++
++    for (var i = 0; i < size; i++) { set(6, i, i % 2 === 0); set(i, 6, i % 2 === 0); }
++    [[3, 3], [size - 4, 3], [3, size - 4]].forEach(function (center) {
++      for (var dy = -4; dy <= 4; dy++) {
++        for (var dx = -4; dx <= 4; dx++) {
++          var x = center[0] + dx;
++          var y = center[1] + dy;
++          var ring = Math.max(Math.abs(dx), Math.abs(dy));
++          if (x >= 0 && x < size && y >= 0 && y < size) { set(x, y, ring !== 2 && ring !== 4); }
++        }
++      }
++    });
++    var align = alignmentPositions(version);
++    align.forEach(function (ax, a) {
++      align.forEach(function (ay, b) {
++        var last = align.length - 1;
++        if ((a === 0 && b === 0) || (a === 0 && b === last) || (a === last && b === 0)) { return; }
++        for (var dy = -2; dy <= 2; dy++) {
++          for (var dx = -2; dx <= 2; dx++) { set(ax + dx, ay + dy, Math.max(Math.abs(dx), Math.abs(dy)) !== 1); }
++        }
++      });
++    });
++    function drawFormat(kind) {
++      var bits = formatBits(level, kind);
++      function bit(n) { return ((bits >>> n) & 1) === 1; }
++      for (var a = 0; a <= 5; a++) { set(8, a, bit(a)); }
++      set(8, 7, bit(6)); set(8, 8, bit(7)); set(7, 8, bit(8));
++      for (var c = 9; c < 15; c++) { set(14 - c, 8, bit(c)); }
++      for (var d = 0; d < 8; d++) { set(size - 1 - d, 8, bit(d)); }
++      for (var e = 8; e < 15; e++) { set(8, size - 15 + e, bit(e)); }
++      set(8, size - 8, true);
++    }
++    drawFormat(0);
++    if (version >= 7) {
++      var info = versionBits(version);
++      for (var v = 0; v < 18; v++) {
++        var on = ((info >>> v) & 1) === 1;
++        var p = size - 11 + v % 3;
++        var q = Math.floor(v / 3);
++        set(p, q, on); set(q, p, on);
++      }
++    }
++
++    // Data runs up and down in columns of two, from the right, around everything fixed.
++    var index = 0;
++    for (var right = size - 1; right >= 1; right -= 2) {
++      if (right === 6) { right = 5; }
++      for (var vert = 0; vert < size; vert++) {
++        for (var side = 0; side < 2; side++) {
++          var cx = right - side;
++          var up = ((right + 1) & 2) === 0;
++          var cy = up ? size - 1 - vert : vert;
++          if (!fixed[cy][cx] && index < words.length * 8) {
++            dark[cy][cx] = ((words[index >>> 3] >>> (7 - (index & 7))) & 1) === 1;
++            index++;
++          }
++        }
++      }
++    }
++
++    function applyMask(kind) {
++      for (var y = 0; y < size; y++) { for (var x = 0; x < size; x++) { if (!fixed[y][x] && mask(kind, x, y)) { dark[y][x] = !dark[y][x]; } } }
++    }
++    var best = forcedMask;
++    if (best === undefined) {
++      var lowest = Infinity;
++      for (var kind = 0; kind < 8; kind++) {
++        applyMask(kind); drawFormat(kind);
++        var score = penalty(dark, size);
++        if (score < lowest) { lowest = score; best = kind; }
++        applyMask(kind);
++      }
++    }
++    applyMask(best); drawFormat(best);
++    return { size: size, version: version, level: level, mask: best, modules: dark, get: function (x, y) { return x >= 0 && y >= 0 && x < size && y < size && dark[y][x]; } };
++  }
++
++  function penalty(dark, size) {
++    var score = 0;
++    var total = 0;
++    function line(read) {
++      for (var a = 0; a < size; a++) {
++        var run = 0;
++        var color = false;
++        var bits = '';
++        for (var b = 0; b < size; b++) {
++          var on = read(a, b);
++          bits += on ? '1' : '0';
++          if (b > 0 && on === color) { run++; if (run === 5) { score += 3; } else if (run > 5) { score++; } } else { run = 1; color = on; }
++        }
++        var padded = '0000' + bits + '0000';
++        for (var at = padded.indexOf('1011101'); at !== -1; at = padded.indexOf('1011101', at + 1)) {
++          if (padded.substr(at - 4, 4) === '0000' || padded.substr(at + 7, 4) === '0000') { score += 40; }
++        }
++      }
++    }
++    line(function (y, x) { return dark[y][x]; });
++    line(function (x, y) { return dark[y][x]; });
++    for (var y = 0; y < size; y++) {
++      for (var x = 0; x < size; x++) {
++        if (dark[y][x]) { total++; }
++        if (x + 1 < size && y + 1 < size && dark[y][x] === dark[y][x + 1] && dark[y][x] === dark[y + 1][x] && dark[y][x] === dark[y + 1][x + 1]) { score += 3; }
++      }
++    }
++    var percent = total * 100 / (size * size);
++    return score + Math.floor(Math.abs(percent - 50) / 5) * 10;
++  }
++
++  /* options: level (default M), minVersion, mask */
++  function encode(text, options) {
++    var settings = options || {};
++    var level = settings.level || 'M';
++    if (!LEVEL_BITS.hasOwnProperty(level)) { throw new Error('Unknown error correction level'); }
++    var bytes = utf8(String(text));
++    if (!bytes.length) { throw new Error('Nothing to encode'); }
++    for (var version = settings.minVersion || 1; version <= MAX_VERSION; version++) {
++      var countBits = version < 10 ? 8 : 16;
++      var capacity = dataCodewords(version, level) * 8;
++      var needed = 4 + countBits + bytes.length * 8;
++      if (needed > capacity) { continue; }
++      var bits = [];
++      var push = function (value, length) { for (var i = length - 1; i >= 0; i--) { bits.push((value >>> i) & 1); } };
++      push(4, 4);
++      push(bytes.length, countBits);
++      bytes.forEach(function (byte) { push(byte, 8); });
++      push(0, Math.min(4, capacity - bits.length));
++      while (bits.length % 8) { bits.push(0); }
++      var data = [];
++      for (var b = 0; b < bits.length; b += 8) { data.push(parseInt(bits.slice(b, b + 8).join(''), 2)); }
++      for (var pad = 0xEC; data.length < capacity / 8; pad ^= 0xEC ^ 0x11) { data.push(pad); }
++      return build(codewords(data, version, level), version, level, settings.mask);
++    }
++    throw new Error('Too long for a QR code');
++  }
++
++  /* The dark modules as one path, for a picture with (size + 2 * quiet) units on each side. */
++  function path(code, quiet) {
++    var out = '';
++    for (var y = 0; y < code.size; y++) {
++      for (var x = 0; x < code.size; x++) {
++        if (!code.modules[y][x]) { continue; }
++        var start = x;
++        while (x < code.size && code.modules[y][x]) { x++; }
++        out += 'M' + (start + quiet) + ' ' + (y + quiet) + 'h' + (x - start) + 'v1h-' + (x - start) + 'z';
++      }
++    }
++    return out;
++  }
++
++  function svg(text, options) {
++    var settings = options || {};
++    var quiet = settings.quiet === undefined ? 4 : settings.quiet;
++    var code = encode(text, settings);
++    var side = code.size + quiet * 2;
++    return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + side + ' ' + side + '" shape-rendering="crispEdges">' +
++      '<path fill="#fff" d="M0 0h' + side + 'v' + side + 'H0z"/><path fill="#000" d="' + path(code, quiet) + '"/></svg>';
++  }
++
++  /* The text of a "join this Wi-Fi" code. */
++  function wifi(network) {
++    var escape = function (text) { return String(text).replace(/([\\;,:"])/g, '\\$1'); };
++    if (network.access === 'open') { return 'WIFI:T:nopass;S:' + escape(network.ssid) + ';;'; }
++    return 'WIFI:T:WPA;S:' + escape(network.ssid) + ';P:' + escape(network.password) + ';;';
++  }
++
++  return { encode: encode, path: path, svg: svg, wifi: wifi, errorCorrection: errorCorrection, formatBits: formatBits, versionBits: versionBits, dataCodewords: dataCodewords };
++});
++
++;(()=>{
++const $=id=>document.getElementById(id)
++function hide(){$('qr').replaceChildren();$('card').hidden=true;$('name').textContent=$('kind').textContent=$('status').textContent=''}
++function reset(){hide();$('ssid').value=$('pw').value='';$('locked').checked=false;$('key').hidden=true}
++$('locked').onchange=()=>{hide();$('pw').value='';$('key').hidden=!$('locked').checked}
++$('ssid').oninput=$('pw').oninput=hide
++$('show').onclick=()=>{
++ hide()
++ const ssid=$('ssid').value,password=$('pw').value,locked=$('locked').checked
++ if(!ssid.trim()||/^Life Raft Owner/i.test(ssid.trim())||new TextEncoder().encode(ssid).length>32||/[\x00-\x1f\x7f]/.test(ssid))return $('status').textContent='Enter a guest network name up to 32 bytes.'
++ if(locked&&!/^[ -~]{8,63}$/.test(password))return $('status').textContent='Use the exact guest password, 8–63 printable ASCII characters.'
++ $('qr').innerHTML=LRQr.svg(LRQr.wifi({ssid,password,access:locked?'password':'open'}))
++ $('name').textContent=ssid
++ $('kind').textContent=locked?'Password in QR · Contraseña en el código':'No password · Sin contraseña'
++ $('card').hidden=false;$('card').scrollIntoView()
++}
++$('clear').onclick=reset;$('print').onclick=()=>window.print()
++addEventListener('pagehide',reset);addEventListener('pageshow',reset)
++})()</script></html>
