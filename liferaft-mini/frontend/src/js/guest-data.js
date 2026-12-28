@@ -33,6 +33,7 @@ function refresh() {
     known.catalogLoading = false;
     known.state = 'live';
     known.problem = null;
+    reconcilePackageIndexes(known.catalog, catalog);
     known.catalog = catalog;
     known.receivedAt = Date.now();
     keep.set('catalog', { at: known.receivedAt, catalog: catalog });
@@ -131,6 +132,26 @@ function findGuide(id) {
 /* ---- Packages that the owner published from the memory card ---- */
 function packageKey(entry) { return entry.id + '@' + entry.version; }
 function contentPath(id, file) { return 'content/' + id + '/' + file; }
+
+/* A live readable catalog can withdraw a package or identify a changed
+   publication even when its version string is reused. A saved catalog or an
+   unreadable card is not evidence of withdrawal; keep its cached entries until
+   a readable catalog can establish what is current. */
+function reconcilePackageIndexes(before, after) {
+  if (after.content.storage !== 'ok') { return; }
+  var keepKeys = {};
+  if (before && before.content.storage === 'ok' && before.boot === after.boot) {
+    after.packages.forEach(function (entry) {
+      var key = packageKey(entry);
+      var prior = before.packages.filter(function (one) { return packageKey(one) === key; })[0];
+      if (prior && prior.index === entry.index && prior.signed === entry.signed &&
+          JSON.stringify(prior.title) === JSON.stringify(entry.title)) { keepKeys[key] = true; }
+    });
+  }
+  Object.keys(known.packages).forEach(function (key) {
+    if (!keepKeys[key]) { delete known.packages[key]; }
+  });
+}
 
 /* One after the other, so that a small device isn't flooded. */
 function loadPackages(mine) {

@@ -191,12 +191,50 @@ function itemFacts(found) {
   ]);
 }
 
-function itemView(value) {
+/* Only a current, readable catalog and index can establish absence. A
+   remembered catalog or a missing card cannot tell us an item was removed. */
+function discoveryCatalogState() {
+  var catalog = known.catalog, state = known.state;
+  if (state === 'loading' || (known.catalogLoading && (state !== 'live' || !catalog || catalog.content.storage !== 'ok'))) { return 'loading'; }
+  return state === 'live' && catalog && catalog.content.storage === 'ok' ? 'ready' : 'unavailable';
+}
+
+function discoveryIndexState(entry) {
+  var key = packageKey(entry), loaded = known.packages[key];
+  if (!loaded || known.packageLoading[key] || (known.catalogLoading && loaded.problem)) { return 'loading'; }
+  return loaded.problem ? 'unavailable' : 'ready';
+}
+
+function itemAvailability(value) {
   var parts = value.split('/');
-  var found = findItem(parts[0], parts[1] || '');
+  if (!parts[0] || !parts[1]) { return { state: 'missing', invalid: true }; }
+  var found = findItem(parts[0], parts[1]);
+  if (found) { return { state: 'ready', found: found }; }
+  var state = discoveryCatalogState();
+  if (state !== 'ready') { return { state: state }; }
+  var entry = known.catalog.packages.filter(function (one) { return one.id === parts[0]; })[0];
+  if (!entry) { return { state: 'missing' }; }
+  state = discoveryIndexState(entry);
+  return { state: state === 'ready' ? 'missing' : state };
+}
+
+function itemView(value) {
+  var availability = itemAvailability(value);
+  var found = availability.found;
   if (!found) {
-    var waiting = known.state === 'loading' || (known.catalog && known.catalog.packages.some(function (entry) { return entry.id === parts[0] && !known.packages[packageKey(entry)]; }));
-    return waiting ? { title: t('loading'), parts: [] } : missingView();
+    if (availability.state === 'missing') {
+      var missing = missingView(); missing.itemState = 'missing';
+      if (!availability.invalid) { missing.parts = [el('p', { 'class': 'card', text: t('item.absent.text') })]; }
+      return missing;
+    }
+    var loading = availability.state === 'loading';
+    return {
+      title: t(loading ? 'item.checking.title' : 'item.unavailable.title'), itemState: availability.state,
+      parts: [el('div', { 'class': 'card', 'data-testid': 'item-availability' }, [
+        el('p', { role: loading ? 'status' : 'alert', text: t(loading ? 'item.checking.text' : 'item.unavailable.text') }),
+        loading ? null : el('button', { type: 'button', 'class': 'btn', 'data-testid': 'item-retry', text: t('item.retry'), on: { click: refresh } })
+      ])]
+    };
   }
   var item = found.item;
   var file = itemFile(item);
@@ -211,7 +249,7 @@ function itemView(value) {
       item.kind === 'article' ? el('p', { 'class': 'hint', text: t('item.leaves') }) : null
     ]);
   }
-  return { title: pick(item.title), topic: item.section, parts: [item.summary ? el('p', { 'class': 'lead', text: pick(item.summary) }) : null, body, itemFacts(found)] };
+  return { title: pick(item.title), topic: item.section, itemState: 'ready', parts: [item.summary ? el('p', { 'class': 'lead', text: pick(item.summary) }) : null, body, itemFacts(found)] };
 }
 
 /* A guide document from a package. Same checks and same look as the built-in guides. */
@@ -391,10 +429,63 @@ function bookmarkView() {
   };
 }
 
-function searchView(query) {
-  var hits = search(query);
-  var parts = [el('p', { role: 'status', 'data-testid': 'search-count', text: hits.length ? t2('search.found', hits.length) : t('search.nothing', { query: query }) })];
+function discoveryFocus(place) {
+  var active = document.activeElement;
+  if (!place.contains(active)) { return null; }
+  return { href: active.getAttribute('href'), text: active.textContent, action: active.getAttribute('data-testid') };
+}
+
+function restoreDiscoveryFocus(place, previous) {
+  if (!previous) { return; }
+  var next = null, sameLink = null;
+  Array.prototype.forEach.call(place.querySelectorAll('a[href], button[data-testid]'), function (element) {
+    if (previous.action && element.getAttribute('data-testid') === previous.action) { next = element; }
+    if (previous.href && element.getAttribute('href') === previous.href) {
+      sameLink = element;
+      if (element.textContent === previous.text) { next = element; }
+    }
+  });
+  (next || sameLink || byId('page-title')).focus({ preventScroll: true });
+}
+
+function searchPresentation(query) {
+  var hits = search(query), content = discoveryCatalogState();
+  if (content === 'ready') {
+    if (known.catalog.packages.some(function (entry) { return discoveryIndexState(entry) === 'loading'; })) { content = 'loading'; }
+    else if (known.catalog.packages.some(function (entry) { return discoveryIndexState(entry) === 'unavailable'; })) { content = 'unavailable'; }
+  }
+  var guides = currentGuides() ? 'ready' : known.guidesProblem ? 'unavailable' : 'loading';
+  var status = content === 'loading' || guides === 'loading' ? 'loading' : content === 'unavailable' || guides === 'unavailable' ? 'incomplete' : null;
+  var retry = content === 'unavailable';
+  var key = JSON.stringify([status, retry, guides, hits.map(function (hit) { return [hit.href, hit.title, hit.summary, hit.kind]; })]);
+  return { hits: hits, status: status, retry: retry, key: key };
+}
+
+function searchParts(query, view) {
+  var hits = view.hits;
+  var words = hits.length ? t2('search.found', hits.length) : t(view.status ? 'search.partial.zero' : 'search.nothing', { query: query });
+  var parts = [el('p', { role: 'status', 'data-testid': 'search-count', text: words })];
+  if (view.status) {
+    parts.push(el('div', { 'class': 'card', 'data-testid': 'search-status', 'data-state': view.status }, [
+      el('p', { role: view.status === 'loading' ? 'status' : 'alert', text: t(view.status === 'loading' ? 'search.checking' : 'search.incomplete') }),
+      view.retry ? el('button', { type: 'button', 'class': 'btn', 'data-testid': 'search-retry', text: t('search.retry'), on: { click: refresh } }) : null
+    ]));
+  }
   if (hits.length) { parts.push(el('div', { 'class': 'link-list', 'data-testid': 'search-results-list' }, hits.map(function (hit) { return linkCard(hit.href, hit.title, withNumber(hit.summary), null, hit.kind); }))); }
   if (!currentGuides()) { parts.push(guidesMissing()); }
-  return { title: t('search.title', { query: query }), parts: parts, search: true };
+  return parts;
+}
+
+function searchView(query) {
+  var view = searchPresentation(query);
+  return { title: t('search.title', { query: query }), parts: [el('div', { id: 'search-results', 'data-search-key': view.key }, searchParts(query, view))], search: true };
+}
+
+function updateSearch(query) {
+  var place = byId('search-results'), view = searchPresentation(query);
+  if (!place || place.getAttribute('data-search-key') === view.key) { return; }
+  var previous = discoveryFocus(place);
+  add(clear(place), searchParts(query, view));
+  place.setAttribute('data-search-key', view.key);
+  restoreDiscoveryFocus(place, previous);
 }
