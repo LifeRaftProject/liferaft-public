@@ -28,14 +28,23 @@ function unpack(file, password) {
 }
 /* The first lines of an update file say what it is. The hub checks the signature, because only it knows the right key. */
 function readUpdate(file) {
-  const fd = fs.openSync(file, 'r');
+  const fd = fs.openSync(file, fs.constants.O_RDONLY | (fs.constants.O_NONBLOCK || 0));
   try {
+    const stat = fs.fstatSync(fd), size = stat.size;
+    if (!stat.isFile()) throw new Plain(SAID['not-an-update']);
+    if (size > LARGEST) throw new Plain(SAID['too-large']);
     const head = Buffer.alloc(131072), n = fs.readSync(fd, head, 0, head.length, 0), a = head.subarray(0, n).indexOf(10), b = head.subarray(0, n).indexOf(10, a + 1);
     let m; try { m = JSON.parse(head.subarray(0, a)); } catch { m = {}; }
-    if (a < 1 || b < 0 || m.what !== 'Life Raft update 1' || !/^[0-9A-Za-z][0-9A-Za-z.+-]{0,39}$/.test(m.version) || !/^[0-9a-f]{128}$/i.test(head.subarray(a + 1, b).toString())) throw new Plain(SAID['not-an-update'], 'The name of an update ends in .liferaft.');
-    const size = fs.fstatSync(fd).size, h = crypto.createHash('sha256'), chunk = Buffer.alloc(MB); let at = b + 1;
-    while (at < size) { const k = fs.readSync(fd, chunk, 0, chunk.length, at); h.update(chunk.subarray(0, k)); at += k; }
-    if (size - b - 1 !== m.bytes || h.digest('hex') !== m.sha256) throw new Plain(SAID.damaged, 'Copy it again from where you got it.');
+    if (a < 1 || b < 0 || !m || m.what !== 'Life Raft update 1' || typeof m.version !== 'string' || !/^[0-9A-Za-z][0-9A-Za-z.+-]{0,39}$/.test(m.version) || !/^[0-9a-f]{128}$/i.test(head.subarray(a + 1, b).toString())) throw new Plain(SAID['not-an-update'], 'The name of an update ends in .liferaft.');
+    const damaged = () => new Plain(SAID.damaged, 'Copy it again from where you got it.');
+    if (!Number.isSafeInteger(m.bytes) || m.bytes < 1 || m.bytes !== size - b - 1 || typeof m.sha256 !== 'string' || !/^[0-9a-f]{64}$/.test(m.sha256)) throw damaged();
+    const h = crypto.createHash('sha256'), chunk = Buffer.alloc(MB); let at = b + 1;
+    while (at < size) {
+      const k = fs.readSync(fd, chunk, 0, Math.min(chunk.length, size - at), at);
+      if (k === 0) throw damaged(); // The checked source may have been truncated; never spin at EOF.
+      h.update(chunk.subarray(0, k)); at += k;
+    }
+    if (fs.readSync(fd, chunk, 0, 1, size) !== 0 || h.digest('hex') !== m.sha256) throw damaged();
     return { version: m.version, base: String(m.base), news: String(m.news || '').split('\n').filter(Boolean).slice(0, 20), bytes: size };
   } finally { fs.closeSync(fd); }
 }
