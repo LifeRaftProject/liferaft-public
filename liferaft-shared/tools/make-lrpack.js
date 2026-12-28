@@ -28,9 +28,46 @@ function pack(manifest, files, signature) {
   return Buffer.concat([head(text, signature ? Buffer.from(signature) : Buffer.alloc(0))].concat(JSON.parse(text).files.map((one) => Buffer.from(files[one.path]))));
 }
 
+/* A source pack must contain real files, not links that could silently include
+   material outside the selected folder. Check every component, including nested
+   directories, before opening. This assumes a locally controlled, stable folder. */
+function openInput(folder, name, optional = false) {
+  const parts = name.split('/');
+  let target = folder;
+  for (const [index, part] of parts.entries()) {
+    target = path.join(target, part);
+    let stat;
+    try { stat = fs.lstatSync(target); }
+    catch (e) { if (optional && e.code === 'ENOENT') return null; throw e; }
+    const last = index === parts.length - 1;
+    if (last ? !stat.isFile() : !stat.isDirectory()) throw new Error(`${name}: package inputs must be regular files in real directories (no symbolic links).`);
+  }
+  const fd = fs.openSync(target, fs.constants.O_RDONLY | (fs.constants.O_NOFOLLOW || 0) | (fs.constants.O_NONBLOCK || 0));
+  try {
+    if (!fs.fstatSync(fd).isFile()) throw new Error(`${name}: package input is not a regular file.`);
+    return fd;
+  } catch (e) { fs.closeSync(fd); throw e; }
+}
+
+function readSmall(folder, name, limit, optional = false) {
+  const fd = openInput(folder, name, optional);
+  if (fd === null) return Buffer.alloc(0);
+  try {
+    // Bound allocation even if the input has become larger since the directory check.
+    const buffer = Buffer.alloc(limit + 1);
+    let total = 0;
+    while (total < buffer.length) {
+      const got = fs.readSync(fd, buffer, total, buffer.length - total, null);
+      if (!got) break;
+      total += got;
+    }
+    if (total > limit) throw new Error(`${name} exceeds its allowed size.`);
+    return buffer.subarray(0, total);
+  } finally { fs.closeSync(fd); }
+}
+
 function read(folder) {
-  const text = fs.readFileSync(path.join(folder, 'manifest.json'));
-  if (text.length > 96 * 1024) throw new Error('manifest.json is larger than 96 KiB.');
+  const text = readSmall(folder, 'manifest.json', 96 * 1024);
   let manifest;
   try { manifest = JSON.parse(text.toString('utf8')); } catch (e) { throw new Error('manifest.json isn\'t JSON.'); }
   const problems = checker().validate('content-manifest.json', manifest);
@@ -41,9 +78,7 @@ function read(folder) {
     if (name === 'manifest.json' || name === 'manifest.sig' || names.has(name)) throw new Error(`${one.path}: a memory card would mix this name up with another file.`);
     names.add(name);
   }
-  const signed = path.join(folder, 'manifest.sig');
-  const signature = fs.existsSync(signed) ? fs.readFileSync(signed) : Buffer.alloc(0);
-  if (signature.length > 80) throw new Error('manifest.sig is too large to be a signature.');
+  const signature = readSmall(folder, 'manifest.sig', 80, true);
   return { manifest, text, signature };
 }
 
@@ -59,6 +94,7 @@ function writeAll(fd, bytes) {
 
 /* Writes the file to a new path, checking each listed file against the manifest while copying it. */
 function write(folder, out) {
+  folder = fs.realpathSync(folder);
   const { manifest, text, signature } = read(folder);
   const target = out || `${manifest.id}-${manifest.version}.lrpack`;
   const to = fs.openSync(target, 'wx');
@@ -66,7 +102,7 @@ function write(folder, out) {
   try {
     writeAll(to, head(text, signature));
     for (const one of manifest.files) {
-      const from = fs.openSync(path.join(folder, ...one.path.split('/')), 'r');
+      const from = openInput(folder, one.path);
       const hash = crypto.createHash('sha256');
       let size = 0;
       try {
