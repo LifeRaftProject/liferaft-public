@@ -138,6 +138,43 @@ impl Layers {
         Some(text.trim().to_string()).filter(|t| !t.is_empty())
     }
 
+    /// Only a truly absent name means there is no reference. In particular,
+    /// a dangling link can return NotFound even though its name still exists.
+    fn reference_text(&self, name: &str) -> io::Result<Option<String>> {
+        let path = self.dir.join(name);
+        match fs::read_to_string(&path) {
+            Ok(text) => Ok(Some(text)),
+            Err(e) if e.kind() == io::ErrorKind::NotFound => match fs::symlink_metadata(&path) {
+                Err(missing) if missing.kind() == io::ErrorKind::NotFound => Ok(None),
+                Err(other) => Err(other),
+                Ok(_) => Err(e),
+            },
+            Err(e) => Err(e),
+        }
+    }
+
+    /// A cleanup decision needs a complete, valid reference, not the status
+    /// display's best-effort guess. The writer always ends the line with LF.
+    fn reference(&self, name: &str) -> io::Result<Option<String>> {
+        let Some(text) = self.reference_text(name)? else { return Ok(None) };
+        let invalid = || io::Error::new(io::ErrorKind::InvalidData, format!("incomplete update reference: {name}"));
+        let line = text.strip_suffix('\n').ok_or_else(invalid)?;
+        if name == "next" {
+            let mut fields = line.split_ascii_whitespace();
+            let version = fields.next().filter(|v| plain(v)).ok_or_else(invalid)?;
+            fields.next().filter(|tries| tries.bytes().all(|b| b.is_ascii_digit()))
+                .and_then(|tries| tries.parse::<u32>().ok()).ok_or_else(invalid)?;
+            if fields.next().is_some() || line.contains('\n') {
+                return Err(invalid());
+            }
+            Ok(Some(version.into()))
+        } else if plain(line) {
+            Ok(Some(line.into()))
+        } else {
+            Err(invalid())
+        }
+    }
+
     /// One line that is there completely or not at all.
     fn set_line(&self, name: &str, text: &str) -> io::Result<()> {
         let draft = self.dir.join(format!(".{name}.new"));
@@ -239,15 +276,19 @@ impl Layers {
 
     /// Everything has run well for a while: what runs now stays.
     pub fn all_is_well(&self) -> io::Result<()> {
-        if let Some(running) = self.running.as_ref().filter(|_| self.on_trial()) {
+        // Do not commit a trial, reset counters, or remove files based on
+        // a pointer we could not read. The next healthy check can try again.
+        self.reference("current")?;
+        let next = self.reference("next")?;
+        let starts = self.reference_text("starts")?;
+        if let Some(running) = self.running.as_ref().filter(|r| next.as_ref() == Some(*r)) {
             self.set_line("current", running)?;
             self.clear_line("next")?;
         }
-        if self.line("starts").is_some_and(|n| n != "0") {
+        if starts.as_deref().map(str::trim).is_some_and(|n| !n.is_empty() && n != "0") {
             self.set_line("starts", "0")?;
         }
-        self.tidy();
-        Ok(())
+        self.tidy()
     }
 
     /// Goes back to the system that came with the card, from the next start.
@@ -257,8 +298,8 @@ impl Layers {
     }
 
     /// Throws away layers that nothing refers to.
-    fn tidy(&self) {
-        let used = [self.running.clone(), self.next(), self.line("current")];
+    fn tidy(&self) -> io::Result<()> {
+        let used = [self.running.clone(), self.reference("next")?, self.reference("current")?];
         let used: Vec<PathBuf> = used.into_iter().flatten().map(|v| self.layer(&v)).collect();
         for entry in fs::read_dir(&self.dir).into_iter().flatten().flatten() {
             let path = entry.path();
@@ -267,6 +308,7 @@ impl Layers {
                 let _ = fs::remove_file(path);
             }
         }
+        Ok(())
     }
 }
 
@@ -373,6 +415,157 @@ mod tests {
         assert_eq!(put(at, None).failed().as_deref(), Some("2.0.1"));
         fs::write(at.join("next"), "../../etc 0\n").unwrap();
         assert_eq!(start(at), None, "a name can't lead anywhere else");
+    }
+
+
+    fn keep_layer_bytes(at: &Path, version: &str) -> Vec<(PathBuf, Vec<u8>)> {
+        ["layer", "sum", "news"].iter().map(|suffix| {
+            let path = at.join(format!("{version}.{suffix}"));
+            let bytes = fs::read(&path).unwrap();
+            (path, bytes)
+        }).collect()
+    }
+
+    fn assert_layer_kept(kept: &[(PathBuf, Vec<u8>)]) {
+        for (path, bytes) in kept {
+            assert!(fs::read(path).is_ok_and(|found| found == *bytes), "referenced update artifact must survive: {}", path.file_name().unwrap().to_string_lossy());
+        }
+    }
+
+    #[test]
+    fn unreadable_current_does_not_discard_the_known_good_update() {
+        let dir = tempfile::tempdir().unwrap();
+        let at = dir.path();
+        let public = key().verifying_key();
+        put(at, None).install(&file("2.0.1", b"known good layer")[..], &public).unwrap();
+        put(at, Some("2.0.1")).all_is_well().unwrap();
+        let kept = keep_layer_bytes(at, "2.0.1");
+        let current = at.join("current");
+        let held = at.join("held-current");
+        fs::rename(&current, &held).unwrap();
+        // A self-link produces a real read error for unprivileged and root
+        // hosted tests alike; a missing target produces ambiguous ENOENT.
+        for to in [&current, &at.join("not-there")] {
+            std::os::unix::fs::symlink(to, &current).unwrap();
+            assert_eq!(start(at), None, "unreadable current boots the base image");
+            let starts = fs::read(at.join("starts")).unwrap();
+            let result = put(at, None).all_is_well();
+            assert_layer_kept(&kept);
+            assert!(result.is_err(), "unreadable current is not permission to clean up");
+            assert_eq!(fs::read(at.join("starts")).unwrap(), starts);
+            assert!(fs::symlink_metadata(&current).unwrap().file_type().is_symlink());
+            fs::remove_file(&current).unwrap();
+        }
+        fs::rename(&held, &current).unwrap();
+        assert_eq!(start(at).as_deref(), Some("2.0.1"), "the original layer is still bootable");
+        put(at, Some("2.0.1")).all_is_well().unwrap();
+        assert_layer_kept(&kept);
+    }
+
+    #[test]
+    fn unreadable_next_does_not_discard_the_queued_update() {
+        let dir = tempfile::tempdir().unwrap();
+        let at = dir.path();
+        let public = key().verifying_key();
+        put(at, None).install(&file("2.0.1", b"known good layer")[..], &public).unwrap();
+        put(at, Some("2.0.1")).all_is_well().unwrap();
+        put(at, Some("2.0.1")).install(&file("2.0.2", b"queued trial")[..], &public).unwrap();
+        let good = keep_layer_bytes(at, "2.0.1");
+        let trial = keep_layer_bytes(at, "2.0.2");
+        let next = at.join("next");
+        let held = at.join("held-next");
+        fs::rename(&next, &held).unwrap();
+        std::os::unix::fs::symlink(&next, &next).unwrap();
+        assert_eq!(start(at).as_deref(), Some("2.0.1"), "unreadable trial falls back to known good");
+        let current = fs::read(at.join("current")).unwrap();
+        let starts = fs::read(at.join("starts")).unwrap();
+        let result = put(at, Some("2.0.1")).all_is_well();
+        assert_layer_kept(&trial);
+        assert_layer_kept(&good);
+        assert!(result.is_err(), "unreadable next is not permission to clean up");
+        assert_eq!(fs::read(at.join("current")).unwrap(), current);
+        assert_eq!(fs::read(at.join("starts")).unwrap(), starts);
+        assert!(fs::symlink_metadata(&next).unwrap().file_type().is_symlink());
+        fs::remove_file(&next).unwrap();
+        fs::rename(&held, &next).unwrap();
+        assert_eq!(start(at).as_deref(), Some("2.0.2"), "the queued trial is still bootable");
+        put(at, Some("2.0.2")).all_is_well().unwrap();
+        assert_layer_kept(&trial);
+        for (path, _) in good {
+            assert!(!path.exists(), "ordinary successful update frees an old artifact");
+        }
+    }
+
+    #[test]
+    fn incomplete_next_is_not_discarded_by_the_boot_picker() {
+        let dir = tempfile::tempdir().unwrap();
+        let at = dir.path();
+        let public = key().verifying_key();
+        put(at, None).install(&file("2.0.1", b"known good layer")[..], &public).unwrap();
+        put(at, Some("2.0.1")).all_is_well().unwrap();
+        put(at, Some("2.0.1")).install(&file("2.0.2", b"queued trial")[..], &public).unwrap();
+        let trial = keep_layer_bytes(at, "2.0.2");
+        // Interrupted or malformed pointer: the shell read does not finish.
+        fs::write(at.join("next"), b"2.0.2 2").unwrap();
+        assert_eq!(start(at).as_deref(), Some("2.0.1"));
+        assert_eq!(fs::read(at.join("next")).ok().as_deref(), Some(b"2.0.2 2".as_slice()), "the incomplete reference must not be discarded");
+        assert!(!at.join("failed").exists());
+        assert_layer_kept(&trial);
+        fs::write(at.join("next"), b"2.0.2 0\n").unwrap();
+        assert_eq!(start(at).as_deref(), Some("2.0.2"));
+    }
+
+
+    #[test]
+    fn malformed_next_is_not_discarded_or_started_by_the_boot_picker() {
+        let dir = tempfile::tempdir().unwrap();
+        let at = dir.path();
+        let public = key().verifying_key();
+        put(at, None).install(&file("2.0.1", b"known good layer")[..], &public).unwrap();
+        put(at, Some("2.0.1")).all_is_well().unwrap();
+        put(at, Some("2.0.1")).install(&file("2.0.2", b"queued trial")[..], &public).unwrap();
+        let trial = keep_layer_bytes(at, "2.0.2");
+        for malformed in [
+            b"2.0.2 bogus\n".as_slice(), b"2.0.2 0 extra\n".as_slice(), b"2.0.2 4294967296\n".as_slice(),
+            b"2.0.2 0\nextra\n".as_slice(), b"2.0.2 0\0\n".as_slice(), b"bad/version 0\n".as_slice(),
+        ] {
+            fs::write(at.join("starts"), b"0\n").unwrap();
+            fs::write(at.join("next"), malformed).unwrap();
+            assert_eq!(start(at).as_deref(), Some("2.0.1"), "malformed trial must not start");
+            assert_eq!(fs::read(at.join("next")).ok().as_deref(), Some(malformed), "malformed trial must not be discarded");
+            assert!(!at.join("failed").exists());
+            assert_layer_kept(&trial);
+        }
+        // Decimal leading zeros remain meaningful, and the maximum u32 is
+        // a valid exhausted count, not shell arithmetic overflow.
+        fs::write(at.join("starts"), b"0\n").unwrap();
+        fs::write(at.join("next"), b"2.0.2 0000000000\n").unwrap();
+        assert_eq!(start(at).as_deref(), Some("2.0.2"));
+        assert_eq!(fs::read(at.join("next")).unwrap(), b"2.0.2 1\n");
+        fs::write(at.join("next"), b"2.0.2 4294967295\n").unwrap();
+        assert_eq!(start(at).as_deref(), Some("2.0.1"));
+        assert!(!at.join("next").exists(), "valid exhausted trial still rolls back");
+        assert_eq!(fs::read(at.join("failed")).unwrap(), b"2.0.2\n");
+    }
+
+    #[test]
+    fn malformed_reference_does_not_authorize_cleanup() {
+        let dir = tempfile::tempdir().unwrap();
+        let at = dir.path();
+        let public = key().verifying_key();
+        put(at, None).install(&file("2.0.1", b"known good layer")[..], &public).unwrap();
+        put(at, Some("2.0.1")).all_is_well().unwrap();
+        let kept = keep_layer_bytes(at, "2.0.1");
+        fs::write(at.join("current"), b"\xff").unwrap();
+        let result = put(at, None).all_is_well();
+        assert_layer_kept(&kept);
+        assert!(result.is_err());
+        // Even readable text which is not a complete reference is ambiguous.
+        for incomplete in [b"".as_slice(), b"bad name\n".as_slice(), b"2.0.1".as_slice()] {
+            fs::write(at.join("current"), incomplete).unwrap();
+            assert!(put(at, None).all_is_well().is_err());
+            assert_layer_kept(&kept);
+        }
     }
 
     #[test]
