@@ -61,3 +61,43 @@ test('names that a memory card would mix up, and broken manifests, are refused',
   }
   assert.equal(main([], quiet), 2);
 });
+
+test('short writes are retried until the complete package is written', (t) => {
+  const f = folder();
+  const out = path.join(f.root, 'out.lrpack');
+  const originalWrite = fs.writeSync;
+  let calls = 0;
+  t.mock.method(fs, 'writeSync', (fd, bytes, offset = 0, length = bytes.length - offset, position = null) => {
+    calls += 1;
+    // Model a filesystem accepting only a few bytes from each write.
+    return originalWrite(fd, bytes, offset, Math.min(length, 7), position);
+  });
+  write(f.root, out);
+  assert.deepEqual(fs.readFileSync(out), pack(f.manifest, f.files));
+  assert.ok(calls > 3, 'partial writes should be retried for header and payloads');
+});
+test('a write that makes no progress fails and removes the incomplete package', (t) => {
+  const f = folder();
+  const out = path.join(f.root, 'out.lrpack');
+  const originalWrite = fs.writeSync;
+  let writes = 0;
+  t.mock.method(fs, 'writeSync', (fd, bytes, offset = 0, length = bytes.length - offset, position = null) => {
+    if (++writes === 1) return originalWrite(fd, bytes, offset, Math.min(length, 7), position);
+    return 0;
+  });
+  assert.throws(() => write(f.root, out), /write made no progress/);
+  assert.equal(fs.existsSync(out), false);
+});
+
+test('a storage error after a short write leaves no incomplete package', (t) => {
+  const f = folder();
+  const out = path.join(f.root, 'out.lrpack');
+  const originalWrite = fs.writeSync;
+  let writes = 0;
+  t.mock.method(fs, 'writeSync', (fd, bytes, offset = 0, length = bytes.length - offset, position = null) => {
+    if (++writes === 1) return originalWrite(fd, bytes, offset, Math.min(length, 7), position);
+    throw Object.assign(new Error('No space left'), { code: 'ENOSPC' });
+  });
+  assert.throws(() => write(f.root, out), { code: 'ENOSPC' });
+  assert.equal(fs.existsSync(out), false);
+});

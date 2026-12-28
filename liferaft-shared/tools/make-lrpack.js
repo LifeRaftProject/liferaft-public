@@ -47,6 +47,16 @@ function read(folder) {
   return { manifest, text, signature };
 }
 
+/* A successful write may accept fewer bytes than requested. Do not report a
+   package complete until its header and every payload block are fully written. */
+function writeAll(fd, bytes) {
+  for (let offset = 0; offset < bytes.length;) {
+    const written = fs.writeSync(fd, bytes, offset, bytes.length - offset, null);
+    if (written <= 0) throw new Error('Package write made no progress.');
+    offset += written;
+  }
+}
+
 /* Writes the file to a new path, checking each listed file against the manifest while copying it. */
 function write(folder, out) {
   const { manifest, text, signature } = read(folder);
@@ -54,13 +64,13 @@ function write(folder, out) {
   const to = fs.openSync(target, 'wx');
   const block = Buffer.alloc(1 << 20);
   try {
-    fs.writeSync(to, head(text, signature));
+    writeAll(to, head(text, signature));
     for (const one of manifest.files) {
       const from = fs.openSync(path.join(folder, ...one.path.split('/')), 'r');
       const hash = crypto.createHash('sha256');
       let size = 0;
       try {
-        for (let got; (got = fs.readSync(from, block, 0, block.length, null)) > 0;) { hash.update(block.subarray(0, got)); fs.writeSync(to, block, 0, got); size += got; }
+        for (let got; (got = fs.readSync(from, block, 0, block.length, null)) > 0;) { hash.update(block.subarray(0, got)); writeAll(to, block.subarray(0, got)); size += got; }
       } finally { fs.closeSync(from); }
       if (size !== one.size) throw new Error(`${one.path}: the manifest says ${one.size} bytes, the file has ${size}.`);
       if (hash.digest('hex') !== one.sha256) throw new Error(`${one.path}: doesn't match its SHA-256 in the manifest.`);
