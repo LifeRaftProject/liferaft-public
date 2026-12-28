@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Life Raft offline quick start and recovery reference</title>
+<style>
+:root{--ink:#111;--muted:#444;--line:#999;--background:#fff}
+*{box-sizing:border-box}
+body{margin:0 auto;max-width:52rem;padding:1.25rem;color:var(--ink);background:var(--background);font:16px/1.46 system-ui,-apple-system,"Segoe UI",sans-serif}
+h1{font-size:1.8rem;line-height:1.12;margin:.2rem 0 .5rem}
+h2{font-size:1.4rem;border-bottom:2px solid var(--ink);margin:1.6rem 0 .5rem}
+h2.cover-heading{font-size:1.1rem;border:0;margin:.9rem 0 .25rem}
+h3{font-size:1.1rem;margin:.9rem 0 .25rem}
+p,li{margin:.25rem 0}ol,ul{margin:.35rem 0;padding-left:1.4rem}
+code{font-family:Consolas,"DejaVu Sans Mono",monospace;font-size:.92em;overflow-wrap:anywhere}
+table{width:100%;border-collapse:collapse;font-size:.95em;margin:.4rem 0;table-layout:fixed}
+th,td{border:1px solid var(--line);padding:.3rem .45rem;text-align:left;vertical-align:top;overflow-wrap:anywhere}
+th{background:#eee}th:first-child{width:26%}
+.warn{border:2px solid var(--ink);padding:.5rem .65rem;margin:.6rem 0}
+.source{font-size:.87em;color:var(--muted)}
+a{color:#174c91}a:focus-visible{outline:2px solid var(--ink);outline-offset:3px}
+nav ul{display:flex;flex-wrap:wrap;gap:.5rem 1.1rem;list-style:none;padding:0}
+nav a{display:inline-block;min-height:32px;padding:5px 0}
+.skip{position:absolute;left:-10000px}.skip:focus{left:1rem;top:1rem;background:#fff;padding:.4rem;z-index:2}
+@media(max-width:30rem){body{padding:.75rem}table{font-size:.91em}th,td{padding:.25rem}}
+@page{margin:11mm 12mm}
+@media print{
+ body{max-width:none;padding:0;font-size:10pt;line-height:1.18}
+ h1{font-size:18pt;margin:0 0 4pt}h2{font-size:15pt;margin:0 0 5pt}h3{font-size:11.5pt;margin:7pt 0 2pt}
+ h2.cover-heading{font-size:11.5pt;margin:7pt 0 2pt}
+ p,li{margin:2pt 0}ul,ol{margin:2pt 0;padding-left:15pt}
+ table{font-size:9.8pt;margin:3pt 0}th,td{padding:2pt 3pt}th{background:#eee}
+ .warn{padding:4pt 5pt;margin:4pt 0}.source{font-size:9pt}
+ nav,.skip{display:none}.sheet+ .sheet{break-before:page}
+ h2,h3{break-after:avoid}tr,li,.warn{break-inside:avoid}
+ a{color:inherit;text-decoration:none}
+}
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to reference</a>
+<main id="main">
+<section class="sheet" aria-labelledby="title">
+<h1 id="title">Life Raft offline quick start and recovery</h1>
+<p>Mini, Windows Mini installer, Raspberry Pi 4 full hub, and optional Command in the reviewed public source snapshot <code>1888febd</code>. Not an Android or desktop host installation guide.</p>
+<p class="warn"><strong>Development and prerelease software; not a substitute for emergency services.</strong> Keep independent copies of important information. Rehearse with actual compatible hardware and spare media. A simulated result is not a physical result.</p>
+<nav aria-label="Reference contents"><ul><li><a href="#mini">Mini</a></li><li><a href="#hub">Full hub</a></li><li><a href="#command">Command</a></li></ul></nav>
+<h2 class="cover-heading">Prepare while online</h2>
+<ul>
+<li>Hub: Rust/curl and <code>cargo fetch</code> in <code>liferaft-pi</code>; build/test with <code>--offline</code>. Obtain Raspberry Pi OS Lite, matching Kiwix, authorized library/maps and update key; <code>tools/make-card.sh --check</code> lists missing inputs.</li>
+<li>Mini/installer/Command source: Node.js 22.13 or newer; browser for tests. Prepare the complete installer with compatible signed firmware package. Mini firmware needs ESP-IDF 5.5.7 in Ubuntu in WSL.</li>
+<li>Verify exact artifact integrity and trusted signature where required; checksum alone is not a signature. Stop if verification fails. Never bypass board or trust checks. Keep stable power.</li>
+</ul>
+<h3>Versions of this source (not download versions)</h3>
+<table>
+<thead><tr><th scope="col">Product</th><th scope="col">Version and source record</th></tr></thead>
+<tbody>
+<tr><th scope="row">Mini</th><td>0.1.0-alpha.14. <code>esp32-classic-4mb</code>: original ESP32 revision 3.0 or newer, 4 MiB; emulator tested, an older version started on one real board. <code>xiao-esp32s3-sense</code>: Seeed XIAO ESP32-S3 Sense, 8 MiB; emulator-tested, no recorded physical result.</td></tr>
+<tr><th scope="row">Installer</th><td>0.1.0-alpha.8, Windows 10 or 11. Historical package installed Mini 0.1.0-alpha.7, not alpha.14. Pretend board; source development key signs test packages only.</td></tr>
+<tr><th scope="row">Full hub</th><td>2.0.0-beta.8, Raspberry Pi 4 only, 2 GB or more, card of 64 GB or more for useful library. Source-card build not tried from a fresh copy according to source README.</td></tr>
+<tr><th scope="row">Hub radio</th><td>Heltec WiFi LoRa 32 V3, Meshtastic 2.7.26; recognized by a real hub; sending not tested in source record.</td></tr>
+<tr><th scope="row">Command</th><td>0.2.0-alpha.1; Node.js 22.13 or newer, or Docker. Pretend-device source-side tests only; live pairing not established.</td></tr>
+</tbody>
+</table>
+<h3>Public prerelease evidence reviewed 2026-12-28</h3>
+<ul>
+<li><code>mini-0.1.3</code>: experimental original ESP32 app/factory binaries, signed manifest; not S3/V3. Factory flash replaces entire flash.</li>
+<li><code>desktop-v0.1.0-alpha.1</code>: Windows x64 test bundle, local Command tested; checksums only, not code-signed. Separate verified Pi card pack required.</li>
+<li><code>command-container-v0.2.0-alpha.1-2</code>: Unraid application health and HTTPS verified; live pairing unverified.</li>
+<li><code>android-v0.3.0-alpha.5</code>: signed Android 8+ test APK; physical native pairing/transfers unverified in that release.</li>
+<li><code>p0-preview.39</code>: Android source patch only; report records two V3 Mini 0.1.5-alpha.34 boards, Samsung foreground restart recovery and Fire manual rejoin in observed trials. No public V3 firmware or APK in this patch.</li>
+</ul>
+<p class="source">Dated evidence, not live availability or stable status. See the README for exact public release links. Source: <code>BUILDING.md</code>, <code>liferaft-docs/DEVICE_COMPATIBILITY.md</code>, and product version files. Production signing is a separate gate.</p>
+</section>
+<section class="sheet" aria-labelledby="mini">
+<h2 id="mini">Life Raft Mini</h2>
+<h3>First start</h3>
+<ol>
+<li>Read the installer notes. In the prepared Windows installer folder, double-click <code>Install Life Raft.cmd</code>. Connect one intended board with a known data cable. Confirm board/profile and backup/write summary. Preserve an independently verified private backup before erase/reinstall.</li>
+<li>Join the private first-start Wi-Fi from the device's own private card. Source builds since 0.1.0-alpha.4 use <code>http://liferaft/</code> or <code>http://192.168.219.1/</code>. The older 0.1.0-alpha.1 used 192.168.50.1. Use the actual device address and trusted hardware.</li>
+<li>Choose your passphrase, country and language. Save the recovery code privately; the setup prompt is “Last four characters of the recovery code.” Setup profiles contain choices, not a credential backup.</li>
+<li>Enable guest access explicitly. Display only the guest card, never the owner card.</li>
+</ol>
+<p class="warn">The installer refuses ESP32 before revision 3, less than 4 MiB, flash encryption, secure boot, and ESP32-S2, C3, C6, H2. Do not bypass restrictions. Protect <code>%LOCALAPPDATA%\LifeRaft\PrivateBackups</code>; backups can hold passwords.</p>
+<h3>Recovery (source procedures, not a guarantee)</h3>
+<table>
+<thead><tr><th scope="col">Problem</th><th scope="col">Try with trusted hardware</th></tr></thead>
+<tbody>
+<tr><th scope="row">Portal or hotspot</th><td>Join intended Wi-Fi; type numeric address. Follow device button/restart guidance.</td></tr>
+<tr><th scope="row">Owner Wi-Fi needed</th><td>Source from 0.1.0-alpha.4: three approximately 3-second plug/unplug starts, then leave powered. Documented/tested without a real board. Verify owner access returned.</td></tr>
+<tr><th scope="row">Owner key or passphrase lost</th><td>USB installer “Recover access” → “Show the owner Wi-Fi”; or “Use recovery code” at sign-in.</td></tr>
+<tr><th scope="row">Both lost</th><td>“Recover access” → “I lost both” is destructive to hotspot settings, notices, approvals, log. Read actual confirmation and preserve any readable backup before deciding.</td></tr>
+<tr><th scope="row">Update fails</th><td>Keep power stable; source documents a two-minute rollback attempt. Verify actual version and access. Use verified backup or obtain help if not recovered.</td></tr>
+<tr><th scope="row">Board missing / partial write</th><td>Try known data cable/direct USB port. For compatible board, hold BOOT while connecting, release. Read unchanged/incomplete/complete status. Only reinstall/restore after confirming device, backup and consequences. Settings may not survive.</td></tr>
+<tr><th scope="row">Damaged card</th><td>Follow shutdown/removal instructions. Mini can work without card packages. Preserve original and prepare separate replacement.</td></tr>
+</tbody>
+</table>
+<p class="source">Source: <code>liferaft-docs/RECOVERY.md</code>, <code>liferaft-installer/README.md</code>, <code>liferaft-mini/profiles/network.json</code>. Never print owner credentials on this sheet.</p>
+</section>
+<section class="sheet" aria-labelledby="hub">
+<h2 id="hub">Raspberry Pi 4 full hub</h2>
+<h3>First start</h3>
+<ol>
+<li>Use a separate spare card and verify the target before writing; see <code>liferaft-pi/README.md</code>. Keep <code>keys/updates.private</code> protected with a private offline backup. Possession confers update authority.</li>
+<li>Join private Wi-Fi “Life Raft” using its own setup sheet; open <code>http://liferaft/</code> or <code>http://192.168.51.1/</code>. Follow dashboard certificate setup; do not bypass a certificate or fingerprint mismatch.</li>
+<li>Under Settings, make recovery codes and keep them private. Enable “Life Raft Guest” only when ready; guest address <code>http://liferaft/</code> or <code>http://192.168.50.1/</code>.</li>
+</ol>
+<p>Preview on PC: <code>bash tools/preview.sh</code> in <code>liferaft-pi</code>; guest <code>http://localhost:8090</code>, dashboard <code>http://localhost:8443</code>. Wi-Fi and radios are simulated.</p>
+<h3>Recovery</h3>
+<table>
+<thead><tr><th scope="col">Problem</th><th scope="col">Try</th></tr></thead>
+<tbody>
+<tr><th scope="row">Dashboard password forgotten</th><td>Use a valid recovery code at sign-in and store replacement securely.</td></tr>
+<tr><th scope="row">Codes also lost</th><td>With protected <code>keys/updates.private</code>, follow <code>tools/new-password.sh</code> in the hub guide; use USB drive named <code>MEDIA</code> as instructed. If update key also lost, preserve old card and prepare a separate card. No recovery guarantee.</td></tr>
+<tr><th scope="row">Vault or Incident Desk passphrase lost</th><td>These are encrypted with the passphrase, including backups. Preserve data; do not expect password reset recovery.</td></tr>
+<tr><th scope="row">New version doesn't start</th><td>Source attempts rollback to a usable prior version. Verify actual boot/access. Keep working card and use different card for trials.</td></tr>
+</tbody>
+</table>
+<p class="warn">Dashboard authentication does not encrypt the entire card. Protect the physical card and private backups.</p>
+<p class="source">Source: <code>liferaft-pi/README.md</code>, <code>liferaft-docs/RECOVERY.md</code>, <code>liferaft-docs/RELEASE_KEYS_PROCEDURE.md</code>.</p>
+</section>
+<section class="sheet" aria-labelledby="command">
+<h2 id="command">Life Raft Command (optional)</h2>
+<p>Every hub and Mini works without it. In <code>liferaft-command</code>, run <code>node server.mjs</code> (or <code>Run-Command.cmd</code> on Windows); open <code>http://127.0.0.1:4317/</code> on that computer. Use one-time private console code to create owner account; keep recovery codes private.</p>
+<p class="warn">Trusted private management network only; use HTTPS and trusted certificate verification for network access. Keep guests away. Never forward publicly or use a public tunnel. Use your own VPN for remote access. <strong>Keep the legacy unencrypted device listener on port 4318 disabled.</strong> Do not enable it just to test a device. Live device pairing remains unverified in the source tests.</p>
+<p>Windows data: <code>%USERPROFILE%\.liferaft-command</code>. Docker/Compose guide describes 512 MB memory cap. Database is not encrypted by default; protect owner account and data folder.</p>
+<h3>Update, rollback and restore</h3>
+<ol>
+<li>Before update: create/download encrypted Command backup; verify restore separately and copy library <code>content</code> independently. Preserve old image/version and original data.</li>
+<li>For rollback, stop Command first. Follow the exact version-matched guide for <code>command.sqlite.before-N</code> and <code>command.sqlite-wal</code>/<code>command.sqlite-shm</code>. Do not remove the only copy.</li>
+<li>For restore, stop Command and follow <code>node server.mjs restore</code> with verified backup. Preserve pre-restore copy; confirm data/access. Never restore against an active database.</li>
+</ol>
+<h3>Before relying on this equipment</h3>
+<ul>
+<li>Rehearse normal start, guest access, backup and recovery without internet on compatible hardware. Keep stable power and spare media.</li>
+<li>Keep credentials, private cards, recovery codes, signing keys and backups separately in protected storage. No secrets on this sheet.</li>
+<li>Production signing is a separate gate. Verify exact artifact and trust before installing; stop on failure.</li>
+</ul>
+<p class="source">Source: <code>liferaft-command/README.md</code>, <code>liferaft-command/docs/UNRAID.md</code>, <code>liferaft-command/docs/INTEGRATION.md</code>, <code>liferaft-docs/RELEASE_KEYS_PROCEDURE.md</code>. See README for dated release evidence and source checks.</p>
+</section>
+</main>
+</body>
+</html>

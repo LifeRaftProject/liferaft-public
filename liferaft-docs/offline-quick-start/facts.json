@@ -1,0 +1,298 @@
+{
+  "schema": "liferaft.doc-facts/1",
+  "about": "The source facts below verify exact public source evidence, not physical or live release claims. The manually reviewed public release rows identify dated official records; the offline checker verifies only the labels and exact URLs, never availability or signature.",
+  "documents": [
+    "README.md",
+    "reference.html"
+  ],
+  "facts": [
+    {
+      "id": "mini-version",
+      "shown": "0.1.0-alpha.14",
+      "source": "liferaft-mini/VERSION",
+      "whole": true,
+      "evidence": "0.1.0-alpha.14"
+    },
+    {
+      "id": "mini-classic-profile",
+      "shown": "esp32-classic-4mb",
+      "source": "liferaft-docs/DEVICE_COMPATIBILITY.md",
+      "evidence": "| `esp32-classic-4mb` | Original ESP32, revision 3.0 or newer | 4 MiB |"
+    },
+    {
+      "id": "mini-classic-status",
+      "shown": "an older version started on one real board",
+      "source": "liferaft-docs/DEVICE_COMPATIBILITY.md",
+      "evidence": "Emulator tested. An older version was started on one real board."
+    },
+    {
+      "id": "mini-s3-profile",
+      "shown": "xiao-esp32s3-sense",
+      "source": "liferaft-docs/DEVICE_COMPATIBILITY.md",
+      "evidence": "| `xiao-esp32s3-sense` | ESP32-S3 | 8 MiB | 8 MB PSRAM |"
+    },
+    {
+      "id": "mini-s3-status",
+      "shown": "emulator-tested, no recorded physical result",
+      "source": "liferaft-docs/DEVICE_COMPATIBILITY.md",
+      "evidence": "Emulator tested, never on a real board"
+    },
+    {
+      "id": "mini-refused",
+      "shown": "ESP32-S2, C3, C6, H2",
+      "source": "liferaft-docs/DEVICE_COMPATIBILITY.md",
+      "evidence": "ESP32-S2, C3, C6, H2"
+    },
+    {
+      "id": "mini-address",
+      "shown": "192.168.219.1",
+      "source": "liferaft-mini/profiles/network.json",
+      "evidence": "\"address\": \"192.168.219.1\""
+    },
+    {
+      "id": "mini-old-address",
+      "shown": "0.1.0-alpha.1 used 192.168.50.1",
+      "source": "liferaft-docs/RECOVERY.md",
+      "evidence": "(0.1.0-alpha.1: `http://192.168.50.1/`)"
+    },
+    {
+      "id": "mini-address-since",
+      "shown": "since 0.1.0-alpha.4",
+      "source": "liferaft-mini/VERSIONS.md",
+      "evidence": "## 0.1.0-alpha.4 · December 25, 2026\n\nNot tried on a real board. Address 192.168.219.1"
+    },
+    {
+      "id": "mini-recovery-proof",
+      "shown": "Last four characters of the recovery code",
+      "source": "liferaft-mini/frontend/src/locales/setup.en.json",
+      "evidence": "\"setup.proof\": \"Last four characters of the recovery code\""
+    },
+    {
+      "id": "mini-three-starts",
+      "shown": "three approximately 3-second plug/unplug starts",
+      "source": "liferaft-docs/RECOVERY.md",
+      "evidence": "From 0.1.0-alpha.4: plug in for about 3 seconds and unplug, three times in a row"
+    },
+    {
+      "id": "mini-recovery-status",
+      "shown": "without a real board",
+      "source": "liferaft-docs/RECOVERY.md",
+      "evidence": "**Written and tested without a real board.**"
+    },
+    {
+      "id": "mini-lost-both",
+      "shown": "hotspot settings, notices, approvals, log",
+      "source": "liferaft-docs/RECOVERY.md",
+      "evidence": "| Hotspot settings, notices, approvals, log |"
+    },
+    {
+      "id": "installer-version",
+      "shown": "0.1.0-alpha.8",
+      "source": "liferaft-installer/VERSION",
+      "whole": true,
+      "evidence": "0.1.0-alpha.8"
+    },
+    {
+      "id": "installer-installs",
+      "shown": "installed Mini 0.1.0-alpha.7",
+      "source": "liferaft-installer/README.md",
+      "evidence": "Installs Mini 0.1.0-alpha.7. Tested with a pretend board."
+    },
+    {
+      "id": "installer-windows",
+      "shown": "Windows 10 or 11",
+      "source": "liferaft-installer/READ ME FIRST.txt",
+      "evidence": "You need Windows 10 or 11."
+    },
+    {
+      "id": "installer-backups",
+      "shown": "%LOCALAPPDATA%\\LifeRaft\\PrivateBackups",
+      "source": "liferaft-installer/README.md",
+      "evidence": "Backups are in `%LOCALAPPDATA%\\LifeRaft\\PrivateBackups`. They can hold passwords."
+    },
+    {
+      "id": "hub-version",
+      "shown": "2.0.0-beta.8",
+      "source": "liferaft-pi/Cargo.toml",
+      "evidence": "version = \"2.0.0-beta.8\""
+    },
+    {
+      "id": "hub-hardware",
+      "shown": "Raspberry Pi 4 only",
+      "source": "liferaft-docs/DEVICE_COMPATIBILITY.md",
+      "evidence": "Raspberry Pi 4 only."
+    },
+    {
+      "id": "hub-card",
+      "shown": "64 GB or more",
+      "source": "INSTALL.md",
+      "evidence": "a good memory card (64 GB or more for a useful library)"
+    },
+    {
+      "id": "hub-guest",
+      "shown": "Life Raft Guest",
+      "source": "liferaft-pi/README.md",
+      "evidence": "| Guest Wi-Fi \"Life Raft Guest\" | `http://liferaft/` or `http://192.168.50.1/` |"
+    },
+    {
+      "id": "hub-private",
+      "shown": "192.168.51.1",
+      "source": "liferaft-pi/README.md",
+      "evidence": "| Private Wi-Fi \"Life Raft\" | `http://liferaft/` or `http://192.168.51.1/` |"
+    },
+    {
+      "id": "hub-preview-guest",
+      "shown": "http://localhost:8090",
+      "source": "liferaft-pi/README.md",
+      "evidence": "The guest page is at\nhttp://localhost:8090"
+    },
+    {
+      "id": "hub-preview-owner",
+      "shown": "http://localhost:8443",
+      "source": "liferaft-pi/README.md",
+      "evidence": "the dashboard at http://localhost:8443"
+    },
+    {
+      "id": "hub-key",
+      "shown": "keys/updates.private",
+      "source": "liferaft-pi/README.md",
+      "evidence": "Keep `keys/updates.private` to yourself"
+    },
+    {
+      "id": "hub-new-password",
+      "shown": "tools/new-password.sh",
+      "source": "liferaft-pi/README.md",
+      "evidence": "`tools/new-password.sh` in Ubuntu on Windows, with your `keys/updates.private`"
+    },
+    {
+      "id": "hub-radio",
+      "shown": "Sending not tested",
+      "source": "liferaft-docs/DEVICE_COMPATIBILITY.md",
+      "evidence": "| Heltec WiFi LoRa 32 V3, Meshtastic 2.7.26 | Recognized by a real hub. Sending not tested. |"
+    },
+    {
+      "id": "command-version",
+      "shown": "0.2.0-alpha.1",
+      "source": "liferaft-command/package.json",
+      "evidence": "\"version\": \"0.2.0-alpha.1\""
+    },
+    {
+      "id": "command-node",
+      "shown": "22.13",
+      "source": "liferaft-command/package.json",
+      "evidence": "\"node\": \">=22.13\""
+    },
+    {
+      "id": "command-address",
+      "shown": "http://127.0.0.1:4317/",
+      "source": "liferaft-command/README.md",
+      "evidence": "then http://127.0.0.1:4317/ on the same computer"
+    },
+    {
+      "id": "command-device-port",
+      "shown": "4318 disabled",
+      "source": "liferaft-command/docs/UNRAID.md",
+      "evidence": "Port 4318 is only for devices."
+    },
+    {
+      "id": "command-data",
+      "shown": "%USERPROFILE%\\.liferaft-command",
+      "source": "liferaft-command/README.md",
+      "evidence": "`%USERPROFILE%\\.liferaft-command`"
+    },
+    {
+      "id": "command-restore",
+      "shown": "node server.mjs restore",
+      "source": "liferaft-command/docs/UNRAID.md",
+      "evidence": "liferaft-command node server.mjs restore /restore/FILE.lrbackup"
+    },
+    {
+      "id": "command-before",
+      "shown": "command.sqlite.before-N",
+      "source": "liferaft-command/docs/UNRAID.md",
+      "evidence": "`command.sqlite.before-N`"
+    },
+    {
+      "id": "command-mem",
+      "shown": "512 MB",
+      "source": "liferaft-command/docs/UNRAID.md",
+      "evidence": "512 MB of memory at most"
+    },
+    {
+      "id": "build-node",
+      "shown": "Node.js 22.13 or newer",
+      "source": "BUILDING.md",
+      "evidence": "Node.js 22.13 or newer"
+    },
+    {
+      "id": "build-idf",
+      "shown": "ESP-IDF 5.5.7",
+      "source": "BUILDING.md",
+      "evidence": "ESP-IDF 5.5.7"
+    },
+    {
+      "id": "build-cargo-fetch",
+      "shown": "cargo fetch",
+      "source": "BUILDING.md",
+      "evidence": "cargo fetch                       # once, with the internet"
+    },
+    {
+      "id": "build-make-card-check",
+      "shown": "tools/make-card.sh --check",
+      "source": "BUILDING.md",
+      "evidence": "`tools/make-card.sh --check` lists what is missing"
+    },
+    {
+      "id": "command-sqlite-wal",
+      "shown": "command.sqlite-wal",
+      "source": "liferaft-command/docs/UNRAID.md",
+      "evidence": "(remove `command.sqlite-wal` and `command.sqlite-shm`)"
+    },
+    {
+      "id": "release-separate-gate",
+      "shown": "Production signing is a separate gate",
+      "source": "liferaft-docs/RELEASE_KEYS_PROCEDURE.md",
+      "evidence": "Production release signing is a separate release gate."
+    },
+    {
+      "id": "installer-development-only",
+      "shown": "development key signs test packages only",
+      "source": "liferaft-installer/README.md",
+      "evidence": "The development key signs test packages only"
+    },
+    {
+      "id": "unencrypted-device",
+      "shown": "Keep the legacy unencrypted device listener on port 4318 disabled",
+      "source": "liferaft-command/server.mjs",
+      "evidence": "The separate device-only HTTP listener is always unencrypted"
+    }
+  ],
+  "releases": [
+    {
+      "tag": "mini-0.1.3",
+      "url": "https://github.com/LifeRaftProject/liferaft-public/releases/tag/mini-0.1.3",
+      "reviewedOn": "2026-12-28"
+    },
+    {
+      "tag": "desktop-v0.1.0-alpha.1",
+      "url": "https://github.com/LifeRaftProject/liferaft-public/releases/tag/desktop-v0.1.0-alpha.1",
+      "reviewedOn": "2026-12-28"
+    },
+    {
+      "tag": "command-container-v0.2.0-alpha.1-2",
+      "url": "https://github.com/LifeRaftProject/liferaft-public/releases/tag/command-container-v0.2.0-alpha.1-2",
+      "reviewedOn": "2026-12-28"
+    },
+    {
+      "tag": "android-v0.3.0-alpha.5",
+      "url": "https://github.com/LifeRaftProject/liferaft-public/releases/tag/android-v0.3.0-alpha.5",
+      "reviewedOn": "2026-12-28"
+    },
+    {
+      "tag": "p0-preview.39",
+      "url": "https://github.com/LifeRaftProject/liferaft-public/releases/tag/p0-preview.39",
+      "reviewedOn": "2026-12-28"
+    }
+  ],
+  "reviewedPublicSource": "1888febd7248e0e9f7b1640fad5a769cc63c44bd"
+}

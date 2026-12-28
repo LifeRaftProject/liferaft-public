@@ -2,6 +2,8 @@
 
 What to do when something doesn't work any more. The installer shows the owner the same steps.
 
+For the source-tree versions and dated prerelease evidence, see the [Offline quick start and printable recovery reference](offline-quick-start/README.md).
+
 ## Life Raft Mini
 
 **Written and tested without a real board.**
