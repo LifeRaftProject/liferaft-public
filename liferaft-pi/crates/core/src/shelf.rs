@@ -69,6 +69,33 @@ pub struct Shelf {
     pub manifest: Manifest,
 }
 
+/// An unreadable private state is not a new installation. Until a readable
+/// restart prepares the shelf successfully, only built-in guides are served.
+const STATE_UNREADABLE: &str = "hub-state-unreadable";
+
+pub fn state_reads_restricted(root: &Path) -> bool {
+    !matches!(fs::symlink_metadata(root.join(STATE_UNREADABLE)), Err(e) if e.kind() == io::ErrorKind::NotFound)
+}
+
+/// Empty durable marker; never contains private settings and never follows a
+/// pre-existing link.
+pub fn restrict_state_reads(root: &Path) -> io::Result<()> {
+    match fs::OpenOptions::new().create_new(true).write(true).open(root.join(STATE_UNREADABLE)) {
+        Ok(marker) => marker.sync_all()?,
+        Err(e) if e.kind() == io::ErrorKind::AlreadyExists => {}
+        Err(e) => return Err(e),
+    }
+    fs::File::open(root)?.sync_all()
+}
+
+pub fn allow_state_reads(root: &Path) -> io::Result<()> {
+    match fs::remove_file(root.join(STATE_UNREADABLE)) {
+        Ok(()) => fs::File::open(root)?.sync_all(),
+        Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(()),
+        Err(e) => Err(e),
+    }
+}
+
 impl Shelf {
     pub fn open(dir: &Path) -> io::Result<Shelf> {
         let dir = dir.canonicalize()?;
@@ -86,11 +113,21 @@ impl Shelf {
     /// The newest shelf that can be read, or an empty one. The guest site
     /// always has something to work with.
     pub fn best(root: &Path) -> Shelf {
+        if state_reads_restricted(root) {
+            return Self::empty(root);
+        }
         let found = ["current", "previous"].iter().find_map(|name| Shelf::open(&root.join(name)).ok());
-        found.unwrap_or_else(|| Shelf {
+        if state_reads_restricted(root) {
+            return Self::empty(root);
+        }
+        found.unwrap_or_else(|| Self::empty(root))
+    }
+
+    fn empty(root: &Path) -> Shelf {
+        Shelf {
             dir: root.join("nothing"),
             manifest: Manifest { version: 1, rev: "empty".into(), items: Vec::new() },
-        })
+        }
     }
 
     pub fn get(&self, key: &str) -> Option<&ShelfItem> {

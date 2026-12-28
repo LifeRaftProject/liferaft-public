@@ -153,6 +153,8 @@ pub struct Hub {
     /// One new shelf at a time.
     publishing: Mutex<()>,
     inner: Mutex<Inner>,
+    /// Do not replace saved choices when the card could not be read.
+    state_unreadable: bool,
     /// Checking a password takes 128 MB, so one at a time.
     pub password_check: tokio::sync::Semaphore,
     started: Instant,
@@ -228,7 +230,16 @@ impl Hub {
     pub fn open(texts: Texts, folders: Folders, places: Places, store: Store, line: Line, first: FirstOwner) -> Hub {
         let site = texts.now();
         let mut notes = Vec::new();
-        notes.extend(bring_back(&folders, &places));
+        let loaded = keep::load_json::<Saved>(&places.state.join("hub.json"));
+        let state_unreadable = loaded.is_err();
+        if state_unreadable {
+            if let Err(e) = liferaft_core::shelf::restrict_state_reads(&places.share) {
+                eprintln!("guest read-only restriction could not be recorded: {e}");
+                notes.push("The guest read-only restriction could not be recorded.".into());
+            }
+        } else {
+            notes.extend(bring_back(&folders, &places));
+        }
         let catalog = Catalog::scan(&site.content, &folders).unwrap_or_else(|e| {
             eprintln!("the library could not be read: {e}");
             notes.push(
@@ -249,16 +260,21 @@ impl Hub {
             owner: first.owner.clone(),
             ..Saved::default()
         };
-        let mut saved = match keep::load_json::<Saved>(&places.state.join("hub.json")) {
+        let mut saved = match loaded {
             Ok(Found::Newest(saved)) => saved,
             Ok(Found::Nothing) => new(),
             Ok(Found::Older(saved)) => {
                 notes.push("Your last change was damaged on the memory card, so the hub went back to the one before it. Check what is shared and your notices.".into());
                 saved
             }
-            Ok(Found::Damaged) | Err(_) => {
+            Ok(Found::Damaged) => {
                 notes.push("What you had chosen could not be read from the memory card, so the hub is back to its first day. Choose what to share and a new password again, or restore a backup.".into());
                 new()
+            }
+            Err(e) => {
+                eprintln!("saved hub settings could not be read: {e}");
+                notes.push("Saved hub settings could not be read. Make the memory card readable and restart the hub. Settings have not been replaced.".into());
+                Saved::default()
             }
         };
         // A later version may have written what this one doesn't know.
@@ -296,7 +312,9 @@ impl Hub {
             Library { catalog, site, text: places.text.clone(), index: OnceLock::new(), maps: Arc::default() };
         let check = Checker::open(library_folders(&folders, &places), places.extras.clone(), &places.state);
         let own = folders.own.clone().map(Own::new);
-        own.iter().for_each(Own::tidy);
+        if !state_unreadable {
+            own.iter().for_each(Own::tidy);
+        }
         Hub {
             texts,
             library: RwLock::new(Arc::new(library)),
@@ -309,6 +327,7 @@ impl Hub {
             check,
             publishing: Mutex::new(()),
             inner: Mutex::new(inner),
+            state_unreadable,
             password_check: tokio::sync::Semaphore::new(1),
             started: Instant::now(),
         }
@@ -374,6 +393,7 @@ impl Hub {
 
     /// Changes the list of supplies. It only counts once it is saved.
     pub fn change_supplies<E>(&self, change: impl FnOnce(&mut Supplies) -> Result<(), E>) -> io::Result<Result<(), E>> {
+        self.require_readable_state()?;
         let mut list = self.supplies.lock().unwrap_or_else(|e| e.into_inner());
         let mut next = list.clone();
         if let Err(why) = change(&mut next) {
@@ -390,6 +410,7 @@ impl Hub {
 
     /// Looks through the folders again, after a file has come or gone.
     fn look_again(&self) -> io::Result<()> {
+        self.require_readable_state()?;
         let _one = self.publishing.lock();
         let site = self.site();
         let catalog = Catalog::scan(&site.content, &self.folders)?;
@@ -440,6 +461,7 @@ impl Hub {
 
     /// Begins to take a file, or goes on with one.
     pub fn begin_own(&self, name: &str, size: u64, title: &str, language: &str) -> Result<own::Coming, own::Refused> {
+        self.require_readable_state().map_err(|_| own::Refused::Save)?;
         let taken = |name: &str| self.has_file(name);
         let about = |name: &str| own::About::new(title, language, name, jiff::Timestamp::now().as_second());
         let own = self.own().ok_or(own::Refused::Save)?;
@@ -455,6 +477,7 @@ impl Hub {
 
     /// Changes something about the owner's own files, and then looks again.
     pub fn change_own<T>(&self, change: impl FnOnce(&Own) -> Result<T, own::Refused>) -> Result<T, own::Refused> {
+        self.require_readable_state().map_err(|_| own::Refused::Save)?;
         let done = change(&*self.own().ok_or(own::Refused::Save)?)?;
         self.look_again().map_err(|_| own::Refused::Save)?;
         Ok(done)
@@ -472,6 +495,7 @@ impl Hub {
 
     /// Takes a file out of the library. Guests lose it first.
     pub fn remove_own(&self, name: &str) -> Result<(), own::Refused> {
+        self.require_readable_state().map_err(|_| own::Refused::Save)?;
         let key = own::key(name).ok_or(own::Refused::Unknown)?;
         let mut selection = self.lock().saved.selection.clone();
         if selection.remove(&key) {
@@ -484,7 +508,21 @@ impl Hub {
     /// Makes sure that guests see what was chosen, even if the shelf was
     /// damaged. Reading a large library for the first time takes a while, so
     /// the dashboard doesn't wait for this.
+    pub fn state_unreadable(&self) -> bool {
+        self.state_unreadable
+    }
+
+    fn require_readable_state(&self) -> io::Result<()> {
+        if self.state_unreadable {
+            return Err(io::Error::other("saved hub settings could not be read"));
+        }
+        Ok(())
+    }
+
     pub fn prepare(&self) {
+        if self.state_unreadable {
+            return;
+        }
         let _one = self.publishing.lock();
         let (selection, pending) = {
             let inner = self.lock();
@@ -496,7 +534,7 @@ impl Hub {
         let ready = self.store.withdraw_pending(&selection, &pending).and_then(|_| {
             self.store.publish(&self.library().catalog, &selection, Some(&self.places.text))
         });
-        if let Err(e) = ready {
+        if let Err(e) = &ready {
             eprintln!("could not make the guest shelf: {e}");
             let note = if pending.is_empty() {
                 "The guides for guests could not be prepared, so guests see the ones from before. The memory card may be full or worn out."
@@ -505,7 +543,15 @@ impl Hub {
             };
             self.lock().notes.push(note.into());
         }
-        self.keep(&self.lock());
+        let saved = self.save(&self.lock());
+        if let Err(e) = &saved {
+            eprintln!("could not save: {e}");
+        }
+        if ready.is_ok() && saved.is_ok()
+            && let Err(e) = liferaft_core::shelf::allow_state_reads(&self.places.share)
+        {
+            eprintln!("guest read-only restriction could not be cleared: {e}");
+        }
     }
 
     pub fn lock(&self) -> MutexGuard<'_, Inner> {
@@ -519,6 +565,7 @@ impl Hub {
 
     /// Saves the state, and tells the guest side what it should know.
     pub fn save(&self, inner: &Inner) -> io::Result<()> {
+        self.require_readable_state()?;
         keep::save_json(&self.places.state.join("hub.json"), &inner.saved, true)?;
         let saved = &inner.saved;
         // What stays private doesn't even get to the part for guests.
@@ -544,6 +591,7 @@ impl Hub {
 
     /// Makes a new guest shelf. Guests keep the old one if anything fails.
     pub fn publish(&self, selection: Selection) -> io::Result<()> {
+        self.require_readable_state()?;
         let _one = self.publishing.lock();
         let (active, pending) = {
             let inner = self.lock();
@@ -576,6 +624,7 @@ impl Hub {
 
     /// Everything the owner would miss, for a backup.
     pub fn pack(&self) -> Option<Parts> {
+        self.require_readable_state().ok()?;
         let Answer::Keepsake(device) = self.line.ask(Ask::Keepsake) else { return None };
         let about = serde_json::json!({ "made": jiff::Timestamp::now(), "version": env!("CARGO_PKG_VERSION") });
         let mut parts = Parts::new();
@@ -593,6 +642,7 @@ impl Hub {
     /// Puts a backup back. Everything is checked before anything is replaced,
     /// and it counts from the next start on.
     pub fn unpack(&self, parts: Parts) -> Result<(), &'static str> {
+        self.require_readable_state().map_err(|_| "save")?;
         fn part<T: serde::de::DeserializeOwned>(parts: &Parts, name: &str) -> Result<T, &'static str> {
             parts.get(name).and_then(|b| serde_json::from_slice(b).ok()).ok_or("not-a-backup")
         }

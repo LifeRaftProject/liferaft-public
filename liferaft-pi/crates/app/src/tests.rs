@@ -1605,6 +1605,191 @@ async fn a_damaged_vault_is_told_about() {
     assert!(page().await.contains("Unlock") && !page().await.contains("damaged"));
 }
 
+
+fn reopen_settings(raft: &Raft, share: &Path) -> Hub {
+    let at = |name: &str| raft.dir.path().join(name);
+    let folders = Folders {
+        documents: at("docs"), books: None, archives: None,
+        maps: Some(at("maps")), apps: Some(at("apps")), own: Some(at("own")),
+    };
+    let places = Places { state: at("state"), share: share.into(), text: at("text"), extras: Extras::default() };
+    let store = Store::new(share, shelf::Place::Link);
+    let first = FirstOwner { owner: Some(PROOF.clone()), selection: Some(["cert-en".into()].into()) };
+    Hub::open(Texts::by(&at("share"), town).unwrap(), folders, places, store, raft.hub.line.clone(), first)
+}
+
+fn settings_unreadable(raft: &Raft) -> (Vec<u8>, Vec<u8>) {
+    let at = |name: &str| raft.dir.path().join(name);
+    let original = std::fs::read(at("state/hub.json")).unwrap();
+    let before = std::fs::read(at("state/.hub.json.before")).unwrap();
+    std::fs::rename(at("state/hub.json"), at("state/held")).unwrap();
+    std::fs::rename(at("state/.hub.json.before"), at("state/held-before")).unwrap();
+    // ELOOP, not a missing file or confirmed damaged JSON. Portable under
+    // hosted Linux, including root; mode bits alone would not establish this.
+    std::os::unix::fs::symlink(at("state/hub.json"), at("state/hub.json")).unwrap();
+    (original, before)
+}
+
+fn restore_readable_settings(raft: &Raft) {
+    let at = |name: &str| raft.dir.path().join(name);
+    std::fs::remove_file(at("state/hub.json")).unwrap();
+    std::fs::rename(at("state/held"), at("state/hub.json")).unwrap();
+    std::fs::rename(at("state/held-before"), at("state/.hub.json.before")).unwrap();
+}
+
+fn settings_router(raft: &Raft, hub: Arc<Hub>) -> Router {
+    let old = &raft.dashboard;
+    owner::router(Arc::new(Owner {
+        hub, hosts: old.hosts.clone(), guest_link: old.guest_link.clone(), preview: old.preview.clone(),
+        certificates: old.certificates.clone(), radios: old.radios.clone(), radio_copies: old.radio_copies.clone(),
+        link: old.link.clone(),
+    })).layer(axum::Extension(Peer("192.168.51.20".parse().unwrap())))
+}
+
+#[tokio::test]
+async fn hub_settings_read_error_is_not_a_first_day() {
+    let raft = raft(1);
+    let at = |name: &str| raft.dir.path().join(name);
+    raft.hub.publish(["cert-en".into()].into()).unwrap();
+    raft.hub.publish(["water-en".into()].into()).unwrap();
+    let (cookie, key) = raft.sign_in(PASSWORD).await.unwrap();
+    let fields = [
+        ("key", key.as_str()), ("message_en", "Fixture notice before read error"),
+        ("message_es", "Aviso de prueba"), ("area_en", "Fixture area"),
+        ("source", "Fixture source"), ("age_minutes", "0"), ("hours", "3"),
+    ];
+    assert_eq!(location(&raft.send("/notices", &cookie, &fields).await), "/notices?done=posted");
+    assert!(raft.page("/en/").await.contains("Fixture notice before read error"));
+    let current = std::fs::read_link(at("share/current")).unwrap();
+    let previous = std::fs::read_link(at("share/previous")).unwrap();
+    let posted = std::fs::read(at("share/notices.json")).unwrap();
+    let (original, before) = settings_unreadable(&raft);
+    assert_eq!(raft.get("/file/water-en").await.status(), StatusCode::OK);
+    let hub = Arc::new(reopen_settings(&raft, &at("share")));
+    hub.prepare();
+    assert!(std::fs::symlink_metadata(at("state/hub.json")).unwrap().file_type().is_symlink());
+    assert!(std::fs::read(at("state/held")).unwrap() == original);
+    assert!(std::fs::read(at("state/held-before")).unwrap() == before);
+    assert!(!at("state/.hub.json.before").exists());
+    assert!(at("share/hub-state-unreadable").exists());
+    assert_eq!(std::fs::read_link(at("share/current")).unwrap(), current);
+    assert_eq!(std::fs::read_link(at("share/previous")).unwrap(), previous);
+    assert!(std::fs::read(at("share/notices.json")).unwrap() == posted);
+    assert!(hub.lock().saved.owner.is_none());
+    assert!(hub.lock().saved.selection.is_empty());
+    assert!(hub.save(&hub.lock()).is_err());
+    assert!(hub.publish(["cert-en".into()].into()).is_err());
+    assert!(hub.pack().is_none());
+    assert_eq!(raft.get("/file/water-en").await.status(), StatusCode::NOT_FOUND);
+    assert_eq!(raft.get("/file/cert-en").await.status(), StatusCode::NOT_FOUND);
+    assert!(!raft.page("/en/").await.contains("Fixture notice before read error"));
+    let router = settings_router(&raft, hub);
+    let page = router.clone().oneshot(Request::get("/signin").header("host", "raft:8443").body(Body::empty()).unwrap()).await.unwrap();
+    assert_eq!(page.status(), StatusCode::SERVICE_UNAVAILABLE);
+    assert!(text(page).await.contains("restart"));
+    let sign_in = || Request::post("/signin").header("host", "raft:8443")
+        .header("origin", "https://raft:8443").header("content-type", "application/x-www-form-urlencoded")
+        .body(Body::from(format!("password={}", crate::web::encode(PASSWORD)))).unwrap();
+    let response = router.oneshot(sign_in()).await.unwrap();
+    assert_eq!(response.status(), StatusCode::SERVICE_UNAVAILABLE);
+    assert!(!response.headers().contains_key(header::SET_COOKIE));
+
+    restore_readable_settings(&raft);
+    let hub = Arc::new(reopen_settings(&raft, &at("share")));
+    assert!(at("share/hub-state-unreadable").exists(), "keep restriction until preparation");
+    assert!(hub.lock().saved.owner.is_some());
+    assert_eq!(hub.lock().saved.selection, ["water-en".into()].into());
+    std::fs::rename(at("share/shelves"), at("share/held-shelves")).unwrap();
+    std::fs::write(at("share/shelves"), "not a directory").unwrap();
+    hub.prepare();
+    assert!(at("share/hub-state-unreadable").exists(), "preparation failure must retain restriction");
+    std::fs::remove_file(at("share/shelves")).unwrap();
+    std::fs::rename(at("share/held-shelves"), at("share/shelves")).unwrap();
+    hub.prepare();
+    assert!(!at("share/hub-state-unreadable").exists());
+    assert_eq!(raft.get("/file/water-en").await.status(), StatusCode::OK);
+    assert_eq!(raft.get("/file/cert-en").await.status(), StatusCode::NOT_FOUND);
+    assert!(raft.page("/en/").await.contains("Fixture notice before read error"));
+    let response = settings_router(&raft, hub).oneshot(sign_in()).await.unwrap();
+    assert!(response.headers().contains_key(header::SET_COOKIE));
+}
+
+#[tokio::test]
+async fn hub_settings_read_error_marker_refuses_cached_previous() {
+    let raft = raft(1);
+    let at = |name: &str| raft.dir.path().join(name);
+    raft.hub.publish(["cert-en".into()].into()).unwrap();
+    raft.hub.publish(["water-en".into()].into()).unwrap();
+    std::fs::rename(at("share/current"), at("share/held-current")).unwrap();
+    assert_eq!(raft.get("/file/cert-en").await.status(), StatusCode::OK);
+    std::fs::write(at("share/hub-state-unreadable"), "").unwrap();
+    assert_eq!(raft.get("/file/cert-en").await.status(), StatusCode::NOT_FOUND);
+    assert_eq!(raft.get("/en/").await.status(), StatusCode::OK);
+    assert!(shelf::Shelf::best(&at("share")).manifest.items.is_empty());
+    std::fs::rename(at("share/held-current"), at("share/current")).unwrap();
+    assert_eq!(raft.get("/file/water-en").await.status(), StatusCode::NOT_FOUND);
+    std::fs::remove_file(at("share/hub-state-unreadable")).unwrap();
+    assert_eq!(raft.get("/file/water-en").await.status(), StatusCode::OK);
+    assert_eq!(raft.get("/file/cert-en").await.status(), StatusCode::NOT_FOUND);
+}
+
+
+#[tokio::test]
+async fn hub_settings_read_error_marker_clear_does_not_revive_cached_previous() {
+    let raft = raft(1);
+    let at = |name: &str| raft.dir.path().join(name);
+    raft.hub.publish(["cert-en".into()].into()).unwrap();
+    raft.hub.publish(["water-en".into()].into()).unwrap();
+    let current = std::fs::read_link(at("share/current")).unwrap();
+    let previous = std::fs::read_link(at("share/previous")).unwrap();
+    let manifest = at("share/current/shelf.json");
+    let held = at("share/held-manifest");
+    std::fs::rename(&manifest, &held).unwrap();
+    assert_eq!(raft.get("/file/cert-en").await.status(), StatusCode::OK, "normal fallback remains available");
+    std::fs::write(at("share/hub-state-unreadable"), "").unwrap();
+    std::fs::rename(&held, &manifest).unwrap();
+    // No guest request occurred while restricted. Even so the earlier
+    // fallback must not survive unchanged pointer names.
+    std::fs::remove_file(at("share/hub-state-unreadable")).unwrap();
+    assert_eq!(std::fs::read_link(at("share/current")).unwrap(), current);
+    assert_eq!(std::fs::read_link(at("share/previous")).unwrap(), previous);
+    assert_eq!(raft.get("/file/cert-en").await.status(), StatusCode::NOT_FOUND);
+    assert_eq!(raft.get("/file/water-en").await.status(), StatusCode::OK);
+}
+
+#[tokio::test]
+async fn hub_settings_read_error_marker_failure_does_not_enable_owner() {
+    let raft = raft(1);
+    let at = |name: &str| raft.dir.path().join(name);
+    raft.hub.publish(["water-en".into()].into()).unwrap();
+    let (original, before) = settings_unreadable(&raft);
+    std::fs::write(at("blocked-share"), "not a directory").unwrap();
+    let hub = Arc::new(reopen_settings(&raft, &at("blocked-share")));
+    hub.prepare();
+    assert!(std::fs::symlink_metadata(at("state/hub.json")).unwrap().file_type().is_symlink());
+    assert!(std::fs::read(at("state/held")).unwrap() == original);
+    assert!(std::fs::read(at("state/held-before")).unwrap() == before);
+    assert!(hub.lock().saved.owner.is_none());
+    assert!(hub.lock().notes.iter().any(|n| n.contains("restriction could not be recorded")));
+    let response = settings_router(&raft, hub).oneshot(Request::get("/signin").header("host", "raft:8443")
+        .body(Body::empty()).unwrap()).await.unwrap();
+    assert_eq!(response.status(), StatusCode::SERVICE_UNAVAILABLE);
+}
+
+#[tokio::test]
+async fn hub_confirmed_settings_damage_still_uses_first_day() {
+    let raft = raft(1);
+    let at = |name: &str| raft.dir.path().join(name);
+    std::fs::write(at("state/hub.json"), "damaged").unwrap();
+    std::fs::write(at("state/.hub.json.before"), "also damaged").unwrap();
+    let hub = reopen_settings(&raft, &at("share"));
+    assert!(hub.lock().saved.owner.is_some());
+    assert!(hub.lock().saved.selection.contains("cert-en"));
+    hub.prepare();
+    assert!(!at("share/hub-state-unreadable").exists());
+    assert_eq!(raft.get("/file/cert-en").await.status(), StatusCode::OK);
+}
+
 /// The first start of a card that was made with the settings of an old one.
 #[tokio::test]
 async fn guests_keep_what_they_could_read_before() {
