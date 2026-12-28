@@ -91,11 +91,16 @@ export function integrations(store, now, keys, dirs, fetcher = fetch) {
   const { get, run, tx } = store
   const row = id => get('SELECT * FROM integrations WHERE id=?', id) ?? { id, enabled: 0, config: '{}', secret: null, tested: null, result: '' }
   const ferretFile = () => join(dirs.import, 'ferret', 'inventory.json')
-  async function states(config, secret) {
+  // A successful save retires all reads started with an older setup.
+  let homeSetup = new AbortController()
+  const requireCurrent = signal => { if (signal?.aborted) refuse(409, 'integration_changed') }
+  async function states(config, secret, signal) {
     const out = []
     for (const e of config.entities) {
+      requireCurrent(signal)
       if (!ENTITY.test(e)) refuse(400, 'invalid_entity')
-      let r; try { r = await fetcher(`${config.url}/api/states/${e}`, { headers: { Authorization: `Bearer ${secret}` }, redirect: 'error', signal: AbortSignal.timeout(5000) }) } catch { refuse(502, 'home_assistant_unreachable') }
+      let r; try { r = await fetcher(`${config.url}/api/states/${e}`, { headers: { Authorization: `Bearer ${secret}` }, redirect: 'error', signal: AbortSignal.any([signal, AbortSignal.timeout(5000)]) }) } catch { requireCurrent(signal); refuse(502, 'home_assistant_unreachable') }
+      if (signal.aborted) { void r.body?.cancel().catch(() => {}); requireCurrent(signal) }
       // An error response is not a reading, and its body is not needed.
       if (r.status !== 200) {
         void r.body?.cancel().catch(() => {})
@@ -107,11 +112,13 @@ export function integrations(store, now, keys, dirs, fetcher = fetch) {
       const parts = []; let size = 0
       try {
         for await (const part of r.body ?? []) {
+          requireCurrent(signal)
           size += part.byteLength
           if (size > 65536) refuse(502, 'answer_too_large')
           parts.push(part)
         }
       } catch (err) { if (err.status) throw err; refuse(502, 'home_assistant_unreachable') }
+      requireCurrent(signal)
       let j; try { j = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(Buffer.concat(parts))) } catch { refuse(502, 'answer_not_understood') }
       if (!j || typeof j !== 'object' || Array.isArray(j) || typeof j.state !== 'string' || j.entity_id !== undefined && j.entity_id !== e) refuse(502, 'answer_not_understood')
       const a = j.attributes && typeof j.attributes === 'object' && !Array.isArray(j.attributes) ? j.attributes : {}
@@ -160,16 +167,22 @@ export function integrations(store, now, keys, dirs, fetcher = fetch) {
       const kept = secret === undefined ? moved ? null : old.secret : secret === '' ? null : keys.hide(secret)
       if (id === 'home_assistant') { let u; try { u = new URL(config.url) } catch { refuse(400, 'check_these_fields', { url: 'invalid' }) } if (!['http:', 'https:'].includes(u.protocol) || u.username || u.search || u.hash || u.pathname !== '/') refuse(400, 'check_these_fields', { url: 'invalid' }); config = { ...config, url: u.origin }; if (enabled && !kept) refuse(400, 'check_these_fields', { secret: 'missing' }) }
       run('INSERT INTO integrations(id,enabled,config,secret) VALUES(?,?,?,?) ON CONFLICT(id) DO UPDATE SET enabled=excluded.enabled, config=excluded.config, secret=excluded.secret, tested=NULL, result=\'\'', id, +enabled, JSON.stringify(config), kept)
+      if (id === 'home_assistant') { homeSetup.abort(); homeSetup = new AbortController() }
       return this.shown(id)
     },
     async read(id) {
       const r = row(id), c = JSON.parse(r.config)
       if (!r.enabled) refuse(409, 'integration_off')
+      const signal = id === 'home_assistant' ? homeSetup.signal : null
       try {
-        const got = id === 'home_assistant' ? await states(c, keys.show(r.secret)) : this.snapshot(c)
+        const got = id === 'home_assistant' ? await states(c, keys.show(r.secret), signal) : this.snapshot(c)
+        requireCurrent(signal)
         run("UPDATE integrations SET tested=?, result='good' WHERE id=?", now(), id)
         return got
-      } catch (e) { run('UPDATE integrations SET tested=?, result=? WHERE id=?', now(), e.status ? e.message : 'local_error', id); throw e }
+      } catch (e) {
+        requireCurrent(signal)
+        run('UPDATE integrations SET tested=?, result=? WHERE id=?', now(), e.status ? e.message : 'local_error', id); throw e
+      }
     },
     snapshot(c) {
       return readFerretSnapshot(c).items
