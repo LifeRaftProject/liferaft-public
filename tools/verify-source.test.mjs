@@ -122,3 +122,34 @@ test('manifest pathname replacement is also refused',t=>{
  assert.match(result.stderr,/Source verification failed/)
  assert(!result.stderr.includes(f.source))
 })
+
+function addFile(f,name,body='synthetic namespace fixture'){
+ const bytes=Buffer.from(body), at=path.join(f.source,...name.split('/'))
+ fs.mkdirSync(path.dirname(at),{recursive:true});fs.writeFileSync(at,bytes)
+ f.entries.push({path:name,bytes:bytes.length,sha256:hash(bytes)})
+ f.manifests()
+}
+function portableRefusal(f){
+ const result=f.run();assert.equal(result.status,1,result.stdout+result.stderr)
+ assert.match(result.stderr,/Source verification failed/);assert(!result.stderr.includes(f.source))
+}
+const caseFixture={skip:process.platform==='win32'||process.platform==='darwin'?'requires case-sensitive synthetic filesystem':false}
+test('case-conflicting directory prefixes are refused',caseFixture,t=>{
+ const f=fixture(t);addFile(f,'Nested/other.txt');portableRefusal(f)
+})
+test('case-folded file and directory conflicts are refused',caseFixture,t=>{
+ const f=fixture(t);addFile(f,'EMPTY.TXT/other.txt');portableRefusal(f)
+})
+test('an empty case-folded directory alias also fails the actual walk',caseFixture,t=>{
+ const f=fixture(t);fs.mkdirSync(path.join(f.source,'NESTED'));portableRefusal(f)
+})
+test('empty unsafe directory names are refused even without manifest entries',t=>{
+ const f=fixture(t);fs.mkdirSync(path.join(f.source,'.git'));portableRefusal(f)
+})
+test('Windows reserved superscript device components are refused',{skip:process.platform==='win32'?'requires a filesystem permitting the invalid portable name':false},t=>{
+ const f=fixture(t);addFile(f,'nested/COM¹.txt');portableRefusal(f)
+})
+test('shared directory prefixes and safe empty directories remain valid',t=>{
+ const f=fixture(t);addFile(f,'nested/other.txt');addFile(f,'nested/deeper/leaf.txt')
+ fs.mkdirSync(path.join(f.source,'unused'));const result=f.run();assert.equal(result.status,0,result.stderr);assert.match(result.stdout,/Verified 4 source files/)
+})
