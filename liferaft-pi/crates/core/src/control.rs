@@ -2183,6 +2183,59 @@ mod tests {
         assert_eq!(bench.ready(1).answer(Ask::GoBack, 0), Answer::No { why: No::NoUpdates });
     }
 
+
+    #[test]
+    fn failed_distinct_update_keeps_waiting_status_until_successful_retry() {
+        use ed25519_dalek::SigningKey;
+        let bench = Bench::new();
+        let key = SigningKey::from_bytes(&[7; 32]);
+        let dir = bench.dir.path().join("system");
+        std::fs::create_dir(&dir).unwrap();
+        let file = |version, layer: &[u8], news| {
+            let mut bytes = Vec::new();
+            crate::update::make(layer, version, "card-1", news, &key, &mut bytes).unwrap();
+            bytes
+        };
+        let public = key.verifying_key();
+        Layers::new(&dir, "card-1", None).install(&file("2.0.1", b"known good", "Current")[..], &public).unwrap();
+        let current = Layers::new(&dir, "card-1", Some("2.0.1".into()));
+        current.all_is_well().unwrap();
+        current.install(&file("2.0.2", b"queued", "Previous trial")[..], &public).unwrap();
+        let setup = Setup {
+            layers: Some(current),
+            signer: Some(public),
+            ..Setup::without_updates(bench.dir.path())
+        };
+        let mut c = Controller::start(pretend(1), setup, 0);
+        c.health.battery = Some(Battery { percent: 100, charging: true });
+        let incoming = bench.dir.path().join("incoming");
+        std::fs::write(&incoming, file("2.0.3", b"replacement", "New trial")).unwrap();
+        let blocked = dir.join(".next.new");
+        std::fs::create_dir(&blocked).unwrap();
+
+        assert_eq!(c.status(0).updates.unwrap().waiting.as_deref(), Some("2.0.2"));
+        assert_eq!(c.answer(Ask::TakeUpdate, 0), Answer::No { why: No::Update(Refused::Save) });
+        let waiting = c.status(0).updates.unwrap();
+        assert_eq!(waiting.waiting.as_deref(), Some("2.0.2"));
+        assert_eq!(waiting.news.as_deref(), Some("Previous trial"));
+        assert_eq!(waiting.running.as_deref(), Some("2.0.1"));
+        assert_eq!(std::fs::read(dir.join("current")).unwrap(), b"2.0.1\n");
+        assert_eq!(std::fs::read(dir.join("next")).unwrap(), b"2.0.2 0\n");
+        assert_eq!(std::fs::read(dir.join("2.0.1.layer")).unwrap(), b"known good");
+        assert_eq!(std::fs::read(dir.join("2.0.2.layer")).unwrap(), b"queued");
+
+        std::fs::remove_dir(blocked).unwrap();
+        assert_eq!(c.answer(Ask::TakeUpdate, 1), Answer::Done);
+        let waiting = c.status(1).updates.unwrap();
+        assert_eq!(waiting.waiting.as_deref(), Some("2.0.3"));
+        assert_eq!(waiting.news.as_deref(), Some("New trial"));
+        assert_eq!(waiting.running.as_deref(), Some("2.0.1"));
+        assert_eq!(std::fs::read(dir.join("current")).unwrap(), b"2.0.1\n");
+        assert_eq!(std::fs::read(dir.join("next")).unwrap(), b"2.0.3 0\n");
+        assert_eq!(std::fs::read(dir.join("2.0.1.layer")).unwrap(), b"known good");
+        assert_eq!(std::fs::read(dir.join("2.0.2.layer")).unwrap(), b"queued");
+    }
+
     /// While the hub starts, the other parts come one after the other.
     #[test]
     fn a_part_that_has_come_is_not_called_missing_for_long() {

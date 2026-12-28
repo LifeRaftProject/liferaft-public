@@ -345,13 +345,17 @@ impl Layers {
             Refused::Save
         })?;
         let mut save = || {
-            // A layer on trial must not change under the script's feet.
-            self.clear_line("next")?;
+            // check_version excludes all referenced names. Prepare this
+            // distinct layer while the previous trial remains scheduled.
             draft.publish(&self.layer(&manifest.version))?;
             self.set_line(&format!("{}.sum", manifest.version), &manifest.sha256)?;
             self.set_line(&format!("{}.news", manifest.version), &manifest.news)?;
-            // The owner is trying again, so older failures no longer count.
+            // Reset the global bad-start counter for the new trial. If the
+            // final publication fails, the old trial keeps its own try count.
             self.set_line("starts", "0")?;
+            // This rename publishes the new reference only after its files
+            // are complete. A later settle error is ambiguous across a cut;
+            // the earlier referenced artifacts have not been erased.
             self.set_line("next", &format!("{} 0", manifest.version))
         };
         save().map_err(|_| Refused::Save)?;
@@ -1279,6 +1283,93 @@ mod tests {
         assert_eq!(fs::read(at.join("next")).unwrap(), b"2.0.2 0\n");
         assert_eq!(fs::read(at.join("2.0.2.layer")).unwrap(), b"new signed retry");
         assert_eq!(start(at).as_deref(), Some("2.0.2"));
+    }
+
+
+    fn failed_distinct_replacement_keeps_queue(blocker: &str) {
+        let dir = tempfile::tempdir().unwrap();
+        let at = dir.path();
+        let public = key().verifying_key();
+        queued_update(at);
+        let hub = put(at, Some("2.0.1"));
+        hub.set_line("next", "2.0.2 1").unwrap();
+        hub.set_line("starts", "1").unwrap();
+        let good = keep_layer_bytes(at, "2.0.1");
+        let trial = keep_layer_bytes(at, "2.0.2");
+        let blocked = at.join(blocker);
+        fs::create_dir(&blocked).unwrap();
+        let result = hub.install(&file("2.0.3", b"distinct signed layer")[..], &public);
+        assert_eq!(result, Err(Refused::Save));
+        assert_eq!(fs::read(at.join("next")).ok().as_deref(), Some(b"2.0.2 1\n".as_slice()), "failed replacement must leave the queued trial and its try count intact");
+        assert_eq!(fs::read(at.join("current")).unwrap(), b"2.0.1\n");
+        assert_layer_kept(&good);
+        assert_layer_kept(&trial);
+        assert!(fresh_stages(at).is_empty());
+        // The global bad-start counter is reset just before publishing next,
+        // not a trial's own count. If that last publication fails, the old
+        // queued trial is still scheduled with its original count.
+        let starts = if blocker == ".next.new" { b"0\n" } else { b"1\n" };
+        assert_eq!(fs::read(at.join("starts")).unwrap(), starts);
+
+        // The ordinary healthy-current cleanup and next boot must still
+        // recognize this trial; unreferenced partial replacement artifacts
+        // may be reclaimed by the normal cleanup.
+        fs::remove_dir(blocked).unwrap();
+        hub.all_is_well().unwrap();
+        assert_layer_kept(&good);
+        assert_layer_kept(&trial);
+        assert_eq!(fs::read(at.join("next")).unwrap(), b"2.0.2 1\n");
+        assert_eq!(start(at).as_deref(), Some("2.0.2"));
+        assert_eq!(fs::read(at.join("next")).unwrap(), b"2.0.2 2\n");
+    }
+
+    #[test]
+    fn failed_replacement_layer_rename_keeps_queued_trial() {
+        failed_distinct_replacement_keeps_queue("2.0.3.layer");
+    }
+
+    #[test]
+    fn failed_replacement_checksum_write_keeps_queued_trial() {
+        failed_distinct_replacement_keeps_queue("2.0.3.sum");
+    }
+
+    #[test]
+    fn failed_replacement_news_write_keeps_queued_trial() {
+        failed_distinct_replacement_keeps_queue("2.0.3.news");
+    }
+
+    #[test]
+    fn failed_replacement_start_counter_write_keeps_queued_trial() {
+        failed_distinct_replacement_keeps_queue(".starts.new");
+    }
+
+    #[test]
+    fn failed_replacement_next_publication_keeps_queued_trial() {
+        failed_distinct_replacement_keeps_queue(".next.new");
+    }
+
+    #[test]
+    fn successful_distinct_replacement_still_schedules_the_new_trial() {
+        let dir = tempfile::tempdir().unwrap();
+        let at = dir.path();
+        let public = key().verifying_key();
+        queued_update(at);
+        let good = keep_layer_bytes(at, "2.0.1");
+        let trial = keep_layer_bytes(at, "2.0.2");
+        let hub = put(at, Some("2.0.1"));
+        hub.set_line("next", "2.0.2 1").unwrap();
+        hub.set_line("starts", "1").unwrap();
+        let manifest = hub.install(&file("2.0.3", b"distinct signed layer")[..], &public).unwrap();
+        assert_eq!(fs::read(at.join("current")).unwrap(), b"2.0.1\n");
+        assert_eq!(fs::read(at.join("next")).unwrap(), b"2.0.3 0\n");
+        assert_eq!(fs::read(at.join("starts")).unwrap(), b"0\n");
+        assert_layer_kept(&good);
+        assert_layer_kept(&trial);
+        assert_eq!(fs::read(at.join("2.0.3.layer")).unwrap(), b"distinct signed layer");
+        assert_eq!(fs::read_to_string(at.join("2.0.3.sum")).unwrap().trim(), manifest.sha256);
+        assert_eq!(fs::read_to_string(at.join("2.0.3.news")).unwrap().trim(), manifest.news);
+        assert!(fresh_stages(at).is_empty());
+        assert_eq!(start(at).as_deref(), Some("2.0.3"));
     }
 
     #[test]
