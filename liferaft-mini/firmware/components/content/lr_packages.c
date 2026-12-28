@@ -1,5 +1,6 @@
 #include "lr_packages.h"
 #include <dirent.h>
+#include <errno.h>
 #include <string.h>
 #include <strings.h>
 #include <sys/stat.h>
@@ -102,6 +103,13 @@ bool lr_packages_manifest(lr_packages *k, lr_package *one, const char *folder, c
 lr_signed lr_packages_signed(const lr_packages *k, const uint8_t *manifest_sha, const uint8_t *signature, size_t len) {
     return k->publisher_key && lr_signature_ok(k->publisher_key, manifest_sha, signature, len) ? LR_SIGNED_VALID : LR_SIGNED_INVALID;
 }
+/* Only a confirmed missing directory is absent. An unreadable path is not permission to move or erase another. */
+static int directory_state(const char *path) {
+    struct stat info;
+    if (!*path) return -1;
+    if (stat(path, &info)) return errno == ENOENT ? 0 : -1;
+    return S_ISDIR(info.st_mode) ? 1 : -1;
+}
 static void read_package(lr_packages *k, const char *folder) {
     if (!lr_package_id_ok(folder)) return;
     char path[320];
@@ -116,13 +124,15 @@ static void read_package(lr_packages *k, const char *folder) {
     char *signature = lr_packages_small_file(path, 80, &signature_len);
     struct stat info;
     if (signature) one->signature = lr_packages_signed(k, one->manifest_sha, (const uint8_t *)signature, signature_len);
-    else if (!stat(path, &info)) one->signature = LR_SIGNED_INVALID;
+    else if (!stat(path, &info) || errno != ENOENT) one->signature = LR_SIGNED_INVALID;
     lr_free(signature);
     /* Sizes are quick to compare. The contents are checked before anything is published. */
     for (int i = 0; i < one->file_count && !one->damaged; i++) {
         lr_packages_path(k, folder, one->files[i].path, path, sizeof path);
         one->damaged = !*path || stat(path, &info) || !S_ISREG(info.st_mode) || (uint64_t)info.st_size != one->files[i].size;
     }
+    lr_packages_aside(k, folder, path, sizeof path);
+    one->replacement_pending = !one->damaged && one->signature != LR_SIGNED_INVALID && directory_state(path) == 1;
     k->count++;
 }
 /* What another package needs: present and new enough. */
@@ -190,6 +200,46 @@ int lr_packages_make_folders(const lr_packages *k, char *path, bool whole) {
         if (!*s) return 0;
     }
 }
+void lr_packages_aside(const lr_packages *k, const char *id, char *out, size_t cap) {
+    int n = snprintf(out, cap, "%s/liferaft/packages/.old-%s", k->store->p->card_root, id);
+    if (n < 0 || (size_t)n >= cap) out[0] = 0;
+}
+/* Recovery is deliberately different from deletion: never erase the only old copy.
+   If both folders exist, the normal bounded check of the live one decides whether
+   its backup can be removed. An unreadable or malformed live folder leaves both. */
+static void settle_replaced(const lr_packages *k) {
+    char path[320], old[320], home[320], trash[320], ids[LR_PACKAGES][41];
+    int count = 0;
+    packages_folder(k, path, sizeof path);
+    DIR *folder = opendir(path);
+    if (!folder) return;
+    for (struct dirent *e; count < LR_PACKAGES && (e = readdir(folder));) {
+        if (!strncmp(e->d_name, ".old-", 5) && lr_package_id_ok(e->d_name + 5))
+            lr_copy(ids[count++], sizeof ids[0], e->d_name + 5);
+    }
+    closedir(folder);
+    for (int i = 0; i < count; i++) {
+        lr_packages_aside(k, ids[i], old, sizeof old);
+        lr_packages_path(k, ids[i], "", home, sizeof home);
+        lr_packages_trash(k, ids[i], trash, sizeof trash);
+        if (directory_state(old) == 1 && directory_state(home) == 0 && directory_state(trash) == 0)
+            rename(old, home);
+    }
+}
+bool lr_packages_prepare_replace(const lr_packages *k, const char *id, bool *had) {
+    char old[320], home[320], trash[320];
+    lr_packages_aside(k, id, old, sizeof old);
+    lr_packages_path(k, id, "", home, sizeof home);
+    int backup = directory_state(old), live = directory_state(home);
+    if (backup < 0 || live < 0 || (backup && live)) return false;
+    if (backup) {
+        lr_packages_trash(k, id, trash, sizeof trash);
+        if (directory_state(trash) != 0 || rename(old, home)) return false;
+        live = 1;
+    }
+    *had = live == 1;
+    return true;
+}
 /* What a deletion that was cut off left behind. */
 static void empty_trash(const lr_packages *k) {
     char path[320], found[320];
@@ -198,7 +248,18 @@ static void empty_trash(const lr_packages *k) {
         DIR *folder = opendir(path);
         if (!folder) return;
         struct dirent *e;
-        while ((e = readdir(folder)) && strncmp(e->d_name, ".trash-", 7)) {}
+        while ((e = readdir(folder))) {
+            if (strncmp(e->d_name, ".trash-", 7)) continue;
+            /* Older builds could leave both names after a deletion. Keep the
+               ambiguous deletion marker and backup hidden, rather than
+               restoring a package the owner may have deleted. */
+            char old[320];
+            if (lr_package_id_ok(e->d_name + 7)) {
+                lr_packages_aside(k, e->d_name + 7, old, sizeof old);
+                if (directory_state(old) != 0) continue;
+            }
+            break;
+        }
         int n = e ? snprintf(found, sizeof found, "%s/%s", path, e->d_name) : 0;
         closedir(folder);
         if (!e || n < 0 || (size_t)n >= sizeof found || !remove_tree(found, sizeof found, 0)) return;
@@ -228,6 +289,7 @@ void lr_packages_scan(lr_packages *k) {
     lr_packages_clear(k);
     const lr_platform *p = k->store->p;
     if (p->card(p->ctx) != LR_CARD_OK) return;
+    settle_replaced(k);
     empty_trash(k);
     char path[320];
     packages_folder(k, path, sizeof path);
@@ -270,13 +332,20 @@ bool lr_packages_approve(lr_packages *k, lr_package *one, bool approve) {
 }
 bool lr_packages_delete(lr_packages *k, lr_package *one) {
     int at = (int)(one - k->list);
-    char from[320], to[320];
+    char from[320], to[320], old[320];
     lr_packages_path(k, one->id, "", from, sizeof from);
     lr_packages_trash(k, one->id, to, sizeof to);
-    if (!*from || !*to) return false;
+    lr_packages_aside(k, one->id, old, sizeof old);
+    if (!*from || !*to || !*old) return false;
+    /* An explicit delete includes its replacement backup, or the next scan
+       might restore a version the owner just removed. Keep the live folder
+       and approval if its backup cannot be cleared. */
+    int backup = directory_state(old);
+    if (backup < 0 || (backup && !remove_tree(old, sizeof old, 0))) return false;
+    int previous_trash = directory_state(to);
+    if (previous_trash < 0 || (previous_trash && !remove_tree(to, sizeof to, 0))) return false;
     if (k->job.package == at) job_end(k);                                    /* a folder with an open file can't move */
     if (!lr_packages_approve(k, one, false)) return false;
-    remove_tree(to, sizeof to, 0);
     if (rename(from, to)) return false;
     forget(k, at);
     for (int i = 0; i < k->count; i++) check_needs(k, &k->list[i]);          /* what needed it stops working */
@@ -310,7 +379,7 @@ int lr_packages_check(const lr_packages *k, const lr_package *one, const char *f
         budget = budget > want ? budget - want : 0;
         if (!c->left) {
             uint8_t sha[32], extra;
-            bad = fread(&extra, 1, 1, c->file) == 1;                    /* longer than the manifest says */
+            bad = fread(&extra, 1, 1, c->file) == 1 || ferror(c->file);                    /* longer than the manifest says */
             lr_sha_end(&c->sha, sha);
             fclose(c->file);
             c->file = NULL;
@@ -321,21 +390,61 @@ int lr_packages_check(const lr_packages *k, const lr_package *one, const char *f
     lr_free(block);
     return bad ? -1 : *checked == one->file_count;
 }
+/* The payload check used this manifest. Before retiring a backup, also
+   confirm that the live manifest and optional signature can still be read. */
+bool lr_packages_match_manifest(const lr_packages *k, const lr_package *one, const char *folder) {
+    char path[320];
+    size_t len = 0;
+    uint8_t sha[32];
+    lr_packages_path(k, folder, "manifest.json", path, sizeof path);
+    char *text = lr_packages_small_file(path, LR_MANIFEST_MOST, &len);
+    if (!text) return false;
+    lr_sha_of(text, len, sha); lr_free(text);
+    if (memcmp(sha, one->manifest_sha, sizeof sha)) return false;
+    lr_packages_path(k, folder, "manifest.sig", path, sizeof path);
+    char *signature = lr_packages_small_file(path, 80, &len);
+    if (signature) {
+        bool good = lr_packages_signed(k, sha, (const uint8_t *)signature, len) == LR_SIGNED_VALID;
+        lr_free(signature);
+        return good;
+    }
+    struct stat info;
+    return *path && stat(path, &info) && errno == ENOENT && one->signature == LR_SIGNED_NO;
+}
 bool lr_packages_step(lr_packages *k, size_t budget, uint32_t time) {
     if (k->job.package < 0) {
-        for (int i = 0; i < k->count && k->job.package < 0; i++) if (lr_packages_state(k, &k->list[i]) == LR_PKG_CHECKING) k->job.package = i;
+        for (int i = 0; i < k->count && k->job.package < 0; i++) if (k->list[i].replacement_pending || lr_packages_state(k, &k->list[i]) == LR_PKG_CHECKING) k->job.package = i;
         if (k->job.package < 0) return false;
         k->list[k->job.package].checked = 0;
     }
     lr_package *one = &k->list[k->job.package];
     int result = lr_packages_check(k, one, one->id, &k->job.check, &one->checked, budget);
     if (result < 0) {
+        one->replacement_pending = false;
         job_end(k);
         /* A card that was pulled out isn't a damaged package. */
         if (k->store->p->card(k->store->p->ctx) == LR_CARD_OK) { one->damaged = true; lr_store_event(k->store, LR_EV_PACKAGE_DAMAGED, time); }
         return true;
     }
     if (result) {
+        if (one->replacement_pending) {
+            if (!lr_packages_match_manifest(k, one, one->id)) {
+                one->replacement_pending = false;
+                one->verified = false;
+                if (k->store->p->card(k->store->p->ctx) == LR_CARD_OK) {
+                    one->damaged = true;
+                    lr_store_event(k->store, LR_EV_PACKAGE_DAMAGED, time);
+                }
+                job_end(k);
+                return true;
+            }
+            char old[320];
+            lr_packages_aside(k, one->id, old, sizeof old);
+            if (directory_state(old) == 1) remove_tree(old, sizeof old, 0);
+            /* If removal fails, retain the backup for the next scan, not an
+               endless verification loop. */
+            one->replacement_pending = false;
+        }
         one->verified = true;
         if (one->fresh) { one->fresh = false; lr_store_event(k->store, LR_EV_PACKAGE_PUBLISHED, time); }
         job_end(k);
