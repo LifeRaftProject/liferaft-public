@@ -69,7 +69,82 @@ const PASS = 'synthetic canary passphrase 7Q';
   await failing('a dropped connection is reported', 'drop', 'none');
   await failing('no answer at all is reported after 8 seconds', 'hang', 'none');
   await failing('with a saved catalog, its age is shown', 'drop', 'saved', 'keep');
-  await test('MINI-01: a late old answer never replaces a newer one', async () => { await open(); let n = 0; const old = JSON.parse(JSON.stringify((await (await fetch(`${device.guest}/api/v1/public/bootstrap`)).json()))); old.announcements = [notice(9, 'urgent')]; await page.go(`${device.guest}/`); await page.until(`document.querySelector('#hotspot-led').dataset.state === 'live'`); await page.eval(`(() => { const real = window.fetch; let first = true; window.fetch = (p, o) => { if (String(p).endsWith('bootstrap') && first) { first = false; return new Promise((ok) => setTimeout(() => ok(new Response(${JSON.stringify(JSON.stringify(old))}, { status: 200 })), 900)); } return real(p, o); }; window.dispatchEvent(new Event('online')); window.dispatchEvent(new Event('online')); })()`); await wait(1500); must(!(await page.eval(`document.querySelector('.notice.urgent')`)), 'the old answer won'); });
+  await test('MINI-01: a late old answer never replaces a newer one', async () => {
+    // The old request must actually start before the new refresh. A client
+    // may defer fetch to a microtask and cancel it before the wire otherwise.
+    for (const legacy of [false, true]) {
+      await open();
+      const old = JSON.parse(JSON.stringify(await (await fetch(`${device.guest}/api/v1/public/bootstrap`)).json()));
+      const newer = JSON.parse(JSON.stringify(old));
+      old.announcements = [notice(9, 'urgent')];
+      newer.announcements = [notice(8, 'info')];
+      // Capture the actual refresh promise returned by the registered online
+      // event listener. This preserves event dispatch, including cancellation,
+      // while allowing the test to wait for the full request/read/render chain.
+      await page.send('Page.addScriptToEvaluateOnNewDocument', { source: `(() => {
+        const add = window.addEventListener;
+        window.addEventListener = function (type, listener, options) {
+          if (type !== 'online' || typeof listener !== 'function') return add.call(this, type, listener, options);
+          return add.call(this, type, function (event) {
+            const promise = listener.call(this, event);
+            const fixture = window.staleFixture;
+            if (fixture && promise && typeof promise.then === 'function') {
+              const call = { settled: false, failed: false };
+              fixture.refreshes.push(call);
+              promise.then(() => { call.settled = true; }, () => { call.failed = true; call.settled = true; });
+            }
+            return promise;
+          }, options);
+        };
+      })()` });
+      await page.go(`${device.guest}/`);
+      await page.until(`document.querySelector('#hotspot-led').dataset.state === 'live'`);
+      await page.eval(`(() => {
+        if (${legacy}) window.AbortController = undefined;
+        const real = window.fetch;
+        window.staleFixture = { started: 0, released: false, oldBodyReads: 0, oldBodyRead: false, refreshes: [] };
+        window.fetch = (p, o) => {
+          if (!String(p).endsWith('bootstrap')) return real(p, o);
+          const fixture = window.staleFixture;
+          fixture.started += 1;
+          if (fixture.started === 1) {
+            fixture.oldSignal = o && o.signal;
+            return new Promise(ok => {
+              fixture.release = () => {
+                fixture.released = true;
+                const response = new Response(${JSON.stringify(JSON.stringify(old))}, { status: 200 });
+                const text = response.text.bind(response);
+                response.text = () => {
+                  fixture.oldBodyReads += 1;
+                  return text().then(body => { fixture.oldBodyRead = true; return body; });
+                };
+                ok(response);
+              };
+            });
+          }
+          return Promise.resolve(new Response(${JSON.stringify(JSON.stringify(newer))}, { status: 200 }));
+        };
+        window.dispatchEvent(new Event('online'));
+      })()`);
+      await page.until(`window.staleFixture.started === 1 && window.staleFixture.refreshes.length === 1 && typeof window.staleFixture.release === 'function'`, 'old request actually started');
+      await page.eval(`window.dispatchEvent(new Event('online'))`);
+      const newest = `document.querySelector('#hotspot-led').dataset.state === 'live' && !document.querySelector('#info-line').hidden && document.querySelector('#info-line').textContent.includes('Example 8') && !document.querySelector('.notice.urgent')`;
+      await page.until(`window.staleFixture.started === 2 && window.staleFixture.refreshes.length === 2 && window.staleFixture.refreshes[1].settled && !window.staleFixture.refreshes[1].failed && (${newest})`, 'newer catalog applied before old response');
+      const settledBeforeRelease = await page.eval(`window.staleFixture.refreshes[0].settled`);
+      if (legacy) must(!settledBeforeRelease, 'legacy old refresh must be held until its response arrives');
+      await page.eval(`window.staleFixture.release()`);
+      await page.until(`window.staleFixture.refreshes[0].settled`, 'actual old refresh promise settled after release');
+      const evidence = await page.eval(`(() => {
+        const f = window.staleFixture;
+        return { released: f.released, read: f.oldBodyRead, reads: f.oldBodyReads, failed: f.refreshes[0].failed,
+          aborted: !!(f.oldSignal && f.oldSignal.aborted), started: f.started };
+      })()`);
+      must(evidence.released && !evidence.failed && evidence.started === 2, 'both refreshes actually completed');
+      if (legacy) must(evidence.read && evidence.reads === 1, 'legacy old response body was read before refresh settlement');
+      else must((evidence.read && evidence.reads === 1) || (settledBeforeRelease && evidence.aborted && evidence.reads === 0), 'native old refresh settled after read or cancellation');
+      must(await page.eval(`(${newest}) && !document.querySelector('.notice.urgent')`), 'the old answer won' + (legacy ? ' without AbortController' : ''));
+    }
+  });
   await test('hotspot lost while reading: the open guide stays, the state is honest', async () => { await open(`${device.guest}/#guide=bleeding`); await page.until(`document.querySelector('.guide') && document.querySelector('#hotspot-led').dataset.state === 'live'`); device.control.down.guest = true; await page.eval(`window.dispatchEvent(new Event('online'))`); await page.until(`document.querySelector('#hotspot-led').dataset.state === 'saved'`); await page.eval(`(location.hash = '#guide=burns', 0)`); await page.until(`document.querySelector('#page-title').textContent === 'Burns' && document.querySelector('.guide')`); device.control.down.guest = false; });
   await test('cold start with a reachable Mini and no internet', async () => { await open(); await page.send('Network.setBlockedURLs', { urls: ['https://*'] }); await page.go(`${device.guest}/`); await page.until(`document.querySelectorAll('.shortcut').length === 6`); });
   await test('missing guide file: says so and offers the essentials', async () => { await open(); await page.fresh(); device.control.fault = (r) => (r.path.includes('guides-') ? { status: 404, body: '{}' } : null); await page.go(`${device.guest}/`); await page.until(`document.querySelector('#shortcuts [role="alert"] a[href="offline.html"]')`); device.control.fault = null; await page.click('#shortcuts button'); await page.until(`document.querySelectorAll('.shortcut').length === 6`); });
