@@ -38,7 +38,8 @@ function calculators() {
     var wattHours = byId('battery-unit').value === 'mah' ? size * 3.7 / 1000 : size;
     var minutes = Math.floor(wattHours * share / 100 / load * 60);
     var hours = Math.floor(minutes / 60);
-    battery.textContent = t('calc.battery.result', { time: hours >= 48 ? t2('hours', hours) : formatMinutes(Math.max(1, hours >= 10 ? hours * 60 : minutes)), energy: formatNumber(wattHours, 1) });
+    // Do not round a sub-minute estimate up to a whole minute.
+    battery.textContent = t('calc.battery.result', { time: hours >= 48 ? t2('hours', hours) : formatMinutes(hours >= 10 ? hours * 60 : minutes), energy: formatNumber(wattHours, 1) });
   }
 
   return [
