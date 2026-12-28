@@ -12,6 +12,7 @@
 .shortcut:hover { text-decoration: underline; }
 .info-line { display: flex; align-items: center; gap: .55rem; min-height: var(--touch); margin: 0 0 .85rem; padding: .45rem .8rem; border: 1px solid var(--border); border-radius: 12px; background: var(--panel); color: var(--ink); font-weight: 600; }
 .info-line span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#safety-line span { overflow: visible; text-overflow: clip; white-space: normal; overflow-wrap: break-word; } /* the whole request, wrapped, at every width */
 .tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .6rem; margin: 0 0 1.1rem; }
 .tile { display: flex; flex-direction: column; min-height: 6.4rem; padding: .8rem; border: 1px solid var(--border); border-radius: var(--round); background: var(--panel); color: var(--ink); text-decoration: none; }
 .tile:hover, .link-card:hover { background: var(--tint); }
