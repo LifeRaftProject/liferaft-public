@@ -23,7 +23,7 @@ use liferaft_core::notebook;
 use liferaft_core::own::{self, Own};
 use liferaft_core::radios::Asked;
 use liferaft_core::search::{Entry, Index};
-use liferaft_core::shelf::{Selection, Store, read_pages};
+use liferaft_core::shelf::{self, Selection, Store, read_pages};
 use liferaft_core::supplies::Supplies;
 use liferaft_core::vault;
 use serde::{Deserialize, Serialize};
@@ -43,6 +43,9 @@ pub struct Saved {
     /// Previously shared choices that are unavailable or awaiting owner review.
     /// Never copied to the guest shelf or guest notices.
     pub pending_selection: Selection,
+    /// This card has recorded a current-only sharing authority. Old settings
+    /// or an absent authority can no longer be mistaken for a first start.
+    selection_guarded: bool,
     pub board: Board,
     pub owner: Option<Proof>,
     /// Codes on paper for a forgotten password.
@@ -63,6 +66,36 @@ pub struct Saved {
     pub later: bool,
     /// Guests usually need no password.
     pub open_guests: bool,
+}
+
+/// Separate private, current-only upper bound on guest sharing. It is not a
+/// backup part: a deliberate restore establishes a new authority instead.
+const SELECTION_AUTHORITY: &str = "selection-authority.json";
+
+#[derive(Serialize, Deserialize)]
+struct SelectionAuthority {
+    selection: Selection,
+    pending: Selection,
+}
+
+impl SelectionAuthority {
+    fn record(places: &Places, selection: &Selection, pending: &Selection) -> io::Result<()> {
+        let path = places.state.join(SELECTION_AUTHORITY);
+        // Confirmed corruption can be replaced; uncertain I/O or a foreign
+        // file shape must not be overwritten by automatic retry.
+        match keep::load_current_json::<Self>(&path) {
+            Ok(_) => (),
+            Err(e) if e.kind() == io::ErrorKind::InvalidData => (),
+            Err(e) => return Err(e),
+        }
+        keep::save_json(&path, &Self { selection: selection.clone(), pending: pending.clone() }, true)
+    }
+}
+
+fn no_selection_history(places: &Places) -> bool {
+    let missing = |path: PathBuf| matches!(std::fs::symlink_metadata(path), Err(e) if e.kind() == io::ErrorKind::NotFound);
+    ["shelves", "current", shelf::SAFE_PREVIOUS, "previous"].into_iter().all(|name| missing(places.share.join(name)))
+        && ["hub.damaged", ".hub.json.damaged"].into_iter().all(|name| missing(places.state.join(name)))
 }
 
 /// The times that the owner can choose from, the usual one first.
@@ -232,12 +265,35 @@ impl Hub {
         let mut notes = Vec::new();
         let loaded = keep::load_json::<Saved>(&places.state.join("hub.json"));
         let state_unreadable = loaded.is_err();
-        if state_unreadable {
+        let rolled_back = matches!(&loaded, Ok(Found::Older(_) | Found::Damaged));
+        let never_saved = matches!(&loaded, Ok(Found::Nothing));
+        let was_restricted = shelf::state_reads_restricted(&places.share);
+        let was_uncertain = shelf::selection_reads_uncertain(&places.share);
+        let authority = if state_unreadable { Ok(None) } else {
+            keep::load_current_json::<SelectionAuthority>(&places.state.join(SELECTION_AUTHORITY))
+        };
+        // If the saved authority and existing visible shelf can already be
+        // seen to disagree, block guest reads before a possibly long repair
+        // or catalogue scan. A separate guest process may still be running.
+        let known_restriction = match (&loaded, &authority) {
+            (Ok(Found::Newest(saved)), Ok(Some(guard))) => {
+                !saved.selection_guarded || saved.selection != guard.selection || saved.pending_selection != guard.pending
+                    || shelf::Shelf::best(&places.share).manifest.items.iter().any(|i| {
+                        let key = &i.item.key;
+                        !saved.selection.contains(key) || !guard.selection.contains(key)
+                            || saved.pending_selection.contains(key) || guard.pending.contains(key)
+                    })
+            }
+            (Ok(Found::Nothing), Ok(None)) => !no_selection_history(&places),
+            _ => true,
+        };
+        if state_unreadable || known_restriction {
             if let Err(e) = liferaft_core::shelf::restrict_state_reads(&places.share) {
                 eprintln!("guest read-only restriction could not be recorded: {e}");
                 notes.push("The guest read-only restriction could not be recorded.".into());
             }
-        } else {
+        }
+        if !state_unreadable {
             notes.extend(bring_back(&folders, &places));
         }
         let catalog = Catalog::scan(&site.content, &folders).unwrap_or_else(|e| {
@@ -294,8 +350,59 @@ impl Hub {
             }
         };
         notes.extend(vault_trouble(&places).map(String::from));
-        // Files can leave the library while the hub is off.
-        saved.retain_available(&catalog);
+        // The settings backup is not a sharing authority. A current-only
+        // private record bounds any old settings, even after a failed save.
+        // A verified preceding shelf is also evidence for legacy recovery,
+        // but is never evidence of a new choice.
+        if !state_unreadable {
+            let before = saved.selection.clone();
+            let published = || store.current().ok().map(|s| s.manifest.items.into_iter().map(|i| i.item.key).collect::<Selection>()).unwrap_or_default();
+            if was_uncertain {
+                // Neither private write recorded the lost choice. Even an
+                // intact current shelf may still contain an unavailable item
+                // which has since returned. All older choices await review.
+                saved.pending_selection.append(&mut saved.selection);
+                if let Ok(Some(guard)) = authority {
+                    saved.pending_selection.extend(guard.selection);
+                    saved.pending_selection.extend(guard.pending);
+                }
+            } else {
+                match authority {
+                    Ok(Some(guard)) => {
+                        // A newest settings copy and the current guard that
+                        // agree can prove an explicit restore, even when the
+                        // preceding guest shelf has different keys.
+                        let agreed = saved.selection_guarded && saved.selection == guard.selection && saved.pending_selection == guard.pending;
+                        saved.selection.retain(|key| guard.selection.contains(key));
+                        saved.pending_selection.extend(guard.pending);
+                        if rolled_back || was_restricted && !agreed {
+                            let current = published();
+                            saved.selection.retain(|key| current.contains(key));
+                        }
+                    }
+                    // Only a genuine first start has no settings or shelf
+                    // history. A pre-authority card may have an intact but
+                    // stale settings file after its earlier shelf switched.
+                    Ok(None) if !saved.selection_guarded && never_saved && !was_restricted && no_selection_history(&places) => (),
+                    Ok(None) if !saved.selection_guarded && !was_restricted => {
+                        let current = published();
+                        saved.selection.retain(|key| current.contains(key));
+                    }
+                    Ok(None) | Err(_) => saved.pending_selection.append(&mut saved.selection),
+                }
+            }
+            saved.selection_guarded = true;
+            // Files can leave the library while the hub is off.
+            saved.retain_available(&catalog);
+            let visible: Selection = shelf::Shelf::best(&places.share).manifest.items.into_iter().map(|i| i.item.key).collect();
+            if was_uncertain || rolled_back || before != saved.selection || visible.difference(&saved.selection).next().is_some() {
+                if let Err(e) = shelf::restrict_state_reads(&places.share) {
+                    eprintln!("guest sharing restriction could not be recorded: {e}");
+                    notes.push("The guest sharing restriction could not be recorded. Check what guests can see.".into());
+                }
+                notes.push("Some guest sharing choices could not be confirmed. Check what is shared; choose any missing items again.".into());
+            }
+        }
         let inner = Inner {
             sessions: saved.sessions(),
             saved,
@@ -425,16 +532,25 @@ impl Hub {
             if inner.saved.pending_selection.is_empty() {
                 return Ok(());
             }
+            // Restrict guests before touching any fallback. A damaged earlier
+            // pointer must not leave a hard-linked lost item readable.
+            let restricted = self.restrict_pending_reads();
+            if !restricted {
+                inner.notes.push("The guest sharing restriction could not be recorded. Check what guests can see.".into());
+            }
             // The current or fallback shelf may still hold hard links to lost
             // files. Withdraw those references before attempting a new shelf.
             // Try to persist pending intent first, but withdraw regardless if
             // the state write fails. Retry both on each later rescan.
+            let authority = SelectionAuthority::record(&self.places, &inner.saved.selection, &inner.saved.pending_selection);
             let saved = self.save(&inner);
+            self.recorded_pending(restricted, &authority, &saved);
             let withdrawn = self.store.withdraw_pending(&inner.saved.selection, &inner.saved.pending_selection);
             if withdrawn.is_err() {
                 inner.notes.push("Could not withdraw the old guest shelf. Check what guests can see.".into());
             }
             withdrawn?;
+            authority?;
             saved?;
             inner.saved.selection.clone()
         };
@@ -445,7 +561,7 @@ impl Hub {
         }) {
             self.store.publish(&new.catalog, &selection, Some(&self.places.text))?;
         }
-        Ok(())
+        self.allow_guest_reads()
     }
 
     /// The owner's own files, or nothing if this hub has no place for them.
@@ -528,11 +644,22 @@ impl Hub {
             let inner = self.lock();
             (inner.saved.selection.clone(), inner.saved.pending_selection.clone())
         };
-        if !pending.is_empty() {
-            self.keep(&self.lock());
-        }
-        let ready = self.store.withdraw_pending(&selection, &pending).and_then(|_| {
-            self.store.publish(&self.library().catalog, &selection, Some(&self.places.text))
+        // Keep pending intent and restrict old references even if a private
+        // write fails. The successful build records authority before switch.
+        let authority = if pending.is_empty() { Ok(()) } else {
+            let restricted = self.restrict_pending_reads();
+            if !restricted {
+                self.lock().notes.push("The guest sharing restriction could not be recorded. Check what guests can see.".into());
+            }
+            let guard = SelectionAuthority::record(&self.places, &selection, &pending);
+            let saved = self.save(&self.lock());
+            if let Err(e) = &saved { eprintln!("could not save pending choices: {e}"); }
+            self.recorded_pending(restricted, &guard, &saved);
+            guard
+        };
+        let ready = self.store.withdraw_pending(&selection, &pending).and(authority).and_then(|_| {
+            self.store.publish_with(&self.library().catalog, &selection, Some(&self.places.text),
+                || SelectionAuthority::record(&self.places, &selection, &pending))
         });
         if let Err(e) = &ready {
             eprintln!("could not make the guest shelf: {e}");
@@ -547,11 +674,38 @@ impl Hub {
         if let Err(e) = &saved {
             eprintln!("could not save: {e}");
         }
-        if ready.is_ok() && saved.is_ok()
-            && let Err(e) = liferaft_core::shelf::allow_state_reads(&self.places.share)
-        {
+        if ready.is_ok() && saved.is_ok() && let Err(e) = self.allow_guest_reads() {
             eprintln!("guest read-only restriction could not be cleared: {e}");
         }
+    }
+
+    /// Mark uncertainty before either private write: a cut or failed card
+    /// must not turn old settings and an unwithdrawn shelf into new authority.
+    fn restrict_pending_reads(&self) -> bool {
+        let uncertain = shelf::restrict_selection_reads(&self.places.share);
+        let restricted = shelf::restrict_state_reads(&self.places.share);
+        if let Err(e) = &uncertain { eprintln!("guest selection uncertainty could not be recorded: {e}"); }
+        if let Err(e) = &restricted { eprintln!("guest sharing restriction could not be recorded: {e}"); }
+        uncertain.is_ok() && restricted.is_ok()
+    }
+
+    fn recorded_pending(&self, restricted: bool, authority: &io::Result<()>, saved: &io::Result<()>) {
+        // At least one durable private record now bounds lost intent. Keep
+        // ordinary guest reads restricted until the old shelf is withdrawn
+        // and a verified current shelf is ready.
+        if restricted && (authority.is_ok() || saved.is_ok()) {
+            if let Err(e) = shelf::allow_selection_reads(&self.places.share) {
+                eprintln!("guest selection uncertainty could not be cleared: {e}");
+            }
+        }
+    }
+
+    fn allow_guest_reads(&self) -> io::Result<()> {
+        if shelf::state_reads_restricted(&self.places.share) {
+            shelf::allow_state_reads(&self.places.share)?;
+            shelf::allow_selection_reads(&self.places.share)?;
+        }
+        Ok(())
     }
 
     pub fn lock(&self) -> MutexGuard<'_, Inner> {
@@ -567,6 +721,10 @@ impl Hub {
     pub fn save(&self, inner: &Inner) -> io::Result<()> {
         self.require_readable_state()?;
         keep::save_json(&self.places.state.join("hub.json"), &inner.saved, true)?;
+        self.save_guest_settings(inner)
+    }
+
+    fn save_guest_settings(&self, inner: &Inner) -> io::Result<()> {
         let saved = &inner.saved;
         // What stays private doesn't even get to the part for guests.
         let home = !inner.mode.hides_home();
@@ -597,14 +755,24 @@ impl Hub {
             let inner = self.lock();
             (inner.saved.selection.clone(), inner.saved.pending_selection.clone())
         };
-        self.store.withdraw_pending(&active, &pending)?;
-        self.store.publish(&self.library().catalog, &selection, Some(&self.places.text))?;
+        if let Err(e) = self.store.withdraw_pending(&active, &pending) {
+            if let Err(mark) = shelf::restrict_state_reads(&self.places.share) {
+                eprintln!("guest sharing restriction could not be recorded: {mark}");
+            }
+            return Err(e);
+        }
+        let mut next_pending = pending;
+        next_pending.retain(|key| !selection.contains(key));
+        self.store.publish_with(&self.library().catalog, &selection, Some(&self.places.text),
+            || SelectionAuthority::record(&self.places, &selection, &next_pending))?;
         let mut inner = self.lock();
-        // Only choices made in this successful publication leave the pending
-        // list. Unrelated edits and later catalog scans cannot restore them.
-        inner.saved.pending_selection.retain(|key| !selection.contains(key));
+        // Only a successful explicit publication removes pending intent.
+        inner.saved.pending_selection = next_pending;
         inner.saved.selection = selection;
-        self.save(&inner)
+        inner.saved.selection_guarded = true;
+        self.save(&inner)?;
+        drop(inner);
+        self.allow_guest_reads()
     }
 
     pub fn post(&self, draft: Draft) -> Result<(), Vec<Problem>> {
@@ -643,6 +811,7 @@ impl Hub {
     /// and it counts from the next start on.
     pub fn unpack(&self, parts: Parts) -> Result<(), &'static str> {
         self.require_readable_state().map_err(|_| "save")?;
+        let _one = self.publishing.lock();
         fn part<T: serde::de::DeserializeOwned>(parts: &Parts, name: &str) -> Result<T, &'static str> {
             parts.get(name).and_then(|b| serde_json::from_slice(b).ok()).ok_or("not-a-backup")
         }
@@ -677,8 +846,20 @@ impl Hub {
         if inner.saved.recovery.made >= saved.recovery.made {
             saved.recovery = inner.saved.recovery.clone();
         }
+        saved.selection_guarded = true;
+        SelectionAuthority::record(&self.places, &saved.selection, &saved.pending_selection).map_err(|_| "save")?;
+        // The backup is an explicit new choice, not an older settings fallback.
+        // Commit its private state before replacing the live owner settings.
+        keep::save_json(&self.places.state.join("hub.json"), &saved, true).map_err(|_| "save")?;
         inner.saved = saved;
-        self.save(&inner).map_err(|_| "save")?;
+        self.save_guest_settings(&inner).map_err(|_| "save")?;
+        // A successfully committed explicit restore supersedes older unknown
+        // lost-file intent, but keep guests restricted until its new shelf is
+        // verified at the next start. Never clear uncertainty on a partial save.
+        if shelf::selection_reads_uncertain(&self.places.share) {
+            shelf::restrict_state_reads(&self.places.share).map_err(|_| "save")?;
+            shelf::allow_selection_reads(&self.places.share).map_err(|_| "save")?;
+        }
         inner.sessions.end_all();
         Ok(())
     }

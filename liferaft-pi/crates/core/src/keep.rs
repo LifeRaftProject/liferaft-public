@@ -197,6 +197,22 @@ pub fn load_json<T: DeserializeOwned>(path: &Path) -> io::Result<Found<T>> {
     load_from(&Disk, path, |b| serde_json::from_slice(b).ok())
 }
 
+/// Reads only the current sealed copy of a privacy authority. An older copy
+/// may authorize something the owner has since removed; never recover it here.
+pub fn load_current_json<T: DeserializeOwned>(path: &Path) -> io::Result<Option<T>> {
+    match fs::symlink_metadata(path) {
+        Ok(meta) if !meta.is_file() => return Err(io::Error::new(io::ErrorKind::InvalidInput, "invalid authority file")),
+        Ok(_) => (),
+        Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(None),
+        Err(e) => return Err(e),
+    }
+    let bytes = fs::read(path)?;
+    // Authority records have no plain-JSON legacy format.
+    let body = if bytes.first() == Some(&b'{') { None } else { unseal(&bytes) };
+    body.and_then(|body| serde_json::from_slice(body).ok()).map(Some)
+        .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidData, "damaged authority file"))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

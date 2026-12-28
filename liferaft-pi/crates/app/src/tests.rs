@@ -1883,9 +1883,11 @@ async fn hub_confirmed_settings_damage_still_uses_first_day() {
     std::fs::write(at("state/.hub.json.before"), "also damaged").unwrap();
     let hub = reopen_settings(&raft, &at("share"));
     assert!(hub.lock().saved.owner.is_some());
-    assert!(hub.lock().saved.selection.contains("cert-en"));
+    assert!(!hub.lock().saved.selection.contains("cert-en"));
     hub.prepare();
     assert!(!at("share/hub-state-unreadable").exists());
+    assert_eq!(raft.get("/file/cert-en").await.status(), StatusCode::NOT_FOUND);
+    hub.publish(["cert-en".to_string()].into()).unwrap();
     assert_eq!(raft.get("/file/cert-en").await.status(), StatusCode::OK);
 }
 
@@ -2814,4 +2816,355 @@ async fn the_keyboard_needs_the_dashboards_password() {
         assert!(problem("AAAA-BBBB-CCCC").await.is_some());
     }
     assert!(problem(new).await.is_some_and(|p| p.contains("Too many tries")) && !open());
+}
+
+#[tokio::test]
+async fn owner_selection_restart_after_failed_state_save_never_reshares_removed_file() {
+    let raft = raft(1);
+    let at = |name: &str| raft.dir.path().join(name);
+    raft.hub.publish(["cert-en", "water-en"].map(String::from).into()).unwrap();
+    assert_eq!(raft.get("/file/cert-en").await.status(), StatusCode::OK);
+    std::fs::create_dir(at("state/.hub.json.new")).unwrap();
+    assert!(raft.hub.publish(["water-en".to_string()].into()).is_err());
+    assert_eq!(raft.get("/file/cert-en").await.status(), StatusCode::NOT_FOUND);
+    std::fs::remove_dir(at("state/.hub.json.new")).unwrap();
+    let hub = reopen_settings(&raft, &at("share"));
+    hub.prepare();
+    assert_eq!(raft.get("/file/cert-en").await.status(), StatusCode::NOT_FOUND);
+    assert_eq!(raft.get("/file/water-en").await.status(), StatusCode::OK);
+    assert!(!hub.lock().saved.selection.contains("cert-en"));
+}
+
+#[tokio::test]
+async fn owner_selection_restart_older_settings_never_undo_successful_deselection() {
+    let raft = raft(1);
+    let at = |name: &str| raft.dir.path().join(name);
+    raft.hub.publish(["cert-en", "water-en"].map(String::from).into()).unwrap();
+    raft.hub.publish(["water-en".to_string()].into()).unwrap();
+    std::fs::write(at("state/hub.json"), "damaged").unwrap();
+    let hub = reopen_settings(&raft, &at("share"));
+    hub.prepare();
+    assert_eq!(raft.get("/file/cert-en").await.status(), StatusCode::NOT_FOUND);
+    assert_eq!(raft.get("/file/water-en").await.status(), StatusCode::OK);
+    assert!(!hub.lock().saved.selection.contains("cert-en"));
+    hub.publish(["cert-en", "water-en"].map(String::from).into()).unwrap();
+    assert_eq!(raft.get("/file/cert-en").await.status(), StatusCode::OK, "explicit renewed choice remains possible");
+}
+
+#[tokio::test]
+async fn owner_selection_restart_older_settings_and_lost_shelf_fail_closed() {
+    let raft = raft(1);
+    let at = |name: &str| raft.dir.path().join(name);
+    raft.hub.publish(["cert-en", "water-en"].map(String::from).into()).unwrap();
+    raft.hub.publish(["water-en".to_string()].into()).unwrap();
+    std::fs::write(at("state/hub.json"), "damaged").unwrap();
+    std::fs::remove_dir_all(at("share/shelves")).unwrap();
+    let hub = reopen_settings(&raft, &at("share"));
+    hub.prepare();
+    assert_eq!(raft.get("/file/cert-en").await.status(), StatusCode::NOT_FOUND);
+    assert_eq!(raft.get("/en/").await.status(), StatusCode::OK);
+    assert!(!hub.lock().saved.selection.contains("cert-en"));
+}
+
+#[tokio::test]
+async fn owner_selection_restart_damaged_settings_does_not_auto_share_first_day_choice() {
+    let raft = raft(1);
+    let at = |name: &str| raft.dir.path().join(name);
+    raft.hub.publish(["cert-en", "water-en"].map(String::from).into()).unwrap();
+    raft.hub.publish(["water-en".to_string()].into()).unwrap();
+    std::fs::write(at("state/hub.json"), "damaged").unwrap();
+    std::fs::write(at("state/.hub.json.before"), "damaged").unwrap();
+    let hub = reopen_settings(&raft, &at("share"));
+    assert!(hub.lock().saved.owner.is_some(), "owner recovery remains possible");
+    hub.prepare();
+    assert_eq!(raft.get("/file/cert-en").await.status(), StatusCode::NOT_FOUND);
+    assert_eq!(raft.get("/en/").await.status(), StatusCode::OK);
+}
+
+#[tokio::test]
+async fn owner_selection_restart_explicit_backup_restore_still_authorizes_its_choice() {
+    let raft = raft(1);
+    let at = |name: &str| raft.dir.path().join(name);
+    raft.hub.publish(["cert-en".to_string()].into()).unwrap();
+    let backup = raft.hub.pack().unwrap();
+    raft.hub.publish(["water-en".to_string()].into()).unwrap();
+    assert_eq!(raft.get("/file/cert-en").await.status(), StatusCode::NOT_FOUND);
+    raft.hub.unpack(backup).unwrap();
+    let hub = reopen_settings(&raft, &at("share"));
+    hub.prepare();
+    assert_eq!(raft.get("/file/cert-en").await.status(), StatusCode::OK);
+    assert_eq!(raft.get("/file/water-en").await.status(), StatusCode::NOT_FOUND);
+}
+
+#[tokio::test]
+async fn owner_selection_restart_failed_new_build_keeps_preceding_choice() {
+    let raft = raft(1);
+    let at = |name: &str| raft.dir.path().join(name);
+    raft.hub.publish(["cert-en".to_string()].into()).unwrap();
+    assert!(raft.hub.publish(["water-en", "missing-fixture"].map(String::from).into()).is_err());
+    assert_eq!(raft.get("/file/cert-en").await.status(), StatusCode::OK);
+    let hub = reopen_settings(&raft, &at("share"));
+    hub.prepare();
+    assert_eq!(raft.get("/file/cert-en").await.status(), StatusCode::OK);
+    assert_eq!(raft.get("/file/water-en").await.status(), StatusCode::NOT_FOUND);
+}
+
+#[tokio::test]
+async fn owner_selection_restart_failed_lost_file_save_preserves_pending_review() {
+    let raft = raft(1);
+    let at = |name: &str| raft.dir.path().join(name);
+    raft.hub.publish(["food-en", "water-en"].map(String::from).into()).unwrap();
+    let original = std::fs::read(at("docs/food-en.pdf")).unwrap();
+    std::fs::remove_file(at("docs/food-en.pdf")).unwrap();
+    std::fs::create_dir(at("state/.hub.json.new")).unwrap();
+    assert!(raft.hub.change_own(|_| Ok(())).is_err());
+    assert_eq!(raft.get("/file/food-en").await.status(), StatusCode::NOT_FOUND);
+    std::fs::remove_dir(at("state/.hub.json.new")).unwrap();
+    std::fs::write(at("docs/food-en.pdf"), original).unwrap();
+    let hub = reopen_settings(&raft, &at("share"));
+    hub.prepare();
+    assert_eq!(raft.get("/file/food-en").await.status(), StatusCode::NOT_FOUND);
+    assert!(hub.lock().saved.pending_selection.contains("food-en"));
+}
+
+#[tokio::test]
+async fn owner_selection_restart_missing_authority_never_uses_older_guard() {
+    let raft = raft(1);
+    let at = |name: &str| raft.dir.path().join(name);
+    raft.hub.publish(["cert-en", "water-en"].map(String::from).into()).unwrap();
+    raft.hub.publish(["water-en".to_string()].into()).unwrap();
+    assert!(at("state/.selection-authority.json.before").is_file());
+    std::fs::remove_file(at("state/selection-authority.json")).unwrap();
+    std::fs::write(at("state/hub.json"), "damaged").unwrap();
+    let hub = reopen_settings(&raft, &at("share"));
+    assert_eq!(raft.get("/file/cert-en").await.status(), StatusCode::NOT_FOUND);
+    hub.prepare();
+    assert_eq!(raft.get("/file/cert-en").await.status(), StatusCode::NOT_FOUND);
+    assert_eq!(raft.get("/en/").await.status(), StatusCode::OK);
+    hub.publish(["water-en".to_string()].into()).unwrap();
+    assert_eq!(raft.get("/file/water-en").await.status(), StatusCode::OK);
+}
+
+#[tokio::test]
+async fn owner_selection_restart_authority_write_failure_keeps_old_shelf() {
+    let raft = raft(1);
+    let at = |name: &str| raft.dir.path().join(name);
+    raft.hub.publish(["cert-en".to_string()].into()).unwrap();
+    let before = std::fs::read(at("state/selection-authority.json")).unwrap();
+    std::fs::create_dir(at("state/.selection-authority.json.new")).unwrap();
+    assert!(raft.hub.publish(["water-en".to_string()].into()).is_err());
+    assert_eq!(std::fs::read(at("state/selection-authority.json")).unwrap(), before);
+    assert_eq!(raft.get("/file/cert-en").await.status(), StatusCode::OK);
+    assert_eq!(raft.get("/file/water-en").await.status(), StatusCode::NOT_FOUND);
+    std::fs::remove_dir(at("state/.selection-authority.json.new")).unwrap();
+    let hub = reopen_settings(&raft, &at("share"));
+    hub.prepare();
+    assert_eq!(raft.get("/file/cert-en").await.status(), StatusCode::OK);
+    assert_eq!(raft.get("/file/water-en").await.status(), StatusCode::NOT_FOUND);
+}
+
+#[tokio::test]
+async fn owner_selection_restart_authority_nonregular_is_not_overwritten() {
+    let raft = raft(1);
+    let at = |name: &str| raft.dir.path().join(name);
+    raft.hub.publish(["cert-en".to_string()].into()).unwrap();
+    std::fs::rename(at("state/selection-authority.json"), at("state/held-authority")).unwrap();
+    std::os::unix::fs::symlink(at("state/held-authority"), at("state/selection-authority.json")).unwrap();
+    let held = std::fs::read(at("state/held-authority")).unwrap();
+    let hub = reopen_settings(&raft, &at("share"));
+    assert_eq!(raft.get("/file/cert-en").await.status(), StatusCode::NOT_FOUND);
+    hub.prepare();
+    assert_eq!(raft.get("/file/cert-en").await.status(), StatusCode::NOT_FOUND);
+    assert!(std::fs::symlink_metadata(at("state/selection-authority.json")).unwrap().file_type().is_symlink());
+    assert_eq!(std::fs::read(at("state/held-authority")).unwrap(), held);
+    assert_eq!(raft.get("/en/").await.status(), StatusCode::OK);
+}
+
+#[tokio::test]
+async fn owner_selection_restart_both_pending_writes_fail_still_prevents_reshare() {
+    let raft = raft(1);
+    let at = |name: &str| raft.dir.path().join(name);
+    raft.hub.publish(["food-en", "water-en"].map(String::from).into()).unwrap();
+    let original = std::fs::read(at("docs/food-en.pdf")).unwrap();
+    std::fs::remove_file(at("docs/food-en.pdf")).unwrap();
+    std::fs::create_dir(at("state/.hub.json.new")).unwrap();
+    std::fs::create_dir(at("state/.selection-authority.json.new")).unwrap();
+    assert!(raft.hub.change_own(|_| Ok(())).is_err());
+    assert_eq!(raft.get("/file/food-en").await.status(), StatusCode::NOT_FOUND);
+    assert!(at("share/hub-selection-uncertain").exists());
+    std::fs::remove_dir(at("state/.hub.json.new")).unwrap();
+    std::fs::remove_dir(at("state/.selection-authority.json.new")).unwrap();
+    std::fs::write(at("docs/food-en.pdf"), original).unwrap();
+    let hub = reopen_settings(&raft, &at("share"));
+    hub.prepare();
+    assert_eq!(raft.get("/file/food-en").await.status(), StatusCode::NOT_FOUND);
+    assert_eq!(raft.get("/en/").await.status(), StatusCode::OK);
+    hub.publish(["food-en".to_string()].into()).unwrap();
+    assert_eq!(raft.get("/file/food-en").await.status(), StatusCode::OK);
+}
+
+#[tokio::test]
+async fn owner_selection_restart_review_legacy_newest_settings_cannot_revive_prior_deselection() {
+    let raft = raft(1);
+    let at = |name: &str| raft.dir.path().join(name);
+    raft.hub.publish(["cert-en", "water-en"].map(String::from).into()).unwrap();
+    let old = keep::load_json::<crate::hub::Saved>(&at("state/hub.json")).unwrap().into_option().unwrap();
+    raft.hub.publish(["water-en".to_string()].into()).unwrap();
+    let mut legacy = serde_json::to_value(&old).unwrap();
+    legacy.as_object_mut().unwrap().remove("selection_guarded");
+    keep::save_json(&at("state/hub.json"), &legacy, true).unwrap();
+    std::fs::remove_file(at("state/selection-authority.json")).unwrap();
+    let _ = std::fs::remove_file(at("state/.selection-authority.json.before"));
+    assert_eq!(raft.get("/file/cert-en").await.status(), StatusCode::NOT_FOUND);
+    let hub = reopen_settings(&raft, &at("share"));
+    hub.prepare();
+    assert_eq!(raft.get("/file/cert-en").await.status(), StatusCode::NOT_FOUND);
+    assert_eq!(raft.get("/file/water-en").await.status(), StatusCode::OK);
+    hub.publish(["cert-en", "water-en"].map(String::from).into()).unwrap();
+    assert_eq!(raft.get("/file/cert-en").await.status(), StatusCode::OK);
+}
+
+#[tokio::test]
+async fn owner_selection_restart_review_dual_write_and_withdrawal_failure_never_revives_lost_item() {
+    let raft = raft(1);
+    let at = |name: &str| raft.dir.path().join(name);
+    raft.hub.publish(["food-en", "water-en"].map(String::from).into()).unwrap();
+    let original = std::fs::read(at("docs/food-en.pdf")).unwrap();
+    assert_eq!(raft.get("/file/food-en").await.status(), StatusCode::OK);
+    std::fs::remove_file(at("docs/food-en.pdf")).unwrap();
+    std::fs::create_dir(at("state/.hub.json.new")).unwrap();
+    std::fs::create_dir(at("state/.selection-authority.json.new")).unwrap();
+    std::fs::create_dir(at("share/previous")).unwrap();
+    assert!(raft.hub.change_own(|_| Ok(())).is_err());
+    assert_eq!(raft.get("/file/food-en").await.status(), StatusCode::NOT_FOUND);
+    // No private write or withdrawal reached current. The original hard link
+    // still exists. The file returns before the next startup.
+    assert!(shelf::Shelf::open(&at("share/current")).unwrap().get("food-en").is_some());
+    std::fs::remove_dir(at("state/.hub.json.new")).unwrap();
+    std::fs::remove_dir(at("state/.selection-authority.json.new")).unwrap();
+    std::fs::remove_dir(at("share/previous")).unwrap();
+    std::fs::write(at("docs/food-en.pdf"), original).unwrap();
+    let hub = reopen_settings(&raft, &at("share"));
+    hub.prepare();
+    assert_eq!(raft.get("/file/food-en").await.status(), StatusCode::NOT_FOUND);
+    assert!(hub.lock().saved.pending_selection.contains("food-en"));
+    assert_eq!(raft.get("/en/").await.status(), StatusCode::OK);
+    hub.publish(["food-en".to_string()].into()).unwrap();
+    assert_eq!(raft.get("/file/food-en").await.status(), StatusCode::OK);
+}
+
+#[tokio::test]
+async fn owner_selection_restart_review_failed_withdrawal_restricts_warmed_guest_immediately() {
+    let raft = raft(1);
+    let at = |name: &str| raft.dir.path().join(name);
+    raft.hub.publish(["food-en", "water-en"].map(String::from).into()).unwrap();
+    assert_eq!(raft.get("/file/food-en").await.status(), StatusCode::OK);
+    std::fs::remove_file(at("docs/food-en.pdf")).unwrap();
+    std::fs::create_dir(at("share/previous")).unwrap();
+    assert!(raft.hub.change_own(|_| Ok(())).is_err());
+    assert!(raft.hub.lock().saved.pending_selection.contains("food-en"));
+    assert!(shelf::Shelf::open(&at("share/current")).unwrap().get("food-en").is_some());
+    assert_eq!(raft.get("/file/food-en").await.status(), StatusCode::NOT_FOUND);
+    assert_eq!(raft.get("/en/").await.status(), StatusCode::OK);
+    std::fs::remove_dir(at("share/previous")).unwrap();
+    raft.hub.change_own(|_| Ok(())).unwrap();
+    assert_eq!(raft.get("/file/food-en").await.status(), StatusCode::NOT_FOUND);
+    assert_eq!(raft.get("/file/water-en").await.status(), StatusCode::OK);
+}
+
+#[tokio::test]
+async fn owner_selection_restart_review_explicit_restore_under_read_restriction_is_preserved() {
+    let raft = raft(1);
+    let at = |name: &str| raft.dir.path().join(name);
+    raft.hub.publish(["cert-en".to_string()].into()).unwrap();
+    let backup = raft.hub.pack().unwrap();
+    raft.hub.publish(["water-en".to_string()].into()).unwrap();
+    std::fs::write(at("share/hub-state-unreadable"), "").unwrap();
+    raft.hub.unpack(backup).unwrap();
+    assert_eq!(raft.get("/file/cert-en").await.status(), StatusCode::NOT_FOUND);
+    let hub = reopen_settings(&raft, &at("share"));
+    hub.prepare();
+    assert_eq!(raft.get("/file/cert-en").await.status(), StatusCode::OK);
+    assert_eq!(raft.get("/file/water-en").await.status(), StatusCode::NOT_FOUND);
+}
+
+#[tokio::test]
+async fn owner_selection_restart_review_explicit_restore_supersedes_uncertain_lost_intent() {
+    let raft = raft(1);
+    let at = |name: &str| raft.dir.path().join(name);
+    raft.hub.publish(["cert-en".to_string()].into()).unwrap();
+    let backup = raft.hub.pack().unwrap();
+    raft.hub.publish(["water-en".to_string()].into()).unwrap();
+    std::fs::write(at("share/hub-selection-uncertain"), "").unwrap();
+    raft.hub.unpack(backup).unwrap();
+    assert!(!at("share/hub-selection-uncertain").exists());
+    assert!(at("share/hub-state-unreadable").exists());
+    assert_eq!(raft.get("/file/cert-en").await.status(), StatusCode::NOT_FOUND);
+    let hub = reopen_settings(&raft, &at("share"));
+    hub.prepare();
+    assert_eq!(raft.get("/file/cert-en").await.status(), StatusCode::OK);
+    assert_eq!(raft.get("/file/water-en").await.status(), StatusCode::NOT_FOUND);
+}
+
+#[tokio::test]
+async fn owner_selection_restart_review_legacy_indeterminate_shelf_history_is_not_first_start() {
+    let raft = raft(1);
+    let at = |name: &str| raft.dir.path().join(name);
+    raft.hub.publish(["cert-en", "water-en"].map(String::from).into()).unwrap();
+    let old = keep::load_json::<crate::hub::Saved>(&at("state/hub.json")).unwrap().into_option().unwrap();
+    let mut legacy = serde_json::to_value(&old).unwrap();
+    legacy.as_object_mut().unwrap().remove("selection_guarded");
+    keep::save_json(&at("state/hub.json"), &legacy, true).unwrap();
+    std::fs::remove_file(at("state/selection-authority.json")).unwrap();
+    let _ = std::fs::remove_file(at("state/.selection-authority.json.before"));
+    std::fs::remove_dir_all(at("share/shelves")).unwrap();
+    let hub = reopen_settings(&raft, &at("share"));
+    hub.prepare();
+    assert_eq!(raft.get("/file/cert-en").await.status(), StatusCode::NOT_FOUND);
+    assert_eq!(raft.get("/file/water-en").await.status(), StatusCode::NOT_FOUND);
+    assert_eq!(raft.get("/en/").await.status(), StatusCode::OK);
+}
+
+#[tokio::test]
+async fn owner_selection_restart_review_legacy_missing_authority_under_restriction_is_not_proof() {
+    let raft = raft(1);
+    let at = |name: &str| raft.dir.path().join(name);
+    raft.hub.publish(["cert-en", "water-en"].map(String::from).into()).unwrap();
+    let old = keep::load_json::<crate::hub::Saved>(&at("state/hub.json")).unwrap().into_option().unwrap();
+    let mut legacy = serde_json::to_value(&old).unwrap();
+    legacy.as_object_mut().unwrap().remove("selection_guarded");
+    keep::save_json(&at("state/hub.json"), &legacy, true).unwrap();
+    std::fs::remove_file(at("state/selection-authority.json")).unwrap();
+    let _ = std::fs::remove_file(at("state/.selection-authority.json.before"));
+    std::fs::write(at("share/hub-state-unreadable"), "").unwrap();
+    let hub = reopen_settings(&raft, &at("share"));
+    assert!(hub.lock().saved.pending_selection.contains("cert-en"));
+    hub.prepare();
+    assert_eq!(raft.get("/file/cert-en").await.status(), StatusCode::NOT_FOUND);
+    assert_eq!(raft.get("/file/water-en").await.status(), StatusCode::NOT_FOUND);
+    assert_eq!(raft.get("/en/").await.status(), StatusCode::OK);
+    hub.publish(["water-en".to_string()].into()).unwrap();
+    assert_eq!(raft.get("/file/water-en").await.status(), StatusCode::OK);
+}
+
+#[tokio::test]
+async fn owner_selection_restart_review_reopened_narrower_authority_restricts_before_prepare() {
+    let raft = raft(1);
+    let at = |name: &str| raft.dir.path().join(name);
+    raft.hub.publish(["cert-en", "water-en"].map(String::from).into()).unwrap();
+    let old = shelf::Shelf::open(&at("share/current")).unwrap();
+    let held = at("share/held-old-revision");
+    std::fs::rename(&old.dir, &held).unwrap();
+    raft.hub.publish(["water-en".to_string()].into()).unwrap();
+    std::fs::rename(&held, &old.dir).unwrap();
+    std::fs::remove_file(at("share/current")).unwrap();
+    std::os::unix::fs::symlink(Path::new("shelves").join(&old.manifest.rev), at("share/current")).unwrap();
+    assert_eq!(raft.get("/file/cert-en").await.status(), StatusCode::OK);
+    let hub = reopen_settings(&raft, &at("share"));
+    assert!(at("share/hub-state-unreadable").exists());
+    assert_eq!(raft.get("/file/cert-en").await.status(), StatusCode::NOT_FOUND);
+    assert_eq!(raft.get("/en/").await.status(), StatusCode::OK);
+    hub.prepare();
+    assert_eq!(raft.get("/file/cert-en").await.status(), StatusCode::NOT_FOUND);
+    assert_eq!(raft.get("/file/water-en").await.status(), StatusCode::OK);
 }
