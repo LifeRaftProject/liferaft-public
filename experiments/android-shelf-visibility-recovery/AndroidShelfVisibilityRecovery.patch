@@ -1,0 +1,134 @@
+diff --git a/liferaft-server/android/app/src/main/java/page/liferaft/host/core/Shelf.java b/liferaft-server/android/app/src/main/java/page/liferaft/host/core/Shelf.java
+--- a/liferaft-server/android/app/src/main/java/page/liferaft/host/core/Shelf.java
++++ b/liferaft-server/android/app/src/main/java/page/liferaft/host/core/Shelf.java
+@@ -133,6 +133,12 @@
+         // Retain this hold on later saves; otherwise an unrelated edit could
+         // make the incomplete index look authoritative on the next restart.
+         recoveryPending = !authoritative && !emptyFirstStart || stored != null && Json.flag(stored, "recoveryPending", false);
++        // Recovered settings are not evidence of present guest permission.
++        // A prior recovery hold may predate this visibility reset, too. Only
++        // a complete current index saved after resetting may retain later
++        // explicit owner choices while the payload recovery hold remains.
++        boolean trustedVisibility = authoritative && (!recoveryPending || Json.flag(stored, "visibilityReset", false));
++        if (!trustedVisibility) for (Item i : items) i.shown = false;
+         if (authoritative && !recoveryPending) tidy();
+     }
+ 
+@@ -161,7 +167,10 @@
+         List<Object> all = new ArrayList<>();
+         for (Item i : items) all.add(i.all());
+         Map<String, Object> stored = Json.of("schema", "liferaft.android-shelf/1", "items", all);
+-        if (recoveryPending) stored.put("recoveryPending", true);
++        if (recoveryPending) {
++            stored.put("recoveryPending", true);
++            stored.put("visibilityReset", true);
++        }
+         Store.write(list, Json.write(stored), 8 << 20);
+     }
+ 
+@@ -387,8 +396,9 @@
+     public synchronized boolean show(String id, boolean on) {
+         Item item = get(id);
+         if (item == null || on && item.closed) return false;
++        boolean before = item.shown;
+         item.shown = on;
+-        try { save(); return true; } catch (IOException e) { item.shown = !on; return false; }
++        try { save(); return true; } catch (IOException e) { item.shown = before; return false; }
+     }
+ 
+     public synchronized boolean essential(String id, boolean on) {
+diff --git a/liferaft-server/android/tests/unit/java/page/liferaft/host/core/ShelfVisibilityRecoveryTest.java b/liferaft-server/android/tests/unit/java/page/liferaft/host/core/ShelfVisibilityRecoveryTest.java
+new file mode 100644
+--- /dev/null
++++ b/liferaft-server/android/tests/unit/java/page/liferaft/host/core/ShelfVisibilityRecoveryTest.java
+@@ -0,0 +1,90 @@
++package page.liferaft.host.core;
++
++import static org.junit.Assert.*;
++import java.io.ByteArrayInputStream;
++import java.io.File;
++import java.nio.charset.StandardCharsets;
++import java.nio.file.Files;
++import org.junit.Test;
++
++public class ShelfVisibilityRecoveryTest {
++    private final Bench.FakeClock clock = new Bench.FakeClock();
++    private final File folder = Bench.folder();
++    private Hub hub = new Hub(folder, false, Bench.shared(), clock);
++    public ShelfVisibilityRecoveryTest() throws Exception { }
++    private Shelf.Item added() throws Exception {
++        return hub.shelf.add(new ByteArrayInputStream("synthetic local document".getBytes(StandardCharsets.UTF_8)), "fixture.pdf", -1, "", 1000, null);
++    }
++    private String route(Shelf.Item item) { return "/files/" + item.id + "/fixture.pdf"; }
++    private File index() { return new File(folder, "shelf/items.json"); }
++    private File older() { return new File(folder, "shelf/items.json.old"); }
++    private void reopen() throws Exception { hub = new Hub(folder, false, Bench.shared(), clock); }
++
++    @Test public void olderIndexCannotRevivePreviouslyUnsharedFile() throws Exception {
++        Shelf.Item item = added();
++        assertTrue(hub.shelf.show(item.id, true));
++        assertEquals(200, Bench.get(hub, route(item)).status);
++        assertTrue(hub.shelf.show(item.id, false));
++        assertEquals(404, Bench.get(hub, route(item)).status);
++        Files.write(index().toPath(), "damaged newest".getBytes(StandardCharsets.UTF_8));
++        reopen();
++        assertNotNull(hub.shelf.get(item.id));
++        assertEquals(404, Bench.get(hub, route(item)).status);
++        assertEquals(404, Bench.get(hub, "/item/" + item.id).status);
++        assertFalse(Bench.body(Bench.get(hub, "/search?q=fixture")).contains("fixture.pdf"));
++        assertTrue(hub.shelf.show(item.id, true));
++        assertEquals(200, Bench.get(hub, route(item)).status);
++        reopen();
++        assertEquals(200, Bench.get(hub, route(item)).status); // explicit re-selection remained durable
++    }
++
++    @Test public void failedNoOpHideDoesNotPublishPrivateFile() throws Exception {
++        Shelf.Item item = added();
++        assertEquals(404, Bench.get(hub, route(item)).status);
++        if (older().exists()) assertTrue(older().delete());
++        assertTrue(older().mkdir()); // ordinary saved-index failure, not a real device
++        assertFalse(hub.shelf.show(item.id, false));
++        assertEquals(404, Bench.get(hub, route(item)).status);
++        assertFalse(hub.shelf.get(item.id).shown);
++        assertTrue(older().delete());
++        assertTrue(hub.shelf.show(item.id, true));
++        assertEquals(200, Bench.get(hub, route(item)).status);
++    }
++
++    @Test public void priorRecoveryHoldWithoutFreshVisibilityProofRemainsPrivate() throws Exception {
++        Shelf.Item item = added();
++        assertTrue(hub.shelf.show(item.id, true));
++        java.util.Map<String, Object> stale = Store.read(index(), 8 << 20);
++        stale.put("recoveryPending", true); // from an earlier incomplete-index recovery
++        Store.write(index(), Json.write(stale), 8 << 20);
++        reopen();
++        assertEquals(404, Bench.get(hub, route(item)).status);
++        assertTrue(hub.shelf.show(item.id, true));
++        reopen();
++        assertEquals(200, Bench.get(hub, route(item)).status);
++    }
++
++    @Test public void incompleteCurrentItemListDoesNotAuthorizeGuestSharing() throws Exception {
++        Shelf.Item item = added();
++        assertTrue(hub.shelf.show(item.id, true));
++        Files.write(index().toPath(), Json.write(Json.of("schema", "liferaft.android-shelf/1", "items",
++            java.util.Arrays.asList(item.all(), Json.of("id", "invalid", "title", "fixture")))).getBytes(StandardCharsets.UTF_8));
++        reopen();
++        assertNotNull(hub.shelf.get(item.id));
++        assertEquals(404, Bench.get(hub, route(item)).status);
++        assertTrue(hub.shelf.show(item.id, true));
++        reopen();
++        assertEquals(200, Bench.get(hub, route(item)).status);
++    }
++
++    @Test public void failedNoOpPublishKeepsAlreadyPublishedChoice() throws Exception {
++        Shelf.Item item = added();
++        assertTrue(hub.shelf.show(item.id, true));
++        if (older().exists()) assertTrue(older().delete());
++        assertTrue(older().mkdir());
++        assertFalse(hub.shelf.show(item.id, true));
++        assertEquals(200, Bench.get(hub, route(item)).status);
++        assertTrue(older().delete());
++    }
++
++}
