@@ -407,6 +407,7 @@
   "home.topics.hint": "Unchecked topics are hidden there. Search still finds their guides.",
   "home.featured": "Shown first",
   "home.featured.hint": "Up to four guides or packages from the card. Guests see only published packages.",
+  "home.featured.load_failed": "Could not load the guide list. Your existing choices are still listed. Try again to choose a guide by its title.",
   "home.featured.slot": "Item {n}",
   "home.featured.none": "Nothing",
   "home.featured.guide": "Guide: {title}",
