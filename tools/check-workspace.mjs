@@ -10,6 +10,7 @@ try {
   for(const name of ['schemas','setup-config','lrpack','selection']) run('liferaft-shared/tests/test-'+name+'.js')
   run('--test','liferaft-depot/catalog.test.js','liferaft-depot/transfer.test.js','liferaft-installer/remote-release.test.js','liferaft-intelligence/search.test.js','liferaft-integrations/registry.test.js')
   run('liferaft-mini/frontend/tests/test-client-recovery.js')
+  run('--test','--test-reporter=tap','liferaft-mini/frontend/tests/locale-pack.test.js')
   const out=join(temp,'web')
   run('liferaft-mini/frontend/tools/build.js','--out',out)
   for(const name of ['test-texts','verify-build','test-contract']) run('liferaft-mini/frontend/tests/'+name+'.js',...(name==='test-texts'?[]:[out]))
