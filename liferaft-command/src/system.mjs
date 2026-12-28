@@ -133,7 +133,17 @@ export function integrations(store, now, keys, dirs, fetcher = fetch) {
     const st = statSync(file)
     if (st.size > 5 * 2 ** 20) refuse(409, 'answer_too_large')
     let j; try { j = JSON.parse(readFileSync(file, 'utf8')) } catch { refuse(409, 'answer_not_understood') }
-    if (!Array.isArray(j?.items) || j.items.length > 5000 || !j.items.every(i => ['string', 'number'].includes(typeof i.id) && typeof i.name === 'string' && i.name.trim() && Number.isFinite(i.quantity) && i.quantity >= 0)) refuse(409, 'answer_not_understood')
+    if (!Array.isArray(j?.items) || j.items.length > 5000) refuse(409, 'answer_not_understood')
+    // The database uses a single external key, independent of category or JSON ID type.
+    // Validate the whole snapshot before filtering or changing the last good inventory.
+    const identities = new Set()
+    for (const i of j.items) {
+      if (!i || !(typeof i.id === 'string' || Number.isSafeInteger(i.id)) ||
+          typeof i.name !== 'string' || !i.name.trim() || !Number.isFinite(i.quantity) || i.quantity < 0) refuse(409, 'answer_not_understood')
+      const id = String(i.id)
+      if (!id.trim() || id.length > 80 || identities.has(id)) refuse(409, 'answer_not_understood')
+      identities.add(id)
+    }
     const exportedAt = parseOptionalTime(j.exported_at ?? j.generated_at ?? null) ?? Math.trunc(st.mtimeMs)
     const wanted = Array.isArray(c?.categories) && c.categories.length ? new Set(c.categories.map(x => String(x).trim().toLowerCase()).filter(Boolean)) : null
     const items = j.items.map(i => ({
@@ -202,7 +212,7 @@ export function integrations(store, now, keys, dirs, fetcher = fetch) {
       const list = snap.items, t = now(), r = { added: 0, changed: 0, same: 0, conflicts: 0, snapshot_at: snap.snapshot_at, stale: t - snap.snapshot_at > FERRET_STALE_MS }
       tx(() => {
         for (const i of list) {
-          const ext = String(i.id).slice(0, 80), old = get('SELECT * FROM items WHERE external=?', ext), exp = i.expires_ms
+          const ext = String(i.id), old = get('SELECT * FROM items WHERE external=?', ext), exp = i.expires_ms
           if (!old) { run('INSERT INTO items(id,name,category,location,quantity,unit,least,expires,changed,external,external_quantity) VALUES(?,?,?,?,?,?,?,?,?,?,?)', randomUUID(), i.name.trim().slice(0, 80), i.category, String(i.location ?? '').slice(0, 80), i.quantity, String(i.unit ?? '').slice(0, 20), 0, exp, t, ext, i.quantity); r.added++ }
           else if (i.quantity === old.external_quantity) {
             if (exp !== null && old.expires !== exp) { run('UPDATE items SET expires=?, changed=? WHERE id=?', exp, t, old.id); r.changed++ }
