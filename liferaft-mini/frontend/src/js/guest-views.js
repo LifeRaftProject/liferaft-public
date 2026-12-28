@@ -267,6 +267,67 @@ function mapViewer(item, address) {
   ]);
 }
 
+/* A missing index is not an empty map list. The catalog says which indexes
+   exist, but their contents are known only after each one was read. */
+function mapsPresentation() {
+  var items = packageItems(function (item) { return item.kind === 'map' || item.section === 'maps'; });
+  var catalog = known.catalog, state = known.state, status = null;
+  var unresolved = catalog && (catalog.content.storage === 'error' || catalog.packages.some(function (entry) {
+    var key = packageKey(entry);
+    return !known.packages[key] || known.packages[key].problem || known.packageLoading[key];
+  }));
+  if (state === 'loading' || (known.catalogLoading && (state !== 'live' || unresolved))) { status = 'loading'; }
+  else if (state === 'none' || !catalog) { status = 'unreachable'; }
+  else if (state === 'saved') { status = 'saved'; }
+  else if (catalog.content.storage === 'none') { status = 'nocard'; }
+  else if (catalog.content.storage === 'error') { status = 'storage'; }
+  else if (catalog.packages.some(function (entry) {
+    var key = packageKey(entry);
+    return !known.packages[key] || known.packageLoading[key];
+  })) { status = 'loading'; }
+  else if (catalog.packages.some(function (entry) { return known.packages[packageKey(entry)].problem; })) { status = 'incomplete'; }
+  else if (!items.length) { status = 'none'; }
+  var key = JSON.stringify([status, items.map(function (found) { return [packageKey(found.entry), found.item.id]; })]);
+  return { items: items, status: status, key: key };
+}
+
+function mapsParts(view) {
+  var parts = [];
+  if (view.status) {
+    var retry = ['unreachable', 'saved', 'storage', 'incomplete'].indexOf(view.status) !== -1;
+    var words = { loading: 'maps.loading', unreachable: 'maps.unreachable', saved: 'maps.saved', nocard: 'maps.nocard',
+      storage: 'maps.storage', incomplete: 'maps.incomplete', none: 'maps.none' };
+    parts.push(el('div', { 'class': 'card', 'data-testid': 'maps-status', 'data-state': view.status }, [
+      el('p', { role: retry ? 'alert' : 'status', 'data-testid': view.items.length ? null : 'no-maps', text: t(words[view.status]) }),
+      retry ? el('button', { type: 'button', 'class': 'btn', 'data-testid': 'maps-retry', text: t('maps.retry'), on: { click: refresh } }) : null
+    ]));
+  }
+  if (view.items.length) { parts.push(el('h2', { text: t('item.card') }), el('div', { 'class': 'link-list' }, view.items.map(itemCard))); }
+  return parts;
+}
+
+function mapsView() {
+  var view = mapsPresentation();
+  return { title: t('topic.maps'), parts: [el('div', { id: 'maps-results', 'data-maps-key': view.key }, mapsParts(view))] };
+}
+
+/* Update only the results when they actually changed, and keep a keyboard
+   user's place on an unchanged map or retry button. */
+function updateMaps() {
+  var place = byId('maps-results'), view = mapsPresentation();
+  if (!place || place.getAttribute('data-maps-key') === view.key) { return; }
+  var active = document.activeElement, inside = place.contains(active);
+  var href = inside && active.getAttribute('href');
+  var retry = inside && active.getAttribute('data-testid') === 'maps-retry';
+  add(clear(place), mapsParts(view));
+  place.setAttribute('data-maps-key', view.key);
+  if (inside) {
+    var next = retry ? place.querySelector('[data-testid="maps-retry"]') : null;
+    if (href) { Array.prototype.forEach.call(place.querySelectorAll('a[href]'), function (link) { if (link.getAttribute('href') === href) { next = link; } }); }
+    (next || byId('page-title')).focus({ preventScroll: true });
+  }
+}
+
 /* ---- Topics ---- */
 function topicView(id) {
   if (id === 'notices') { return noticesView(); }
@@ -274,6 +335,7 @@ function topicView(id) {
   if (id === 'safety') { return safetyView(); }
   if (id === 'meet') { return meetView(); }
   if (id === 'bookmark') { return bookmarkView(); }
+  if (id === 'maps') { return mapsView(); }
   if (id === 'calculators') { return { title: t('topic.calculators'), parts: calculators() }; }
   if (id === 'games') { return { title: t('topic.games'), parts: games() }; }
   if (!TOPICS.some(function (topic) { return topic.id === id; })) { return missingView(); }
@@ -297,12 +359,8 @@ function topicView(id) {
       el('p', { 'class': 'row' }, [el('a', { 'class': 'btn', href: 'offline.html', download: 'life-raft-essentials.html', text: t('offline.save') }), el('a', { 'class': 'btn quiet', href: 'offline.html', text: t('offline.open') })])
     ]));
   }
-  var items = packageItems(function (item) { return id === 'maps' ? item.kind === 'map' || item.section === 'maps' : item.section === id || (id === 'downloads' && item.kind === 'download'); });
+  var items = packageItems(function (item) { return item.section === id || (id === 'downloads' && item.kind === 'download'); });
   if (items.length) { parts.push(el('h2', { text: t('item.card') }), el('div', { 'class': 'link-list' }, items.map(itemCard))); }
-  if (id === 'maps' && !items.length) {
-    var noCard = known.catalog && known.catalog.content && known.catalog.content.storage === 'none';
-    parts.push(el('p', { 'class': 'card', 'data-testid': 'no-maps', text: known.state === 'none' ? t('maps.unreachable') : t(noCard ? 'maps.nocard' : 'maps.none') }));
-  }
   return { title: t('topic.' + id), parts: parts };
 }
 
