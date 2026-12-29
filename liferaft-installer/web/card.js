@@ -11,12 +11,13 @@ window.liferaftCard = () => {
     const warning = el('p', { id: 'card-warning', role: 'alert' });
     function clearWarning() {
       warning.textContent = '';
-      for (const field of [title, yes]) {
+      for (const field of [title, files, yes]) {
         field.removeAttribute('aria-invalid');
         field.removeAttribute('aria-describedby');
       }
     }
     title.addEventListener('input', clearWarning);
+    files.addEventListener('change', clearWarning);
     yes.addEventListener('input', clearWarning);
     function warn(field, message) {
       warning.textContent = message;
@@ -33,7 +34,7 @@ window.liferaftCard = () => {
       p('Nothing on the card is erased or replaced.'),
       warning, button('Write to the card', go(async () => {
         clearWarning();
-        const drive = document.querySelector('input[name=drive]:checked'); if (!drive) return document.querySelector('input[name=drive]').focus(); if (!title.value.trim()) return warn(title, 'Enter a name for the collection.'); if (!files.files.length) return files.focus(); if (!yes.checked) return warn(yes, 'Confirm that you reviewed the documents and guests may see them.');
+        const drive = document.querySelector('input[name=drive]:checked'); if (!drive) return document.querySelector('input[name=drive]').focus(); if (!title.value.trim()) return warn(title, 'Enter a name for the collection.'); if (!files.files.length) return warn(files, 'Choose at least one document.'); if (!yes.checked) return warn(yes, 'Confirm that you reviewed the documents and guests may see them.');
         const chosen = [...files.files], called = title.value; let n = 0; const { collection } = await ask('card-drives');
         for (const f of chosen) {
           show('Reading your documents', p(`${++n} of ${chosen.length}: ${f.name}`));
