@@ -20,7 +20,7 @@ function render(moved) {
   byId('page').hidden = home;
   byId('search-box').hidden = !(home || route.name === 'search');
   renderUrgent();
-  if (route.name === 'search') { byId('search-input').value = route.value; }
+  if (route.name === 'search' && (!shown || moved)) { byId('search-input').value = route.value; }
   if (home && moved) { byId('search-input').value = ''; }
   if (home) { renderHome(); } else { renderPage(route); }
   if (moved) {

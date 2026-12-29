@@ -30,9 +30,10 @@ window.liferaftPi = (what) => {
     backup: async () => { const r = await work('Backing up your Life Raft', 'pi-backup', {}); show('Your backup is saved', box('good', p(`Version ${r.version}, ${r.kb} KB. The file was opened again to be sure.`), p(r.vault ? 'It includes your vault.' : 'There was no vault on your Life Raft, so there is none in the backup.'), p('Write down which dashboard password you use today. Only that password opens this backup.')), p('Guides and media are not in it. They are on the memory card.'), leave()); },
     update: (h) => {
       if (!h.takes) return show('This Life Raft cannot take updates', box('bad', p('It was not started from a Life Raft card.')), leave());
-      const file = el('input', { type: 'file', accept: '.liferaft', 'aria-label': 'Update file' });
-      show('Choose the update', box('', p(`Your Life Raft runs ${h.version}.`), p('Choose the update file. Its name ends in .liferaft.'), file), button('Continue', go(async () => {
-        if (!file.files[0]) return file.focus();
+      const file = el('input', { type: 'file', accept: '.liferaft', 'aria-label': 'Update file' }), err = el('p', { id: 'file-error', role: 'alert' });
+      file.addEventListener('change', () => { file.removeAttribute('aria-describedby'); file.removeAttribute('aria-invalid'); err.textContent = ''; });
+      show('Choose the update', box('', p(`Your Life Raft runs ${h.version}.`), p('Choose the update file. Its name ends in .liferaft.'), file, err), button('Continue', go(async () => {
+        if (!file.files[0]) { err.textContent = 'Choose a .liferaft update file.'; file.setAttribute('aria-describedby', 'file-error'); file.setAttribute('aria-invalid', 'true'); return file.focus(); }
         const chosen = file.files[0]; show('Reading the file', p('One moment...')); await ask('pi-file', chosen);
         const u = await work('Preparing the update', 'pi-plan-update', {});
         sure(`Update to ${u.version}?`, [p(`Your Life Raft runs ${u.from}. The settings were saved on this PC just now.`), u.news.length ? el('ul', null, u.news.map((n) => el('li', null, n))) : null, p('It restarts, so guests lose their connection for some minutes. Then it tests the new version for two minutes. If the test fails, it goes back by itself.'), p('Windows may go to another Wi-Fi in the meantime. If so, join the private Wi-Fi again.')], 'Yes, update my Life Raft now.', 'Update now', async () => {

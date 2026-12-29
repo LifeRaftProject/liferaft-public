@@ -9,7 +9,7 @@ window.liferaftCard = () => {
     if (!good.length) return show('Memory card for a Mini', about, drives.length ? drives.map((d) => box('warn', el('h2', null, name(d)), p(d.problem))) : box('warn', p('No memory card was found. Put one in, then look again.')), button('Look again', again), home());
     const title = el('input', { type: 'text', maxLength: 80, value: 'Our documents', 'aria-label': 'Name of the collection' }), files = el('input', { type: 'file', multiple: true, accept: '.pdf,.txt,.png,.jpg,.jpeg,.webp,.epub,.csv,.gpx,.mp3,.mp4', 'aria-label': 'Documents' }), yes = el('input', { type: 'checkbox' });
     show('Memory card for a Mini', about,
-      box('', el('h2', null, 'Which card?'), good.map((d) => el('label', null, el('input', { type: 'radio', name: 'drive', value: d.id }), el('span', null, el('strong', null, name(d)), el('br'), `${d.free_mb} MB free`)))),
+      el('div', { className: 'box ', role: 'radiogroup', 'aria-labelledby': 'card-heading' }, el('h2', { id: 'card-heading' }, 'Which card?'), good.map((d) => el('label', null, el('input', { type: 'radio', name: 'drive', value: d.id }), el('span', null, el('strong', null, name(d)), el('br'), `${d.free_mb} MB free`)))),
       drives.filter((d) => d.problem).map((d) => box('warn', p(name(d) + ': ' + d.problem))),
       box('', el('h2', null, 'Name of the collection'), title), box('', el('h2', null, 'Documents'), files, p('PDF, pictures, text, books, tables, tracks, sound and film. Names of files become titles.')),
       box('', el('label', null, yes, el('span', null, 'I looked through these documents today, and guests may see them.'))),
