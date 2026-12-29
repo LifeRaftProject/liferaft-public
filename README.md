@@ -18,6 +18,7 @@ Every hub and Mini works on its own. Command is never required.
 - [Install and first start](INSTALL.md): which hardware to buy and how the first start goes.
 - [Build from source](BUILDING.md): how to build and test each part.
 - [Supported hardware](liferaft-docs/DEVICE_COMPATIBILITY.md): what each program may be installed on, and how far it has been tried.
+- [Compare editions](liferaft-docs/EDITION_COMPARISON.md): choose by documented capabilities, hardware and current limitations.
 - [Architecture](liferaft-docs/ARCHITECTURE.md), [security model](liferaft-docs/SECURITY_MODEL.md) and [threat model](liferaft-docs/THREAT_MODEL.md).
 - [Security policy](SECURITY.md) and [how to contribute](CONTRIBUTING.md).
 - [Third-party notices](THIRD_PARTY_NOTICES.md) and [redistribution of content](liferaft-docs/LICENSING_AND_REDISTRIBUTION.md).
