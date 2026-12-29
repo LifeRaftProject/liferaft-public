@@ -100,6 +100,9 @@ H.264, exactly as they are, because the hub never converts a file.
 - **Limits:** 3 phones with videos and 8 with sound on the private Wi-Fi, 2 and 6 on
   the guest Wi-Fi, and a steady pace for each, so the guides stay quick. All of it is
   off while the hub saves power.
+- **Check offline playback:** With power saving off and no internet connection,
+  open a sample on the device you plan to use. Check that playback starts and
+  the time advances.
 
 To try the drive on this PC, add `--drive FOLDER` to `tools/preview.sh`.
 
@@ -144,6 +147,9 @@ After adding or replacing documents, refresh the text copies in Ubuntu:
 ```bash
 python3 tools/make_text.py "library/documents" build/text
 ```
+
+Street maps require PMTiles v3 with a gzip-compressed index and gzip-compressed
+vector tiles. The reader cannot open raw `.osm.pbf` files directly.
 
 The preview and the place-list tool both look for street maps in `library/maps`,
 even when you set `LIFERAFT_LIBRARY`. After adding or replacing a street map,
