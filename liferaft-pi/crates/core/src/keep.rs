@@ -21,7 +21,7 @@ pub enum Found<T> {
     Newest(T),
     /// The newest copy was damaged or missing, so this is the one before it.
     Older(T),
-    /// Neither copy can be used. Both were moved aside, not erased.
+    /// Neither copy can be used. Ordinary loads try to move both aside.
     Damaged,
 }
 
@@ -151,6 +151,23 @@ pub fn save_on(card: &impl Card, path: &Path, bytes: &[u8], private: bool) -> io
 /// Reads a file back. `read` turns the bytes into something useful, and a copy
 /// that it can't make sense of counts as damaged.
 pub fn load_from<T>(card: &impl Card, path: &Path, read: impl Fn(&[u8]) -> Option<T>) -> io::Result<Found<T>> {
+    let found = inspect_from(card, path, read)?;
+    if matches!(found, Found::Damaged) {
+        let before = beside(path, "before")?;
+        for file in [path, &before] {
+            let _ = card.rename(file, &file.with_extension("damaged"));
+        }
+        let _ = card.settle(folder(path)?);
+    }
+    Ok(found)
+}
+
+/// Leave both copies in place so a later retry can distinguish damage from absence.
+pub(crate) fn inspect_json<T: DeserializeOwned>(path: &Path) -> io::Result<Found<T>> {
+    inspect_from(&Disk, path, |b| serde_json::from_slice(b).ok())
+}
+
+fn inspect_from<T>(card: &impl Card, path: &Path, read: impl Fn(&[u8]) -> Option<T>) -> io::Result<Found<T>> {
     let open = |path: &Path| match card.read(path) {
         Ok(file) => Ok(Some(unseal(&file).and_then(&read))),
         Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(None),
@@ -173,10 +190,6 @@ pub fn load_from<T>(card: &impl Card, path: &Path, read: impl Fn(&[u8]) -> Optio
     // a later readable retry can still recover the previous state.
     newest?;
     older?;
-    for file in [path, &before] {
-        let _ = card.rename(file, &file.with_extension("damaged"));
-    }
-    let _ = card.settle(folder(path)?);
     Ok(Found::Damaged)
 }
 

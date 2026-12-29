@@ -576,12 +576,19 @@ impl Hub {
     }
 
     /// Begins to take a file, or goes on with one.
-    pub fn begin_own(&self, name: &str, size: u64, title: &str, language: &str) -> Result<own::Coming, own::Refused> {
+    pub fn begin_own(
+        &self,
+        name: &str,
+        size: u64,
+        title: &str,
+        language: &str,
+        expected: Option<[u8; 32]>,
+    ) -> Result<own::Coming, own::Refused> {
         self.require_readable_state().map_err(|_| own::Refused::Save)?;
         let taken = |name: &str| self.has_file(name);
         let about = |name: &str| own::About::new(title, language, name, jiff::Timestamp::now().as_second());
         let own = self.own().ok_or(own::Refused::Save)?;
-        own.begin(name, size, about, self.room(), taken)
+        own.begin_checked(name, size, about, self.room(), taken, expected)
     }
 
     /// Whether the library has a file with this name, or one that would get the

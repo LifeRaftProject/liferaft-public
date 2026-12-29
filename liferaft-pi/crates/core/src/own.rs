@@ -47,6 +47,10 @@ impl Media {
 pub enum Refused {
     /// Not one of the kinds that the library takes, by its name.
     Kind,
+    Digest,
+    Changed,
+    Mismatch,
+    Read,
     /// There is a file with this name already.
     Taken,
     /// It doesn't fit on the card.
@@ -64,6 +68,10 @@ impl Refused {
     /// A short word for web addresses.
     pub fn code(self) -> &'static str {
         match self {
+            Refused::Digest => "own-digest",
+            Refused::Changed => "own-changed",
+            Refused::Mismatch => "own-mismatch",
+            Refused::Read => "own-read",
             Refused::Kind => "own-kind",
             Refused::Taken => "own-taken",
             Refused::Room => "own-room",
@@ -109,6 +117,8 @@ pub struct Coming {
     #[serde(skip)]
     pub have: u64,
     pub about: About,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub expected: Option<[u8; 32]>,
 }
 
 /// The folder with everything the owner has added.
@@ -119,7 +129,7 @@ pub struct Own {
 
 /// What the owner wrote about the files in the folder.
 pub fn list(folder: &Path) -> BTreeMap<String, About> {
-    keep::load_json(&folder.join("list.json")).ok().and_then(|f| f.into_option()).unwrap_or_default()
+    keep::inspect_json(&folder.join("list.json")).ok().and_then(|f| f.into_option()).unwrap_or_default()
 }
 
 /// A tidy name for a file. Archives keep only what their address can carry,
@@ -145,13 +155,13 @@ pub fn file_name(raw: &str) -> Result<String, Refused> {
 
 /// Looks into a file, so that a web page that says "not found" isn't kept as a
 /// guide, and half an archive isn't kept as a whole one.
-fn is_what_it_says(path: &Path) -> io::Result<bool> {
+fn is_what_it_says(path: &Path, name: &str) -> io::Result<bool> {
     let mut file = fs::File::open(path)?;
     let size = file.metadata()?.len();
     let mut start = vec![0; size.min(1024) as usize];
     file.read_exact(&mut start)?;
     let contains = |bytes: &[u8], what: &[u8]| bytes.windows(what.len()).any(|w| w == what);
-    Ok(match path.extension().and_then(|e| e.to_str()) {
+    Ok(match Path::new(name).extension().and_then(|e| e.to_str()) {
         Some("pdf") => contains(&start, b"%PDF-"),
         Some("epub") => {
             // Its list of contents is at the end.
@@ -177,6 +187,71 @@ fn save<T>(result: io::Result<T>) -> Result<T, Refused> {
         eprintln!("a file of the owner: {e}");
         if e.kind() == io::ErrorKind::StorageFull { Refused::Room } else { Refused::Save }
     })
+}
+
+fn upload_id(name: &str, size: u64, expected: Option<[u8; 32]>) -> String {
+    use sha2::{Digest, Sha256};
+    // Preserve existing IDs for partial uploads without a checksum.
+    let mut hash = Sha256::new();
+    hash.update(format!("{name}\n{size}"));
+    if let Some(bytes) = expected {
+        hash.update(bytes);
+    }
+    crate::hex(&hash.finalize())[..16].to_string()
+}
+
+fn matches_digest(mut input: impl Read, size: u64, expected: [u8; 32]) -> Result<bool, Refused> {
+    use sha2::{Digest, Sha256};
+    let mut hash = Sha256::new();
+    let mut left = size;
+    let mut buf = [0; 16384];
+    loop {
+        let want = left.saturating_add(1).min(buf.len() as u64) as usize;
+        let n = input.read(&mut buf[..want]).map_err(|_| Refused::Read)?;
+        if n == 0 {
+            return Ok(left == 0 && hash.finalize().as_slice() == expected);
+        }
+        left = left.checked_sub(n as u64).ok_or(Refused::Read)?;
+        hash.update(&buf[..n]);
+    }
+}
+
+/// Keep the descriptor open across the unlocked read so a discarded partial
+/// cannot be confused with a new upload at the same path.
+pub struct Check {
+    file: fs::File,
+    before: fs::Metadata,
+    expected: [u8; 32],
+    matches: bool,
+}
+
+impl Check {
+    pub fn read(mut file: fs::File, expected: [u8; 32]) -> Result<Self, Refused> {
+        file.rewind().map_err(|_| Refused::Read)?;
+        let before = file.metadata().map_err(|_| Refused::Read)?;
+        let matches = matches_digest(&mut file, before.len(), expected)?;
+        Ok(Self { file, before, expected, matches })
+    }
+
+    pub fn confirm(&self, path: &Path) -> Result<(), Refused> {
+        let now = fs::symlink_metadata(path).map_err(|_| Refused::Read)?;
+        if !now.is_file() || now.len() != self.before.len() {
+            return Err(Refused::Read);
+        }
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::MetadataExt;
+            let stamp = |m: &fs::Metadata| (m.dev(), m.ino(), m.ctime(), m.ctime_nsec());
+            if stamp(&now) != stamp(&self.before) || self.file.metadata().is_err() {
+                return Err(Refused::Read);
+            }
+        }
+        #[cfg(not(unix))]
+        if !matches_digest(fs::File::open(path).map_err(|_| Refused::Read)?, now.len(), self.expected)? {
+            return Err(Refused::Mismatch);
+        }
+        if self.matches { Ok(()) } else { Err(Refused::Mismatch) }
+    }
 }
 
 impl Own {
@@ -235,13 +310,32 @@ impl Own {
         room: u64,
         taken: impl Fn(&str) -> bool,
     ) -> Result<Coming, Refused> {
-        use sha2::{Digest, Sha256};
+        self.begin_checked(raw, size, about, room, taken, None)
+    }
+
+    pub fn begin_checked(
+        &self,
+        raw: &str,
+        size: u64,
+        about: impl Fn(&str) -> About,
+        room: u64,
+        taken: impl Fn(&str) -> bool,
+        expected: Option<[u8; 32]>,
+    ) -> Result<Coming, Refused> {
         let name = file_name(raw)?;
         if taken(&name) {
             return Err(Refused::Taken);
         }
-        let id = crate::hex(&Sha256::digest(format!("{name}\n{size}")))[..16].to_string();
-        let have = self.one(&id).map_or(0, |c| c.have);
+        let id = upload_id(&name, size, expected);
+        let mut have = 0;
+        for old in self.unfinished() {
+            if old.name == name && old.size == size {
+                if old.expected != expected || old.id != id {
+                    return Err(Refused::Changed);
+                }
+                have = old.have;
+            }
+        }
         if size == 0 {
             return Err(Refused::Content);
         }
@@ -249,7 +343,7 @@ impl Own {
             return Err(Refused::Room);
         }
         let folder = save(self.waiting())?;
-        let coming = Coming { id: id.clone(), about: about(&name), name, size, have };
+        let coming = Coming { id: id.clone(), about: about(&name), name, size, have, expected };
         let list = save(serde_json::to_vec(&coming).map_err(io::Error::other))?;
         save(fs::OpenOptions::new().create(true).append(true).open(folder.join(&id)))?;
         save(fs::write(folder.join(format!("{id}.json")), list))?;
@@ -284,13 +378,35 @@ impl Own {
         }
     }
 
-    /// Makes a file that is all there a part of the library.
-    pub fn finish(&self, id: &str) -> Result<String, Refused> {
+    pub fn complete(&self, id: &str) -> Result<Coming, Refused> {
         let coming = self.one(id)?;
         if coming.have != coming.size {
             return Err(Refused::Order(coming.have));
         }
+        if id != upload_id(&coming.name, coming.size, coming.expected) {
+            return Err(Refused::Changed);
+        }
+        Ok(coming)
+    }
+
+    pub fn finish(&self, id: &str) -> Result<String, Refused> {
+        self.finish_checked(id, None)
+    }
+
+    pub fn finish_checked(&self, id: &str, check: Option<Check>) -> Result<String, Refused> {
+        let coming = self.complete(id)?;
+        if coming.expected != check.as_ref().map(|c| c.expected) {
+            return Err(Refused::Changed);
+        }
         let from = save(self.waiting())?.join(id);
+        if let Some(check) = check
+            && let Err(why) = check.confirm(&from)
+        {
+            if why == Refused::Mismatch {
+                self.give_up(id);
+            }
+            return Err(why);
+        }
         let done = self.take(&from, &coming.name, coming.about.clone());
         if matches!(done, Ok(()) | Err(Refused::Content)) {
             self.give_up(id);
@@ -298,28 +414,83 @@ impl Own {
         done.map(|()| coming.name)
     }
 
+    /// Check the public address under the upload lock before importing.
+    /// A concurrent import may still be waiting for the catalog refresh.
+    pub fn check_address(&self, name: &str) -> Result<(), Refused> {
+        let address = key(name).ok_or(Refused::Kind)?;
+        if save(files(&self.folder))?.iter().any(|(other, _, _)| key(other).as_ref() == Some(&address)) {
+            return Err(Refused::Taken);
+        }
+        Ok(())
+    }
+
     /// Takes a file that came in one go. `from` has to be in the folder that
     /// [`Own::waiting`] gives.
     pub fn take(&self, from: &Path, name: &str, about: About) -> Result<(), Refused> {
-        // The look inside goes by the end of the name.
-        let end = name.rsplit_once('.').map_or("", |(_, e)| e);
-        let named = from.with_extension(end);
-        save(fs::rename(from, &named))?;
-        if !save(is_what_it_says(&named))? {
-            let _ = fs::remove_file(&named);
+        if save(self.folder.join(name).try_exists())? {
+            return Err(Refused::Taken);
+        }
+        // Validate under the original private name. Failed reads and writes
+        // must leave the bytes at the offset recorded by the resumable upload.
+        if !save(is_what_it_says(from, name))? {
             return Err(Refused::Content);
         }
-        // Guests read the same file under another name, as another user.
-        #[cfg(unix)]
-        save(fs::set_permissions(&named, std::os::unix::fs::PermissionsExt::from_mode(0o644)))?;
-        save(fs::File::open(&named).and_then(|f| f.sync_all()))?;
-        // First the words about it, because a file without them would show up
-        // under its plain name after a power cut.
-        let mut list = list(&self.folder);
+        let file = save(fs::File::open(from))?;
+        save(file.sync_all())?;
+        let destination = self.folder.join(name);
+        let index = self.folder.join("list.json");
+        let previous = from.with_extension("previous");
+        let mut list = self.editable_list()?;
+        let had_index = save(index.try_exists())?;
+        if had_index {
+            save(fs::hard_link(&index, &previous))?;
+        }
         list.insert(name.into(), about);
-        self.keep(&list)?;
-        save(fs::rename(&named, self.folder.join(name)))?;
-        save(fs::File::open(&self.folder).and_then(|f| f.sync_all()))
+        // The owner lock serializes changes to the list and destination.
+        // Keep the original list inode until both names are durable, even
+        // when keep() reports a sync error after replacing the index.
+        let mut linked = false;
+        let result = (|| {
+            self.keep(&list)?;
+            save(fs::hard_link(from, &destination))?;
+            linked = true;
+            #[cfg(unix)]
+            save(file.set_permissions(std::os::unix::fs::PermissionsExt::from_mode(0o644)))?;
+            save(file.sync_all())?;
+            save(fs::File::open(&self.folder).and_then(|f| f.sync_all()))
+        })();
+        if let Err(why) = result {
+            if linked {
+                save(fs::remove_file(&destination))?;
+                #[cfg(unix)]
+                save(file.set_permissions(std::os::unix::fs::PermissionsExt::from_mode(0o600)))?;
+            }
+            if had_index {
+                save(fs::rename(&previous, &index))?;
+                // If the save failed before replacement, both links point
+                // to the same inode and rename can succeed without moving it.
+                let _ = fs::remove_file(&previous);
+            } else if save(index.try_exists())? {
+                save(fs::remove_file(&index))?;
+            }
+            save(fs::File::open(&self.folder).and_then(|f| f.sync_all()))?;
+            return Err(why);
+        }
+        if had_index {
+            let _ = fs::remove_file(previous);
+        }
+        let _ = fs::remove_file(from);
+        Ok(())
+    }
+
+    // Reading the catalog can use an older copy. Editing it must never
+    // discard newer metadata by writing back a fallback or a guessed list.
+    fn editable_list(&self) -> Result<BTreeMap<String, About>, Refused> {
+        match save(keep::inspect_json(&self.folder.join("list.json")))? {
+            keep::Found::Nothing => Ok(BTreeMap::new()),
+            keep::Found::Newest(list) => Ok(list),
+            keep::Found::Older(_) | keep::Found::Damaged => Err(Refused::Save),
+        }
     }
 
     fn keep(&self, list: &BTreeMap<String, About>) -> Result<(), Refused> {
@@ -328,10 +499,10 @@ impl Own {
 
     /// Gives a file another title or language.
     pub fn describe(&self, name: &str, about: About) -> Result<(), Refused> {
-        let mut list = list(&self.folder);
         if !self.has(name) {
             return Err(Refused::Unknown);
         }
+        let mut list = self.editable_list()?;
         let added = list.get(name).map_or(about.added, |a| a.added);
         list.insert(name.into(), About { added, ..about });
         self.keep(&list)
@@ -345,8 +516,8 @@ impl Own {
         if !self.has(name) {
             return Err(Refused::Unknown);
         }
+        let mut list = self.editable_list()?;
         save(fs::remove_file(self.folder.join(name)))?;
-        let mut list = list(&self.folder);
         list.remove(name);
         self.keep(&list)
     }
@@ -381,6 +552,125 @@ mod tests {
     const PLENTY: u64 = 10 * HEADROOM;
 
     #[test]
+    fn checksum_damaged_lists_survive_retries_and_catalog_reads() {
+        use sha2::{Digest, Sha256};
+        for scan_first in [false, true] {
+            let dir = tempfile::tempdir().unwrap();
+            let own = Own::new(dir.path().join("own"));
+            let bytes = b"%PDF-bay";
+            let digest = Sha256::digest(bytes).into();
+            let id = own.begin_checked("Bay.pdf", 8, about, PLENTY, |_| false, Some(digest)).unwrap().id;
+            own.add(&id, 0, bytes).unwrap();
+            let path = own.waiting().unwrap().join(&id);
+            let sidecar = path.with_extension("json");
+            let pending = fs::read(&sidecar).unwrap();
+            let index = own.folder().join("list.json");
+            let fallback = own.folder().join(".list.json.before");
+            fs::write(&index, b"broken current").unwrap();
+            fs::write(&fallback, b"broken earlier").unwrap();
+            let finish = || {
+                let checked = Check::read(fs::File::open(&path).unwrap(), digest).unwrap();
+                own.finish_checked(&id, Some(checked))
+            };
+            for _ in 0..2 {
+                if scan_first {
+                    assert!(list(own.folder()).is_empty());
+                }
+                assert_eq!(finish(), Err(Refused::Save));
+                assert_eq!(fs::read(&index).unwrap(), b"broken current");
+                assert_eq!(fs::read(&fallback).unwrap(), b"broken earlier");
+                assert_eq!(fs::read(&path).unwrap(), bytes);
+                assert_eq!(fs::read(&sidecar).unwrap(), pending);
+                assert!(!own.folder().join("Bay.pdf").exists());
+            }
+            let old = BTreeMap::from([("Guide.pdf".to_owned(), about("Guide.pdf"))]);
+            let legacy = serde_json::to_vec(&old).unwrap();
+            fs::write(&fallback, &legacy).unwrap();
+            assert_eq!(list(own.folder()), old);
+            assert_eq!(finish(), Err(Refused::Save));
+            assert_eq!(fs::read(&index).unwrap(), b"broken current");
+            fs::write(&index, &legacy).unwrap();
+            assert_eq!(finish().unwrap(), "Bay.pdf");
+            assert_eq!(list(own.folder())["Guide.pdf"], old["Guide.pdf"]);
+            assert_eq!(fs::read(own.folder().join("Bay.pdf")).unwrap(), bytes);
+        }
+    }
+
+    #[test]
+    fn catalog_and_edits_leave_damaged_metadata_in_place() {
+        let dir = tempfile::tempdir().unwrap();
+        let own = Own::new(dir.path().join("own"));
+        fs::create_dir_all(own.folder()).unwrap();
+        let file = own.folder().join("Guide.pdf");
+        fs::write(&file, b"%PDF-guide").unwrap();
+        let index = own.folder().join("list.json");
+        let fallback = own.folder().join(".list.json.before");
+        fs::write(&index, b"broken current").unwrap();
+        fs::write(&fallback, b"broken earlier").unwrap();
+        assert!(list(own.folder()).is_empty());
+        assert_eq!(fs::read(&index).unwrap(), b"broken current");
+        assert_eq!(fs::read(&fallback).unwrap(), b"broken earlier");
+        assert_eq!(own.describe("Guide.pdf", about("Guide.pdf")), Err(Refused::Save));
+        assert_eq!(own.remove("Guide.pdf"), Err(Refused::Save));
+        assert_eq!(fs::read(&file).unwrap(), b"%PDF-guide");
+        assert_eq!(fs::read(&index).unwrap(), b"broken current");
+        assert_eq!(fs::read(&fallback).unwrap(), b"broken earlier");
+    }
+
+    #[test]
+    fn checksum_save_failure_keeps_the_complete_pending_upload() {
+        retry_failed_import(false);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn checksum_link_failure_restores_the_previous_list() {
+        retry_failed_import(true);
+    }
+
+    fn retry_failed_import(link: bool) {
+        use sha2::{Digest, Sha256};
+        let dir = tempfile::tempdir().unwrap();
+        let own = Own::new(dir.path().join("own"));
+        let bytes = b"%PDF-bay";
+        let digest = Sha256::digest(bytes).into();
+        let id = own.begin_checked("Bay.pdf", 8, about, PLENTY, |_| false, Some(digest)).unwrap().id;
+        own.add(&id, 0, bytes).unwrap();
+        let path = own.waiting().unwrap().join(&id);
+        let dest = own.folder().join("Bay.pdf");
+        let previous = BTreeMap::from([("Guide.pdf".to_owned(), about("Guide.pdf"))]);
+        own.keep(&previous).unwrap();
+        let blocker = own.folder().join(".list.json.new");
+        if link {
+            // A dangling entry passes try_exists, but hard_link must never replace it.
+            #[cfg(unix)]
+            std::os::unix::fs::symlink("missing", &dest).unwrap();
+        } else {
+            fs::create_dir(&blocker).unwrap();
+        }
+        let finish = || {
+            let checked = Check::read(fs::File::open(&path).unwrap(), digest).unwrap();
+            own.finish_checked(&id, Some(checked))
+        };
+        assert!(finish().is_err());
+        assert_eq!(list(own.folder()), previous);
+        assert_eq!(own.complete(&id).unwrap().have, 8);
+        assert_eq!(fs::read(&path).unwrap(), bytes);
+        assert!(!path.with_extension("pdf").exists());
+        if link {
+            assert_eq!(fs::read_link(&dest).unwrap(), Path::new("missing"));
+            fs::remove_file(&dest).unwrap();
+        } else {
+            assert!(!dest.exists());
+            fs::remove_dir(&blocker).unwrap();
+        }
+        assert_eq!(finish().unwrap(), "Bay.pdf");
+        assert_eq!(fs::read(dest).unwrap(), bytes);
+        assert!(own.unfinished().is_empty());
+        assert_eq!(list(own.folder()).len(), 2);
+    }
+
+    #[test]
     fn names_are_tidied() {
         let good = |raw: &str| file_name(raw).unwrap();
         assert_eq!(good(r"C:\Users\me\My plan (2026).PDF"), "My plan (2026).pdf");
@@ -401,6 +691,68 @@ mod tests {
             (key("My plan.pdf").unwrap(), key("a_b.zim").unwrap()),
             ("own-my-plan".into(), "archive-a_b".into())
         );
+    }
+
+    #[test]
+    fn checksum_streaming_boundaries() {
+        use sha2::{Digest, Sha256};
+        let data = vec![9; 32768];
+        let digest = Sha256::digest(&data).into();
+        assert_eq!(matches_digest(&data[..], 32768, digest), Ok(true));
+        assert_eq!(matches_digest(&data[..32767], 32768, digest), Ok(false));
+        let mut reader = &data[..];
+        assert_eq!(matches_digest(&mut reader, 16384, digest), Err(Refused::Read));
+        assert_eq!(reader.len(), 16383);
+    }
+
+    #[test]
+    fn checksum_legacy_restart_and_replacement() {
+        use sha2::{Digest, Sha256};
+        let dir = tempfile::tempdir().unwrap();
+        let own = Own::new(dir.path().join("own"));
+        let bytes = b"%PDF-abc";
+        let digest = Sha256::digest(bytes).into();
+        let start = |expected| own.begin_checked("Bay.pdf", 8, about, PLENTY, |_| false, expected);
+        let old = start(None).unwrap();
+        own.add(&old.id, 0, &bytes[..5]).unwrap();
+        assert_eq!(start(Some(digest)), Err(Refused::Changed));
+        assert_eq!(start(None).unwrap().have, 5);
+        own.give_up(&old.id);
+        let id = start(Some(digest)).unwrap().id;
+        assert_ne!(old.id, id);
+        own.add(&id, 0, bytes).unwrap();
+        let path = own.waiting().unwrap().join(&id);
+        let own = Own::new(own.folder().into());
+        assert_eq!(own.finish(&id), Err(Refused::Changed));
+        let mut file = fs::File::open(&path).unwrap();
+        file.seek(SeekFrom::Start(4)).unwrap();
+        let checked = Check::read(file, digest).unwrap();
+        checked.confirm(&path).unwrap();
+        fs::remove_file(&path).unwrap();
+        fs::write(&path, b"%PDF-xyz").unwrap();
+        assert!(own.finish_checked(&id, Some(checked)).is_err());
+        assert!(!own.folder().join("Bay.pdf").exists());
+    }
+
+    #[test]
+    fn checksum_read_failure_can_retry_and_does_not_replace_an_existing_file() {
+        use sha2::{Digest, Sha256};
+        let dir = tempfile::tempdir().unwrap();
+        let own = Own::new(dir.path().join("own"));
+        let bytes = b"%PDF-abc";
+        let digest = Sha256::digest(bytes).into();
+        let id = own.begin_checked("Bay.pdf", 8, about, PLENTY, |_| false, Some(digest)).unwrap().id;
+        own.add(&id, 0, bytes).unwrap();
+        let path = own.waiting().unwrap().join(&id);
+        let write_only = fs::OpenOptions::new().write(true).open(&path).unwrap();
+        assert!(matches!(Check::read(write_only, digest), Err(Refused::Read)));
+        assert_eq!(own.complete(&id).unwrap().have, 8);
+        let good = Check::read(fs::File::open(&path).unwrap(), digest).unwrap();
+        fs::write(own.folder().join("Bay.pdf"), b"prior").unwrap();
+        assert_eq!(own.check_address("Bay.epub"), Err(Refused::Taken));
+        assert_eq!(own.finish_checked(&id, Some(good)), Err(Refused::Taken));
+        assert_eq!(fs::read(own.folder().join("Bay.pdf")).unwrap(), b"prior");
+        assert_eq!(fs::read(path).unwrap(), bytes);
     }
 
     #[test]

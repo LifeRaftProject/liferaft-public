@@ -540,6 +540,22 @@ async fn street_links_require_a_readable_map() {
 }
 
 #[tokio::test]
+async fn street_map_search_requires_rows_but_tiles_do_not() {
+    for index in ["Life Raft places 1\n", "", "Life Raft places 1\nunfinished", PLACES] {
+        let raft = raft(1);
+        std::fs::write(raft.dir.path().join("share/current/text/map-ohio-region.txt"), index).unwrap();
+        let html = raft.page("/en/map").await;
+        let tiles = html.split("data-tiles=\"").nth(1).unwrap().split('"').next().unwrap();
+        assert_eq!(raft.get(&format!("{tiles}/15/13439/11837")).await.status(), StatusCode::OK);
+        let searchable = index == PLACES;
+        assert_eq!(html.contains("id=\"q\" name=\"q\""), searchable);
+        assert_eq!(html.contains("kind=water"), searchable);
+        let found = raft.page("/en/map?q=hawthorn+rd").await;
+        assert_eq!(found.contains("data-at=\"44.61270,-32.34265\""), searchable);
+    }
+}
+
+#[tokio::test]
 async fn a_local_region_supplies_both_places_and_vector_tiles() {
     use liferaft_core::{square, tiles};
 
@@ -2265,6 +2281,46 @@ async fn the_dashboard_is_encrypted_and_the_plain_port_only_shows_the_way() {
 }
 
 #[tokio::test]
+async fn library_preparation_is_owner_only() {
+    let raft = raft(2);
+    let heading = "Prepare a file for offline use";
+    assert!(closed(&raft.see("/library", "").await));
+    let (cookie, _) = raft.sign_in(PASSWORD).await.unwrap();
+    let shelf = raft.dir.path().join("share/current/shelf.json");
+    let before = std::fs::read(&shelf).unwrap();
+    for path in ["/library", "/library?q=muster"] {
+        let response = raft.see(path, &cookie).await;
+        assert_eq!(response.status(), StatusCode::OK);
+        assert_eq!(response.headers()[header::CACHE_CONTROL], "no-store");
+        let html = text(response).await;
+        assert_eq!(html.matches(heading).count(), 1);
+        let (_, rest) = html.split_once("<details>\n<summary><b>Prepare a file for offline use</b></summary>").unwrap();
+        let (guide, after) = rest.split_once("</details>").unwrap();
+        assert_eq!(guide.matches("<li>").count(), 5);
+        for label in [
+            "Choose the file.", "Check space.", "Check the copy.", "Add it privately.", "Share when ready.",
+            "Without a checksum, the copy remains unverified.", "If resuming, use the identical file.",
+            "href=\"/library/own\">Your own files", "href=\"/share\">What Guests See", "Save what guests see",
+            "With internet off, open the file on guest Wi-Fi.",
+        ] {
+            assert!(guide.contains(label), "{label}");
+        }
+        assert!(!guide.contains("<form"));
+        assert!(after.contains("Search across your entire offline library"));
+    }
+    let own = text(raft.see("/library/own", &cookie).await).await;
+    assert!(own.contains("There is room for") && own.contains("<label>File<input") && own.contains("<button>Add it"));
+    let share = text(raft.see("/share", &cookie).await).await;
+    assert!(share.contains("What Guests See") && share.contains("<button>Save what guests see"));
+    for path in ["/en/", "/en/books", "/en/search?q=muster"] {
+        let html = raft.page(path).await;
+        assert!(!html.contains(heading) && !html.contains("/library/own") && !html.contains("/file/cert-en"));
+    }
+    assert_eq!(raft.get("/file/cert-en").await.status(), StatusCode::NOT_FOUND);
+    assert_eq!(std::fs::read(shelf).unwrap(), before);
+}
+
+#[tokio::test]
 async fn the_owner_finds_private_documents() {
     let raft = raft(2);
     let (cookie, _) = raft.sign_in(PASSWORD).await.unwrap();
@@ -2690,6 +2746,8 @@ async fn an_archive_comes_in_pieces() {
     assert_eq!(first, (200, serde_json::json!({ "have": 5000 })));
     let page = words(&text(raft.see("/library/own", &cookie).await).await);
     assert!(page.contains("Our_wiki.zim isn't complete: 5 KB of 9 KB is here."), "{page}");
+    assert!(page.contains("Resume only with the original file."), "{page}");
+    assert!(!page.contains("SHA-256 unverified"), "{page}");
     // The Wi-Fi broke off, so the page asks where to go on.
     let (_, again) = told(raft.send("/library/own/begin", &cookie, &begin).await).await;
     assert_eq!(again, serde_json::json!({ "id": answer["id"], "have": 5000 }));
@@ -2703,6 +2761,9 @@ async fn an_archive_comes_in_pieces() {
 
     let page = words(&text(raft.see("/library/own", &cookie).await).await);
     assert!(page.contains("Español, ZIM, 9 KB, private") && !page.contains("isn't complete"), "{page}");
+    assert!(page.contains("SHA-256 unverified") && !page.contains("Resume only with the original file."), "{page}");
+    assert!(!page.contains("Open an article to confirm it works."), "{page}");
+    assert!(page.contains("When importing a ZIM through this page, the hub checks its header and length."));
     let (status, twice) = told(raft.send("/library/own/begin", &cookie, &begin).await).await;
     assert!(status == 400 && twice["problem"].as_str().unwrap().contains("a file with that name already"), "{twice}");
     let game = [("key", &key[..]), ("name", "game.exe"), ("size", "9000")];
@@ -2712,6 +2773,9 @@ async fn an_archive_comes_in_pieces() {
     // Guests read it like the archives that came with the card.
     assert!(!raft.page("/en/books").await.contains("Our wiki"));
     raft.share_also("archive-Our_wiki", &cookie, &key).await;
+    let page = words(&text(raft.see("/library/own", &cookie).await).await);
+    assert!(page.contains("SHA-256 unverified") && page.contains("Open an article to confirm it works."), "{page}");
+    assert!(page.contains("no link on that guest page"));
     let books = words(&raft.page("/en/books").await);
     assert!(books.contains("Added by whoever runs this Wi-Fi") && books.contains("Our wiki9 KB"), "{books}");
 }
@@ -3268,4 +3332,117 @@ async fn owner_selection_restart_review_reopened_narrower_authority_restricts_be
     hub.prepare();
     assert_eq!(raft.get("/file/cert-en").await.status(), StatusCode::NOT_FOUND);
     assert_eq!(raft.get("/file/water-en").await.status(), StatusCode::OK);
+}
+
+#[tokio::test]
+async fn checksum_whole_rejects_before_import() {
+    use sha2::{Digest, Sha256};
+    let raft = raft(1);
+    let (cookie, key) = raft.sign_in(PASSWORD).await.unwrap();
+    let bytes = b"%PDF-1.7 fictional";
+    let digest = liferaft_core::hex(&Sha256::digest(bytes));
+    let send = async |expected: &str| {
+        let fields = [("key", &key[..]), ("sha256", expected)];
+        let r = raft.upload_named("/library/own", &cookie, &fields, ("Bay.pdf", bytes)).await;
+        location(&r).to_string()
+    };
+    assert_eq!(send(&"0".repeat(64)).await, "/library/own?problem=own-mismatch");
+    assert_eq!(send("bad").await, "/library/own?problem=own-digest");
+    assert_eq!(send(&"g".repeat(64)).await, "/library/own?problem=own-digest");
+    let duplicate = [("key", &key[..]), ("sha256", ""), ("sha256", &digest)];
+    let r = raft.upload_named("/library/own", &cookie, &duplicate, ("Bay.pdf", bytes)).await;
+    assert_eq!(location(&r), "/library/own?problem=own-digest");
+    assert!(!raft.dir.path().join("own/Bay.pdf").exists());
+    assert_eq!(send(&digest.to_ascii_uppercase()).await, "/library/own?done=own-checked");
+    assert_eq!(raft.get("/file/own-bay").await.status(), 404);
+    assert_eq!(send(&digest).await, "/library/own?problem=own-taken");
+    assert_eq!(std::fs::read(raft.dir.path().join("own/Bay.pdf")).unwrap(), bytes);
+}
+
+#[tokio::test]
+async fn checksum_resume_checks_prefix_and_binds_expectation() {
+    use sha2::{Digest, Sha256};
+    let raft = raft(1);
+    let (cookie, key) = raft.sign_in(PASSWORD).await.unwrap();
+    let k = ("key", &key[..]);
+    let bytes = b"%PDF-abc";
+    let digest = liferaft_core::hex(&Sha256::digest(bytes));
+    let begin = async |expected: &str| {
+        let fields = [k, ("name", "Bay.pdf"), ("size", "8"), ("sha256", expected)];
+        let r = raft.send("/library/own/begin", &cookie, &fields).await;
+        serde_json::from_str::<serde_json::Value>(&text(r).await).unwrap()
+    };
+    assert!(begin("invalid").await["problem"].is_string());
+    let first = begin(&digest).await;
+    let id = first["id"].as_str().unwrap();
+    let piece = async |at: usize, data: &[u8]| {
+        let path = format!("/library/own/part/{id}/{at}");
+        assert_eq!(raft.piece(&path, &cookie, &key, data).await.status(), 200);
+    };
+    let finish = async || {
+        let r = raft.send(&format!("/library/own/end/{id}"), &cookie, &[k]).await;
+        serde_json::from_str::<serde_json::Value>(&text(r).await).unwrap()
+    };
+    piece(0, b"%PDF-x").await;
+    let page = text(raft.see("/library/own", &cookie).await).await;
+    assert!(page.contains("enter the same SHA-256") && page.contains("name=\"sha256\""));
+    assert!(begin("").await["problem"].is_string());
+    assert!(begin(&"0".repeat(64)).await["problem"].is_string());
+    assert_eq!(begin(&digest.to_ascii_uppercase()).await["have"], 6);
+    piece(6, b"bc").await;
+    assert!(finish().await["problem"].as_str().unwrap().contains("did not match"));
+    assert!(!raft.dir.path().join("own/Bay.pdf").exists());
+    assert_eq!(begin(&digest).await["have"], 0);
+    piece(0, bytes).await;
+    assert_eq!(finish().await["checked"], true);
+    assert_eq!(raft.get("/file/own-bay").await.status(), 404);
+    assert_eq!(std::fs::read(raft.dir.path().join("own/Bay.pdf")).unwrap(), bytes);
+}
+
+#[tokio::test]
+async fn checksum_whole_bounds_text_and_file_parts() {
+    let raft = raft(1);
+    let (cookie, key) = raft.sign_in(PASSWORD).await.unwrap();
+    let send = async |parts: &[(&str, &[u8])]| {
+        let mut body = Vec::new();
+        for (name, data) in parts {
+            body.extend(format!("--sea\r\ncontent-disposition: form-data; name=\"{name}\"\r\n\r\n").as_bytes());
+            body.extend_from_slice(data);
+            body.extend_from_slice(b"\r\n");
+        }
+        body.extend_from_slice(b"--sea--\r\n");
+        let request = Request::post("/library/own")
+            .header("host", "raft:8443")
+            .header("origin", "https://raft:8443")
+            .header("content-type", "multipart/form-data; boundary=sea")
+            .header("cookie", &cookie);
+        location(&raft.dashboard(request.body(Body::from(body)).unwrap()).await).to_string()
+    };
+    let k = ("key", key.as_bytes());
+    let file = ("file\"; filename=\"Bay.pdf", &b"%PDF-1.7 example"[..]);
+    let title = ("title", &b"Bay"[..]);
+    for parts in [
+        vec![("title", &[b'x'; 4097][..]), k, file],
+        vec![k, title, title, file],
+        vec![k, k, file],
+        vec![k, ("title", &[0xff][..]), file],
+        vec![k, ("file", &b"Bay.pdf"[..]), file],
+        vec![k, ("extra", &b"ignored"[..]), file],
+        vec![k, file, file],
+        vec![k, file, title],
+        vec![k, title],
+        vec![file, k],
+    ] {
+        assert!(send(&parts).await.starts_with("/library/own?problem="));
+        assert!(everything_in(&raft.dir.path().join("own")).is_empty());
+    }
+    let valid = [k, ("title", &[b'x'; 4096][..]), ("sha256", &b""[..]), ("language", &b"en"[..]), file];
+    let own = raft.dir.path().join("own");
+    let blocked = own.join(".list.json.new");
+    std::fs::create_dir(&blocked).unwrap();
+    assert_eq!(send(&valid).await, "/library/own?problem=save");
+    assert!(everything_in(&own).is_empty());
+    std::fs::remove_dir(blocked).unwrap();
+    assert_eq!(send(&valid).await, "/library/own?done=own-added");
+    assert_eq!(raft.get("/file/own-bay").await.status(), 404);
 }
