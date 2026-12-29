@@ -52,11 +52,22 @@ Guides are data, not HTML: headings, numbered steps, warnings and paragraphs, wi
 
 `manifest.sig` holds an ECDSA P-256 signature over the exact bytes of `manifest.json`. The manifest covers every file through its SHA-256, so the signature covers the whole package.
 
-| Result | Meaning for the owner |
+| Mini **Content** status | What it tells you |
 |---|---|
-| Valid | From the publisher whose key is in this firmware |
-| None | Nobody signed it. The owner may still publish it. |
-| Invalid | The package was changed or damaged. It can't be published. |
+| **signature is valid** | The manifest matches the publisher key in the firmware. |
+| **not signed** | There is no signature to confirm the publisher. Check the source independently. |
+| **signature doesn't match** | The Mini could not verify the signature. The publisher key may be missing. Publication is blocked. |
+
+- [ ] **Source.** Confirm where this version came from. Matching file hashes
+  show that the files agree with the manifest. An unsigned manifest alone
+  cannot establish who supplied them.
+- [ ] **Permission.** Check [redistribution terms](LICENSING_AND_REDISTRIBUTION.md)
+  for every item and review the whole package for private material. Keep it
+  private if permission or provenance is unclear.
+- [ ] **Guest access.** Choose **Publish** only if you intend to share this
+  version. Wait for **Checking the files** to finish and look for **Published**.
+  Use **Take back** to stop sharing from the Mini. Copies guests already
+  saved remain on their devices.
 
 ## One file to send (`.lrpack`)
 

@@ -566,9 +566,29 @@ function topicView(id) {
     }
   }
   if (id === 'downloads') { parts.push(offlineCard()); }
-  var items = packageItems(function (item) { return item.section === id || (id === 'downloads' && item.kind === 'download'); });
-  if (items.length) { parts.push(el('h2', { text: t('item.card') }), el('div', { 'class': 'link-list' }, items.map(itemCard))); }
+  var view = topicPackages(id);
+  parts.push(el('div', { id: 'topic-packages', 'data-list': view.key, hidden: !view.items.length }, topicPackageParts(view.items)));
   return { title: t('topic.' + id), parts: parts };
+}
+
+function topicPackages(id) {
+  var items = packageItems(function (item) { return item.section === id || (id === 'downloads' && item.kind === 'download'); });
+  return { items: items, key: JSON.stringify(items.map(function (found) { return [packageKey(found.entry), found.item.id]; })) };
+}
+
+function topicPackageParts(items) {
+  return items.length ? [el('h2', { text: t('item.card') }), el('div', { 'class': 'link-list' }, items.map(itemCard))] : [];
+}
+
+/* With no packages left, no index response follows the catalog. Keep built-in sections open. */
+function updateTopicPackages(id) {
+  var place = byId('topic-packages'), view = topicPackages(id);
+  if (!place || place.getAttribute('data-list') === view.key) { return; }
+  var previous = discoveryFocus(place);
+  add(clear(place), topicPackageParts(view.items));
+  place.hidden = !view.items.length;
+  place.setAttribute('data-list', view.key);
+  restoreDiscoveryFocus(place, previous);
 }
 
 function noticesView() {

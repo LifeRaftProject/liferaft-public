@@ -259,7 +259,8 @@ function onChange(what) {
   }
   var needsGuides = route.name === 'guide' || (route.name === 'view' && GUIDE_SECTIONS.indexOf(route.value) !== -1);
   if (what === 'guides' && needsGuides) { render(false); return; }
-  if (what === 'packages' && ['calculators', 'games', 'bookmark', 'notices'].indexOf(route.value) === -1 && route.name !== 'guide') { render(false); return; }
+  if (route.name === 'view' && (needsGuides || route.value === 'downloads') &&
+      (what === 'catalog' || what === 'packages')) { updateTopicPackages(route.value); return; }
   if (what === 'catalog' && route.value === 'notices') { render(false); }
 }
 function updateItem(value) {

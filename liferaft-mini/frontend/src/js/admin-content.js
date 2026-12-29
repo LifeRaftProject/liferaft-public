@@ -78,6 +78,11 @@ function packageDetails(one) {
 
 function fillPackages() {
   if (!byId('package-list')) { return; }
+  var invitation = byId('upload-added');
+  if (invitation && !canPublishArrival()) {
+    arriving = null;
+    invitation.remove();
+  }
   add(clear(byId('package-list')), packageRows());
   add(clear(byId('storage-summary')), storageSummary());
   readLists();
@@ -103,7 +108,7 @@ function packageRows() {
     }
     var packageName = pick(one.title) + ' ' + one.version;
     var action = one.state === 'public' || one.state === 'checking' ? el('button', { type: 'button', 'class': 'btn quiet', 'data-withdraw': one.id, text: t('content.withdraw'), 'aria-label': t('content.withdraw') + ' ' + packageName, on: { click: function () { set('private'); } } })
-      : (one.state === 'private' || one.state === 'changed') && one.signature !== 'invalid' ? el('button', { type: 'button', 'class': 'btn', 'data-publish': one.id, text: t('content.publish'), 'aria-label': t('content.publish') + ' ' + packageName, on: { click: function () { set('public'); } } }) : null;
+      : canPublishPackage(one) ? el('button', { type: 'button', 'class': 'btn', 'data-publish': one.id, text: t('content.publish'), 'aria-label': t('content.publish') + ' ' + packageName, on: { click: function () { set('public'); } } }) : null;
     var removal = el('button', { type: 'button', 'class': 'btn quiet', 'data-delete': one.id, text: t('content.delete'), 'aria-label': t('content.delete') + ' ' + packageName, on: { click: function () {
       askFirst(ask, t('content.delete_ask', { title: pick(one.title), size: formatBytes(one.size_bytes) }), t('content.delete_yes'), remove);
     } } });
