@@ -85,7 +85,10 @@ function fillPackages() {
 
 function packageRows() {
   var list = owner.state.content.packages;
-  if (!list.length) { return [el('p', { text: t('content.empty') })]; }
+  if (!list.length) {
+    var state = owner.state.status.storage.state;
+    return [el('p', { text: t(state === 'ok' ? 'content.empty' : 'storage.' + state) })];
+  }
   return list.map(function (one) {
     var place = el('p', { 'class': 'message', hidden: true });
     var ask = el('div', {});
