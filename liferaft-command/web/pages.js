@@ -151,7 +151,7 @@ function planContent(c) {
     h('label', {}, t('Collection'), collection), h('label', {}, t('Kind'), kind),
     h('label', {}, t('Storage budget (whole units)'), budget), h('label', {}, t('Unit'), unit))
   update()
-  return tell(t('Plan content'), t('Product guidance does not filter files. Missing files are excluded. Check dates, compatibility, rights and free space separately. Nothing is saved or transferred.'), fields, result)
+  return tell(t('Plan content'), t('Product guidance does not filter files. Missing files are excluded. Check that the files cover your region and language. Verify dates, compatibility, rights and free space separately. Nothing is saved or transferred.'), fields, result)
 }
 
 async function content() {

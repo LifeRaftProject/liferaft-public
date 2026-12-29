@@ -8,3 +8,15 @@ test('error details keep the last twelve meaningful lines after filtering progre
   const output = lines.concat('  Writing at example', 'Reading from example', '  ', 'Final message').join('\r\n');
   assert.equal(explain(output).details, lines.slice(-11).concat('Final message').join('\n'));
 });
+
+test('connection help changes after the board answers', () => {
+  const failure = 'Failed to connect: No serial data received.';
+  const before = explain(failure);
+  assert.equal(before.kind, 'silent');
+  assert.match(before.help, /BOOT/);
+  for (const marker of ['Chip type: ExampleChip', 'Stub flasher running']) {
+    const after = explain(marker + '\n' + failure);
+    assert.equal(after.kind, 'lost');
+    assert.doesNotMatch(after.help, /BOOT/);
+  }
+});
