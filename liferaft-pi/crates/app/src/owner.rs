@@ -668,12 +668,14 @@ async fn save_share(State(owner): App, axum::Extension(who): Who, Form(fields): 
         return web::redirect("/share?problem=form");
     }
     let hub = Arc::clone(&owner.hub);
-    if field(&fields, "rev") != selection_mark(&hub.lock().saved.selection) {
-        return web::redirect("/share?problem=changed");
-    }
+    let rev = field(&fields, "rev").to_owned();
     let selection: Selection = fields.iter().filter(|(k, _)| k == "item").map(|(_, v)| v.clone()).collect();
-    match tokio::task::spawn_blocking(move || hub.publish(selection)).await {
-        Ok(Ok(())) => web::redirect("/share?done=shared"),
+    let saved = tokio::task::spawn_blocking(move || {
+        hub.publish_if_current(selection, |current| selection_mark(current) == rev)
+    });
+    match saved.await {
+        Ok(Ok(true)) => web::redirect("/share?done=shared"),
+        Ok(Ok(false)) => web::redirect("/share?problem=changed"),
         other => {
             eprintln!("could not share: {other:?}");
             web::redirect("/share?problem=share")

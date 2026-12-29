@@ -783,6 +783,18 @@ impl Hub {
         self.publish_locked(selection)
     }
 
+    /// Check the Share form after its worker acquires the same lock as setup.
+    /// A stale form must leave both the saved choices and the shelf alone.
+    pub fn publish_if_current(&self, selection: Selection, current: impl FnOnce(&Selection) -> bool) -> io::Result<bool> {
+        self.require_readable_state()?;
+        let _one = self.publishing.lock();
+        if !current(&self.lock().saved.selection) {
+            return Ok(false);
+        }
+        self.publish_locked(selection)?;
+        Ok(true)
+    }
+
     /// The caller holds the publication lock through the change of shelf.
     fn publish_locked(&self, selection: Selection) -> io::Result<()> {
         let (active, pending) = {
