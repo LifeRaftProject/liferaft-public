@@ -152,6 +152,9 @@ function planContent(c) {
       t('Within the byte budget.') + ' ' + t('Remaining budget: {size}.', { size: budgetSize(limit - bytes) })
     result.textContent = note + ' ' + t('Public files counted: {n}. Bytes: {size}.', { n: num(chosen.length), size: total }) +
       (valid ? ' ' + t('Budget in bytes: {n}.', { n: num(limit) }) : '') + ' ' + status
+    const now = clock()
+    const due = chosen.filter(f => f.expires && f.expires < now).length
+    if (due) result.textContent += ' ' + t('Selected files past their review date: {n}.', { n: num(due) })
   }
   const fields = h('div', { class: 'stack', oninput: update, onchange: update },
     h('label', {}, t('Product'), product),

@@ -210,13 +210,22 @@ function stopSending() {
   if (one && one.stop) { one.stop(); }
 }
 
+function uploadProgressText(at, size, speed) {
+  var done = formatBytes(at), total = formatBytes(size);
+  if (at < size && done === total) {
+    done = formatNumber(at) + ' B';
+    total = formatNumber(size) + ' B';
+  }
+  return t('upload.progress', { done: done, total: total, speed: formatBytes(speed) });
+}
+
 function showProgress(at, moved) {
   var bar = byId('upload-bar');
   if (!bar || !sending) { return; }
   var speed = moved / Math.max(1, (Date.now() - sending.since) / 1000);
   var left = speed > 0 ? (sending.pack.file.size - at) / speed : 0;
   bar.value = at;
-  byId('upload-progress').textContent = t('upload.progress', { done: formatBytes(at), total: formatBytes(sending.pack.file.size), speed: formatBytes(Math.round(speed)) }) +
+  byId('upload-progress').textContent = uploadProgressText(at, sending.pack.file.size, Math.round(speed)) +
     (left ? ' ' + t('upload.left', { time: left < 60 ? t2('seconds', Math.max(1, Math.round(left))) : t2('minutes', Math.ceil(left / 60)) }) : '');
 }
 
@@ -237,8 +246,8 @@ function sendingParts() {
   var pack = sending.pack;
   return [
     el('p', {}, el('strong', { text: pick(pack.manifest.title) + ' ' + pack.manifest.version })),
-    el('progress', { id: 'upload-bar', max: String(pack.file.size), value: String(sending.offset), 'aria-label': t('upload.bar') }),
-    el('p', { id: 'upload-progress', 'class': 'hint', text: t('upload.progress', { done: formatBytes(sending.offset), total: formatBytes(pack.file.size), speed: formatBytes(0) }) }),
+    el('progress', { id: 'upload-bar', max: String(pack.file.size), value: String(sending.offset), 'aria-label': t('upload.bar'), 'aria-describedby': 'upload-progress' }),
+    el('p', { id: 'upload-progress', 'class': 'hint', text: uploadProgressText(sending.offset, pack.file.size, 0) }),
     el('p', { 'class': 'hint', text: t('upload.keep_open') }),
     el('p', { 'class': 'row' }, el('button', { type: 'button', 'class': 'btn quiet', id: 'upload-pause', text: t('upload.pause'), on: { click: pauseUpload } }))
   ];
