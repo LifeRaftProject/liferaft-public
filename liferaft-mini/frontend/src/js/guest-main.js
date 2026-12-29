@@ -175,6 +175,11 @@ function renderHotspot() {
 /* The strip on top: whom to call. Without a known region there is no button. */
 function renderEmergency() {
   var number = emergencyNumber();
+  var leaves = byId('page').querySelectorAll('[data-emergency-template]');
+  for (var i = 0; i < leaves.length; i += 1) {
+    var text = withNumber(leaves[i].getAttribute('data-emergency-template'));
+    if (leaves[i].textContent !== text) { leaves[i].textContent = text; }
+  }
   var button = byId('sos-call');
   byId('sos-title').textContent = number ? t('sos.title', { number: number }) : t('sos.title.unknown');
   byId('sos-note').textContent = t('sos.note');

@@ -74,7 +74,7 @@ function safetyView() {
     return el('div', { 'class': 'field' }, [el('label', { 'for': id, text: label }), input]);
   }
   return { title: title, parts: [
-    el('p', { 'class': 'callout warning', text: t('safety.warning', { number: emergencyNumber() || t('emergency.unknown') }) }),
+    el('p', guideTemplateAttrs(t('safety.warning', { number: '{emergency}' }), 'callout warning')),
     el('form', { 'class': 'card', id: 'safety-form', 'data-safety': state, 'data-testid': 'safety-form', novalidate: true, on: { submit: function (event) { event.preventDefault(); } } }, [
       el('p', { text: t('safety.intro') }),
       field('safety-name', t('board.name'), 'name', '24'),

@@ -33,6 +33,7 @@ function refresh() {
     known.catalogLoading = false;
     known.state = 'live';
     known.problem = null;
+    invalidRegion = false;
     reconcilePackageIndexes(known.catalog, catalog);
     known.catalog = catalog;
     known.receivedAt = Date.now();
@@ -52,6 +53,8 @@ function refresh() {
     failures += 1;
     known.catalogLoading = false;
     known.problem = problem;
+    /* A later timeout must not revive a number after an invalid catalog. */
+    if (problem.kind === 'invalid') { invalidRegion = true; }
     if (!known.catalog) { useSavedCatalog(); } else { known.state = 'saved'; }
     if (known.catalog && Date.now() - known.receivedAt > KEEP_CATALOG_MS) { known.catalog = null; }
     if (!known.catalog) { known.state = 'none'; }
@@ -92,7 +95,8 @@ function currentNotices(level) {
   });
 }
 
-function emergencyNumber() { return known.catalog ? known.catalog.region.emergency_number : null; }
+var invalidRegion = false;
+function emergencyNumber() { return !invalidRegion && known.catalog ? known.catalog.region.emergency_number : null; }
 
 /* Guides never name a number directly. The owner's region decides. */
 function withNumber(text) { return text.replace(/\{emergency\}/g, emergencyNumber() || t('emergency.unknown')); }
