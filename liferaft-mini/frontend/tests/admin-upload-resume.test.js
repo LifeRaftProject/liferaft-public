@@ -34,7 +34,7 @@ function find(nodes, id) {
 function fixture(initial, refreshed, options = {}) {
   const requests = [], pieces = [], timers = [];
   const content = { incoming: initial, packages: [] };
-  const owner = { state: { content } };
+  const owner = { state: { content }, token: 'fixture', pauseGeneration: 0 };
   const message = node('p', { id: 'upload-message', hidden: true });
   let fills = 0, rendered = [], finishScan = null, failScan = Boolean(options.scanFails);
   const context = vm.createContext({
@@ -110,6 +110,77 @@ test('lost final reply: complete partial scans without an empty piece, clears bu
   assert.equal(f.message.hidden, true);
   reconciled(f);
 });
+
+test('an acknowledged piece for a different stage keeps the selected file', async () => {
+  for (const now of [{ ...checking(), version: '2.0.0' }, { ...checking(), state: 'damaged' }]) {
+    const f = fixture(partial(400), null);
+    f.context.startUpload();
+    f.content.incoming = now;
+    f.pieces[0].resolve(); await settle();
+    assert.equal(f.context.toSend, f.pack);
+    assert.equal(f.context.arriving, null);
+    assert.deepEqual(f.requests, []);
+  }
+});
+
+test('publish invitation follows only the matching version and an available Publish action', async () => {
+  for (const change of [{ version: '0.9.0' }, { signature: 'invalid' },
+    ...['checking', 'damaged', 'private_only', 'incompatible', 'public'].map(state => ({ state }))]) {
+    const f = fixture(partial(400), null);
+    f.context.startUpload();
+    f.content.incoming = checking();
+    f.pieces[0].resolve(); await settle();
+    f.content.incoming = null;
+    f.content.packages = [{ ...installed, ...change }];
+    f.redraw();
+    assert.equal(f.find('upload-added'), null, JSON.stringify(change));
+    assert.deepEqual(f.requests, []);
+  }
+});
+
+test('publication status refresh clears only the old invitation, leaving another selection intact', async () => {
+  const f = fixture(partial(400), null);
+  f.context.startUpload();
+  f.content.incoming = null;
+  f.content.packages = [{ ...installed, state: 'changed', manifest_sha256: 'a'.repeat(64) }];
+  f.pieces[0].resolve(); await settle();
+  const notice = f.find('upload-added');
+  assert.ok(notice);
+  const next = f.context.toSend = { manifest: { id: 'other' } };
+  const nodes = { 'upload-added': notice, 'package-list': {}, 'storage-summary': {} };
+  let removed = false;
+  notice.remove = () => { removed = true; };
+  Object.assign(f.context, { byId: id => nodes[id], add() {}, packageRows: () => [], storageSummary: () => [], readLists() {} });
+  vm.runInContext(between(contentSource, 'function fillPackages()', 'function packageRows()'), f.context);
+  f.context.fillPackages();
+  assert.equal(removed, false);
+  f.content.packages[0].state = 'checking';
+  f.context.fillPackages();
+  assert.equal(removed, true);
+  assert.equal(f.context.arriving, null);
+  assert.equal(f.context.toSend, next);
+  assert.deepEqual(f.requests, []);
+});
+
+for (const language of ['en', 'es']) {
+  test('same ID and version with a different manifest is only a listing match in ' + language, async () => {
+    const f = fixture(partial(400), null);
+    const words = require('../src/locales/admin.' + language + '.json');
+    f.context.t = (key, args) => key === 'upload.added' ? words[key].replace('{title}', args?.title) : key;
+    f.pack.manifest.title.en = 'Selected fixture';
+    f.content.packages = [{ ...installed, title: { en: 'Earlier fixture' }, manifest_sha256: 'a'.repeat(64) }];
+    f.context.startUpload();
+    f.content.incoming = null;
+    f.pieces[0].resolve(); await settle();
+    const notice = f.find('upload-added');
+    assert.ok(notice);
+    assert.doesNotMatch(notice.textContent, /Selected fixture|Earlier fixture/);
+    assert.match(notice.textContent, language === 'en' ? /same ID and version.*Review/ : /mismo ID y la misma versión.*Revise/);
+    assert.equal(notice.class, 'message');
+    assert.equal(f.content.packages[0].state, 'private');
+    assert.deepEqual(f.requests, []);
+  });
+}
 
 test('manual complete partial still scans, and its resolved Working indicator clears', async () => {
   const f = fixture(partial(SIZE), partial(SIZE));
@@ -249,7 +320,7 @@ const panelSource = between(contentSource, 'function showCheckProblem(', 'PANELS
   between(read('admin-main.js'), 'var checkProblem =', '\n\nfunction resetCheckRead(');
 function panelFixture(received = SIZE) {
   const content = { incoming: partial(received), packages: [], core_version: 'synthetic', core_verified: null };
-  const owner = { state: { content } };
+  const owner = { state: { content }, token: 'fixture', pauseGeneration: 0 };
   const requests = [], pending = [], pieces = [], timers = [];
   let visible = [];
   const context = vm.createContext({
@@ -261,11 +332,15 @@ function panelFixture(received = SIZE) {
     add: (el, children) => { el.children = children; return el; },
     explain: error => error.kind || 'problem', setTimeout: (fn, ms) => { timers.push({ fn, ms }); },
     byId: id => find(visible, id), fillPackages: () => {}, watchChecks: () => {},
-    send: (method, name) => {
-      requests.push([method, name]);
-      return new Promise((resolve, reject) => pending.push({ resolve, reject }));
+    call: (method, url, options) => {
+      assert.equal(options.answer, 'admin-state.json');
+      assert.equal(options.headers['X-Life-Raft-Token'], 'fixture');
+      assert.ok(url.startsWith('/api/v1/admin/'));
+      requests.push([method, url.slice('/api/v1/admin/'.length)]);
+      return new Promise((resolve, reject) => pending.push({ resolve: (state = owner.state) => resolve(state), reject }));
     }
   });
+  vm.runInContext(between(read('admin-main.js'), 'function send(', 'function begin()'), context);
   vm.runInContext(messageHelpers, context, { filename: 'reviewed-message-helpers.js' });
   vm.runInContext(source, context, { filename: 'admin-upload.js' });
   vm.runInContext(panelSource, context, { filename: 'reviewed-content-panel.js' });
@@ -280,7 +355,7 @@ function panelFixture(received = SIZE) {
   const redraw = () => { visible = context.PANELS.content(); };
   redraw();
   return { context, content, requests, pending, pieces, redraw, find: id => find(visible, id),
-    fire(ms) { const timer = timers.find(one => one.ms === ms); assert.ok(timer); timer.fn(); } };
+    fire(ms) { const i = timers.findIndex(one => one.ms === ms); assert.ok(i >= 0); timers.splice(i, 1)[0].fn(); } };
 }
 
 test('integrated panel: existing card recheck is disabled and guarded during upload scan', () => {
@@ -399,3 +474,218 @@ test('integrated panel: pause keeps ordinary state confirmation and restores exp
   f.find('scan').on.click();
   assert.deepEqual(f.requests, [['GET', 'state'], ['POST', 'packages/scan']]);
 });
+
+for (const state of ['none', 'error']) {
+  test('interrupted non-final upload stops before resending when storage is ' + state, async () => {
+    const size = 1200000;
+    const f = fixture(partial(1000, size), state === 'none' ? null : partial(1500, size), { size, scanOutcome: partial(1700, size) });
+    f.context.startUpload();
+    await f.loseReply();
+    f.context.owner.state.status = { storage: { state, total_bytes: null, free_bytes: null } };
+    await f.retry();
+    assert.deepEqual(f.requests, [['GET', 'state']]);
+    assert.deepEqual(f.pieceRanges(), [[1000, PIECE]]);
+    reconciled(f);
+    assert.equal(f.message.role, 'alert');
+    assert.equal(f.message.textContent, 'storage.' + state);
+    f.context.owner.state.status.storage.state = 'ok';
+    f.find('upload-reconcile-scan').on.click();
+    await settle();
+    assert.deepEqual(f.requests, [['GET', 'state'], ['POST', 'packages/scan']]);
+    assert.equal(f.pieces.length, 1);
+    f.find('upload-send').on.click();
+    assert.deepEqual(f.pieceRanges(), [[1000, PIECE], [1700, PIECE]]);
+  });
+
+  test('pause with ' + state + ' storage reports the card problem and keeps the file', async () => {
+    const f = panelFixture(400);
+    f.find('upload-send').on.click();
+    f.find('upload-pause').on.click();
+    f.fire(500);
+    f.content.incoming = null;
+    f.context.owner.state.status = { storage: { state, total_bytes: null, free_bytes: null } };
+    f.pending[0].resolve(); await settle();
+    assert.equal(f.find('upload-message').textContent, 'storage.' + state);
+    assert.equal(f.find('upload-message').role, 'alert');
+    assert.ok(f.context.toSend);
+    assert.equal(f.find('scan').disabled, false);
+    assert.deepEqual(f.requests, [['GET', 'state']]);
+  });
+}
+
+test('pause confirms retention only for the matching partial upload', async () => {
+  for (const incoming of [null, checking(), { ...partial(400), state: 'damaged' }, { ...partial(400), id: 'other' }, partial(450)]) {
+    const f = panelFixture(400);
+    f.find('upload-send').on.click();
+    f.find('upload-pause').on.click();
+    f.fire(500);
+    f.content.incoming = incoming;
+    f.pending[0].resolve(); await settle();
+    const retained = incoming?.state === 'partial' && incoming.id === 'example-package';
+    assert.equal(f.find('upload-message').textContent === 'upload.paused', retained);
+    if (!retained) assert.ok(f.find('upload-checking') || f.find('upload-reconcile'));
+    assert.ok(f.context.toSend);
+    assert.deepEqual(f.requests, [['GET', 'state']]);
+  }
+});
+
+test('offline pause confirmation keeps the selection and never claims retention', async () => {
+  const f = panelFixture(400);
+  f.find('upload-send').on.click();
+  f.find('upload-pause').on.click();
+  f.fire(500);
+  f.pending[0].reject({ kind: 'offline' }); await settle();
+  assert.equal(f.find('upload-message').role, 'alert');
+  assert.equal(f.find('upload-message').textContent, 'offline');
+  assert.ok(f.context.toSend);
+  assert.equal(f.pieces.length, 1);
+  assert.deepEqual(f.requests, [['GET', 'state']]);
+});
+
+test('a cleared selection cancels the delayed pause confirmation', async () => {
+  const f = panelFixture(400);
+  f.find('upload-send').on.click();
+  f.find('upload-pause').on.click();
+  f.context.stopSending();
+  f.fire(500); await settle();
+  assert.deepEqual(f.requests, []);
+  assert.equal(f.context.toSend, null);
+});
+
+test('a second Pause while waiting for state leaves one confirmation in flight', async () => {
+  const f = panelFixture(400);
+  f.find('upload-send').on.click();
+  f.find('upload-pause').on.click();
+  f.fire(500);
+  f.find('upload-pause').on.click();
+  f.content.incoming = partial(450);
+  f.pending[0].resolve(); await settle();
+  assert.deepEqual(f.requests, [['GET', 'state']]);
+  assert.equal(f.find('upload-message').textContent, 'upload.paused');
+});
+
+for (const late of ['success', 'offline', 'not_signed_in']) {
+  test('reordered pause reads for the same selection ignore older ' + late, async () => {
+    const f = panelFixture(400);
+    let checks = 0, signouts = 0;
+    f.context.watchChecks = () => { checks++; };
+    f.context.signedOut = () => { signouts++; };
+    const selected = f.context.toSend;
+    for (let i = 0; i < 2; i++) {
+      f.redraw();
+      f.find('upload-send').on.click();
+      f.find('upload-pause').on.click();
+      f.fire(500);
+    }
+    const current = { content: { incoming: null, packages: [] }, status: { storage: { state: 'error' } } };
+    f.pending[1].resolve(current); await settle();
+    assert.equal(f.find('upload-message').textContent, 'storage.error');
+    if (late === 'success') f.pending[0].resolve({ content: { incoming: partial(550), packages: [] } });
+    else f.pending[0].reject({ kind: 'offline', code: late });
+    await settle();
+    assert.equal(f.context.owner.state, current);
+    assert.equal(f.context.toSend, selected);
+    assert.equal(f.find('upload-message').textContent, 'storage.error');
+    assert.equal(checks, 1);
+    assert.equal(signouts, 0);
+    assert.deepEqual(f.requests, [['GET', 'state'], ['GET', 'state']]);
+  });
+}
+
+test('older pause cannot install a response while the newer pause is pending', async () => {
+  const f = panelFixture(400);
+  const before = f.context.owner.state;
+  for (let i = 0; i < 2; i++) {
+    f.redraw();
+    f.find('upload-send').on.click();
+    f.find('upload-pause').on.click();
+    f.fire(500);
+  }
+  f.pending[0].resolve({ content: { incoming: partial(410), packages: [] } }); await settle();
+  assert.equal(f.context.owner.state, before);
+  const newer = { content: { incoming: partial(600), packages: [] } };
+  f.pending[1].resolve(newer); await settle();
+  assert.equal(f.context.owner.state, newer);
+  assert.equal(f.find('upload-message').textContent, 'upload.paused');
+});
+
+for (const change of ['owner state', 'token', 'sign out', 'stop']) {
+  test('pause ignores a late confirmation after a change to ' + change, async () => {
+    const f = panelFixture(400);
+    const ui = f.context;
+    f.find('upload-send').on.click();
+    f.find('upload-pause').on.click();
+    f.fire(500);
+    if (change === 'owner state') ui.owner.state = { content: { packages: [], incoming: partial(500) } };
+    if (change === 'token') ui.owner.token = 'new fixture';
+    if (change === 'stop') ui.stopSending();
+    if (change === 'sign out') {
+      vm.runInContext(between(read('admin-main.js'), 'function signOut(', '/* The connection ends'), ui);
+      ui.resetCheckRead = () => {};
+      ui.send = () => new Promise(() => {});
+      ui.signOut();
+    }
+    const current = ui.owner.state;
+    ui.watchChecks = () => assert.fail('obsolete pause cannot restart polling');
+    f.pending[0].resolve({ content: { incoming: partial(410), packages: [] } }); await settle();
+    assert.equal(ui.owner.state, current);
+    assert.equal(f.find('upload-message').textContent, '');
+  });
+}
+
+test('a current expired session is still handled on pause', async () => {
+  const f = panelFixture(400);
+  let ended;
+  f.context.signedOut = text => { ended = text; };
+  f.find('upload-send').on.click();
+  f.find('upload-pause').on.click();
+  f.fire(500);
+  f.pending[0].reject({ kind: 'refused', code: 'not_signed_in' }); await settle();
+  assert.equal(ended, 'session.ended');
+});
+
+for (const language of ['en', 'es']) {
+  test('pause reports the refreshed offset in ' + language, async () => {
+    const f = panelFixture(400);
+    const words = require('../src/locales/admin.' + language + '.json');
+    f.context.t = (key, args) => key === 'upload.paused' ? words[key].replace('{bytes}', args.bytes) : key;
+    f.find('upload-send').on.click();
+    f.find('upload-pause').on.click();
+    f.fire(500);
+    f.pending[0].resolve({ content: { incoming: partial(537), packages: [] } }); await settle();
+    assert.match(f.find('upload-message').textContent, /537 bytes/);
+  });
+}
+
+for (const action of ['scan', 'upload-discard']) {
+  for (const late of ['success', 'not_signed_in']) {
+    test(action + ' supersedes an outstanding pause before ' + late, async () => {
+      const f = panelFixture(400);
+      const ui = f.context, before = ui.owner.state, selected = ui.toSend;
+      let checks = 0, signouts = 0;
+      ui.watchChecks = () => { checks++; };
+      ui.signedOut = () => { signouts++; };
+      f.find('upload-send').on.click();
+      f.find('upload-pause').on.click();
+      f.fire(500);
+      f.redraw();
+      f.find(action).on.click();
+      const place = action === 'scan' ? 'content-message' : 'upload-message';
+      assert.equal(f.find(place).textContent, 'working');
+      if (late === 'success') f.pending[0].resolve({ content: { incoming: partial(430), packages: [] } });
+      else f.pending[0].reject({ kind: 'refused', code: late });
+      await settle();
+      assert.equal(ui.owner.state, before);
+      assert.equal(ui.toSend, selected);
+      assert.equal(checks, 0);
+      assert.equal(signouts, 0);
+      assert.equal(f.find(place).textContent, 'working');
+      const latest = { content: { incoming: null, packages: [] } };
+      f.pending[1].resolve(latest); await settle();
+      assert.equal(ui.owner.state, latest);
+      assert.equal(checks, 1);
+      assert.equal(f.find(place).textContent, action === 'scan' ? 'content.scanned' : '');
+      assert.deepEqual(f.requests, [['GET', 'state'], action === 'scan' ? ['POST', 'packages/scan'] : ['DELETE', 'incoming']]);
+    });
+  }
+}

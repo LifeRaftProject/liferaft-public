@@ -242,3 +242,56 @@ test('changing a warning preserves Retry until recovery or a different action', 
   assert.equal(banner.hidden, true);
   assert.equal(banner.children.length, 0);
 });
+
+for (const topic of ['guides', 'downloads']) {
+  for (const storage of ['none', 'error', 'ok']) {
+    test(topic + ' removes the last published link on catalog refresh with storage ' + storage, async () => {
+      const { ui, reader, walk, nodes } = sharedGuest();
+      const town = require('../demo/fixtures').packages().find(p => p.manifest.id === 'example-town');
+      const { id, version, title, index } = town.manifest;
+      const entry = { id, version, title, index, signed: false, manifest_sha256: town.sha256 };
+      const available = { ...ui.known.catalog, content: { storage: 'ok' }, packages: [entry] };
+      let catalog = available;
+      let reads = 0;
+      Object.assign(ui, {
+        keep: { set() {} }, setTimeout() {}, clearTimeout() {}, formatBytes: String, clear(n) { n.children = []; return n; },
+        async call(method, url) {
+          assert.equal(method, 'GET');
+          if (url === ui.CATALOG) return catalog;
+          assert.equal(url, 'content/' + id + '/' + index);
+          reads++;
+          return JSON.parse(town.files[index].body);
+        }
+      });
+      ui.known.guides.en = { guides: [{ id: 'demo', section: 'water', title: 'Fixture', summary: 'Local' }] };
+      const refresh = async () => { await ui.refresh(); await new Promise(resolve => setImmediate(resolve)); };
+      await refresh();
+      ui.location.hash = '#view=' + topic;
+      reader.children = ui.topicView(topic).parts;
+      for (const n of walk(reader)) {
+        if (n.id) nodes[n.id] = n;
+        n.contains = active => walk(n).includes(active);
+        n.setAttribute = (key, value) => { n[key] = value; };
+      }
+      const link = () => walk(reader).find(n => n.href?.startsWith('#item='));
+      const local = () => walk(reader).find(n => n.href === (topic === 'guides' ? '#guide=demo' : 'offline.html'));
+      const first = ui.document.activeElement = local();
+      assert.ok(first);
+      if (topic === 'guides') walk(reader).find(n => n.tag === 'details').open = true;
+      assert.ok(link());
+      ui.changeListeners.push(ui.onChange);
+      catalog = { ...available, content: { storage }, packages: [] };
+      await refresh();
+      assert.equal(link(), undefined);
+      assert.equal(reads, 1);
+      assert.equal(local(), first);
+      catalog = available;
+      await refresh();
+      assert.equal(reads, 2);
+      assert.ok(link());
+      assert.equal(local(), first);
+      assert.equal(ui.document.activeElement, first);
+      if (topic === 'guides') assert.equal(walk(reader).find(n => n.tag === 'details').open, true);
+    });
+  }
+}

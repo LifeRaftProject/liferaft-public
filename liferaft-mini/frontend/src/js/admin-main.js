@@ -1,7 +1,7 @@
 /* Signing in, staying signed in, and sending changes. The Mini decides about
    every request. This page only shows what the Mini has confirmed. */
 
-var owner = { token: null, idle: 900, state: null, tab: 'overview', newCode: null, copyGeneration: 0, copiesClosed: false };
+var owner = { token: null, idle: 900, state: null, tab: 'overview', newCode: null, copyGeneration: 0, copiesClosed: false, pauseGeneration: 0 };
 var lastTouch = Date.now();
 var checkTimer = null;
 var checkProblem = null;
@@ -43,6 +43,7 @@ function showOutside(parts) {
 }
 
 function signedIn(session) {
+  owner.pauseGeneration += 1;
   owner.copyGeneration += 1;
   owner.copiesClosed = false;
   resetCheckRead();
@@ -197,6 +198,7 @@ function watchChecks() {
 }
 
 function signOut(text) {
+  owner.pauseGeneration += 1;
   owner.copyGeneration += 1;
   owner.copiesClosed = true;
   resetCheckRead();
@@ -205,6 +207,7 @@ function signOut(text) {
 
 /* The connection ends on purpose: restart, update, start of the hotspot, reset. */
 function goodbye(result, title, parts) {
+  owner.pauseGeneration += 1;
   owner.copyGeneration += 1;
   owner.copiesClosed = true;
   resetCheckRead();

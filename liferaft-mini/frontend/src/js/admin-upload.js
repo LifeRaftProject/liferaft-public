@@ -97,6 +97,7 @@ function forgetCardScanNotice(id) {
 }
 function scanCard(upload) {
   if (cardScan || sending) { return; }
+  owner.pauseGeneration += 1;
   if (upload && owner.state.content.incoming && owner.state.content.incoming.state === 'checking') { reconcileIncoming(); return; }
   var scan = { id: upload ? 'upload-message' : 'content-message' };
   cardScan = scan;
@@ -127,8 +128,18 @@ function reconcileIncoming() {
   fillPackages(); fillIncoming();
 }
 
+/* A missing stage on an unreadable card is not a restart offset. */
+function stopForUnavailableCard() {
+  var storage = owner.state.status && owner.state.status.storage;
+  if (!storage || storage.state === 'ok') { return false; }
+  reconcileIncoming();
+  say(byId('upload-message'), t('storage.' + storage.state), 'bad');
+  return true;
+}
+
 function startUpload() {
   if (cardScan || sending || !toSend) { return; }
+  owner.pauseGeneration += 1;
   if (owner.state.content.incoming && owner.state.content.incoming.state === 'checking') { reconcileIncoming(); return; }
   forgetCardScanNotice('upload-message');
   say(byId('upload-message'), '');
@@ -164,9 +175,10 @@ function sendNext() {
       if (!matchesIncoming(one.pack, now)) { reconcileIncoming(); return; }
       one.offset = now.received; sendNext(); return;
     }
+    if (now && (now.state !== 'checking' || !matchesIncoming(one.pack, now))) { reconcileIncoming(); return; }
     sending = null;
     toSend = null;
-    arriving = { id: one.pack.manifest.id, title: pick(one.pack.manifest.title) };
+    arriving = { id: one.pack.manifest.id, version: one.pack.manifest.version };
     fillPackages();
     fillIncoming();
     watchChecks();
@@ -178,7 +190,7 @@ function sendNext() {
         setTimeout(function () {
           if (sending !== one) { return; }
           send('GET', 'state').then(function () {
-            if (sending !== one) { return; }
+            if (sending !== one || stopForUnavailableCard()) { return; }
             var now = owner.state.content.incoming;
             // An inspection, another unfinished file, or no record after a
             // final piece is not proof that this file should be sent again.
@@ -203,6 +215,7 @@ function stopUpload(words) {
 }
 /* At sign-out: nothing goes on, and nothing stays picked. */
 function stopSending() {
+  owner.pauseGeneration += 1;
   var one = sending;
   sending = null;
   toSend = null;
@@ -238,15 +251,39 @@ function showProgress(at, moved) {
 }
 
 function pauseUpload() {
-  var one = sending;
+  if (!sending) { return; }
+  var one = sending, token = owner.token, mine = ++owner.pauseGeneration;
   sending = null;
   if (one.stop) { one.stop(); }
+  function current() {
+    return mine === owner.pauseGeneration && token && owner.token === token && owner.state && toSend === one.pack && !sending;
+  }
   setTimeout(function () {
-    send('GET', 'state').then(function () { fillIncoming(); say(byId('upload-message'), t('upload.paused'), 'good'); }, function (problem) { fillIncoming(); say(byId('upload-message'), explain(problem), 'bad'); });
+    if (!current()) { return; }
+    var before = owner.state;
+    // send() installs state immediately. A superseded pause must have no effect.
+    call('GET', '/api/v1/admin/state', { answer: 'admin-state.json', timeout: 30000, headers: { 'X-Life-Raft-Token': token } }).then(function (data) {
+      if (!current()) { return; }
+      if (owner.state !== before) { fillIncoming(); return; }
+      owner.state = data;
+      watchChecks();
+      if (stopForUnavailableCard()) { return; }
+      var received = arrivedOf(one.pack);
+      if (!received) { reconcileIncoming(); return; }
+      fillIncoming();
+      say(byId('upload-message'), t('upload.paused', { bytes: formatNumber(received) }), 'good');
+    }, function (problem) {
+      if (!current()) { return; }
+      if (owner.state !== before) { fillIncoming(); return; }
+      if (problem.code === 'not_signed_in') { signedOut(t('session.ended')); return; }
+      fillIncoming();
+      say(byId('upload-message'), explain(problem), 'bad');
+    });
   }, 500);
 }
 function discardIncoming() {
   if (cardScan) { return; }
+  owner.pauseGeneration += 1;
   press(byId('upload-message'), send('DELETE', 'incoming'), '').then(function () { arriving = null; reconcileUpload = false; forgetCardScanNotice('upload-message'); fillIncoming(); say(byId('upload-message'), ''); }, quietly);
 }
 
@@ -273,13 +310,23 @@ function uploadBudget(pack) {
   return need > left ? t('upload.short', { size: formatBytes(need - left) }) : t('upload.available', { size: formatBytes(left) });
 }
 
+function canPublishPackage(one) {
+  return (one.state === 'private' || one.state === 'changed') && one.signature !== 'invalid';
+}
+
+function canPublishArrival() {
+  return arriving && !owner.state.content.incoming && owner.state.content.packages.some(function (one) {
+    return one.id === arriving.id && one.version === arriving.version && canPublishPackage(one);
+  });
+}
+
 /* The card for adding a package, in whatever state the upload is. */
 function incomingParts() {
   if (sending) { return sendingParts(); }
   var now = owner.state.content.incoming;
   var parts = [el('p', { text: t('upload.text') })];
-  if (arriving && !now && owner.state.content.packages.some(function (one) { return one.id === arriving.id; })) {
-    parts.push(el('p', { 'class': 'message good', role: 'status', id: 'upload-added', text: t('upload.added', { title: arriving.title }) }));
+  if (canPublishArrival()) {
+    parts.push(el('p', { 'class': 'message', role: 'status', id: 'upload-added', text: t('upload.added') }));
   }
   if (now && now.state === 'checking') {
     parts.push(el('p', { id: 'upload-checking', role: 'status', text: t('upload.checking', { title: pick(now.title), n: formatNumber(now.checked_files), total: formatNumber(now.files) }) }));
@@ -315,6 +362,7 @@ function incomingParts() {
   }
   var input = el('input', { id: 'upload-file', type: 'file', disabled: Boolean(cardScan), on: { change: function () {
     if (cardScan) { return; }
+    owner.pauseGeneration += 1;
     var file = input.files[0];
     toSend = null;
     reconcileUpload = false;
