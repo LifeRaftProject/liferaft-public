@@ -20,7 +20,7 @@ test.after(() => { if (device) device.stop(); if (folder) fs.rmSync(folder, { re
 
 function harness(t, id = 'en') {
   let gate = null;
-  const requests = [], changes = [], timers = new Set(), saved = new Map();
+  const requests = [], modes = [], changes = [], timers = new Set(), saved = new Map();
   const context = vm.createContext({
     LRSchema, SCHEMAS: readAll(), CONFIG: { guides: guidePaths }, language: id,
     window: { AbortController }, AbortController, document: { hidden: false },
@@ -32,6 +32,7 @@ function harness(t, id = 'en') {
       assert.equal(url.origin, device.guest, 'only synthetic local Mini');
       assert.equal(options.credentials, 'same-origin'); assert.equal(options.redirect, 'error');
       requests.push(url.pathname);
+      if (Object.values(guidePaths).includes(url.pathname)) modes.push(options.cache);
       if (gate && url.pathname === gate.path) await gate.promise;
       return fetch(url, options);
     }
@@ -42,7 +43,7 @@ function harness(t, id = 'en') {
   t.after(() => { if (gate) gate.release(); for (const timer of timers) clearTimeout(timer); device.control.fault = null; });
   const count = lang => requests.filter(request => request === guidePaths[lang]).length;
   const hold = lang => { let release; const promise = new Promise(resolve => { release = resolve; }); gate = { path: guidePaths[lang], promise, release }; return () => { release(); gate = null; }; };
-  return { context, count, changes, hold };
+  return { context, count, changes, hold, modes };
 }
 const deny = r => ({ status: 503, body: '{}' });
 const guideFault = r => Object.values(guidePaths).includes(r.path) ? deny(r) : null;
@@ -190,4 +191,32 @@ test('stale guide success cannot replace the latest successful manual retry or n
   assert.equal(h.context.known.guidesProblem, null);
   assert.equal(h.changes.filter(value => value === 'guides').length, before, 'stale success must not notify readers');
   assert.equal(h.count('en'), 2);
+});
+
+for (const body of ['{', '{}']) {
+  test('retry refreshes only the malformed guide after a 200 response: ' + body, async t => {
+    const h = harness(t);
+    device.control.fault = r => r.path === guidePaths.en ? { status: 200, body } : null;
+    assert.equal(await h.context.loadGuides('en'), null);
+    assert.equal(h.context.known.guidesProblem.kind, 'invalid');
+    await h.context.loadGuides('es');
+    device.control.fault = r => r.path === guidePaths.en ? 'drop' : null;
+    h.context.retryGuides();
+    assert.equal(await h.context.guideRequests.en, null);
+    device.control.fault = null;
+    await h.context.refresh();
+    await guideReady(h, 'en');
+    assert.deepEqual(h.modes, ['default', 'default', 'reload', 'reload']);
+    await h.context.refresh();
+    assert.equal(h.count('en'), 3);
+  });
+}
+
+test('a failed HTTP status leaves normal offline guide caching intact', async t => {
+  const h = harness(t);
+  await failInitial(h, 'en');
+  device.control.fault = null;
+  h.context.retryGuides();
+  await guideReady(h, 'en');
+  assert.deepEqual(h.modes, ['default', 'default', 'default']);
 });

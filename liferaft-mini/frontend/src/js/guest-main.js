@@ -204,12 +204,19 @@ function renderState() {
     text = t('state.newer.text');
     action = el('button', { type: 'button', 'class': 'btn', text: t('reload'), on: { click: function () { location.reload(); } } });
   }
-  if (text && !action) { action = el('button', { type: 'button', 'class': 'btn', id: 'state-retry', text: t('again'), on: { click: refresh } }); }
   var next = text || '';
   if (banner.getAttribute('data-text') !== next) {
     banner.setAttribute('data-text', next);
-    clear(banner);
-    if (text) { add(banner, [el('p', { text: text }), action]); }
+    var previous = banner.lastElementChild;
+    if (text && !action && previous && previous.id === 'state-retry') {
+      // Keep keyboard focus while the live region announces the changed warning.
+      banner.firstElementChild.textContent = text;
+      if (previous.textContent !== t('again')) { previous.textContent = t('again'); }
+    } else {
+      if (text && !action) { action = el('button', { type: 'button', 'class': 'btn', id: 'state-retry', text: t('again'), on: { click: refresh } }); }
+      clear(banner);
+      if (text) { add(banner, [el('p', { text: text }), action]); }
+    }
   }
   banner.hidden = !text;
   banner.setAttribute('data-state', known.state);

@@ -197,3 +197,48 @@ for (const route of ['messages', 'safety']) {
     }
   });
 }
+
+test('changing a warning preserves Retry until recovery or a different action', () => {
+  const banner = {
+    children: [], setAttribute(k, v) { this[k] = v; }, getAttribute(k) { return this[k]; },
+    get firstElementChild() { return this.children[0]; },
+    get lastElementChild() { return this.children.at(-1); }
+  };
+  const document = { readyState: 'loading', addEventListener() {} };
+  const page = vm.createContext({
+    window: {}, document, location: { hash: '' }, media: () => ({}), CONFIG: { version: 'fixture' },
+    byId: id => id === 'state' ? banner : { setAttribute() {} },
+    el: (tag, attrs) => ({ tag, ...attrs, textContent: attrs.text }),
+    clear(node) {
+      if (node.children.includes(document.activeElement)) document.activeElement = null;
+      node.children = [];
+    },
+    add(node, children) { node.children = children; },
+    formatTime: () => '12:34', t: key => key
+  });
+  vm.runInContext(source, page);
+  page.known.state = 'none';
+  page.renderState();
+  const retry = banner.lastElementChild;
+  document.activeElement = retry;
+  page.known.problem = { kind: 'invalid' };
+  page.renderState();
+  assert.equal(banner.firstElementChild.textContent, 'state.invalid.text');
+  assert.equal(document.activeElement, retry);
+  assert.equal(banner.lastElementChild, retry);
+  assert.equal(retry.on.click, page.refresh);
+  const elsewhere = document.activeElement = {};
+  page.known.state = 'saved';
+  page.renderState();
+  assert.equal(banner.firstElementChild.textContent, 'state.saved.text');
+  assert.equal(document.activeElement, elsewhere);
+  page.known.state = 'live';
+  page.known.catalog = { firmware: 'new' };
+  page.renderState();
+  assert.equal(banner.lastElementChild.textContent, 'reload');
+  assert.notEqual(banner.lastElementChild.on.click, page.refresh);
+  page.known.catalog.firmware = 'fixture';
+  page.renderState();
+  assert.equal(banner.hidden, true);
+  assert.equal(banner.children.length, 0);
+});

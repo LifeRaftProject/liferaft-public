@@ -103,18 +103,22 @@ function withNumber(text) { return text.replace(/\{emergency\}/g, emergencyNumbe
 
 /* ---- Guides ---- */
 var guideRequests = {};
+var reloadGuides = {};
 function loadGuides(id) {
   if (known.guides[id]) { return Promise.resolve(known.guides[id]); }
   if (!guideRequests[id]) {
-    var request = call('GET', CONFIG.guides[id], { answer: 'guide-document.json', timeout: 30000, cache: 'default' }).then(function (document) {
+    var request = call('GET', CONFIG.guides[id], { answer: 'guide-document.json', timeout: 30000, cache: reloadGuides[id] ? 'reload' : 'default' }).then(function (document) {
       /* An explicit retry may have replaced this request in the meantime. */
       if (guideRequests[id] !== request) { return null; }
+      delete reloadGuides[id];
       known.guides[id] = document;
       if (id === language) { known.guidesProblem = null; }
       changed('guides');
       return document;
     }, function (problem) {
       if (guideRequests[id] !== request) { return null; }
+      // Hashed guides are immutable. Refresh a bad cached response on the next retry.
+      if (problem.kind === 'invalid' && problem.status >= 200 && problem.status < 300) { reloadGuides[id] = true; }
       guideRequests[id] = null;
       if (id === language) { known.guidesProblem = problem; changed('guides'); }
       return null;
