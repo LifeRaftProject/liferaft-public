@@ -28,7 +28,7 @@ window.liferaftCard = () => {
       el('div', { className: 'box ', role: 'radiogroup', 'aria-labelledby': 'card-heading' }, el('h2', { id: 'card-heading' }, 'Which card?'), good.map((d) => el('label', null, el('input', { type: 'radio', name: 'drive', value: d.id }), el('span', null, el('strong', null, name(d)), el('br'), `${d.free_mb} MB free`)))),
       drives.filter((d) => d.problem).map((d) => box('warn', p(name(d) + ': ' + d.problem))),
       box('', el('h2', null, 'Name of the collection'), title), box('', el('h2', null, 'Documents'), files, p('PDF, TXT, PNG, JPG, JPEG, WebP, EPUB, CSV, GPX, MP3 or MP4. File names become titles.'),
-        p('Choose local files you may copy and share with guests. Compare their total size with the free space above. This picker cannot import a Depot plan or download files.')),
+        p('Choose up to 60 local files you may copy and share with guests. Each must be under 2 GiB. Allow at least 4 MiB of extra space on the card beyond their total size. This picker cannot import a Depot plan or download files.')),
       box('', el('label', null, yes, el('span', null, 'I looked through these documents today, and guests may see them.'))),
       p('Nothing on the card is erased or replaced.'),
       warning, button('Write to the card', go(async () => {
