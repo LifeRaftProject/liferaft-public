@@ -153,7 +153,7 @@
   "content.delete_yes": "Delete",
   "content.deleted": "Deleted from the card.",
   "upload.title": "Add a package from this phone",
-  "upload.text": "Choose a Life Raft package file (it ends in .lrpack). It goes to the memory card over the Mini's Wi-Fi, and nobody else sees it until you publish it.",
+  "upload.text": "Use a Mini with a card slot; the supported Classic Mini profile has none. Under Package file, choose a Mini .lrpack file. Compare its size with the free space, if shown. On the Mini's Wi-Fi, choose Send to the Mini. Sending and publishing are separate steps. Choose Publish when available, and share only with permission.",
   "upload.choose": "Package file",
   "upload.send": "Send to the Mini",
   "upload.go_on": "Continue sending",

@@ -116,10 +116,48 @@ async function updates() {
 const files = { text: '', kind: '' }
 const edit = f => ask({ title: f.path, intro: t('Private files never get into a package for somebody else.'), fields: [{ key: 'public', label: t('Everyone may see and get this file'), type: 'check', value: f.public }, { key: 'may_share', label: t('I checked that the license allows sharing it'), type: 'check', value: f.public }, { key: 'license', label: t('License and source'), value: f.license, max: 300 }, { key: 'lang', label: t('Language (for example en or es)'), value: f.lang, max: 12 }, { key: 'expires', label: t('Look at it again on'), type: 'date', value: f.expires ? new Date(f.expires).toISOString().slice(0, 10) : '' }] }, v => post('content/details', { id: f.id, ...v })).then(r => r && done())
 const fileTable = list => table([t('File'), t('Kind'), t('Size'), t('Who sees it'), ''], list.slice(0, 300).map(f => [[h('strong', {}, f.path), h('div', { class: 'muted' }, [f.lang, f.license].filter(Boolean).join(' · ')), f.expires && f.expires < clock() && badge('attention', t('Look at it again'))], word('file.' + f.kind), size(f.bytes), f.missing ? badge('bad', t('Damaged or missing')) : badge(f.public ? 'good' : 'unknown', f.public ? t('Everyone') : t('Private')), can('content.manage') && h('div', { class: 'btn-row' }, button(t('Change'), () => edit(f)), f.earlier && button(t('Earlier version'), () => sure(t('Bring back the earlier version?'), t('The two versions change places, so you can undo this.'), t('Bring it back'), () => post('content/earlier', { id: f.id }), false).then(r => r && done())))]))
+function planContent(c) {
+  const product = h('select', {}, h('option', { value: 'mini' }, t('Mini with a card slot')),
+    h('option', { value: 'classic' }, 'Classic Mini'), h('option', { value: 'hub' }, 'Life Raft Full Hub'))
+  const collection = h('select', {}, h('option', { value: '' }, t('All public files on record')),
+    c.profiles.map((p, i) => h('option', { value: String(i) }, p.name)))
+  const kind = h('select', {}, h('option', { value: '' }, t('Every kind')),
+    ['library', 'document', 'map', 'media', 'other'].map(k => h('option', { value: k }, word('file.' + k))))
+  const budget = h('input', { type: 'text', inputmode: 'numeric', autocomplete: 'off' })
+  const unit = h('select', {}, h('option', { value: 'MiB' }, 'MiB'), h('option', { value: 'GiB' }, 'GiB'))
+  const result = h('p', { role: 'status' })
+  const update = () => {
+    const ids = collection.value === '' ? null : new Set(c.profiles[Number(collection.value)].files)
+    const rows = c.files.filter(f => f.public === true && !f.missing && (!ids || ids.has(f.id)))
+    const chosen = rows.filter(f => !kind.value || f.kind === kind.value)
+    const raw = budget.value.trim(), factor = unit.value === 'GiB' ? 1073741824 : 1048576
+    const valid = /^\d+$/.test(raw) && Number(raw) <= Math.floor(Number.MAX_SAFE_INTEGER / factor)
+    const limit = valid ? Number(raw) * factor : 0
+    const note = product.value === 'classic' ? t('Classic Mini has no card slot.') :
+      product.value === 'mini' ? t('A compatible Mini card profile requires a structured .lrpack package.') :
+      t('Full Hub requires manual preparation of compatible sources.')
+    const bytes = chosen.reduce((n, f) => Number.isSafeInteger(f.bytes) && f.bytes >= 0 ? n + f.bytes : NaN, 0)
+    const total = Number.isSafeInteger(bytes) ? num(bytes) : t('Unknown size')
+    const status = ids && rows.length !== ids.size ? t('Collection incomplete or includes private files. Check it before planning.') :
+      !chosen.length ? t('No matching public files.') :
+      !Number.isSafeInteger(bytes) ? t('Cannot compare sizes.') :
+      !valid ? t('Enter a nonnegative whole number within the supported range.') :
+      bytes > limit ? t('Over the byte budget.') : t('Within the byte budget.')
+    result.textContent = note + ' ' + t('Public files counted: {n}. Bytes: {size}.', { n: num(chosen.length), size: total }) +
+      (valid ? ' ' + t('Budget in bytes: {n}.', { n: num(limit) }) : '') + ' ' + status
+  }
+  const fields = h('div', { class: 'stack', oninput: update, onchange: update },
+    h('label', {}, t('Product'), product),
+    h('label', {}, t('Collection'), collection), h('label', {}, t('Kind'), kind),
+    h('label', {}, t('Storage budget (whole units)'), budget), h('label', {}, t('Unit'), unit))
+  update()
+  return tell(t('Plan content'), t('Product guidance does not filter files. Missing files are excluded. Check dates, compatibility, rights and free space separately. Nothing is saved or transferred.'), fields, result)
+}
+
 async function content() {
   const c = await get('content'), list = c.files.filter(f => (!files.text || f.path.toLowerCase().includes(files.text.toLowerCase())) && (!files.kind || f.kind === files.kind)), m = can('content.manage')
   const profile = p => ask({ title: p?.name ?? t('New collection'), fields: [{ key: 'name', label: t('Name'), value: p?.name, max: 48 }, { key: 'files', label: t('Files'), type: 'checks', options: c.files.map(f => [f.id, `${f.path} (${size(f.bytes)}, ${f.public ? t('Everyone') : t('Private')})`]), value: p?.files }] }, v => post('profiles/save', { ...(p ? { id: p.id } : {}), ...v })).then(r => r && done())
-  return [head(t('Content library'), t('New files are private until you decide otherwise.'), m && button(t('Check every file'), async () => { await post('content/check'); done(t('The check is running.')) }), m && button(t('Copy files in'), () => go('sync'))),
+  return [head(t('Content library'), t('New files are private until you decide otherwise.'), button(t('Plan content'), () => planContent(c)), m && button(t('Check every file'), async () => { await post('content/check'); done(t('The check is running.')) }), m && button(t('Copy files in'), () => go('sync'))),
     note(c.integrity ? t('Last checked {when}: {n} files, {bad} damaged or missing.', { when: when(c.integrity.at), n: c.integrity.files, bad: c.integrity.bad }) : t('The files were never checked.'), c.integrity ? c.integrity.bad ? 'crit' : 'ok' : 'warn'),
     card(t('Files'), h('div', { class: 'filter-controls' }, h('input', { type: 'search', 'aria-label': t('Find a file'), placeholder: t('Find a file'), value: files.text, onchange: e => { files.text = e.target.value; show() } }), h('select', { 'aria-label': t('Kind'), onchange: e => { files.kind = e.target.value; show() } }, ['', 'library', 'document', 'map', 'media', 'other'].map(k => h('option', { value: k, selected: k === files.kind }, k ? word('file.' + k) : t('Every kind'))))), list.length ? fileTable(list) : empty(c.files.length ? t('No file fits this search.') : t('The library is empty. Put files in the import folder and copy them in.')), list.length > 300 && empty(t('Only the first 300 are shown. Search for the others.'))),
     card(t('Collections'), c.profiles.map(p => line([h('strong', {}, p.name), h('div', { class: 'muted' }, t('{n} files, {size}, version {v}', { n: p.files.length, size: size(c.files.filter(f => p.files.includes(f.id)).reduce((a, f) => a + f.bytes, 0)), v: p.version }))], m && [button(t('Change'), () => profile(p)), button(t('Delete'), () => sure(t('Delete {name}?', { name: p.name }), t('The files stay in the library.'), t('Delete'), () => post('profiles/delete', { id: p.id })).then(r => r && done(t('Deleted.'))))])), !c.profiles.length && empty(t('No collections yet.')), m && h('div', { class: 'btn-row' }, button(t('New collection'), () => profile()), button(t('Wanted content version'), () => ask({ title: t('Wanted content version'), intro: t('Readiness compares what devices report with this text. Leave it empty if you have none.'), fields: [{ key: 'version', label: t('Version'), value: c.target ?? '', max: 80 }] }, v => post('content/target', { version: v.version.trim() || null })).then(r => r && done()))))]

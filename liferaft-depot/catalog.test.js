@@ -18,5 +18,26 @@ test('incorrect size rejects',()=>a.throws(()=>read({...cat,entries:[{...entry,i
 test('approved required package',()=>a.equal(select(read(cat),profile,dev,{approvedIds:[manifest.id]}).downloadBytes,payload.length));
 test('owner approval required',()=>a.throws(()=>select(read(cat),profile,dev),/missing/));
 test('rights review fails closed',()=>a.throws(()=>select(read({...cat,entries:[{...entry,rights:'review-required'}]}),profile,dev,{approvedIds:[manifest.id]}),/missing/));
+test('shared dependency counts once and the profile limits installed bytes', () => {
+  const make = (id, dependencies = []) => ({
+    ...entry, manifest: { ...manifest, id, dependencies }
+  });
+  const common = [{ id: 'shared', min_version: '1.0.0' }];
+  const entries = [make('shared'), make('first', common), make('second', common)];
+  const approvedIds = entries.map(e => e.manifest.id);
+  const packages = [{ id: 'first', required: true }, { id: 'second', required: false }];
+  const run = budget_bytes => select({ ...cat, entries }, { ...profile, packages, budget_bytes },
+    { ...dev, freeBytes: 8000 }, { approvedIds });
+  const exact = run(6300);
+  a.deepEqual(exact.ids, ['shared', 'first', 'second']);
+  a.equal(exact.bytes, 6300);
+  a.equal(exact.downloadBytes, 3 * entry.download_bytes);
+  a.equal(exact.remaining, 0);
+  const short = run(6299);
+  a.deepEqual(short.ids, ['shared', 'first']);
+  a.deepEqual(short.skipped, [{ id: 'second', reason: 'space' }]);
+  a.equal(short.remaining, 2099);
+  a.equal(short.downloadBytes, 2 * entry.download_bytes);
+});
 test('insufficient storage',()=>a.throws(()=>select(read(cat),profile,{...dev,freeBytes:0},{approvedIds:[manifest.id]}),/space/));
 test('payload integrity',()=>{a.equal(verifyPayload(payload,entry),true);a.throws(()=>verifyPayload(Buffer.from('changed'),entry),/integrity/)});

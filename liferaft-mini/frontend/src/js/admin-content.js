@@ -42,7 +42,7 @@ function storageSummary() {
   var content = owner.state.content;
   var parts = [el('p', { text: t('storage.' + storage.state) })];
   if (storage.state !== 'ok' || storage.total_bytes === null || storage.free_bytes === null) { return parts; }
-  var known = content.packages.map(function (one) { return packageLists[one.manifest_sha256]; }).filter(function (list) { return list && !list.problem; });
+  var known = content.packages.filter(function (one) { return one.state !== 'damaged'; }).map(function (one) { return packageLists[one.manifest_sha256]; }).filter(function (list) { return list && !list.problem; });
   var items = everything(known.map(function (list) { return list.items; }));
   var languages = languagesOf(items);
   var maps = mapsOf(items);
@@ -101,13 +101,14 @@ function packageRows() {
         byId('content-message').focus();
       }, quietly);
     }
-    var action = one.state === 'public' || one.state === 'checking' ? el('button', { type: 'button', 'class': 'btn quiet', 'data-withdraw': one.id, text: t('content.withdraw'), on: { click: function () { set('private'); } } })
-      : (one.state === 'private' || one.state === 'changed') && one.signature !== 'invalid' ? el('button', { type: 'button', 'class': 'btn', 'data-publish': one.id, text: t('content.publish'), on: { click: function () { set('public'); } } }) : null;
-    var removal = el('button', { type: 'button', 'class': 'btn quiet', 'data-delete': one.id, text: t('content.delete'), on: { click: function () {
+    var packageName = pick(one.title) + ' ' + one.version;
+    var action = one.state === 'public' || one.state === 'checking' ? el('button', { type: 'button', 'class': 'btn quiet', 'data-withdraw': one.id, text: t('content.withdraw'), 'aria-label': t('content.withdraw') + ' ' + packageName, on: { click: function () { set('private'); } } })
+      : (one.state === 'private' || one.state === 'changed') && one.signature !== 'invalid' ? el('button', { type: 'button', 'class': 'btn', 'data-publish': one.id, text: t('content.publish'), 'aria-label': t('content.publish') + ' ' + packageName, on: { click: function () { set('public'); } } }) : null;
+    var removal = el('button', { type: 'button', 'class': 'btn quiet', 'data-delete': one.id, text: t('content.delete'), 'aria-label': t('content.delete') + ' ' + packageName, on: { click: function () {
       askFirst(ask, t('content.delete_ask', { title: pick(one.title), size: formatBytes(one.size_bytes) }), t('content.delete_yes'), remove);
     } } });
     return el('article', { 'class': 'package', 'data-package': one.id, 'data-state': one.state }, [
-      el('h3', { text: pick(one.title) + ' ' + one.version }), el('p', {}, el('span', { 'class': 'tag state-' + one.state, text: t('state.' + one.state) + (one.state === 'checking' ? ' (' + one.checked_files + '/' + one.files + ')' : '') })),
+      el('h3', { text: packageName }), el('p', {}, el('span', { 'class': 'tag state-' + one.state, text: t('state.' + one.state) + (one.state === 'checking' ? ' (' + one.checked_files + '/' + one.files + ')' : '') })),
       el('p', { 'class': 'hint', text: [t('content.files', { n: formatNumber(one.files) }), formatBytes(one.size_bytes), t('signature.' + one.signature)].join(' · ') }),
       el('div', { 'data-details': one.manifest_sha256 }, packageDetails(one)), place, el('p', { 'class': 'row' }, [action, removal]), ask
     ]);
