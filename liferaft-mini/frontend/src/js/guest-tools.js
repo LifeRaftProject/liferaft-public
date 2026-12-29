@@ -128,7 +128,12 @@ function lineGame() {
     button.textContent = turnOf;
     button.setAttribute('aria-label', t('game.line.taken', { n: place + 1, player: turnOf }));
     var won = LINES.some(function (line) { return line.every(function (at) { return cells[at] === turnOf; }); });
-    if (won) { over = true; status.textContent = t('game.line.won', { player: turnOf }); return; }
+    if (won) {
+      Array.prototype.forEach.call(board.children, function (cell, at) {
+        if (!cells[at]) { cell.setAttribute('aria-disabled', 'true'); }
+      });
+      over = true; status.textContent = t('game.line.won', { player: turnOf }); return;
+    }
     if (cells.every(Boolean)) { over = true; status.textContent = t('game.line.draw'); return; }
     turnOf = turnOf === 'X' ? 'O' : 'X';
     status.textContent = t('game.line.turn', { player: turnOf });

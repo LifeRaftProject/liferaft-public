@@ -25,7 +25,8 @@ says its password is in front of you when you sign in.
 - The library folders are only read. Set `LIFERAFT_LIBRARY` to use another place.
 - Your choices are kept in `~/.cache/liferaft/try` inside Ubuntu.
 - With the Kiwix server for this computer (`kiwix-tools_linux-x86_64-*.tar.gz`) in
-  `library/tools`, the preview can open Wikipedia and other Kiwix books.
+  `library/tools`, the preview can open Kiwix books you have saved locally.
+  To read Wikipedia, you also need a local copy of the Wikipedia book.
 
 ## Open it
 

@@ -9,6 +9,9 @@ No firmware changes are required. The supported syntax is intentionally
 restricted, and a profile cannot contain an actual secret or arbitrary URL.
 
 ## Local deployment workflow
+
+Before you start, check that the release provides the approved Windows installer ZIP for this workflow. A Windows Desktop ZIP alone does not confirm that the installer is included.
+
 1. Generate a v3 profile at the website /deploy page or from the shared JS.
 2. Download the approved signed-release Windows installer ZIP, verify its
    SHA-256 against the signed index, extract it and drag the profile onto
