@@ -54,10 +54,11 @@ These are dated release records, not a claim of current availability or stable s
 | --- | --- |
 | Portal or hotspot unavailable | Join the intended Wi-Fi; type its numeric address. Follow the device's button/restart guidance. |
 | Owner Wi-Fi needed, no button or computer | For the source from 0.1.0-alpha.4: three approximately 3-second plug/unplug starts, then leave powered. This procedure was documented/tested without a real board. Verify that owner access returned. |
-| Owner Wi-Fi key or passphrase lost | USB installer “Recover access” → “Show the owner Wi-Fi”; or sign-in “Use recovery code” if available. |
-| Passphrase and code both lost | “Recover access” → “I lost both” is destructive to hotspot settings, notices, approvals, log. Read the actual confirmation and preserve any readable backup before deciding. |
+| Owner Wi-Fi password lost | Windows installer → **Recover access** → confirm the USB device → **Show the owner Wi-Fi**. |
+| Passphrase lost, code available | On the Mini sign-in page choose **I forgot the passphrase**. On **Use the recovery code**, complete the form and choose **Set the new passphrase**. The code works once. Save its replacement privately. |
+| Passphrase and code both lost | **Reset erases the owner and settings** (hotspot settings, notices, approvals, log). The installer shows **I lost both** under **Recover access** only for a running Mini. The saved copy still needs the old passphrase. Read the confirmation before deciding. |
 | Update fails to start | Keep power stable; the source documents a two-minute rollback attempt. Check the actual version and access. If not recovered, use the installer/verified backup or obtain help; don't assume rollback succeeded. |
-| Board not found or partial write | Try a known data cable and direct USB port; for the compatible board, hold BOOT while connecting and release. Read whether unchanged, incomplete or complete. Reinstall/restore only after confirming correct device, readable backup and consequences. Settings may not survive. |
+| Board not found or partial write | If the board is missing, try a data cable and direct USB port. For a compatible board, hold BOOT while connecting and release. After a partial write, stop and verify the device and backup before considering reinstall or restore. **Keep the owner and settings** may be unavailable. **Start fresh** erases everything on the board. |
 | Damaged card | Follow device shutdown/removal instructions; a Mini can work without card packages. Preserve the original card and prepare a separate replacement. |
 
 ## Raspberry Pi 4 full hub
@@ -68,7 +69,7 @@ These are dated release records, not a claim of current availability or stable s
 
 | Problem | Try |
 | --- | --- |
-| Dashboard password forgotten | Use a valid recovery code at sign-in; store the replacement securely. |
+| Dashboard password forgotten | Enter an unused recovery code in “Dashboard password”, choose “Sign in” and set a new password. |
 | Recovery codes also lost | With the hub's protected `keys/updates.private`, follow `tools/new-password.sh` in the hub guide; use the USB drive named `MEDIA` as instructed. If the update key is also lost, preserve the old card and prepare a separate card; no recovery guarantee. |
 | Vault or Incident Desk passphrase lost | These are encrypted with the passphrase, including their backups; preserve data, but do not expect password-reset recovery. |
 | New version doesn't start | The source attempts rollback to a usable previous version; verify the actual boot and access. Keep the working card and use a different card for trials. |

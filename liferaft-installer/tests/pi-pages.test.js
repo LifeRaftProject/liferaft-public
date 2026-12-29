@@ -22,6 +22,11 @@ test('every Raspberry Pi page', { timeout: 110000 }, async (t) => {
   await page.go(url + '#' + s.key); await at('What would you like to do?');
   await click('Raspberry Pi card availability'); await at('Install Life Raft on a Raspberry Pi'); await click('Update an existing Raspberry Pi Life Raft');
   await signIn('Update your Life Raft'); await at('Choose the update');
+  await click('Continue');
+  assert.equal(await page.eval("document.querySelector('#file-error').textContent"), 'Choose a .liferaft update file.');
+  assert.equal(await page.eval("document.activeElement === document.querySelector('input[type=file]')"), true);
+  assert.equal(await page.eval("document.querySelector('input[type=file]').getAttribute('aria-invalid')"), 'true');
+  assert.equal(await page.eval("document.querySelector('input[type=file]').getAttribute('aria-describedby')"), 'file-error');
   await page.eval(`(() => { const d = new DataTransfer(); d.items.add(new File([Uint8Array.from(atob(${JSON.stringify(updateFile('2.0.0-beta.5').toString('base64'))}), (c) => c.charCodeAt(0))], 'x.liferaft')); document.querySelector('input[type=file]').files = d.files; })()`);
   await click('Continue'); await at('Update to 2.0.0-beta.5?'); assert.equal(h.version, '2.0.0-beta.4'); assert.match(await page.eval('document.body.innerText'), /One new thing/); await assert.rejects(click('Update now'), /switched off/);
   await page.eval("document.querySelector('input[type=checkbox]').click()"); await click('Update now'); await at('Your Life Raft is up to date'); await click('Sign out and go back to the start'); await at('What would you like to do?');

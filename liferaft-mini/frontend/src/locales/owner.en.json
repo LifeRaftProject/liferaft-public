@@ -22,7 +22,7 @@
   "mode.EMERGENCY": "Always on",
   "mode.EMERGENCY.about": "The guest Wi-Fi stays on as long as there is power.",
   "mode.CONSERVATION": "Save power",
-  "mode.CONSERVATION.about": "The guest Wi-Fi is on for part of each hour.",
+  "mode.CONSERVATION.about": "The guest Wi-Fi is on for part of each configured cycle.",
   "mode.TRAVEL": "On request",
   "mode.TRAVEL.about": "The guest Wi-Fi starts for 30 minutes when you press the button. On a Mini without a button, when you plug it in.",
   "region.country": "Country",

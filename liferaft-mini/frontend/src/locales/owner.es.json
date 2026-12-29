@@ -22,7 +22,7 @@
   "mode.EMERGENCY": "Siempre encendida",
   "mode.EMERGENCY.about": "El Wi-Fi para visitantes sigue encendido mientras haya energía.",
   "mode.CONSERVATION": "Ahorrar energía",
-  "mode.CONSERVATION.about": "El Wi-Fi para visitantes se enciende una parte de cada hora.",
+  "mode.CONSERVATION.about": "El Wi-Fi para visitantes se enciende durante parte de cada ciclo configurado.",
   "mode.TRAVEL": "A petición",
   "mode.TRAVEL.about": "El Wi-Fi para visitantes empieza por 30 minutos cuando usted pulsa el botón. En una Mini sin botón, cuando la conecta a la corriente.",
   "region.country": "País",
