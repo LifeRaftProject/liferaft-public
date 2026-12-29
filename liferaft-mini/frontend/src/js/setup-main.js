@@ -53,7 +53,7 @@ function show() {
   ]));
   add(clear(byId('wizard')), form);
 }
-function focusTitle() { var title = byId('step-title'); if (title) { title.focus({ preventScroll: true }); window.scrollTo(0, 0); } }
+function focusTitle() { var title = byId('step-title'); if (title) { title.focus({ preventScroll: true }); window.scrollTo(0, 0); title.scrollIntoView({ block: 'nearest' }); } }
 
 function randomBytes(bytes) {
   if (!window.crypto || !window.crypto.getRandomValues) throw Error('Randomness unavailable');

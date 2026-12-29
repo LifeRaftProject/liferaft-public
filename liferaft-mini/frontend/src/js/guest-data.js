@@ -249,10 +249,10 @@ function searchEntries() {
 }
 
 function search(query) {
-  var words = plain(query).split(/[^a-z0-9]+/).filter(Boolean).slice(0, 8);
+  var words = plain(query).split(/[^a-z0-9]+/).filter(Boolean);
   /* A single letter says nothing next to a real word. */
   var longer = words.filter(function (word) { return word.length > 1 || /[0-9]/.test(word); });
-  if (longer.length) { words = longer; }
+  words = (longer.length ? longer : words).slice(0, 8);
   if (!words.length) { return []; }
   function points(entry, word) {
     var title = ' ' + plain(entry.title);
