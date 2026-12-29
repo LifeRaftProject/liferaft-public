@@ -5,6 +5,10 @@ const { memory, problem } = require('../lib/memory'), { checker } = require('../
 function card(t, o = {}) { const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'lr-card-')), root = path.join(dir, 'card'); fs.mkdirSync(root); t.after(() => fs.rmSync(dir, { recursive: true, force: true })); const d = { id: 'X:', root, system: 'FAT32', size: 16e9, free: 1e9, name: 'TEST', ...o }; return { dir, root, d, m: memory({ incoming: path.join(dir, 'in'), drives: async () => [d] }) }; }
 const all = (root) => fs.readdirSync(root, { recursive: true }).map(String).sort(), step = () => {};
 
+test('cards with missing capacity are refused', () => {
+  assert.match(problem({ system: 'FAT32', size: 0 }), /cannot read/);
+  assert.match(problem({ system: 'FAT32' }), /cannot read/);
+});
 test('cards that are refused', (t) => {
   const { d, root } = card(t); assert.equal(problem(d), null); assert.match(problem({ ...d, system: 'exFAT' }), /FAT32 only/); assert.match(problem({ ...d, system: 'NTFS' }), /does not format/); assert.match(problem({ ...d, system: null }), /cannot read/); assert.match(problem({ ...d, size: 64e9 }), /32 GB/);
   fs.writeFileSync(path.join(root, 'cmdline.txt'), 'x'); assert.match(problem(d), /starts from this card/);

@@ -71,6 +71,11 @@ test('comments, leading zeros, a byte order mark and CRLF are read', () => {
   assert.equal(r.settings.ssid, 'A # B');
   assert.equal(check('schema_version: 2\nregion:\n  emergency_number: 112', '').settings.emergency_number, '112');
 });
+test('an explicit Classic profile matches Classic and rejects an S3 target', () => {
+  const classic = 'schema_version: 2\ndevice:\n  hardware: esp32-classic-4mb';
+  assert.equal(check(classic, '', { board: 'esp32-classic-4mb' }).ok, true);
+  assert.deepEqual(codes(check(classic, '', { board: 'xiao-esp32s3-sense' })), ['wrong_board']);
+});
 test('the board is checked, and the capabilities match the board profiles', () => {
   const p = 'schema_version: 2\ndevice:\n  hardware: xiao-esp32s3-sense';
   assert.equal(check(p, '').ok, true);
