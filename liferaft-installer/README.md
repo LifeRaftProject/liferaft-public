@@ -11,6 +11,7 @@ If you downloaded the ZIP file, extract the entire ZIP to a folder on your PC. O
 | Put the checked Mini builds into a signed firmware package | `node tools/make-firmware-package.js --log esp32-classic-4mb=LOG --log xiao-esp32s3-sense=LOG` with the logs of two complete, clean emulator runs |
 | Make the folder and ZIP for a PC without developer tools | `node tools/make-installer.js` |
 | Rules, with a pretend board | `node --test test.js classic.test.js tests/flows.test.js` |
+| Board family classification | `node --test tests/board-family.test.js` |
 | Package order and error details | `node --test tests/package-order.test.js tests/error-details.test.js` |
 | All Mini pages in Edge or Chrome | `node --test tests/pages.test.js` |
 | Setup profiles (make, open, download) in Edge or Chrome | `node --test tests/setup-profile.test.js` |
