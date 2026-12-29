@@ -163,11 +163,17 @@ def make(path, output):
     return len(pages), sum(len(p.strip(SEARCH_ONLY)) for p in pages), sum(p.startswith(SEARCH_ONLY) for p in pages)
 
 
+def unique_stems(files):
+    return len({p.stem.casefold() for p in files}) == len(files)
+
+
 if __name__ == "__main__":
     source, output = map(pathlib.Path, sys.argv[1:3])
-    output.mkdir(parents=True, exist_ok=True)
     only = [a for a in sys.argv[3:] if not a.startswith("-")]
     files = sorted(p for p in source.iterdir() if p.suffix in (".pdf", ".html") and (not only or p.stem in only))
+    if not unique_stems(files):
+        raise SystemExit("Document names before the extension must be unique ignoring letter case.")
+    output.mkdir(parents=True, exist_ok=True)
     pages = failed = doubtful = 0
     with concurrent.futures.ThreadPoolExecutor(os.cpu_count()) as pool:
         for path, job in [(p, pool.submit(make, p, output)) for p in files]:

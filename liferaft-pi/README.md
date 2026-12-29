@@ -143,7 +143,7 @@ For phone numbers, edit `content/contacts.toml`. The top of the file lists the
 official page for each number. Set `checked` to the day you compared them all.
 
 For text copies, put files directly in `library/documents` and use lowercase
-`.pdf` or `.html` extensions. Give each file a different name before the extension.
+`.pdf` or `.html` extensions. Give each file a different name before the extension, ignoring letter case.
 For example, `town.pdf` and `town.html` both write to `town.txt`.
 
 For PDFs, Ubuntu needs `pdftotext` installed.
