@@ -1,0 +1,46 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+const source = fs.readFileSync(path.join(__dirname, '../src/js/admin-upload.js'), 'utf8');
+const MiB = 1024 * 1024;
+
+function preview(free, total, incoming = null, state = 'ok', language = 'en') {
+  const labels = require('../src/locales/admin.' + language + '.json');
+  const nodes = {};
+  const ui = vm.createContext({
+    owner: { state: { status: { storage: { state, free_bytes: free, total_bytes: total } }, content: { incoming, packages: [] } } },
+    el(tag, attrs) { if (attrs.id) nodes[attrs.id] = attrs; return attrs; },
+    t: (key, values) => labels[key].replace(/\{(\w+)\}/g, (_, name) => values[name]),
+    pick: title => title.en, formatBytes: bytes => bytes + ' B'
+  });
+  vm.runInContext(source, ui);
+  ui.toSend = { manifest: { id: 'town', version: '1.0.0', title: { en: 'Town' }, files: [{ size: 400 }, { size: 600 }] }, file: { size: 1500 } };
+  ui.incomingParts();
+  assert.equal(nodes['upload-send'].disabled, false, 'a storage estimate cannot authorize or block transfer');
+  return nodes['upload-chosen'].textContent;
+}
+
+test('New package uses payload bytes and the capped reserve', () => {
+  assert.match(preview(16 * MiB + 1000, 512 * MiB), /1000 B available/);
+  assert.match(preview(16 * MiB + 999, 512 * MiB), /1 B more/);
+  assert.match(preview(16 * MiB + 999, 512 * MiB, null, 'ok', 'es'), /1 B más/);
+});
+
+test('Small cards reserve a sixteenth, rounded down', () => {
+  assert.match(preview(8 * MiB + 1100, 128 * MiB + 15), /1100 B available/);
+});
+
+test('Resume counts only remaining bytes and avoids guessing replacement credit', () => {
+  const partial = { id: 'town', title: { en: 'Town' }, state: 'partial', version: '1.0.0', total: 1500, received: 1300 };
+  assert.match(preview(16 * MiB + 200, 512 * MiB, partial), /200 B available/);
+  assert.match(preview(16 * MiB + 199, 512 * MiB, partial), /1 B more/);
+  assert.doesNotMatch(preview(16 * MiB + 199, 512 * MiB, { ...partial, id: 'other' }), /available|more/);
+});
+
+test('Unknown or absent card space produces no estimate', () => {
+  assert.equal(preview(null, null), 'Town 1.0.0 · 1500 B');
+  assert.equal(preview(1000, 10000, null, 'none'), 'Town 1.0.0 · 1500 B');
+});
