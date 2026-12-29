@@ -24,6 +24,7 @@ window.liferaftCard = () => {
     const estimate = el('p', { role: 'status' });
     files.addEventListener('change', () => {
       clearWarning();
+      yes.checked = false;
       const bytes = [...files.files].reduce((sum, file) => sum + file.size, 0);
       estimate.textContent = files.files.length
         ? `Allow ${Math.ceil(bytes / 1048576) + 4} MiB on the card, including 4 MiB of extra space.`
@@ -65,7 +66,7 @@ window.liferaftCard = () => {
           }
         }
         const r = await work('Writing to the card', 'card-write', { drive: drive.value, title: called, yes: true, collection }, 'Do not take the card out until this is done.');
-        show('The card is ready', box('good', p(`"${r.title}" with ${r.count} ${r.count === 1 ? 'document' : 'documents'}. Everything was read back and compared.`)),
+        show('The card is ready', box('good', p(`"${r.title}" with ${r.count} ${r.count === 1 ? 'document' : 'documents'}. The installer read back and compared the documents and their index.`)),
           r.cleanup_pending ? box('warn', p('The card is ready, but some temporary documents on this PC could not be removed. Choose Add another collection to retry cleanup.')) : null,
           box('', el('h2', null, 'Next'), el('ol', null, el('li', null, 'Eject the card in Windows and put it into the Mini.'), el('li', null, 'Open the owner page, then "Content".'), el('li', null, `Publish "${r.title}". Before that, guests can't see it.`))), button('Add another collection', again, true), home());
       }, again)), home());

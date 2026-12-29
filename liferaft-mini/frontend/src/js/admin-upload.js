@@ -213,13 +213,18 @@ function stopSending() {
   if (one && one.stop) { one.stop(); }
 }
 
-function uploadProgressText(at, size, speed) {
+function uploadAmounts(at, size) {
   var done = formatBytes(at), total = formatBytes(size);
   if (at < size && done === total) {
     done = formatNumber(at) + ' B';
     total = formatNumber(size) + ' B';
   }
-  return t('upload.progress', { done: done, total: total, speed: formatBytes(speed) });
+  return { done: done, total: total };
+}
+function uploadProgressText(at, size, speed) {
+  var amounts = uploadAmounts(at, size);
+  amounts.speed = formatBytes(speed);
+  return t('upload.progress', amounts);
 }
 
 function showProgress(at, moved) {
@@ -256,6 +261,18 @@ function sendingParts() {
   ];
 }
 
+/* Mirror lr_incoming.c room() for guidance only. A different partial
+   upload can free space, but its header size isn't in the owner state. */
+function uploadBudget(pack) {
+  var storage = owner.state.status && owner.state.status.storage;
+  if (!storage || storage.state !== 'ok' || !Number.isFinite(storage.total_bytes) || !Number.isFinite(storage.free_bytes)) { return null; }
+  var spare = Math.min(Math.floor(storage.total_bytes / 16), 16 * 1024 * 1024);
+  var left = storage.free_bytes - spare;
+  var offset = arrivedOf(pack);
+  var need = offset ? pack.file.size - offset : pack.manifest.files.reduce(function (sum, file) { return sum + file.size; }, 0);
+  return need > left ? t('upload.short', { size: formatBytes(need - left) }) : t('upload.available', { size: formatBytes(left) });
+}
+
 /* The card for adding a package, in whatever state the upload is. */
 function incomingParts() {
   if (sending) { return sendingParts(); }
@@ -269,8 +286,13 @@ function incomingParts() {
     return parts;
   }
   if (now) {
-    var words = now.state === 'damaged' ? t('upload.bad', { title: pick(now.title) })
-      : t('upload.partial', { title: pick(now.title) + ' ' + now.version, done: formatBytes(now.received), total: formatBytes(now.total) });
+    var words;
+    if (now.state === 'damaged') { words = t('upload.bad', { title: pick(now.title) }); }
+    else {
+      var amounts = uploadAmounts(now.received, now.total);
+      amounts.title = pick(now.title) + ' ' + now.version;
+      words = t('upload.partial', amounts);
+    }
     parts.push(el('p', { id: 'upload-unfinished', 'class': 'callout caution', text: words }));
     parts.push(el('p', { 'class': 'row' }, el('button', { type: 'button', 'class': 'btn quiet', id: 'upload-discard', text: t('upload.discard'), disabled: Boolean(cardScan), on: { click: discardIncoming } })));
   }
@@ -278,7 +300,7 @@ function incomingParts() {
     parts.push(el('p', { id: 'upload-reconcile', 'class': 'callout caution', role: 'status', text: t(cardScan ? 'working' : 'upload.reconcile') }));
     parts.push(el('p', { 'class': 'row' }, el('button', { type: 'button', 'class': 'btn quiet', id: 'upload-reconcile-scan', text: t('content.scan'), disabled: Boolean(cardScan), on: { click: scanUploadState } })));
   }
-  var picked = el('p', { 'class': 'hint', id: 'upload-chosen' });
+  var picked = el('p', { 'class': 'hint', id: 'upload-chosen', role: 'status' });
   var button = el('button', { type: 'button', 'class': 'btn', id: 'upload-send', 'aria-describedby': 'upload-chosen', text: t('upload.send'), disabled: true, on: { click: startUpload } });
   function offer() {
     if (!toSend) { return; }
@@ -286,6 +308,7 @@ function incomingParts() {
     var other = now && now.state === 'partial' && (now.id !== manifest.id || now.version !== manifest.version || now.total !== toSend.file.size);
     var there = owner.state.content.packages.filter(function (one) { return one.id === manifest.id; })[0];
     picked.textContent = [pick(manifest.title) + ' ' + manifest.version, formatBytes(toSend.file.size),
+      other ? null : uploadBudget(toSend),
       there ? t('upload.updates', { version: there.version }) : null, other ? t('upload.replaces', { title: pick(now.title) }) : null].filter(Boolean).join(' · ');
     button.textContent = arrivedOf(toSend) ? t('upload.go_on') : t('upload.send');
     button.disabled = Boolean(cardScan);
