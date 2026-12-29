@@ -17,7 +17,7 @@ use liferaft_core::access::same_secret;
 use liferaft_core::catalog::{Item, Kind};
 use liferaft_core::content::Group;
 use liferaft_core::lang::{DOC_LANGS, doc_lang};
-use liferaft_core::own::{About, Coming, HEADROOM, PIECE, Refused, file_name};
+use liferaft_core::own::{About, Check, Coming, HEADROOM, PIECE, Refused, file_name};
 use minijinja::{Value, context};
 use serde_json::json;
 use std::sync::Arc;
@@ -65,7 +65,7 @@ async fn page(State(owner): App, axum::Extension(who): Who, Query(q): Query<Fiel
             }
         };
         let coming = |c: Coming| {
-            context! { id => c.id, name => c.name, have => web::size(c.have), size => web::size(c.size) }
+            context! { id => c.id, name => c.name, checksum => c.expected.is_some(), have => web::size(c.have), size => web::size(c.size) }
         };
         let own = hub.own().ok_or(Refused::Save)?;
         Ok(context! {
@@ -87,9 +87,87 @@ fn back(done: Result<(), Refused>, word: &str) -> Response {
     })
 }
 
+fn expected(fields: &[(String, String)]) -> Result<Option<[u8; 32]>, Refused> {
+    let mut values = fields.iter().filter(|(name, _)| name == "sha256").map(|(_, value)| value.as_str());
+    let value = values.next().unwrap_or_default();
+    if values.next().is_some() {
+        return Err(Refused::Digest);
+    }
+    if value.is_empty() {
+        return Ok(None);
+    }
+    if value.len() != 64 || !value.bytes().all(|b| b.is_ascii_hexdigit()) {
+        return Err(Refused::Digest);
+    }
+    liferaft_core::unhex(value).and_then(|v| v.try_into().ok()).map(Some).ok_or(Refused::Digest)
+}
+
+/// The library form has at most four distinct text fields and one final file.
+/// Limit each text field as chunks arrive, before accumulating or decoding it.
+/// Multipart framing and part headers are parsed separately by Axum.
+async fn receive_library(
+    mut form: Multipart,
+    who: &super::SignedIn,
+    to: &std::path::Path,
+    room: u64,
+) -> Result<Vec<(String, String)>, &'static str> {
+    use tokio::io::AsyncWriteExt;
+
+    let mut words: Vec<(String, String)> = Vec::new();
+    while let Some(mut part) = form.next_field().await.map_err(|_| "upload")? {
+        let name = part.name().ok_or("upload")?;
+        if let Some(filename) = part.file_name() {
+            if name != "file" || filename.is_empty() || filename.len() > 4096 {
+                return Err("upload");
+            }
+            if !genuine(who, &words) {
+                return Err("form");
+            }
+            expected(&words).map_err(|why| why.code())?;
+            words.push((name.to_owned(), filename.to_owned()));
+            let mut file = tokio::fs::OpenOptions::new()
+                .write(true)
+                .create_new(true)
+                .mode(0o600)
+                .open(to)
+                .await
+                .map_err(|_| "save")?;
+            let mut remaining = room;
+            while let Some(chunk) = part.chunk().await.map_err(|_| "upload")? {
+                remaining = remaining.checked_sub(chunk.len() as u64).ok_or("too-large")?;
+                file.write_all(&chunk).await.map_err(|_| "save")?;
+            }
+            file.flush().await.map_err(|_| "save")?;
+            drop(part);
+            if form.next_field().await.map_err(|_| "upload")?.is_some() {
+                return Err("upload");
+            }
+            return Ok(words);
+        }
+        if !matches!(name, "key" | "title" | "language" | "sha256") {
+            return Err("upload");
+        }
+        let bad = if name == "sha256" { "own-digest" } else { "upload" };
+        if words.len() >= 4 || words.iter().any(|(seen, _)| seen == name) {
+            return Err(bad);
+        }
+        let limit = if name == "sha256" { 64 } else { 4096 };
+        let name = name.to_owned();
+        let mut text = Vec::new();
+        while let Some(chunk) = part.chunk().await.map_err(|_| "upload")? {
+            if chunk.len() > limit - text.len() {
+                return Err(bad);
+            }
+            text.extend_from_slice(&chunk);
+        }
+        words.push((name, String::from_utf8(text).map_err(|_| bad)?));
+    }
+    Err("upload")
+}
+
 /// A whole file from a browser that doesn't run the script.
 async fn whole(State(owner): App, axum::Extension(who): Who, form: Multipart) -> Response {
-    let id = format!("whole-{:08x}", crc32fast::hash(format!("{:?}", std::time::Instant::now()).as_bytes()));
+    let id = format!("whole-{}", liferaft_core::hex(&liferaft_core::random::<16>()));
     let start = with_hub(&owner, move |hub| {
         let folder = hub.own().ok_or(Refused::Save)?.waiting().map_err(|_| Refused::Save)?;
         Ok((folder.join(id), hub.room().saturating_sub(HEADROOM)))
@@ -98,12 +176,19 @@ async fn whole(State(owner): App, axum::Extension(who): Who, form: Multipart) ->
         Ok(x) => x,
         Err(why) => return back(Err(why), ""),
     };
-    let words = match web::receive(form, |words| genuine(&who, words), &to, room).await {
+    let words = match receive_library(form, &who, &to, room).await {
         Ok(words) => words,
         Err(why) => {
             let _ = tokio::fs::remove_file(&to).await;
             let why = if why == "too-large" { Refused::Room.code() } else { why };
             return web::redirect(&format!("/library/own?problem={why}"));
+        }
+    };
+    let checksum = match expected(&words) {
+        Ok(value) => value,
+        Err(why) => {
+            let _ = tokio::fs::remove_file(&to).await;
+            return back(Err(why), "");
         }
     };
     let from = to.clone();
@@ -113,11 +198,20 @@ async fn whole(State(owner): App, axum::Extension(who): Who, form: Multipart) ->
             return Err(Refused::Taken);
         }
         let about = About::new(field(&words, "title"), field(&words, "language"), &name, now());
-        hub.change_own(|own| own.take(&from, &name, about))
+        let check = checksum
+            .map(|digest| Check::read(std::fs::File::open(&from).map_err(|_| Refused::Read)?, digest))
+            .transpose()?;
+        hub.change_own(|own| {
+            if let Some(check) = check {
+                check.confirm(&from)?;
+            }
+            own.check_address(&name)?;
+            own.take(&from, &name, about)
+        })
     };
     let done = with_hub(&owner, take).await;
     let _ = tokio::fs::remove_file(&to).await;
-    back(done, "own-added")
+    back(done, if checksum.is_some() { "own-checked" } else { "own-added" })
 }
 
 /// An answer to the script on the page.
@@ -147,7 +241,7 @@ async fn begin(State(owner): App, axum::Extension(who): Who, Form(fields): Poste
     let begin = move |hub: &Hub| {
         let get = |name| field(&fields, name);
         let size = get("size").parse().map_err(|_| Refused::Content)?;
-        let coming = hub.begin_own(get("name"), size, get("title"), get("language"))?;
+        let coming = hub.begin_own(get("name"), size, get("title"), get("language"), expected(&fields)?)?;
         Ok(json!({ "id": coming.id, "have": coming.have }))
     };
     tell(with_hub(&owner, begin).await)
@@ -175,7 +269,30 @@ async fn end(State(owner): App, axum::Extension(who): Who, Path(id): Path<String
     if !genuine(&who, &fields) {
         return old_page();
     }
-    tell(with_hub(&owner, move |hub| hub.change_own(|own| own.finish(&id))).await.map(|name| json!({ "name": name })))
+    let finish = move |hub: &Hub| {
+        let pending = {
+            let own = hub.own().ok_or(Refused::Save)?;
+            let coming = own.complete(&id)?;
+            if hub.has_file(&coming.name) {
+                return Err(Refused::Taken);
+            }
+            if let Some(digest) = coming.expected {
+                let path = own.waiting().map_err(|_| Refused::Save)?.join(&id);
+                Some((std::fs::File::open(path).map_err(|_| Refused::Read)?, digest))
+            } else {
+                None
+            }
+        };
+        // Large archives must not block unrelated owner actions while hashing.
+        let check = pending.map(|(file, digest)| Check::read(file, digest)).transpose()?;
+        let checked = check.is_some();
+        let name = hub.change_own(|own| {
+            own.check_address(&own.complete(&id)?.name)?;
+            own.finish_checked(&id, check)
+        })?;
+        Ok(if checked { json!({ "name": name, "checked": true }) } else { json!({ "name": name }) })
+    };
+    tell(with_hub(&owner, finish).await)
 }
 
 async fn stop(State(owner): App, axum::Extension(who): Who, Form(fields): Posted) -> Response {

@@ -331,7 +331,7 @@ impl Owner {
     }
 }
 
-const DONE: [(&str, &str); 27] = [
+const DONE: [(&str, &str); 28] = [
     ("setup", "Saved. The hub goes by your answers from now on."),
     ("command-joining", "The hub looks for Command now. Leave this page open."),
     ("command-left", "The hub has forgotten Command. In Command, remove this hub from the list as well."),
@@ -356,12 +356,13 @@ const DONE: [(&str, &str); 27] = [
     ("start", "Saved. Distances on the map count from there now."),
     ("mode", "Changed. What fits this mode stands at the top now."),
     ("normal", "Back to normal. Everything works the way you set it up."),
+    ("own-checked", "The file matched the SHA-256 you supplied at upload. Review guest access on the Share page."),
     ("own-added", "It is in the library. Guests see it after you tick it on the Share page."),
     ("own-removed", "The file is erased from the hub."),
     ("own-stopped", "The part that was here is erased."),
 ];
 
-const PROBLEMS: [(&str, &str); 54] = [
+const PROBLEMS: [(&str, &str); 58] = [
     ("country", "Choose a country first."),
     ("command-address", "That isn't an address. It looks like 192.168.1.20:4318."),
     ("command-home", "Use the address of Command in your home network, with numbers and its port for devices."),
@@ -427,6 +428,10 @@ const PROBLEMS: [(&str, &str); 54] = [
         "own-kind",
         "The library takes files whose names end in .pdf, .epub or .zim, and music and videos that end in .mp3, .m4a, .m4b or .mp4.",
     ),
+    ("own-digest", "Enter one SHA-256 with exactly 64 hexadecimal characters or leave it blank."),
+    ("own-changed", "Use the original checksum choice. To change it, choose Forget it for the partial upload first."),
+    ("own-mismatch", "The file did not match the supplied SHA-256. Check your source and start again."),
+    ("own-read", "The hub could not finish checking the file. Choose the original file and checksum again to retry."),
     ("own-taken", "The library has a file with that name already. Remove the old one first, or rename the new one."),
     ("own-room", "That doesn't fit on the memory card. The hub keeps 1 GB free for itself."),
     (

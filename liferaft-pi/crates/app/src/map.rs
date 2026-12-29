@@ -285,7 +285,11 @@ impl Maps {
                 }
             }
             if let Some(list) = list {
-                out.lists.extend(File::open(&list).inspect_err(|e| eprintln!("{}: {e}", list.display())));
+                match File::open(&list).and_then(|file| places::list_has_rows(&file).map(|rows| (file, rows))) {
+                    Ok((file, true)) => out.lists.push(file),
+                    Ok((_, false)) => (),
+                    Err(e) => said(&list, e),
+                }
             }
         }
         let area = |m: &Map| (m.bounds[2] - m.bounds[0]) * (m.bounds[3] - m.bounds[1]);

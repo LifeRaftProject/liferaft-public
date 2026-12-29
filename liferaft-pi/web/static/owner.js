@@ -198,7 +198,7 @@ if (add) {
   };
 
   const send = async (file) => {
-    const key = get.key.value, words = { key, name: file.name, size: file.size, title: get.title.value, language: get.language.value };
+    const key = get.key.value, words = { key, name: file.name, size: file.size, title: get.title.value, language: get.language.value, sha256: get.sha256.value };
     let told = await ask("/library/own/begin", new URLSearchParams(words));
     const id = told.id, first = told.have, start = Date.now();
     while (!told.problem && told.have < file.size) {
@@ -212,7 +212,11 @@ if (add) {
     if (told.problem) return told.problem;
     bar.value = 100;
     line.textContent = "Checking the file";
-    return (await ask(`/library/own/end/${id}`, new URLSearchParams({ key }))).problem;
+    const result = await ask(`/library/own/end/${id}`, new URLSearchParams({ key }));
+    if (result.problem) return result.problem;
+    if (!result.name) return "Upload incomplete. Choose the original file again.";
+    if (words.sha256 && !result.checked) return "Checksum not confirmed. Check the library before sharing.";
+    return result.checked ? "checked" : null;
   };
 
   add.addEventListener("submit", async (e) => {
@@ -224,6 +228,7 @@ if (add) {
     awake();
     const problem = await send(get.file.files[0]);
     sending = button.disabled = false;
+    if (problem === "checked") return location.assign("/library/own?done=own-checked");
     if (!problem) return location.assign("/library/own?done=own-added");
     box.hidden = true;
     const p = document.createElement("p");

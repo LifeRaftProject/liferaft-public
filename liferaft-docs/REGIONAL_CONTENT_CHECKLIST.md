@@ -111,6 +111,11 @@ work without a card. Choose one route for additional content.
 
 ## Check before relying on the copy
 
+- [ ] Before an outage, write down the guest Wi-Fi name, guest page address
+  and one guide title. Keep owner details off the note. Once connected,
+  ask a guest to find and read that guide offline without help. Check
+  **Be prepared** on Mini if shown, or **All guides** on Full Hub. Use the
+  [offline guest checklist](GUEST_OFFLINE_CHECK.md) to test shared extras.
 - [ ] With internet unavailable, keep the local connection needed for your
   product. On a Mini or Pi, switch from owner Wi-Fi to the
   [guest network and address](GUEST_QUICK_START.md#which-address). For the

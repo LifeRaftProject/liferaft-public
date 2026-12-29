@@ -7,10 +7,16 @@
 {% if not there %}
 <p>The hub can't use its memory card for this right now. <a href="/library/own">Try again</a>, or look at the <a href="/hub">hub's condition</a>.</p>
 {% else %}
-<p class="lead">Add guides, books and whole archives. They stay private until you tick them on the <a href="/share">Share page</a>.</p>
+<p class="lead">Add guides, books and whole archives. To share a private file, select it in <a href="/share">What Guests See</a> and choose <b>Save what guests see</b>.</p>
 {% if files %}<ul class="entries">
 {% for f in files %}<li>{% if f.href %}<a href="{{ f.href }}"><b><bdi>{{ f.title }}</bdi></b></a>{% else %}<b><bdi>{{ f.title }}</bdi></b>{% endif %}<br>
 <bdi>{{ f.native }}</bdi>, {{ f.kind }}, {{ f.size }}, {% if f.shared %}shared with guests{% else %}private{% endif %}
+{% if f.kind == "ZIM" %}
+<p class="fine">When importing a ZIM through this page, the hub checks its header and length. <strong>SHA-256 unverified unless supplied at upload.</strong></p>
+{% if f.shared %}
+<p class="fine">On the guest page, open <b>Books and Wikipedia</b> while offline. Open an article to confirm it works. If the book has no link on that guest page, the reader is unavailable there.</p>
+{% endif %}
+{% endif %}
 <details><summary>Change the title or remove it</summary>
 <form method="post" action="/library/own/name"><input type="hidden" name="key" value="{{ key }}"><input type="hidden" name="file" value="{{ f.file }}">
 <div class="pair"><label>Title<input name="title" value="{{ f.title }}" maxlength="120" autocomplete="off" required></label>
@@ -21,7 +27,8 @@
 <button class="quiet">Remove it</button></form></details></li>
 {% endfor %}</ul>{% endif %}
 {% for c in coming %}
-<div class="flash"><p><b><bdi>{{ c.name }}</bdi></b> isn't complete: {{ c.have }} of {{ c.size }} is here. Choose the same file again below, and only the rest is sent.</p>
+<div class="flash"><p><b><bdi>{{ c.name }}</bdi></b> isn't complete: {{ c.have }} of {{ c.size }} is here.</p>
+<p><strong>Resume only with the original file.</strong> A matching name and size cannot confirm the contents. Choose the original file below{% if c.checksum %} and enter the same SHA-256{% else %} and leave SHA-256 blank{% endif %} to continue. If unsure, choose <b>Forget it</b> to discard this partial upload and start over.</p>
 <form method="post" action="/library/own/stop"><input type="hidden" name="key" value="{{ key }}"><input type="hidden" name="id" value="{{ c.id }}"><button class="quiet">Forget it</button></form></div>
 {% endfor %}
 <form class="card" method="post" action="/library/own" enctype="multipart/form-data" id="add" data-piece="{{ piece }}">
@@ -29,6 +36,8 @@
 <input type="hidden" name="key" value="{{ key }}">
 <div class="pair"><label>Title<input name="title" maxlength="120" autocomplete="off" placeholder="The file's name, if you leave it empty"></label>
 <label>Language{{ languages_list("en") }}</label></div>
+<label>Expected SHA-256 (optional)<input name="sha256" pattern="[A-Fa-f0-9]{64}" spellcheck="false" autocapitalize="off" aria-describedby="checksum-help"></label>
+<p class="fine" id="checksum-help">Paste the 64 characters from a trusted source. The hub checks the entire file before adding it. A match does not guarantee the file is safe.</p>
 <label>File<input type="file" name="file" accept=".pdf,.epub,.zim,.mp3,.m4a,.m4b,.mp4" required></label>
 <button>Add it</button>
 <div data-sending hidden><p><progress max="100" value="0" aria-label="Upload progress"></progress></p><p><b></b></p><p class="fine">Keep this page open until it is done. If the Wi-Fi breaks off, it goes on by itself.</p></div>
@@ -37,11 +46,11 @@
 <dl class="facts">
 <dt>PDF</dt><dd>Check that the file opens without internet access in a browser or PDF reader on the phone you plan to use.</dd>
 <dt>EPUB</dt><dd>For books. The phone needs a reading app for it.</dd>
-<dt>ZIM</dt><dd>For whole websites, such as Wikipedia. Guests read them in their browser. Get them from library.kiwix.org while you have internet.</dd>
+<dt>ZIM</dt><dd>For whole websites, such as Wikipedia. Guests need the hub’s Kiwix reader to open them in a browser. Get them from library.kiwix.org while you have internet.</dd>
 <dt>Music and videos</dt><dd>Use MP3, M4A or M4B without copy protection. For video, use MP4 with H.264 and AAC, up to 1080p. The hub never converts a file. Play them on the <a href="/media">Music and videos</a> page.</dd>
 </dl>
 <p>There is room for {{ room }} more. The search finds these files by their titles, not by what is in them.</p>
-<p class="fine">They aren't part of the backup, because they are too large for it. A spare card has them. Share only what you may pass on.</p>
+<p class="fine">Library files are excluded from the settings backup. Keep the originals and check your spare card. Share only what you may pass on.</p>
 {% endif %}
 <script src="{{ static }}/owner.js" defer></script>
 {% endblock %}
