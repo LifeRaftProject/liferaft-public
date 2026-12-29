@@ -22,7 +22,7 @@
   async function ask(name, body, collection) {
     let r;
     try { r = await fetch('/api/' + name, { method: 'POST', headers: { 'Content-Type': body instanceof File ? 'application/octet-stream' : 'application/json', 'X-Life-Raft-Key': key, ...(name === 'card-file' && typeof collection === 'string' ? { 'X-Life-Raft-Collection': collection } : {}), ...(body instanceof File ? { 'X-Life-Raft-Name': encodeURIComponent(body.name) } : {}) }, body: body instanceof File ? body : JSON.stringify(body || {}) }); }
-    catch { throw { title: 'The installer is no longer running.', help: 'Its window was closed. Open "Install Life Raft" again.' }; }
+    catch { throw { title: 'Could not reach the installer.', help: 'Check whether the installer window is still open before continuing.' }; }
     if (r.status === 403) throw { title: 'This page belongs to an earlier start of the installer.', help: 'Close it and open "Install Life Raft" again.' };
     const v = await r.json().catch(() => ({}));
     if (!r.ok) throw v.error || { title: 'The installer gave no answer.', help: 'Open "Install Life Raft" again.' };

@@ -171,7 +171,7 @@ export async function show(quiet = false) {
   const spot = quiet ? scrollY : 0
   main.replaceChildren(...[body].flat(9).filter(Boolean)); main.removeAttribute('aria-busy'); document.title = `${t(PAGES[page].title)} · Life Raft Command`
   for (const a of document.querySelectorAll('[data-page]')) { const on = a.dataset.page === (PAGES[page].under ?? page); if (on) a.setAttribute('aria-current', a.classList.contains('mob-nav-btn') ? 'true' : 'page'); else a.removeAttribute('aria-current') }
-  if (quiet) scrollTo(0, spot); else { scrollTo(0, 0); document.body.classList.remove('mobile-nav-open'); if (moved) main.querySelector('h1')?.focus({ preventScroll: true }) }
+  if (quiet) scrollTo(0, spot); else { scrollTo(0, 0); closeMenu(); if (moved) main.querySelector('h1')?.focus({ preventScroll: true }) }
   moved = true
 }
 let moved = false
@@ -189,6 +189,13 @@ export const emergency = async () => {
   if (r) { session.emergency = r.emergency; ribbon(); show() }
 }
 
+function syncMenu() {
+  document.querySelector('.mobile-menu-btn')?.setAttribute('aria-expanded', String(document.body.classList.contains('mobile-nav-open')))
+}
+function closeMenu() {
+  document.body.classList.remove('mobile-nav-open')
+  syncMenu()
+}
 function shell() {
   const item = id => h('a', { class: 'nav-item', href: '#' + id, 'data-page': id, title: t(PAGES[id].title) }, h('span', { class: 'nav-item-main' }, icon(PAGES[id].icon), h('span', { class: 'nav-label' }, t(PAGES[id].title))))
   const ok = id => !PAGES[id].needs || can(PAGES[id].needs)
@@ -201,12 +208,14 @@ function shell() {
       h('div', { class: 'workspace-col' }, h('header', { class: 'topbar' }, h('div', { class: 'topbar-left' }, h('button', { type: 'button', class: 'btn btn-secondary mobile-menu-btn', onclick: () => document.body.classList.toggle('mobile-nav-open') }, icon('menu'), t('Menu')), h('span', { class: 'muted' }, `${session.name} · ${word('role.' + session.role)}`)), h('div', { class: 'topbar-right btn-row' }, flip(), button(t('Sign out'), async () => { await call('POST', 'logout', {}, crypto.randomUUID()); session = null; turn++; signIn() }))),
         h('main', { class: 'main-view', id: 'main', tabindex: '-1' }), h('footer', { class: 'app-footer' }, `Life Raft Command ${session.version} · ${t('Created by Robel')}`))),
     h('nav', { class: 'mobile-bottom-nav', 'aria-label': t('Quick menu') }, ['dashboard', 'devices', 'alerts', 'incidents', 'content'].filter(ok).map(id => h('button', { type: 'button', class: 'mob-nav-btn', 'data-page': id, onclick: () => go(id) }, icon(PAGES[id].icon), t(PAGES[id].short ?? PAGES[id].title)))))
+  syncMenu()
+  document.querySelector('.mobile-menu-btn').addEventListener('click', syncMenu)
   ribbon(); show()
 }
 export const showCodes = codes => tell(t('Your recovery codes'), h('p', {}, t('Print or write these down now, and keep them somewhere safe at home. Each one works once, if you forget your password. They are not shown again.')), h('div', { class: 'codes' }, codes.map(c => h('code', {}, c))), button(t('Print'), () => { const w = document.querySelector('.codes'); print([h('h1', {}, 'Life Raft Command'), h('p', {}, t('Recovery codes. Each one works once.')), w.cloneNode(true)]) }))
 
 async function signIn(message, mode) {
-  clearInterval(timer); document.body.classList.remove('mobile-nav-open'); for (const d of document.querySelectorAll('dialog[open]')) d.close()
+  clearInterval(timer); closeMenu(); for (const d of document.querySelectorAll('dialog[open]')) d.close()
   const app = document.getElementById('app'), seen = turn; let s
   try { s = await call('GET', 'session') } catch (e) { return app.replaceChildren(h('main', { class: 'sign-in state-box', role: 'alert' }, h('h1', {}, t('Command does not answer')), h('p', {}, e.message), button(t('Try again'), () => signIn(), { main: true }))) }
   if (seen !== turn) return
@@ -239,6 +248,6 @@ async function enter(s) {
   }
   moved = false; shell(); tick()
 }
-addEventListener('hashchange', () => { if (location.hash !== '#main') show() }); addEventListener('keydown', e => { if (e.key === 'Escape') document.body.classList.remove('mobile-nav-open') })
+addEventListener('hashchange', () => { if (location.hash !== '#main') show() }); addEventListener('keydown', e => { if (e.key === 'Escape') closeMenu() })
 look(); signIn()
 window.LifeRaftTest = { missing }
