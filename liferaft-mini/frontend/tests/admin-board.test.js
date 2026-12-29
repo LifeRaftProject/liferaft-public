@@ -12,7 +12,7 @@ function fixture(pages) {
   const loadError = { hidden: true };
   const nodes = { 'board-items': items, 'board-load-error': loadError, 'board-message': {} };
   const context = {
-    PANELS: {},
+    PANELS: {}, owner: { token: 'synthetic', copyGeneration: 0 },
     Problem: function (kind) { this.kind = kind; },
     send: (method, path, body, schema) => {
       assert.equal(method, 'GET');
