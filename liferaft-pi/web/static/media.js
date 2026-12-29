@@ -12,7 +12,7 @@
     let generation = 0;
     el.addEventListener("loadedmetadata", () => {
       const at = kept(el);
-      if (at && at < el.duration - 5) el.currentTime = at;
+      if (el.duration >= 600 && at && at < el.duration - 5) el.currentTime = at;
     });
     el.addEventListener("timeupdate", () => {
       // Short songs begin at the beginning.
