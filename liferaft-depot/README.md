@@ -2,6 +2,11 @@
 Offline catalog verification and owner-approved package planning. See
 ../liferaft-shared/PLATFORM_CONTRACTS.md. Run node --test
 liferaft-depot/catalog.test.js from the repository root.
+
+The owner must approve each package, including dependencies. Depot plans
+only packages marked redistributable in the catalog that match the product,
+version and storage requirements. Selecting a package does not download or install it.
+
 # Platform transfer checkpoint
 
 The owner-only staging helper validates the signed catalog and revision,

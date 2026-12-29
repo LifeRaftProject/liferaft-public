@@ -16,6 +16,10 @@ owner routes. Unknown measurements are null. No live endpoints are added.
 - platform-service: optional service descriptor; no implicit activation.
 - platform-ai-status: optional provider state; disabled by default.
 
+A Depot entry's `source` can be a publisher name. The `source`, `license` and
+`rights` fields record catalog claims. Check the original terms before sharing
+a package and test the intended reader separately.
+
 Depot readCatalog verifies exact JSON bytes and an Ed25519 signature against
 an independently configured trusted key. The host must persist the highest
 authorized revision and pass minimumRevision. select requires explicit owner

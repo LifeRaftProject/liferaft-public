@@ -8,6 +8,9 @@ const source = fs.readFileSync(path.join(__dirname, '../src/js/admin-board.js'),
 
 function fixture(pages) {
   const paths = [], errors = [], exports = [];
+  const items = { children: [{ id: 'board-loading' }] };
+  const loadError = { hidden: true };
+  const nodes = { 'board-items': items, 'board-load-error': loadError, 'board-message': {} };
   const context = {
     PANELS: {},
     Problem: function (kind) { this.kind = kind; },
@@ -19,16 +22,21 @@ function fixture(pages) {
       assert.ok(pages.length, 'must not fetch more pages than expected');
       return Promise.resolve(pages.shift());
     },
-    byId: id => id,
+    byId: id => nodes[id] || items.children.find(child => child.id === id) || null,
+    clear: node => { node.children.length = 0; return node; },
     explain: problem => problem.kind,
-    say: (_place, words, kind) => errors.push([words, kind]),
+    say: (place, words, kind) => {
+      place.textContent = words;
+      place.hidden = !words;
+      errors.push([words, kind]);
+    },
     press: (_place, work) => work,
     saveFile: (...args) => exports.push(args),
     quietly: problem => errors.push(problem.kind)
   };
   vm.createContext(context);
   vm.runInContext(source, context);
-  return { context, paths, errors, exports };
+  return { context, paths, errors, exports, items, loadError };
 }
 
 const messages = (from, count) => Array.from({ length: count }, (_, i) => ({ id: 'm-' + (from - i) }));
@@ -89,11 +97,26 @@ test('an impossible total or out-of-range older cursor is refused', async () => 
 
 test('invalid list is reported to the Admin and cannot be exported as complete', async () => {
   const f = fixture([page(20, 10, 11), page(10, 10, 11)]);
+  assert.ok(f.context.byId('board-loading'));
   await f.context.loadBoardItems();
+  assert.equal(f.context.byId('board-loading'), null);
+  assert.equal(f.loadError.hidden, false);
+  assert.equal(f.loadError.textContent, 'invalid');
   assert.deepEqual(f.errors, [['invalid', 'bad']]);
   const e = fixture([page(20, 10, 11), page(10, 10, 11)]);
   e.context.exportBoard();
   await new Promise(resolve => setImmediate(resolve));
   assert.deepEqual(e.exports, []);
   assert.deepEqual(e.errors, ['invalid']);
+});
+
+test('an invalid refresh keeps the previously displayed rows', async () => {
+  const f = fixture([page(20, 10, 11), page(10, 10, 11)]);
+  const row = { id: 'existing-row' };
+  f.items.children = [row];
+  await f.context.loadBoardItems();
+  assert.deepEqual(f.items.children, [row]);
+  assert.equal(f.loadError.hidden, false);
+  assert.equal(f.loadError.textContent, 'invalid');
+  assert.deepEqual(f.errors, [['invalid', 'bad']]);
 });
