@@ -138,7 +138,9 @@ After adding or replacing documents, refresh the text copies in Ubuntu:
 python3 tools/make_text.py "library/documents" build/text
 ```
 
-After a new street map, make its lists of places again, in Ubuntu:
+The preview and the place-list tool both look for street maps in `library/maps`,
+even when you set `LIFERAFT_LIBRARY`. After adding or replacing a street map,
+rebuild its place lists in Ubuntu:
 
 ```bash
 bash tools/dev/places.sh

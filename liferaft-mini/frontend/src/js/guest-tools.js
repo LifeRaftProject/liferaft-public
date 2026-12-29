@@ -150,7 +150,7 @@ function games() {
     var place = el('div', {}, make());
     return el('section', { 'class': 'card' }, [
       el('h2', { text: title }), el('p', { text: about }), place,
-      el('button', { type: 'button', 'class': 'btn quiet', text: t('game.again'), on: { click: function () { add(clear(place), make()); } } })
+      el('button', { type: 'button', 'class': 'btn quiet', text: t('game.again'), 'aria-label': t('game.again') + ': ' + title, on: { click: function () { add(clear(place), make()); } } })
     ]);
   }
   return [game(t('game.memory'), t('game.memory.about'), memoryGame), game(t('game.line'), t('game.line.about'), lineGame)];

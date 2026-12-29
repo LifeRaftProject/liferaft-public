@@ -76,7 +76,7 @@ function replyTo(message) {
   board.replyTo = message ? { id: message.id, name: message.name, text: message.text } : null;
   paintReplying();
   var box = byId('board-text');
-  if (message && box) { box.focus(); box.scrollIntoView({ block: 'center' }); }
+  if (box) { box.focus(); if (message) { box.scrollIntoView({ block: 'center' }); } }
 }
 
 function paintReplying() {
