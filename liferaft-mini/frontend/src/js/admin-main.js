@@ -21,8 +21,8 @@ function begin() {
     if (session.signed_in) { signedIn(session); } else { showSignIn(); }
   }, function (problem) {
     var fresh = problem.kind === 'refused' && problem.code === 'not_found';
-    showOutside([el('h1', { text: t(fresh ? 'admin.no_owner' : 'admin.unreachable') }), el('p', { role: 'status', text: fresh ? t('admin.no_owner.text') : explain(problem) }),
-      fresh ? el('a', { 'class': 'btn', href: CONFIG.pages.setup, text: t('admin.to_setup') }) : el('button', { type: 'button', 'class': 'btn', text: t('again'), on: { click: begin } })]);
+    showOutside([el('h1', { 'data-i18n': fresh ? 'admin.no_owner' : null, text: t(fresh ? 'admin.no_owner' : 'admin.unreachable') }), el('p', { role: 'status', 'data-i18n': fresh ? 'admin.no_owner.text' : null, text: fresh ? t('admin.no_owner.text') : explain(problem) }),
+      fresh ? el('a', { 'class': 'btn', href: CONFIG.pages.setup, 'data-i18n': 'admin.to_setup', text: t('admin.to_setup') }) : el('button', { type: 'button', 'class': 'btn', text: t('again'), on: { click: begin } })]);
   });
 }
 

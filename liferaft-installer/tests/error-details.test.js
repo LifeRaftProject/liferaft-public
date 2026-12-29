@@ -9,6 +9,15 @@ test('error details keep the last twelve meaningful lines after filtering progre
   assert.equal(explain(output).details, lines.slice(-11).concat('Final message').join('\n'));
 });
 
+test('port access errors do not assume another program is responsible', () => {
+  for (const text of ['PermissionError', 'Access is denied', 'port is busy']) {
+    const problem = explain(text);
+    assert.equal(problem.kind, 'busy');
+    assert.equal(problem.message, 'The installer could not access this USB port.');
+  }
+  assert.notEqual(explain('Access is denied: device is not functioning').kind, 'busy');
+});
+
 test('connection help changes after the board answers', () => {
   const failure = 'Failed to connect: No serial data received.';
   const before = explain(failure);

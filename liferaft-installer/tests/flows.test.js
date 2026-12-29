@@ -143,7 +143,7 @@ test('writing fails for good: says that the board is incomplete, and the setting
 test('no contact before the first byte: the board counts as unchanged', async (t) => {
   const b = mine(), i = await open(t, b), d = await i.work('look', { port: 'COM7' }), plan = await i.work('plan-install', { device: d.device, board: 'esp32-classic-4mb' });
   b.fail = (verb) => verb === 'write-flash'; b.said = "A fatal error occurred: Could not open COM7, the port is busy or doesn't exist.\n(could not open port 'COM7': PermissionError(13, 'Access is denied.', None, 5))";
-  const r = await i.work('install', { plan: plan.fresh, yes: true, keep: true }); assert.deepEqual([r.failed.title, r.failed.board], ['Another program is using this USB port.', 'same']); assert.equal((await i.ask('about')).unfinished, false); assert.equal(b.writes, 0);
+  const r = await i.work('install', { plan: plan.fresh, yes: true, keep: true }); assert.deepEqual([r.failed.title, r.failed.board], ['The installer could not access this USB port.', 'same']); assert.equal((await i.ask('about')).unfinished, false); assert.equal(b.writes, 0);
 });
 test('the tool\'s own words are understood', () => {
   const kind = (t) => explain(t).kind;

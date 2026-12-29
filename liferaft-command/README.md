@@ -10,6 +10,7 @@ One place at home to look after your Life Rafts. Optional: every Life Raft works
 
 **Device check-in.** Released Mini firmware does not provide this check-in. Full Hub is a source preview. The [source notes](docs/SCREENS.md) describe optional wired LAN check-in in Pi 2.0.0-beta.7 source. Check-in remains unverified on physical Pi and Mini hardware. Command screens show server data. Tests use simulated devices. See the [Command container preview](https://github.com/LifeRaftProject/liferaft-public/releases/tag/command-container-v0.2.0-alpha.1-2) and [published builds](https://github.com/LifeRaftProject/liferaft-public/releases).
 
+- [Read Home Assistant sensors](docs/HOME_ASSISTANT.md) and troubleshoot missing readings
 - [docs/INTEGRATION.md](docs/INTEGRATION.md): how a device connects
 - [docs/UNRAID.md](docs/UNRAID.md): on a server at home. [Container preview 2](https://github.com/LifeRaftProject/liferaft-public/releases/tag/command-container-v0.2.0-alpha.1-2) provides a Docker source ZIP and Unraid template; live device pairing remains unverified.
 - [docs/SCREENS.md](docs/SCREENS.md): each screen, its server part and its test

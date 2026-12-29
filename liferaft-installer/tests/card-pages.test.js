@@ -13,7 +13,14 @@ test('every memory card page', { timeout: 80000 }, async (t) => {
   await page.go(url + '#' + s.key); await at('What would you like to do?'); await click('Prepare an optional memory card'); await at('Memory card for a Mini', "document.body.innerText.includes('No memory card was found')");
   drives = [{ id: 'X:', root, system: 'FAT32', size: 16e9, free: 9e9, name: 'GOOD' }, { id: 'Y:', root, system: 'exFAT', size: 64e9, free: 9e9, name: 'OTHER' }]; await click('Look again'); await at('Memory card for a Mini', "!!document.querySelector('input[type=file]')");
   assert.equal(await page.eval("document.querySelectorAll('input[name=drive]').length"), 1); assert.equal(await page.eval("!!document.querySelector('input[name=drive]:checked')"), false, 'the card is never chosen for the person');
-  await click('Write to the card'); assert.deepEqual(fs.readdirSync(root), []); await page.eval("document.querySelector('input[name=drive]').click()");
+  await click('Write to the card'); assert.deepEqual(fs.readdirSync(root), []);
+  assert.equal(await page.eval("document.getElementById('card-warning').textContent"), 'Choose a memory card.');
+  assert.equal(await page.eval("document.activeElement === document.querySelector('input[name=drive]')"), true);
+  assert.equal(await page.eval("document.activeElement.getAttribute('aria-invalid')"), 'true');
+  assert.equal(await page.eval("document.activeElement.getAttribute('aria-describedby')"), 'card-warning');
+  await page.eval("document.querySelector('input[name=drive]').click()");
+  assert.equal(await page.eval("document.getElementById('card-warning').textContent"), '');
+  assert.equal(await page.eval("document.querySelector('input[name=drive]').matches('[aria-invalid], [aria-describedby]')"), false);
   await page.eval("(() => { const d = new DataTransfer(); d.items.add(new File(['%PDF-1.4 a'], 'Karte für Gäste.pdf')); d.items.add(new File(['hello'], 'Phone list.txt')); document.querySelector('input[type=file]').files = d.files; })()");
   await click('Write to the card'); assert.deepEqual(fs.readdirSync(root), [], 'not without the yes'); await page.eval("document.querySelector('input[type=checkbox]').click()"); await click('Write to the card'); await at('The card is ready');
   const id = fs.readdirSync(path.join(root, 'liferaft', 'packages'))[0], index = JSON.parse(fs.readFileSync(path.join(root, 'liferaft', 'packages', id, 'index.json'), 'utf8')); assert.deepEqual(index.items.map((i) => i.title.en), ['Karte für Gäste', 'Phone list']);

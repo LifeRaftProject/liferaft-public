@@ -9,9 +9,13 @@ window.liferaftCard = () => {
     if (!good.length) return show('Memory card for a Mini', about, drives.length ? drives.map((d) => box('warn', el('h2', null, name(d)), p(d.problem))) : box('warn', p('No memory card was found. Put one in, then look again.')), button('Look again', again), home());
     const title = el('input', { type: 'text', maxLength: 80, value: 'Our documents', 'aria-label': 'Name of the collection' }), files = el('input', { type: 'file', multiple: true, accept: '.pdf,.txt,.png,.jpg,.jpeg,.webp,.epub,.csv,.gpx,.mp3,.mp4', 'aria-label': 'Documents' }), yes = el('input', { type: 'checkbox' });
     const warning = el('p', { id: 'card-warning', role: 'alert' });
+    const driveInputs = good.map((d) => el('input', { type: 'radio', name: 'drive', value: d.id }));
+    for (const input of driveInputs) input.addEventListener('change', () => {
+      if (driveInputs[0].hasAttribute('aria-invalid')) clearWarning();
+    });
     function clearWarning() {
       warning.textContent = '';
-      for (const field of [title, files, yes]) {
+      for (const field of [driveInputs[0], title, files, yes]) {
         field.removeAttribute('aria-invalid');
         field.removeAttribute('aria-describedby');
       }
@@ -26,7 +30,7 @@ window.liferaftCard = () => {
       field.focus();
     }
     show('Memory card for a Mini', about,
-      el('div', { className: 'box ', role: 'radiogroup', 'aria-labelledby': 'card-heading' }, el('h2', { id: 'card-heading' }, 'Which card?'), good.map((d) => el('label', null, el('input', { type: 'radio', name: 'drive', value: d.id }), el('span', null, el('strong', null, name(d)), el('br'), `${d.free_mb} MB free`)))),
+      el('div', { className: 'box ', role: 'radiogroup', 'aria-labelledby': 'card-heading' }, el('h2', { id: 'card-heading' }, 'Which card?'), good.map((d, i) => el('label', null, driveInputs[i], el('span', null, el('strong', null, name(d)), el('br'), `${d.free_mb} MB free`)))),
       drives.filter((d) => d.problem).map((d) => box('warn', p(name(d) + ': ' + d.problem))),
       box('', el('h2', null, 'Name of the collection'), title), box('', el('h2', null, 'Documents'), files, p('PDF, TXT, PNG, JPG, JPEG, WebP, EPUB, CSV, GPX, MP3 or MP4. File names become titles.'),
         p('Choose up to 60 local files you may copy and share with guests. Each must be under 2 GiB. Allow at least 4 MiB of extra space on the card beyond their total size. This picker cannot import a Depot plan or download files.')),
@@ -34,7 +38,7 @@ window.liferaftCard = () => {
       p('Nothing on the card is erased or replaced.'),
       warning, button('Write to the card', go(async () => {
         clearWarning();
-        const drive = document.querySelector('input[name=drive]:checked'); if (!drive) return document.querySelector('input[name=drive]').focus(); if (!title.value.trim()) return warn(title, 'Enter a name for the collection.'); if (!files.files.length) return warn(files, 'Choose at least one document.'); if (!yes.checked) return warn(yes, 'Confirm that you reviewed the documents and guests may see them.');
+        const drive = document.querySelector('input[name=drive]:checked'); if (!drive) return warn(driveInputs[0], 'Choose a memory card.'); if (!title.value.trim()) return warn(title, 'Enter a name for the collection.'); if (!files.files.length) return warn(files, 'Choose at least one document.'); if (!yes.checked) return warn(yes, 'Confirm that you reviewed the documents and guests may see them.');
         const chosen = [...files.files], called = title.value; let n = 0; const { collection } = await ask('card-drives');
         for (const f of chosen) {
           show('Reading your documents', p(`${++n} of ${chosen.length}: ${f.name}`));

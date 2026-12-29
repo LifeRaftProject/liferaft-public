@@ -28,6 +28,7 @@ Try the [interactive browser demo](https://liferaft.page/demo/) to see the guest
 ## Where to start
 
 - [Install and first start](INSTALL.md): which hardware to buy and how the first start goes.
+- Use the [regional content checklist](liferaft-docs/REGIONAL_CONTENT_CHECKLIST.md) to prepare resources and check what guests can open offline.
 - [Build from source](BUILDING.md): how to build and test each part.
 - [Supported hardware](liferaft-docs/DEVICE_COMPATIBILITY.md): what each program may be installed on, and how far it has been tried.
 - [Compare editions](liferaft-docs/EDITION_COMPARISON.md): choose by documented capabilities, hardware and current limitations.
