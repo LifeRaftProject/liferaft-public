@@ -25,7 +25,7 @@
     catch { throw { title: 'Could not reach the installer.', help: 'Check whether the installer window is still open before continuing.' }; }
     if (r.status === 403) throw { title: 'This page belongs to an earlier start of the installer.', help: 'Close it and open "Install Life Raft" again.' };
     const v = await r.json().catch(() => ({}));
-    if (!r.ok) throw v.error || { title: 'The installer gave no answer.', help: 'Open "Install Life Raft" again.' };
+    if (!r.ok) throw v.error || { title: 'The installer returned an error.', help: 'Open "Install Life Raft" again.' };
     return v;
   }
   const BOARD = { same: 'Nothing was written to the board. It still has its own program and settings. If it does not start by itself, unplug it and plug it in again.', partly: 'The board was changed, but not completely, so it may not start now. What was on it before is saved on this PC. Install again, or restore the backup.', written: 'Everything was written to the board.' };
@@ -183,7 +183,7 @@
       ports.length ? box('', el('h2', null, 'Which device?'), radios,
         p({ install: 'The installer first asks the board what it is. The board restarts for that. Nothing is written yet.', backup: 'The board restarts, and is read for two to ten minutes. Nothing is written to it.' }[what] || (light ? 'Nothing is written to it.' : 'The board restarts to say what it is. Nothing is written yet.')),
         el('p', { className: 'soft' }, 'The name describes the USB part of the board, not its chip. Unplug other boards if you are not sure.'))
-        : box('warn', el('h2', null, 'No device found'), p('Connect the board to this PC with a USB cable that carries data. Many cables only charge. Then look again.')),
+        : box('warn', el('h2', null, 'No device found on USB'), p('Connect the board to this PC with a USB cable that carries data. Many cables only charge. Then look again.')),
       ports.length ? button('Continue', go(async () => {
         const port = chosen(); if (!port) return main.querySelector('input[name=port]').focus();
         if (light) return next({ port });

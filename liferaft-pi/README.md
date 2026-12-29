@@ -1,7 +1,7 @@
 # Life Raft, the hub
 
 Life Raft turns a Raspberry Pi 4 into an offline library, street map, guest Wi-Fi page
-and LoRa radio hub for emergencies. Nothing in it needs the internet, at home or away.
+and LoRa radio hub for emergencies. The hub is designed for offline use. Preparing the PC preview requires internet access for the initial dependency download.
 Created by Robel.
 
 This is development software. Much of it has been tried with test programs and
@@ -142,6 +142,11 @@ if a page has no source, a language is missing or a number can't be dialed.
 For phone numbers, edit `content/contacts.toml`. The top of the file lists the
 official page for each number. Set `checked` to the day you compared them all.
 
+For text copies, put files directly in `library/documents` and use lowercase
+`.pdf` or `.html` extensions. Give each file a different name before the extension.
+For example, `town.pdf` and `town.html` both write to `town.txt`.
+
+For PDFs, Ubuntu needs `pdftotext` installed.
 After adding or replacing documents, refresh the text copies in Ubuntu:
 
 ```bash
