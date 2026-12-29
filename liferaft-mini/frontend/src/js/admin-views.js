@@ -220,11 +220,15 @@ var PANELS = {
       ])]),
       card(t('diag.parts'), [facts(Object.keys(state.device.capabilities).map(function (name) { return [t('part.' + name), t('can.' + state.device.capabilities[name])]; }))]),
       card(t('diag.test'), [el('p', { text: t('diag.test.text') }), results, place, el('p', { 'class': 'row' }, [
-        el('button', { type: 'button', 'class': 'btn', id: 'run-selftest', text: t('diag.run'), on: { click: function () {
+        el('button', { type: 'button', 'class': 'btn', id: 'run-selftest', text: t('diag.run'), on: { click: function (event) {
+          var run = event.currentTarget;
+          if (run.disabled) { return; }
+          run.disabled = true;
+          clear(results);
           press(place, send('POST', 'selftest', undefined, 'selftest.json')).then(function (test) {
             say(place, t(test.passed ? 'diag.passed' : 'diag.failed'), test.passed ? 'good' : 'bad');
             add(clear(results), facts(test.checks.map(function (one) { return [t('check_name.' + one.id), t('result.' + one.result) + (one.detail ? ' (' + one.detail + ')' : '')]; })));
-          }, quietly);
+          }, function () { clear(results); }).finally(function () { run.disabled = false; });
         } } }),
         el('button', { type: 'button', 'class': 'btn quiet', id: 'save-report', text: t('diag.report'), on: { click: function () { press(place, send('GET', 'report', undefined, 'diagnostic-report.json'), t('diag.report.saved')).then(function (report) { saveFile('life-raft-mini-report.json', JSON.stringify(report, null, 2)); }, quietly); } } }),
         el('button', { type: 'button', 'class': 'btn quiet', id: 'show-log', text: t('diag.log'), on: { click: function () { press(place, send('GET', 'log', undefined, 'event-log.json')).then(function (data) { say(place, ''); add(clear(log), logTable(data.entries)); }, quietly); } } })
