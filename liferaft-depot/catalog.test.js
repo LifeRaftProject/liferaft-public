@@ -39,5 +39,21 @@ test('shared dependency counts once and the profile limits installed bytes', () 
   a.equal(short.remaining, 2099);
   a.equal(short.downloadBytes, 2 * entry.download_bytes);
 });
+test('an oversized optional package leaves room for the next priority and its dependency', () => {
+  const make = (id, priority, dependencies = []) => ({
+    ...entry, priority, manifest: { ...manifest, id, dependencies }
+  });
+  const shared = { id: 'shared', min_version: '1.0.0' };
+  const entries = [make('shared', 4), make('extra', 4),
+    make('large', 1, [shared, { ...shared, id: 'extra' }]),
+    make('fit', 2, [shared]), make('last', 3)];
+  const packages = ['last', 'fit', 'large'].map(id => ({ id, required: false }));
+  const result = select({ ...cat, entries }, { ...profile, packages, budget_bytes: 4200 },
+    { ...dev, freeBytes: 8000 }, { approvedIds: entries.map(e => e.manifest.id) });
+  a.deepEqual(result.ids, ['shared', 'fit']);
+  a.deepEqual(result.skipped, [{ id: 'large', reason: 'space' }, { id: 'last', reason: 'space' }]);
+  a.equal(result.remaining, 0);
+  a.equal(result.downloadBytes, 2 * entry.download_bytes);
+});
 test('insufficient storage',()=>a.throws(()=>select(read(cat),profile,{...dev,freeBytes:0},{approvedIds:[manifest.id]}),/space/));
 test('payload integrity',()=>{a.equal(verifyPayload(payload,entry),true);a.throws(()=>verifyPayload(Buffer.from('changed'),entry),/integrity/)});
