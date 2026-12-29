@@ -41,7 +41,7 @@
       const j = await ask('job', { job });
       list.replaceChildren(...j.steps.map((s) => el('li', { className: s.done ? 'done' : '' }, s.text, s.note && !s.done ? el('p', { className: 'soft' }, s.note) : null)));
       const last = j.steps[j.steps.length - 1];
-      const now = last ? last.text + (last.note ? ' ' + last.note : '') : ''; if (live.textContent !== now) live.textContent = now;
+      const now = last ? last.text + (last.note && !last.done ? ' ' + last.note : '') : ''; if (live.textContent !== now) live.textContent = now;
       bar.hidden = !(last && !last.done && last.percent !== null); if (!bar.hidden) bar.value = last.percent;
       if (j.state === 'done') return j.result;
       if (j.state === 'failed') throw j.error;
