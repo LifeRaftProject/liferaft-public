@@ -4,6 +4,16 @@
 var owner = { token: null, idle: 900, state: null, tab: 'overview', newCode: null };
 var lastTouch = Date.now();
 var checkTimer = null;
+var checkProblem = null;
+var checkGeneration = 0;
+var checkBusy = false;
+
+function resetCheckRead() {
+  clearTimeout(checkTimer);
+  checkGeneration += 1;
+  checkBusy = false;
+  checkProblem = null;
+}
 
 /* Every signed-in request. An ended session leads back to the sign-in form. */
 function send(method, path, body, answer) {
@@ -33,6 +43,7 @@ function showOutside(parts) {
 }
 
 function signedIn(session) {
+  resetCheckRead();
   owner.token = session.token;
   owner.idle = session.idle_seconds;
   lastTouch = Date.now();
@@ -46,7 +57,7 @@ function signedOut(text) {
   stopSending();
   owner.token = null;
   owner.state = null;
-  clearTimeout(checkTimer);
+  resetCheckRead();
   showSignIn(text);
 }
 
@@ -141,23 +152,54 @@ function refillQuietly() {
   if (owner.tab === 'content' && byId('upload-checking')) { fillIncoming(); }
 }
 
-/* While the Mini checks a package, ask how far it is. Otherwise never ask on a timer,
-   because that would keep an unattended session open. */
+/* Unlike send(), a delayed status read must check ownership before it
+   can replace a newer state, restart polling or end the current session. */
+function readCheckState() {
+  var before = owner.state, token = owner.token;
+  if (checkBusy || !before || !token) { return; }
+  var mine = ++checkGeneration;
+  checkBusy = true;
+  var button = byId('check-retry');
+  if (button) { button.disabled = true; }
+  function current() {
+    if (mine !== checkGeneration) { return false; }
+    checkBusy = false;
+    return owner.state === before && owner.token === token;
+  }
+  call('GET', '/api/v1/admin/state', { answer: 'admin-state.json', timeout: 30000, headers: { 'X-Life-Raft-Token': token } }).then(function (data) {
+    if (!current()) { return; }
+    owner.state = data;
+    watchChecks();
+    refillQuietly();
+  }, function (problem) {
+    if (!current()) { return; }
+    if (problem.code === 'not_signed_in') { signedOut(t('session.ended')); return; }
+    checkProblem = problem;
+    showCheckProblem(byId('check-message'), byId('check-retry'));
+  });
+}
+
+/* Poll only during verification so an idle session can expire. */
 function watchChecks() {
-  clearTimeout(checkTimer);
+  var hadProblem = checkProblem;
+  resetCheckRead();
+  if (hadProblem) { showCheckProblem(byId('check-message'), byId('check-retry')); }
   var arrival = owner.state.content.incoming;
   if (!(arrival && arrival.state === 'checking') && !owner.state.content.packages.some(function (one) { return one.state === 'checking'; })) { return; }
+  var generation = checkGeneration;
   checkTimer = setTimeout(function () {
-    send('GET', 'state').then(refillQuietly, function () { return; });
+    if (generation === checkGeneration) { readCheckState(); }
   }, 1500);
 }
 
 function signOut(text) {
+  resetCheckRead();
   send('DELETE', 'session', undefined, 'session.json').then(null, function () { return; }).then(function () { signedOut(text || t('session.out')); });
 }
 
 /* The connection ends on purpose: restart, update, start of the hotspot, reset. */
 function goodbye(result, title, parts) {
+  resetCheckRead();
   owner.token = null;
   owner.state = null;
   showOutside([el('h1', { text: title })].concat(parts));

@@ -21,7 +21,8 @@ use liferaft_core::net::MINUTES;
 use liferaft_core::shelf::Selection;
 use minijinja::value::Serde;
 use minijinja::{Value, context};
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
+use std::path::Path;
 use std::sync::Arc;
 
 pub fn routes() -> Router<Arc<Owner>> {
@@ -137,10 +138,35 @@ async fn second(State(owner): App, axum::Extension(who): Who, Form(fields): Post
         minutes: status.map_or_else(|| Mode::Normal.usual(), |s| s.modes.choice(Mode::Normal)).minutes,
         welcome: status.is_some_and(|s| s.welcome),
     };
-    details(&owner, &who, &said, vec![])
+    details(&owner, &who, &said, vec![]).await
 }
 
-fn details(owner: &Owner, who: &SignedIn, said: &Said, problems: Vec<String>) -> Response {
+/// Only inspect paths from the owner's catalog. A readable archive does
+/// not establish coverage, nor does a matching name prove the index is current.
+fn map_status(path: &Path, index: &Path) -> (bool, &'static str) {
+    use std::io::ErrorKind::NotFound;
+    let map = match path.symlink_metadata() {
+        Err(e) if e.kind() == NotFound => return (false, "Map file missing. Restore the local copy."),
+        Ok(m) if m.is_file() && liferaft_core::tiles::Map::open(path).is_ok() => m,
+        _ => return (false, "Cannot open this map. Check the format and copy the complete file again."),
+    };
+    let unreadable = "Cannot read the place index. Rebuild it on your computer.";
+    let list = match index.symlink_metadata() {
+        Err(e) if e.kind() == NotFound => return (true, "Place index missing. Build it to search by name."),
+        Ok(m) if m.is_file() => m,
+        _ => return (true, unreadable),
+    };
+    let older = matches!((list.modified(), map.modified()), (Ok(t), Ok(m)) if t < m);
+    let note = match std::fs::File::open(index).and_then(|f| liferaft_core::places::list_has_rows(&f)) {
+        Err(_) => unreadable,
+        Ok(false) => "No places indexed. Check the map layers and zoom levels.",
+        Ok(true) if older => "Place index is older than the map. Rebuild it before searching.",
+        Ok(true) => "Place index detected. Test a local name.",
+    };
+    (true, note)
+}
+
+async fn details(owner: &Owner, who: &SignedIn, said: &Said, problems: Vec<String>) -> Response {
     let site = owner.hub.site();
     let zone = |z: &str| context! { code => z, name => z.replace('_', " ") };
     let near: Vec<Value> = said.country.zones().map(zone).collect();
@@ -183,6 +209,18 @@ fn details(owner: &Owner, who: &SignedIn, said: &Said, problems: Vec<String>) ->
             bytes += size;
         }
     }
+    let snapshot = Arc::clone(&library);
+    let text = owner.hub.places.text.clone();
+    let checks = tokio::task::spawn_blocking(move || {
+        snapshot
+            .catalog
+            .iter()
+            .filter(|i| i.kind == Kind::Map)
+            .map(|i| (i.key.clone(), map_status(&i.path, &text.join(format!("{}.txt", i.key)))))
+            .collect::<BTreeMap<_, _>>()
+    })
+    .await
+    .unwrap_or_default();
     let maps: Vec<Value> = library
         .catalog
         .iter()
@@ -190,7 +228,8 @@ fn details(owner: &Owner, who: &SignedIn, said: &Said, problems: Vec<String>) ->
         .map(|i| {
             let (title, size) = (i.title.get(Lang::En), web::size(i.bytes));
             context! {
-                key => i.key.as_str(), title, size,
+                key => i.key.as_str(), title => (title != i.id).then_some(title), size, file => i.file.as_str(),
+                note => checks.get(&i.key).map_or("Map check unavailable. Try again.", |c| c.1),
                 on => said.maps.contains(&i.key), review => pending.contains(&i.key),
             }
         })
@@ -216,6 +255,7 @@ fn details(owner: &Owner, who: &SignedIn, said: &Said, problems: Vec<String>) ->
         packs,
         local_pack => site.content.packs.contains(said.country.code),
         maps,
+        preview_map => checks.values().any(|c| c.0),
         groups,
         total,
         shared,
@@ -298,7 +338,7 @@ async fn save(State(owner): App, axum::Extension(who): Who, Form(fields): Posted
     let said = typed(country, &fields);
     let locale = match locale(&said) {
         Ok(locale) => locale,
-        Err(wrong) => return details(&owner, &who, &said, wrong),
+        Err(wrong) => return details(&owner, &who, &said, wrong).await,
     };
     let first = owner.hub.is_new_here();
     let hub = Arc::clone(&owner.hub);

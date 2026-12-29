@@ -44,7 +44,7 @@ function kiwixCandidate(entry, checksum) {
   const { href, length } = acquisition;
   const match = text(href, 300) &&
     /^https:\/\/lb\.download\.kiwix\.org\/zim\/[a-zA-Z0-9_-]+\/([a-zA-Z0-9][a-zA-Z0-9._-]*_\d{4}-(?:0[1-9]|1[0-2])[a-z]?\.zim)$/.exec(href);
-  if (!match || match[0] !== href || match[1].length > 240) throw Error('edition-url');
+  if (!match || match[0] !== href || Buffer.byteLength(match[1], 'utf8') > 200) throw Error('edition-url');
   if (!text(length, 16) || !/^[1-9][0-9]*$/.test(length) ||
       !Number.isSafeInteger(Number(length))) throw Error('length');
   // 64 hex digits, two spaces, filename and optional CRLF.

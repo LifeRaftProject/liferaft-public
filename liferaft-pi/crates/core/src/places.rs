@@ -164,6 +164,20 @@ pub struct Place {
     pub way: usize,
 }
 
+/// A quick check for setup. A header alone means the indexer found no
+/// places. Checking the ends cannot verify every row or which map made it.
+pub fn list_has_rows(file: &File) -> io::Result<bool> {
+    let mut header = [0; FIRST.len()];
+    file.read_exact_at(&mut header, 0)?;
+    let size = file.metadata()?.len();
+    let mut last = [0];
+    file.read_exact_at(&mut last, size.saturating_sub(1))?;
+    if header != FIRST.as_bytes() || last != [b'\n'] {
+        return Err(io::Error::new(ErrorKind::InvalidData, "the list of places is damaged"));
+    }
+    Ok(size > FIRST.len() as u64)
+}
+
 /// Reads the list piece by piece. Every piece is made of whole lines.
 fn pieces(file: &File, mut take: impl FnMut(&str)) -> io::Result<()> {
     let odd = || io::Error::new(ErrorKind::InvalidData, "the list of places is damaged");

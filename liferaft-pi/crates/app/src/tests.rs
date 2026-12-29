@@ -530,6 +530,107 @@ async fn people_find_the_nearest_help_on_the_map() {
 }
 
 #[tokio::test]
+async fn street_links_require_a_readable_map() {
+    let raft = raft(1);
+    // This fixture links the shared file to the temporary library.
+    std::fs::write(raft.dir.path().join("maps/ohio-region.pmtiles"), b"incomplete").unwrap();
+    assert_eq!(location(&raft.get("/en/map").await), "/en/guides/maps");
+    assert!(!raft.page("/en/search?q=Hawthorn+Road").await.contains("href=\"/en/map?q="));
+    assert!(raft.page("/en/").await.contains("href=\"/en/guides/maps\""));
+}
+
+#[tokio::test]
+async fn a_local_region_supplies_both_places_and_vector_tiles() {
+    use liferaft_core::{square, tiles};
+
+    let (x, y, ..) = tiles::square(15, NOWHERE.lat, NOWHERE.lon);
+    let tags = [("kind", "hospital"), ("name", "Juniper Hospital")];
+    let tile = square::pretend(15, x, y, &[("pois", square::Shape::Points, &tags, &[NOWHERE])]);
+    let raft = raft_that(
+        1,
+        |dir| crate::radio::pretend::Pretend::nothing(&dir.join("radio")),
+        |device| {
+            // Replace the temporary fixture before the catalog and shelf are built.
+            let root = device.parent().unwrap();
+            let maps = root.join("maps");
+            std::fs::write(maps.join("ohio-region.pmtiles"), tiles::pretend(&[(15, x, y, tile.clone())])).unwrap();
+            let args = vec![
+                "--maps".into(),
+                maps.display().to_string(),
+                "--out".into(),
+                root.join("text").display().to_string(),
+            ];
+            crate::workshop::new_places(&args.into()).unwrap();
+            Setup::without_updates(device)
+        },
+    );
+    let html = raft.page("/en/map?q=juniper").await;
+    assert!(html.contains("Juniper Hospital"));
+    let url = html.split("data-tiles=\"").nth(1).unwrap().split('"').next().unwrap();
+    assert!(url.starts_with("/map/"));
+    let response = raft.get(&format!("{url}/15/{x}/{y}")).await;
+    assert_eq!(response.status(), StatusCode::OK);
+    assert_eq!(response.headers()[header::CONTENT_ENCODING], "gzip");
+    let packed = response.into_body().collect().await.unwrap().to_bytes();
+    assert_eq!(tiles::unpack(&packed, 4096).unwrap(), tile);
+    let terms = raft.page("/terms/openstreetmap.txt").await;
+    assert!(terms.contains("https://www.openstreetmap.org/copyright"));
+    assert!(terms.contains("https://opendatacommons.org/licenses/odbl/1-0/"));
+}
+
+#[tokio::test]
+async fn warm_street_map_loses_links_after_truncation() {
+    let raft = raft(1);
+    let html = raft.page("/en/map?q=Hawthorn+Road").await;
+    let tiles = html.split("data-tiles=\"").nth(1).unwrap().split('"').next().unwrap();
+    let url = format!("{tiles}/15/13439/11837");
+    assert_eq!(raft.get(&url).await.status(), StatusCode::OK);
+    assert!(raft.page("/en/").await.contains("href=\"/en/map\""));
+    std::fs::write(raft.dir.path().join("maps/ohio-region.pmtiles"), b"incomplete").unwrap();
+    assert_eq!(location(&raft.get("/en/map").await), "/en/guides/maps");
+    assert!(!raft.page("/en/search?q=Hawthorn+Road").await.contains("href=\"/en/map?q="));
+    assert!(!raft.page("/en/").await.contains("href=\"/en/map\""));
+    let gone = raft.get(&url).await;
+    assert_eq!(gone.status(), StatusCode::NOT_FOUND);
+    assert_eq!(gone.headers()[header::CACHE_CONTROL], "no-store");
+}
+
+#[tokio::test]
+async fn warm_street_map_does_not_follow_a_replaced_file() {
+    let raft = raft(1);
+    assert!(raft.page("/en/").await.contains("href=\"/en/map\""));
+    let path = raft.dir.path().join("share/current/files/ohio-region.pmtiles");
+    let other = raft.dir.path().join("other.pmtiles");
+    let old = std::fs::metadata(&path).unwrap();
+    std::fs::write(&other, vec![0; old.len() as usize]).unwrap();
+    std::fs::File::open(&other).unwrap().set_modified(old.modified().unwrap()).unwrap();
+    std::fs::rename(other, path).unwrap();
+    assert!(!raft.page("/en/").await.contains("href=\"/en/map\""));
+    assert_eq!(location(&raft.get("/en/map?q=Hawthorn+Road").await), "/en/guides/maps");
+}
+
+#[tokio::test]
+async fn warm_street_map_keeps_the_other_archive_without_stale_places() {
+    let raft = raft_that(
+        1,
+        |dir| crate::radio::pretend::Pretend::nothing(&dir.join("radio")),
+        |device| {
+            let path = device.parent().unwrap().join("maps/overview.pmtiles");
+            std::fs::write(path, liferaft_core::tiles::pretend(&[(0, 0, 0, b"overview".to_vec())])).unwrap();
+            Setup::without_updates(device)
+        },
+    );
+    let query = "/en/map?q=hawthorn+rd";
+    let pin = "data-at=\"44.61270,-32.34265\"";
+    assert!(raft.page(query).await.contains(pin));
+    std::fs::write(raft.dir.path().join("maps/ohio-region.pmtiles"), b"incomplete").unwrap();
+    let html = raft.page(query).await;
+    assert!(!html.contains(pin));
+    let tiles = html.split("data-tiles=\"").nth(1).unwrap().split('"').next().unwrap();
+    assert_eq!(raft.get(&format!("{tiles}/0/0/0")).await.status(), StatusCode::OK);
+}
+
+#[tokio::test]
 async fn squares_of_the_map_stay_on_the_phone() {
     let raft = raft(1);
     let html = raft.page("/en/map").await;

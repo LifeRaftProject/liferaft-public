@@ -37,8 +37,9 @@ use minijinja::value::Serde;
 use minijinja::{Value, context};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, HashSet};
+use std::os::unix::fs::MetadataExt;
 use std::path::PathBuf;
-use std::sync::{Arc, OnceLock, RwLock};
+use std::sync::{Arc, Mutex, OnceLock, RwLock};
 
 /// The guest shelf and a search index of exactly what is on it.
 struct Loaded {
@@ -48,7 +49,42 @@ struct Loaded {
     shelf: Shelf,
     /// At home, and away from it.
     index: [OnceLock<Index>; 2],
-    maps: OnceLock<Maps>,
+    maps: Mutex<Option<GuestMaps>>,
+}
+
+// A shelf name can stay the same when a linked map is truncated or replaced.
+// Remember the files observed for this shelf, never adding replacements to it.
+struct MapFile {
+    path: PathBuf,
+    opened: std::fs::Metadata,
+}
+
+impl MapFile {
+    fn new(path: PathBuf) -> Option<Self> {
+        let opened = std::fs::metadata(&path).ok()?;
+        opened.is_file().then_some(Self { path, opened })
+    }
+
+    fn current(&self) -> bool {
+        std::fs::metadata(&self.path).is_ok_and(|now| {
+            let old = &self.opened;
+            (old.dev(), old.ino(), old.len(), old.mtime(), old.mtime_nsec())
+                == (now.dev(), now.ino(), now.len(), now.mtime(), now.mtime_nsec())
+        })
+    }
+}
+
+struct GuestMaps {
+    files: Vec<(MapFile, Option<MapFile>)>,
+    maps: Arc<Maps>,
+}
+
+impl GuestMaps {
+    fn open(files: Vec<(MapFile, Option<MapFile>)>) -> Self {
+        let paths = files.iter().map(|(map, list)| (map.path.clone(), list.as_ref().map(|f| f.path.clone())));
+        let maps = Arc::new(Maps::open(paths));
+        Self { files, maps }
+    }
 }
 
 /// Whether phones get it as a file to read. Archives and maps are gigabytes,
@@ -59,14 +95,34 @@ pub fn is_file(kind: Kind) -> bool {
 
 impl Loaded {
     fn has_map(&self) -> bool {
-        self.shelf.manifest.items.iter().any(|i| i.item.kind == Kind::Map)
+        !self.maps().is_empty()
     }
 
-    fn maps(&self) -> &Maps {
-        self.maps.get_or_init(|| {
+    fn maps(&self) -> Arc<Maps> {
+        let mut cache = self.maps.lock().unwrap_or_else(|e| e.into_inner());
+        let known = cache.get_or_insert_with(|| {
             let maps = self.shelf.manifest.items.iter().filter(|i| i.item.kind == Kind::Map);
-            Maps::open(maps.map(|i| (self.shelf.path(i), self.shelf.text(i))))
-        })
+            let files = maps.filter_map(|i| {
+                let map = MapFile::new(self.shelf.path(i)).filter(|f| f.opened.len() == i.item.bytes)?;
+                Some((map, self.shelf.text(i).and_then(MapFile::new)))
+            });
+            GuestMaps::open(files.collect())
+        });
+        // Only re-open surviving maps if something changed. Drop stale place
+        // lists and rendered pictures together with the old tile cache.
+        let count = known.files.len();
+        let mut changed = false;
+        known.files.retain_mut(|(map, list)| {
+            if list.as_ref().is_some_and(|f| !f.current()) {
+                *list = None;
+                changed = true;
+            }
+            map.current()
+        });
+        if changed || known.files.len() != count {
+            *known = GuestMaps::open(std::mem::take(&mut known.files));
+        }
+        Arc::clone(&known.maps)
     }
 
     /// Built on first use after a change. Takes a moment on the Pi.
@@ -174,7 +230,7 @@ impl Guest {
         {
             return known;
         }
-        let fresh = Arc::new(Loaded { site, names, shelf, index: Default::default(), maps: OnceLock::new() });
+        let fresh = Arc::new(Loaded { site, names, shelf, index: Default::default(), maps: Mutex::new(None) });
         // Do not cache an earlier shelf: a repaired manifest can become
         // readable without changing either pointer. Also discard a cache
         // left over from before a restriction was recorded.

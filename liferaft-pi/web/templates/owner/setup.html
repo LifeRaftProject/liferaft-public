@@ -62,10 +62,19 @@
 {% for p in packs %}<label class="pick"><input type="checkbox" name="pack" value="{{ p.code }}"{% if p.on %} checked{% endif %}>{{ p.name }}</label>
 {% endfor %}</fieldset>{% endif %}
 {% if maps %}<fieldset><legend>Street maps to share with guests</legend>
-<p class="fine">Changing country keeps your map choices. Check that each map covers your area.</p>
-{% for m in maps %}<label class="pick"><input type="checkbox" name="map" value="{{ m.key }}"{% if m.on %} checked{% endif %}><span>{{ m.title }} ({{ m.size }}){% if m.review %} <b>Review before sharing</b>{% endif %}</span></label>
+<p class="fine">Changing country keeps your map choices. Saving shares checked maps with guests.</p>
+{% for m in maps %}<label class="pick"><input type="checkbox" name="map" value="{{ m.key }}"{% if m.on %} checked{% endif %}><span>{% if m.title %}<b>{{ m.title }}</b><br>{% endif %}<bdi>{{ m.file }}</bdi> ({{ m.size }}){% if m.review %} <b>Review before sharing</b>{% endif %}<br><small>{{ m.note }}</small></span></label>
 {% endfor %}</fieldset>
+{% if preview_map %}<p><b>Coverage unverified.</b> Check your area and a familiar street before sharing. <a href="/map" target="_blank" rel="noopener">Open local maps (new tab)</a></p>{% endif %}
 {% else %}<p><b>No street maps on this hub.</b> Keep a separate map of your area until you install one.</p>{% endif %}
+<details><summary>Prepare a local map on your computer</summary>
+<ol>
+<li>Choose a regional extract you may share. See <code>liferaft-docs/REGIONAL_RESOURCE_SOURCES.md</code> in the project. Check the date, area and required credits. Use PMTiles v3 with a gzip index and gzip vector tiles in the Protomaps format.</li>
+<li>In <code>liferaft-pi</code>, put the <code>.pmtiles</code> file in <code>library/maps</code>. Keep a backup before replacing files.</li>
+<li>In Ubuntu, run <code>bash tools/dev/places.sh</code> after adding or replacing a map. Check the count for that map and resolve any errors.</li>
+</ol>
+<p class="fine">This prepares files on the computer. Use your normal card setup to load them onto the hub. A fresh source preview shares all its library files, so use a separate test library.</p>
+</details>
 </section>
 
 <section class="card narrow">

@@ -62,7 +62,7 @@ test('limit link count and metadata before matching', () => {
 
 test('bound edition, URL, size and checksum independently', () => {
   const read = (url, size, hash) => kiwixCandidate({ links: [{ ...link, href: url, length: size }] }, hash);
-  const filename = 'x'.repeat(240 - file.length) + file;
+  const filename = 'x'.repeat(200 - Buffer.byteLength(file)) + file;
   const url = href.replace(file, filename);
   const hash = checksum.replace(file, filename);
   assert.equal(read(url, '9007199254740991', hash).download_bytes, Number.MAX_SAFE_INTEGER);
