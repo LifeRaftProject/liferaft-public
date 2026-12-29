@@ -231,7 +231,16 @@ var PANELS = {
           }, function () { clear(results); }).finally(function () { run.disabled = false; });
         } } }),
         el('button', { type: 'button', 'class': 'btn quiet', id: 'save-report', text: t('diag.report'), on: { click: function () { press(place, send('GET', 'report', undefined, 'diagnostic-report.json'), t('diag.report.saved')).then(function (report) { saveFile('life-raft-mini-report.json', JSON.stringify(report, null, 2)); }, quietly); } } }),
-        el('button', { type: 'button', 'class': 'btn quiet', id: 'show-log', text: t('diag.log'), on: { click: function () { press(place, send('GET', 'log', undefined, 'event-log.json')).then(function (data) { say(place, ''); add(clear(log), logTable(data.entries)); }, quietly); } } })
+        el('button', { type: 'button', 'class': 'btn quiet', id: 'show-log', text: t('diag.log'), on: { click: function (event) {
+          var button = event.currentTarget;
+          if (button.disabled) { return; }
+          button.disabled = true;
+          clear(log);
+          press(place, send('GET', 'log', undefined, 'event-log.json')).then(function (data) {
+            say(place, data.entries.length ? '' : t('log.empty'));
+            if (data.entries.length) { add(log, logTable(data.entries)); }
+          }, quietly).finally(function () { button.disabled = false; });
+        } } })
       ]), el('p', { 'class': 'hint', text: t('diag.report.text') }), log])
     ];
   }

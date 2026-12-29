@@ -257,6 +257,7 @@
   "diag.report.saved": "The report was given to your browser.",
   "diag.report.text": "The report has no names, passwords, notices or device identity.",
   "diag.log": "Show the log",
+  "log.empty": "No log entries.",
   "log.event": "What happened",
   "reason.power": "Power was connected",
   "reason.button": "Button",

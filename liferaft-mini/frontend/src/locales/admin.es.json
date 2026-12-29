@@ -257,6 +257,7 @@
   "diag.report.saved": "El informe se entregó a su navegador.",
   "diag.report.text": "El informe no contiene nombres, contraseñas, avisos ni identidad del aparato.",
   "diag.log": "Mostrar el registro",
+  "log.empty": "No hay entradas en el registro.",
   "log.event": "Qué pasó",
   "reason.power": "Se conectó la energía",
   "reason.button": "Botón",
