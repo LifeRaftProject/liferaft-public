@@ -194,6 +194,12 @@ function setUpDisplayControls() {
       button.setAttribute('aria-pressed', on ? 'true' : 'false');
     });
   }
+  function syncContrastButton() {
+    var high = preferences.contrast === 'high' || (preferences.contrast === 'auto' && contrastQuery.matches);
+    var button = panel.querySelector('[data-pref^="contrast="]');
+    if (button) { button.setAttribute('aria-pressed', high ? 'true' : 'false'); }
+  }
+  if (contrastQuery.addEventListener) { contrastQuery.addEventListener('change', syncContrastButton); } else if (contrastQuery.addListener) { contrastQuery.addListener(syncContrastButton); }
   toggle.addEventListener('click', function () {
     panel.hidden = !panel.hidden;
     toggle.setAttribute('aria-expanded', panel.hidden ? 'false' : 'true');
