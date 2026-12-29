@@ -123,11 +123,19 @@ function renderHome() {
   add(clear(byId('featured-list')), featured);
   var topics = TOPICS.filter(function (topic) { return hidden.indexOf(topic.id) === -1; });
   byId('topics-title').hidden = !topics.length;
-  add(clear(byId('topics')), topics.map(function (topic) {
+  var grid = byId('topics');
+  var active = document.activeElement;
+  var focused = active && active.parentNode === grid && active.getAttribute('data-topic');
+  add(clear(grid), topics.map(function (topic) {
     return el('a', { 'class': 'tile', href: '#view=' + topic.id, 'data-topic': topic.id }, [
       el('span', { 'class': 'tile-icon' }, icon(topic.icon)), el('strong', { text: t('topic.' + topic.id) }), el('span', { text: t('topic.' + topic.id + '.about') })
     ]);
   }));
+  if (focused) {
+    Array.prototype.forEach.call(grid.children, function (tile) {
+      if (tile.getAttribute('data-topic') === focused) { tile.focus({ preventScroll: true }); }
+    });
+  }
 
   byId('safety-line').hidden = safetyOn() !== true;
   if (safetyOn() === true) { add(clear(byId('safety-line')), [icon('meet'), el('span', { text: t('safety.home') })]); }

@@ -164,8 +164,8 @@ function loadPreferences() {
   if (['auto', 'normal', 'high'].indexOf(saved.contrast) !== -1) { preferences.contrast = saved.contrast; }
   var wanted = hasLanguage(saved.lang) ? saved.lang : null;
   if (!wanted) {
-    (navigator.languages || [navigator.language || 'en']).some(function (one) {
-      var short = String(one).slice(0, 2).toLowerCase();
+    (navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language || 'en']).some(function (one) {
+      var short = String(one).split(/[-_]/)[0].toLowerCase();
       if (hasLanguage(short)) { wanted = short; }
       return Boolean(wanted);
     });
