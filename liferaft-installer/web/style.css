@@ -15,7 +15,7 @@ p{margin:.5rem 0}.soft{color:var(--soft)}
 .choices strong{display:block}.choices button:hover{border-color:var(--orange)}
 button{font:inherit;font-weight:600;min-height:46px;padding:.6rem 1.1rem;border-radius:10px;border:1px solid var(--teal2);background:var(--teal);color:var(--ivory);cursor:pointer;margin:.4rem .5rem .4rem 0}
 button.second{background:transparent;color:var(--ink)}button:disabled{opacity:.5;cursor:not-allowed}
-:focus-visible{outline:3px solid var(--orange);outline-offset:3px}
+:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
 label{display:flex;gap:.7rem;align-items:flex-start;margin:.7rem 0}input[type=checkbox],input[type=radio]{width:22px;height:22px;flex:none;margin-top:.15rem;accent-color:var(--teal2)}
 input[type=text],input[type=password]{font:inherit;width:100%;max-width:26rem;min-height:46px;padding:.5rem .7rem;border:1px solid var(--teal2);border-radius:8px;background:var(--card);color:var(--ink);display:block}
 .profile label{flex-wrap:wrap}.profile label>:not([type=checkbox]):not([type=file]){flex:1 1 14rem;min-width:0;max-width:100%;font:inherit}.profile label.check{flex-wrap:nowrap}.profile label.check>input{flex:none}.profile [hidden]{display:none}.profile input[type=file]{max-width:100%}

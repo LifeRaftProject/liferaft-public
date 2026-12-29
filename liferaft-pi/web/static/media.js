@@ -9,6 +9,7 @@
   const keep = (el, at) => { try { at ? localStorage.setItem(name(el), at) : localStorage.removeItem(name(el)); } catch {} };
   for (const el of all) {
     let last = 0;
+    let generation = 0;
     el.addEventListener("loadedmetadata", () => {
       const at = kept(el);
       if (at && at < el.duration - 5) el.currentTime = at;
@@ -20,6 +21,7 @@
       keep(el, Math.floor(last));
     });
     el.addEventListener("play", () => {
+      generation++;
       el.closest("li").querySelector(".flash")?.remove();
       for (const other of all) if (other !== el) other.pause();
     });
@@ -29,8 +31,10 @@
       if (el.tagName === "AUDIO" && next) next.play().catch(() => {});
     });
     el.addEventListener("error", async () => {
+      const mine = ++generation;
       const answer = await fetch(el.src, { headers: { Range: "bytes=0-0" }, cache: "no-store" }).catch(() => null);
       const why = !answer ? "away" : answer.ok ? "kind" : (await answer.json().catch(() => ({}))).why || "away";
+      if (mine !== generation) return;
       const p = document.createElement("p");
       p.className = "flash bad";
       p.setAttribute("role", "alert");
