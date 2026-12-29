@@ -196,7 +196,7 @@ function sourceList(sources, verified) {
         source.date ? ' (' + t('guide.read', { day: formatDay(source.date) }) + ')' : null
       ]);
     })),
-    el('p', { 'class': 'hint', text: t('guide.checked', { day: formatDay(verified) }) + ' ' + t('guide.links') })
+    el('p', { 'class': 'hint', text: t('guide.checked', { day: formatDay(verified) }) + (sources.some(function (source) { return source.url; }) ? ' ' + t('guide.links') : '') })
   ]);
 }
 

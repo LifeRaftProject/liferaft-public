@@ -85,10 +85,10 @@ function supplyRow(one) {
     el('p', { 'class': 'hint', text: lasts(one) + ' ' + t('plan.counted', { time: one.counted === null ? t('time.unknown') : formatTime(one.counted) }) }),
     el('p', { 'class': 'row' }, [
       step('less', -10, 'plan.less'), step('more', 10, 'plan.more'),
-      el('button', { type: 'button', 'class': 'btn quiet', 'data-action': 'change', text: t('plan.change'), on: { click: function () {
+      el('button', { type: 'button', 'class': 'btn quiet', 'data-action': 'change', text: t('plan.change'), 'aria-label': t('plan.change') + ' ' + one.name, on: { click: function () {
         add(clear(ask), supplyForm('edit-' + one.id, one, t('save'), function (wish) { return changeSupply('PUT', 'supplies/' + one.id, wish, t('saved')); }));
       } } }),
-      el('button', { type: 'button', 'class': 'btn quiet', 'data-action': 'remove', text: t('plan.remove'), on: { click: function () {
+      el('button', { type: 'button', 'class': 'btn quiet', 'data-action': 'remove', text: t('plan.remove'), 'aria-label': t('plan.remove') + ' ' + one.name, on: { click: function () {
         askFirst(ask, t('plan.remove.ask', { name: one.name }), t('plan.remove'), function () { changeSupplyByButton('DELETE', 'supplies/' + one.id, undefined, t('plan.removed')); });
       } } })
     ]),
