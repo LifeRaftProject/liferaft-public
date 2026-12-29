@@ -8,6 +8,7 @@ export const ES = {
   "Cannot compare sizes.": "No se pueden comparar los tamaños.",
   "Shortfall: {size}.": "Faltan {size}.",
   "Remaining budget: {size}.": "Presupuesto restante: {size}.",
+  "Selected files past their review date: {n}.": "Archivos seleccionados con fecha de revisión vencida: {n}.",
   "Over the byte budget.": "Supera el límite de bytes.",
   "Within the byte budget.": "Dentro del límite de bytes.",
   "Public files counted: {n}. Bytes: {size}.": "Archivos públicos: {n}. Bytes: {size}.",

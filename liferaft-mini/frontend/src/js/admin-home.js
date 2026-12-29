@@ -23,7 +23,11 @@ function featuredChoices(guides, chosenNow) {
   var packages = owner.state.content.packages.map(function (one) { return ['package:' + one.id, t('home.featured.package', { title: pick(one.title) + ' (' + t('state.' + one.state) + ')' })]; });
   var named = (guides || []).map(function (one) { return [one[0], t('home.featured.guide', { title: one[1] })]; });
   var all = [['', t('home.featured.none')]].concat(named, packages);
-  chosenNow.forEach(function (ref) { if (!all.some(function (one) { return one[0] === ref; })) { all.push([ref, ref.slice(ref.indexOf(':') + 1)]); } });
+  chosenNow.forEach(function (ref) {
+    if (all.some(function (one) { return one[0] === ref; })) { return; }
+    var key = ref.indexOf('package:') === 0 ? 'home.featured.package' : 'home.featured.guide';
+    all.push([ref, t(key, { title: ref.slice(ref.indexOf(':') + 1) })]);
+  });
   return all;
 }
 

@@ -14,6 +14,7 @@ If you downloaded the ZIP file, extract the entire ZIP to a folder on your PC. O
 | Board family classification | `node --test tests/board-family.test.js` |
 | Package order and error details | `node --test tests/package-order.test.js tests/error-details.test.js` |
 | All Mini pages in Edge or Chrome | `node --test tests/pages.test.js` |
+| Raspberry Pi pages in a browser with a pretend hub | `node --test tests/pi-pages.test.js` |
 | Setup profiles (make, open, download) in Edge or Chrome | `node --test tests/setup-profile.test.js` |
 | Codes on the printed cards, read back from a picture | `node --test tests/card-codes.test.js` |
 | Memory card, rules and pages | `node --test tests/memory.test.js` and `node --test tests/card-pages.test.js` |

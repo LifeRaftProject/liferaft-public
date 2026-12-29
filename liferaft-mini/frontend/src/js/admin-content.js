@@ -108,7 +108,7 @@ function packageRows() {
       askFirst(ask, t('content.delete_ask', { title: pick(one.title), size: formatBytes(one.size_bytes) }), t('content.delete_yes'), remove);
     } } });
     return el('article', { 'class': 'package', 'data-package': one.id, 'data-state': one.state }, [
-      el('h3', { text: packageName }), el('p', {}, el('span', { 'class': 'tag state-' + one.state, text: t('state.' + one.state) + (one.state === 'checking' ? ' (' + one.checked_files + '/' + one.files + ')' : '') })),
+      el('h3', { text: packageName, lang: pickLanguage(one.title) }), el('p', {}, el('span', { 'class': 'tag state-' + one.state, text: t('state.' + one.state) + (one.state === 'checking' ? ' (' + one.checked_files + '/' + one.files + ')' : '') })),
       el('p', { 'class': 'hint', text: [t('content.files', { n: formatNumber(one.files) }), formatBytes(one.size_bytes), t('signature.' + one.signature)].join(' · ') }),
       el('div', { 'data-details': one.manifest_sha256 }, packageDetails(one)), place, el('p', { 'class': 'row' }, [action, removal]), ask
     ]);

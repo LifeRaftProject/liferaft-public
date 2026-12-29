@@ -15,7 +15,9 @@ Before you start, check that the release provides the approved Windows installer
 1. Generate a v3 profile at the website /deploy page or from the shared JS.
 2. Download the approved signed-release Windows installer ZIP, verify its
    SHA-256 against the signed index, extract it and drag the profile onto
-   Deploy Life Raft.cmd (or run node deploy.js PROFILE --prepare-only).
+   `Deploy Life Raft.cmd`. To prepare only, run `node deploy.js PROFILE --prepare-only`
+   from the installer source directory. This stops after step 3 without opening
+   the local installer in step 4.
 3. Explicitly authorize the download. The launcher verifies a pinned
    production public key, signed index, monotonic index revision, exact
    stable version, signed firmware manifest and every firmware file digest.

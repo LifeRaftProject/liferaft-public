@@ -12,7 +12,7 @@
 {% if progress or waiting %}
 <div data-again="3">
 <p class="lead">The hub is reading every file and comparing it with how it was.</p>
-{% if progress %}<p><progress max="100" value="{{ progress.percent }}">{{ progress.percent }}%</progress>{% if progress.left %}<br>{% endif %} {{ progress.percent }}%{% if progress.left %}, {{ progress.left }}{% endif %}</p>{% endif %}
+{% if progress %}<p><progress aria-label="File check progress" max="100" value="{{ progress.percent }}">{{ progress.percent }}%</progress>{% if progress.left %}<br>{% endif %} {{ progress.percent }}%{% if progress.left %}, {{ progress.left }}{% endif %}</p>{% endif %}
 </div>
 <p class="fine">You can leave this page. The hub goes on by itself, and everything else works as usual.</p>
 <noscript><p><a href="/library/check">Look again</a></p></noscript>
