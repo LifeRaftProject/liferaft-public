@@ -125,6 +125,12 @@ function planContent(c) {
     ['library', 'document', 'map', 'media', 'other'].map(k => h('option', { value: k }, word('file.' + k))))
   const budget = h('input', { type: 'text', inputmode: 'numeric', autocomplete: 'off' })
   const unit = h('select', {}, h('option', { value: 'MiB' }, 'MiB'), h('option', { value: 'GiB' }, 'GiB'))
+  const budgetSize = n => {
+    const exact = num(n) + ' B'
+    if (n < 1024) return exact
+    const [scale, label] = n >= 1073741824 ? [1073741824, 'GiB'] : n >= 1048576 ? [1048576, 'MiB'] : [1024, 'KiB']
+    return num(n / scale) + ' ' + label + ' (' + exact + ')'
+  }
   const result = h('p', { role: 'status' })
   const update = () => {
     const ids = collection.value === '' ? null : new Set(c.profiles[Number(collection.value)].files)
@@ -142,7 +148,8 @@ function planContent(c) {
       !chosen.length ? t('No matching public files.') :
       !Number.isSafeInteger(bytes) ? t('Cannot compare sizes.') :
       !valid ? t('Enter a nonnegative whole number within the supported range.') :
-      bytes > limit ? t('Over the byte budget.') : t('Within the byte budget.')
+      bytes > limit ? t('Over the byte budget.') + ' ' + t('Shortfall: {size}.', { size: budgetSize(bytes - limit) }) :
+      t('Within the byte budget.') + ' ' + t('Remaining budget: {size}.', { size: budgetSize(limit - bytes) })
     result.textContent = note + ' ' + t('Public files counted: {n}. Bytes: {size}.', { n: num(chosen.length), size: total }) +
       (valid ? ' ' + t('Budget in bytes: {n}.', { n: num(limit) }) : '') + ' ' + status
   }

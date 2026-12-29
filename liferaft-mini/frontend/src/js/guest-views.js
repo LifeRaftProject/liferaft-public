@@ -8,10 +8,10 @@ var TOPICS = [
 var GUIDE_SECTIONS = ['first_aid', 'checklists', 'water', 'food', 'power', 'shelter', 'comms', 'guides', 'reference'];
 var SHORTCUT_ICONS = { 'cpr-adult': 'heart', choking: 'medical', bleeding: 'drop', burns: 'flame', 'water-safe': 'water', 'power-outage': 'power' };
 
-function linkCard(href, title, about, iconName, extra) {
+function linkCard(href, title, about, iconName, extra, langs) {
   return el('a', { 'class': 'link-card', href: href }, [
     iconName ? el('span', { 'class': 'tile-icon' }, icon(iconName)) : null,
-    el('span', { 'class': 'link-copy' }, [el('strong', { text: title }), about ? el('span', { text: about }) : null, extra ? el('small', { text: extra }) : null])
+    el('span', { 'class': 'link-copy' }, [el('strong', { text: title, lang: langs && langs.title }), about ? el('span', { text: about, lang: langs && langs.summary }) : null, extra ? el('small', { text: extra }) : null])
   ]);
 }
 
@@ -253,7 +253,9 @@ function packageItemCard(found, showPackage) {
   var file = itemFile(item);
   var about = [t('item.' + item.kind), file && item.kind !== 'guide' ? formatBytes(file.size) : null].filter(Boolean).join(' · ');
   if (showPackage && item.kind === 'map') { about += ' · ' + pick(found.entry.title); }
-  return linkCard('#item=' + found.entry.id + '/' + item.id, pick(item.title), pick(item.summary), { map: 'map', download: 'download', document: 'guide' }[item.kind] || 'book', about);
+  return linkCard('#item=' + found.entry.id + '/' + item.id, pick(item.title), pick(item.summary), { map: 'map', download: 'download', document: 'guide' }[item.kind] || 'book', about, {
+    title: pickLanguage(item.title), summary: pickLanguage(item.summary)
+  });
 }
 
 function itemFacts(found) {

@@ -6,6 +6,8 @@ export const ES = {
   "Collection incomplete or includes private files. Check it before planning.": "La colección está incompleta o contiene archivos privados. Revísela antes de planificar.",
   "No matching public files.": "No hay archivos públicos que coincidan.",
   "Cannot compare sizes.": "No se pueden comparar los tamaños.",
+  "Shortfall: {size}.": "Faltan {size}.",
+  "Remaining budget: {size}.": "Presupuesto restante: {size}.",
   "Over the byte budget.": "Supera el límite de bytes.",
   "Within the byte budget.": "Dentro del límite de bytes.",
   "Public files counted: {n}. Bytes: {size}.": "Archivos públicos: {n}. Bytes: {size}.",
