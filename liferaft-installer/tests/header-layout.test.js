@@ -15,13 +15,14 @@ test('installer header keeps its development badge readable on narrow screens', 
     await page.size(w,800,false); await page.media({'prefers-color-scheme':mode});
     const header = await page.eval(`(() => { const badge=document.getElementById('test'), logo=document.querySelector('header img'), title=logo.nextElementSibling;
       const b=badge.getBoundingClientRect(), l=logo.getBoundingClientRect(), n=title.getBoundingClientRect();
-      return { label:badge.textContent, visible:!!badge.getClientRects().length, contained:b.left>=0 && b.right<=innerWidth+1 && n.right<=innerWidth+1,
-        readable:badge.scrollWidth<=badge.clientWidth+1 && title.scrollWidth<=title.clientWidth+1,
-        logoWidth:l.width, logoHeight:l.height, overlap: !(b.bottom<=n.top || b.top>=n.bottom || b.right<=n.left || b.left>=n.right) }; })()`);
+      const hit=(a,c)=>!(a.bottom<=c.top || a.top>=c.bottom || a.right<=c.left || a.left>=c.right);
+      return { label:badge.textContent, visible:!!badge.getClientRects().length, contained:[b,n,l].every(r=>r.left>=0 && r.right<=innerWidth+1),
+        readable:[badge,title].every(e=>e.scrollWidth<=e.clientWidth+1 && e.scrollHeight<=e.clientHeight+1),
+        logoWidth:l.width, logoHeight:l.height, overlap:hit(b,n)||hit(b,l)||hit(n,l) }; })()`);
     assert.equal(header.label,'Development version');
     assert.ok(header.visible && header.contained && header.readable, w+' badge and title readable');
     assert.equal(header.logoWidth,44); assert.equal(header.logoHeight,44);
-    assert.equal(header.overlap,false,w+' no title/badge overlap');
+    assert.equal(header.overlap,false,w+' no logo/title/badge overlap');
     assert.deepEqual((await page.eval(CONTRAST)).bad,[],w+' contrast');
     assert.deepEqual((await page.eval(LAYOUT)).wide||[],[],w+' layout');
     assert.ok(await page.eval('document.documentElement.scrollWidth <= innerWidth'),w+' page width');

@@ -209,9 +209,15 @@
     if (!d.boards.length) return show('This board is not supported', about_device(d), box('bad', p(d.problem)), p('Nothing was changed.'), home());
     const names = d.boards.map((id) => about.boards.find((b) => b.id === id));
     const radios = names.map((b) => el('label', null, el('input', { type: 'radio', name: 'board', value: b.id, checked: !!d.running && d.running.board === b.id }), el('span', null, el('strong', null, b.name))));
-    show('Is this your board?', about_device(d), box('', el('h2', null, 'Which board is it?'), p('The chip fits. The installer cannot see which board the chip sits on. Compare the name printed on it.'), radios),
+    const boardError = el('p', { id: 'board-error', role: 'alert' });
+    for (const label of radios) label.addEventListener('change', () => { boardError.textContent = ''; });
+    show('Is this your board?', about_device(d), box('', el('h2', null, 'Which board is it?'), p('The chip fits. The installer cannot see which board the chip sits on. Compare the name printed on it.'), radios, boardError),
       button('Save its software and continue', go(async () => {
-        const board = main.querySelector('input[name=board]:checked')?.value; if (!board) return main.querySelector('input[name=board]').focus();
+        const board = main.querySelector('input[name=board]:checked')?.value;
+        if (!board) {
+          boardError.textContent = 'Select a board to continue.';
+          return main.querySelector('input[name=board]').focus();
+        }
         confirmInstall(d, board, await work('Saving what is on the board', 'plan-install', { device: d.device, board, gift: !!gift }, 'This takes two to ten minutes, depending on the USB connection. Leave the cable connected. Nothing is written to the board yet.'), gift);
       }, () => pick('install'))), home());
   }

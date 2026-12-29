@@ -1,0 +1,87 @@
+# Load regional resources for offline guests
+
+Start with one small item in the language and area your guests need. For example,
+try a fictional town library guide before preparing a whole collection.
+
+| What you have | Where to start |
+| --- | --- |
+| Full Hub computer preview | Prepare local files in the preview folders below. |
+| Classic Mini | Use the built-in guides. This profile has no card slot. |
+| Mini with a supported card slot | Prepare a compatible package or prepare individual files with the separate Windows Installer, if available. |
+| Command | Optionally estimate storage for files already in its library. |
+
+**Today the process is manual.** Choosing a region or product does not fetch,
+convert or publish resources. A future guided download and setup wizard is
+outside this workflow.
+
+## While you have internet
+
+- [ ] Choose the area, language and topic. Use the [regional source list](REGIONAL_RESOURCE_SOURCES.md)
+  to find a publisher. Check the actual item's coverage, edition and date.
+- [ ] Record its source link, license, required credit and next review date.
+  Check [permission to share](LICENSING_AND_REDISTRIBUTION.md) with guests.
+  Keep private information out. If permission is unclear, stop before sharing.
+- [ ] Check the product section below **before downloading**. Compare file size
+  with free space on both the preparation computer or phone and the target.
+  Leave room for indexing, unpacking and a separate working copy.
+- [ ] Save the permitted file and any required reader locally. Verify the
+  publisher's checksum if supplied. Keep the original and credits together.
+  A web bookmark alone will not work offline.
+
+## Full Hub computer preview
+
+Use the [Full Hub guide](../liferaft-pi/README.md#prepare-regional-resources).
+These paths start in `liferaft-pi` and assume the default preview settings.
+They describe a computer preview. Preparing a Pi card is a separate task.
+
+| Item | Where it goes | What to check |
+| --- | --- | --- |
+| Document | Directly in `library/documents` | For searchable text, use lowercase `.pdf` or `.html` and unique base names. PDF text extraction needs `pdftotext`. |
+| Kiwix book | Local `.zim` in `library/archives` | Prepare the matching Kiwix server archive in `library/tools` while connected. |
+| Street map | `library/maps` | Choose PMTiles v3 with a gzip-compressed index and gzip-compressed vector tiles. Raw `.osm.pbf` cannot open here. |
+
+- [ ] Follow [the refresh steps](../liferaft-pi/README.md#change-the-words)
+  for document text or map place lists after adding or replacing files.
+  Custom library settings can move documents and archives. Maps stay in
+  `library/maps` in this preview.
+- [ ] Open the running preview's guest page at `http://localhost:8090` on the
+  same computer. Check a document search, book article or local street.
+
+## Mini with a card slot
+
+Check the [board profile](DEVICE_COMPATIBILITY.md) and [FAT32 package rules](CONTENT_FORMAT.md).
+The XIAO ESP32-S3 Sense profile has emulator evidence only. Built-in guides
+work without a card. Choose one route for additional content.
+
+- [ ] **Complete Mini package on a phone.** Save the compatible `.lrpack`
+  before switching networks. Join the Mini's owner Wi-Fi. On the owner page,
+  open **Content** → **Add a package from this phone** → **Package file**.
+  Check the size and available space, then choose **Send to the Mini**.
+- [ ] **Individual supported file on a PC.** If you already have the complete Windows Installer folder, open [its instructions](../liferaft-installer/README.md) and choose
+  **Prepare an optional memory card** in the Windows Installer. Follow its
+  prompts for the intended card. Renaming a PDF to `.lrpack` will not work.
+- [ ] **For either route**, review the package in **Content**. Choose **Publish**
+  only when available and sharing is authorized. Sending alone does not publish.
+  If blocked, check the board, space, dependencies and package restrictions.
+  A publisher-marked private package cannot be shared with guests.
+
+## Optional Command storage estimate
+
+- [ ] Open **Content library** → **Plan content**. Choose **Product**,
+  **Collection** and **Kind**. Enter a whole-number **Storage budget (whole units)**
+  and select MiB or GiB. For example, try 512 MiB for a fictional sample collection.
+- [ ] Compare the public file count and bytes with your list. Missing files are
+  excluded. Check incomplete collections, private files and overdue reviews.
+  Leave private files private. Reduce the selection if over budget.
+- [ ] Product choice changes guidance only. It does not filter incompatible
+  files. The estimate neither saves nor transfers anything. Check actual free
+  space separately. [Depot](../liferaft-depot/README.md) also keeps package
+  planning separate from installation.
+
+## Check before relying on the copy
+
+- [ ] With internet unavailable, keep the local connection needed for your
+  product. Open the item again as a guest. Check the language, date, readable
+  text or map coverage, credits and absence of private material.
+- [ ] If it fails, keep the working copy. Check the format, reader, location
+  and guest visibility. Repeat the guest test after each correction.

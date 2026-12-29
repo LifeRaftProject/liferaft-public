@@ -25,4 +25,6 @@ The table describes current documented features and limits, not fully qualified 
 - Need to look after several hubs? Read [Command's current status and limitations](../liferaft-command/README.md) and the [documented screen scope](../liferaft-command/docs/SCREENS.md). It is not required for a standalone Mini or hub. Do not assume released firmware supports check-in.
 - Preparing a Mini? [Installer](../liferaft-installer/README.md) documents Windows 10/11 setup, backup and restore with a data-capable USB connection. Check the exact profile and package requirements; the Installer is not the device people browse during an outage.
 
+Once you choose an edition, use the [regional content checklist](REGIONAL_CONTENT_CHECKLIST.md) to check file formats and storage before downloading.
+
 These are development projects, not a guarantee of emergency communications, support, or local service availability. The informational public website is separate from a deployment; it does not provide emergency assistance. Do not rely on a development build as your only source of important information.

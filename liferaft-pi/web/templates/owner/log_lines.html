@@ -1,7 +1,7 @@
 {% macro lines(entries) %}
 <ul class="log">
 {% for e in entries %}<li{% if e.bad %} class="bad"{% endif %}><p class="fine">{{ e.at }}{% if not e.sure %} (clock not checked){% endif %}</p>
-<p>{{ e.text }}{% if e.seen %} It was on at least until {{ e.seen }}.{% endif %}{% if e.times > 1 %} This happened {{ e.times }} times, the last time {{ e.last }}.{% endif %}</p>
+<p>{% if e.bad %}<strong>Flagged:</strong> {% endif %}{{ e.text }}{% if e.seen %} It was on at least until {{ e.seen }}.{% endif %}{% if e.times > 1 %} This happened {{ e.times }} times, the last time {{ e.last }}.{% endif %}</p>
 {% if e.detail %}<details><summary>What the program said</summary><p class="fine">{{ e.detail }}</p></details>{% endif %}</li>
 {% endfor %}</ul>
 {% endmacro %}

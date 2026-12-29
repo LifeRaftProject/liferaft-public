@@ -4,6 +4,8 @@ Created by Robel. This is a separate optional host, not a replacement for the
 ESP32 firmware and not an Android guest-only application. No Command required.
 **Development source:** the published [Android 0.3.0-alpha.5 prerelease](https://github.com/LifeRaftProject/liferaft-public/releases/tag/android-v0.3.0-alpha.5) includes a signed Android 8+ test APK. For the matching build source, use the release's attached source ZIP; this repository snapshot is not a new released APK. Native Wi-Fi pairing and end-to-end transfers on physical devices remain unverified.
 
+**Joining as a guest?** [Open the guest quick guide](../../liferaft-docs/GUEST_QUICK_START.md). You only need a browser and the guest connection details.
+
 ## First launch from this source tree
 
 These steps cover **0.1.0-dev** on Android 8 or later. The alpha.5 APK is a

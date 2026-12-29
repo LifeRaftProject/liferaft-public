@@ -33,7 +33,12 @@ test('every page', { timeout: 110000 }, async (t) => {
   await click('Install Life Raft Mini'); await page.until("[...document.querySelectorAll('button')].some((e) => e.textContent === 'Continue')", 'ports'); await at('Install Life Raft Mini');
   await click('Continue'); await at('Is this your board?'); assert.match(await page.eval('document.querySelector("main").innerText'), /esphome 2026\.1\.0/);
   assert.equal(await page.eval("!!document.querySelector('input[name=board]:checked')"), false, 'the board is never chosen for the person');
-  await check('input[name=board]'); await click('Save its software and continue'); await at('Ready to install'); assert.equal(b.writes, 0);
+  await click('Save its software and continue');
+  assert.equal(await page.eval("document.querySelector('#board-error').textContent"), 'Select a board to continue.');
+  assert.equal(await page.eval("document.activeElement === document.querySelector('input[name=board]')"), true);
+  await check('input[name=board]');
+  assert.equal(await page.eval("document.querySelector('#board-error').textContent"), '');
+  await click('Save its software and continue'); await at('Ready to install'); assert.equal(b.writes, 0);
   await assert.rejects(click('Install now'), /switched off/); await check('input[type=checkbox]'); await click('Install now'); await at('Your device is ready for its owner.');
   await click('Show the first Wi-Fi password'); await at('Connect your phone'); await click('I finished the setup on my phone'); await at('The setup is not finished yet');
   b.flash[b.settings] = 1; await click('Check again'); await at('Your Mini has its owner'); await click('Print cards'); await at('Print cards'); await click('Back to the start'); await title('What would you like to do?');

@@ -6,9 +6,11 @@ var step = 0;
 var device = null;
 var wish = null;
 var done = null;
+var refreshSetupMessage = null;
 
 function begin() {
   call('GET', '/api/v1/setup/status', { answer: 'setup-status.json' }).then(function (status) {
+    refreshSetupMessage = null;
     device = status;
     if (!wish) {
       wish = {
@@ -19,11 +21,17 @@ function begin() {
     show();
   }, function (problem) {
     var owned = problem.kind === 'refused' && problem.code === 'not_found';
-    message(owned ? t('setup.owned') : explain(problem), owned ? el('a', { 'class': 'btn', href: CONFIG.pages.admin, text: t('setup.to_owner') }) : el('button', { type: 'button', 'class': 'btn', text: t('again'), on: { click: begin } }));
+    message(function () { return owned ? t('setup.owned') : explain(problem); }, owned ? el('a', { 'class': 'btn', href: CONFIG.pages.admin, 'data-i18n': 'setup.to_owner', text: t('setup.to_owner') }) : el('button', { type: 'button', 'class': 'btn', 'data-i18n': 'again', text: t('again'), on: { click: begin } }));
   });
 }
 
-function message(text, action) { add(clear(byId('wizard')), [el('p', { role: 'status', 'data-testid': 'setup-message', text: text }), action]); byId('steps').hidden = true; }
+function message(text, action) {
+  var status = el('p', { role: 'status', 'data-testid': 'setup-message' });
+  refreshSetupMessage = function () { status.textContent = text(); };
+  refreshSetupMessage();
+  add(clear(byId('wizard')), [status, action]);
+  byId('steps').hidden = true;
+}
 
 /* A suggestion from the phone's language, such as en-US. The owner sees and checks it. */
 function guessRegion() {
@@ -304,7 +312,7 @@ document.addEventListener('DOMContentLoaded', function () {
   translatePage();
   setUpDisplayControls();
   byId('skip').addEventListener('click', function (event) { event.preventDefault(); byId('main').focus(); });
-  languageListeners.push(function () { if (done || !device) { return; } READ[STEPS[step]](true); show(); });
+  languageListeners.push(function () { if (refreshSetupMessage) { refreshSetupMessage(); return; } if (done || !device) { return; } READ[STEPS[step]](true); show(); });
   begin();
 });
 

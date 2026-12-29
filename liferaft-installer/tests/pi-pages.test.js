@@ -27,7 +27,10 @@ test('every Raspberry Pi page', { timeout: 110000 }, async (t) => {
   assert.equal(await page.eval("document.activeElement === document.querySelector('input[type=file]')"), true);
   assert.equal(await page.eval("document.querySelector('input[type=file]').getAttribute('aria-invalid')"), 'true');
   assert.equal(await page.eval("document.querySelector('input[type=file]').getAttribute('aria-describedby')"), 'file-error');
-  await page.eval(`(() => { const d = new DataTransfer(); d.items.add(new File([Uint8Array.from(atob(${JSON.stringify(updateFile('2.0.0-beta.5').toString('base64'))}), (c) => c.charCodeAt(0))], 'x.liferaft')); document.querySelector('input[type=file]').files = d.files; })()`);
+  await page.eval(`(() => { const d = new DataTransfer(); d.items.add(new File([Uint8Array.from(atob(${JSON.stringify(updateFile('2.0.0-beta.5').toString('base64'))}), (c) => c.charCodeAt(0))], 'x.liferaft')); const input = document.querySelector('input[type=file]'); input.files = d.files; input.dispatchEvent(new Event('change', { bubbles: true })); })()`);
+  assert.equal(await page.eval("document.querySelector('#file-error').textContent"), '');
+  assert.equal(await page.eval("document.querySelector('input[type=file]').getAttribute('aria-invalid')"), null);
+  assert.equal(await page.eval("document.querySelector('input[type=file]').getAttribute('aria-describedby')"), null);
   await click('Continue'); await at('Update to 2.0.0-beta.5?'); assert.equal(h.version, '2.0.0-beta.4'); assert.match(await page.eval('document.body.innerText'), /One new thing/); await assert.rejects(click('Update now'), /switched off/);
   await page.eval("document.querySelector('input[type=checkbox]').click()"); await click('Update now'); await at('Your Life Raft is up to date'); await click('Sign out and go back to the start'); await at('What would you like to do?');
   const pick = async (x) => { await click(x); await page.until("[...document.querySelectorAll('button')].some((e) => e.textContent === 'My device is a Raspberry Pi')", x); await click('My device is a Raspberry Pi'); };
