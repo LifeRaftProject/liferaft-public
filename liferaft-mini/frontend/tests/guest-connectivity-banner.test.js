@@ -52,6 +52,28 @@ for (const language of ['en', 'es']) {
       await page.guideRequests[language];
       assert.equal(nodes.state.hidden, true);
       assert.equal(page.shortcuts()[0].attrs.href, '#guide=example');
+
+      if (state === 'saved') {
+        // A cached index can still list a map without the image being on this phone.
+        const town = require('../demo/fixtures').packages().find(one => one.manifest.id === 'example-town');
+        const { id, version, index } = town.manifest;
+        catalog.time = { unix: null };
+        catalog.packages = [{ id, version, index }];
+        const key = page.packageKey(catalog.packages[0]);
+        page.known.packages[key] = { items: JSON.parse(town.files[index].body).items };
+        connected = false;
+        await page.refresh();
+        const warning = nodes.state.children[0].attrs.text;
+        assert.match(warning, /12:34/);
+        assert.match(warning, language === 'en' ? /listed files.*Wi-Fi/i : /archivos de la lista.*Wi-Fi/i);
+        assert.equal(page.shortcuts()[0].attrs.href, '#guide=example');
+        assert.equal(page.mapsPresentation().status, 'saved');
+        assert.equal(page.mapsPresentation().items[0].item.id, 'town-map');
+        delete page.known.packages[key];
+        assert.equal(page.mapsPresentation().items.length, 0);
+        assert.equal(page.mapsPresentation().status, 'saved');
+        assert.equal(page.shortcuts()[0].attrs.href, '#guide=example');
+      }
     });
   }
 }
