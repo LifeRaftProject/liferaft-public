@@ -18,8 +18,9 @@ button.second{background:transparent;color:var(--ink)}button:disabled{opacity:.5
 :focus-visible{outline:3px solid var(--ink);outline-offset:3px}
 label{display:flex;gap:.7rem;align-items:flex-start;margin:.7rem 0}input[type=checkbox],input[type=radio]{width:22px;height:22px;flex:none;margin-top:.15rem;accent-color:var(--teal2)}
 input[type=text],input[type=password]{font:inherit;width:100%;max-width:26rem;min-height:46px;padding:.5rem .7rem;border:1px solid var(--teal2);border-radius:8px;background:var(--card);color:var(--ink);display:block}
-.profile label{flex-wrap:wrap}.profile label>:not([type=checkbox]):not([type=file]){flex:1 1 14rem;min-width:0;max-width:100%;font:inherit}.profile label.check{flex-wrap:nowrap}.profile label.check>input{flex:none}.profile [hidden]{display:none}.profile input[type=file]{max-width:100%}
+.profile label{flex-wrap:wrap}.profile label>:not([type=checkbox]):not([type=file]){flex:1 1 14rem;min-width:0;max-width:100%;font:inherit}.profile label.check{flex-wrap:nowrap}.profile label.check>input{flex:none}.profile [hidden]{display:none}input[type=file]{max-width:100%}
 dl{display:grid;grid-template-columns:minmax(8rem,auto) 1fr;gap:.3rem 1.2rem;margin:.4rem 0}dt{color:var(--soft)}dd{margin:0;overflow-wrap:anywhere}
+@media(max-width:600px){dl{grid-template-columns:minmax(0,1fr)}dt{overflow-wrap:anywhere}}
 .steps{list-style:none;padding:0;margin:.4rem 0}.steps li{padding:.35rem 0 .35rem 2rem;position:relative}
 .steps li::before{content:"";position:absolute;left:.2rem;top:.75rem;width:.9rem;height:.9rem;border-radius:50%;border:2px solid var(--orange)}
 .steps li.done::before{content:"✓";border:0;top:.3rem;color:var(--good);font-weight:700}

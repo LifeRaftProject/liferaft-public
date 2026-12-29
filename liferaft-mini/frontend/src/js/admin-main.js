@@ -121,7 +121,7 @@ function showTab(name, keepPlace) {
   byId('tabs').hidden = false;
   paintTabs();
   add(clear(byId('panel')), [el('h1', { id: 'tab-title', tabindex: '-1', text: t('tab.' + name) })].concat(PANELS[name]()));
-  if (!keepPlace) { byId('tab-title').focus({ preventScroll: true }); window.scrollTo(0, 0); }
+  if (!keepPlace) { byId('tab-title').focus({ preventScroll: true }); window.scrollTo(0, 0); byId('tab-title').scrollIntoView({ block: 'nearest' }); }
 }
 
 /* The messages tab says how many messages wait for the owner. */
