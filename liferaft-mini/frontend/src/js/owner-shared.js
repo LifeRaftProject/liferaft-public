@@ -184,11 +184,15 @@ function printGuestCard() { document.body.classList.add('print-card'); window.pr
 
 /* Asks before something that can't be taken back. No browser window, because small Wi-Fi windows block those. */
 function askFirst(place, text, yes, action) {
+  var launcher = document.activeElement;
   add(clear(place), el('div', { 'class': 'callout caution', role: 'alertdialog', 'aria-label': text }, [
     el('p', { text: text }),
     el('p', { 'class': 'row' }, [
       el('button', { type: 'button', 'class': 'btn danger', 'data-testid': 'confirm-yes', text: yes, on: { click: function () { clear(place); action(); } } }),
-      el('button', { type: 'button', 'class': 'btn quiet', 'data-testid': 'confirm-no', text: t('cancel'), on: { click: function () { clear(place); } } })
+      el('button', { type: 'button', 'class': 'btn quiet', 'data-testid': 'confirm-no', text: t('cancel'), on: { click: function () {
+        clear(place);
+        if (launcher && launcher.isConnected) { launcher.focus(); }
+      } } })
     ])
   ]));
   place.querySelector('[data-testid="confirm-no"]').focus();

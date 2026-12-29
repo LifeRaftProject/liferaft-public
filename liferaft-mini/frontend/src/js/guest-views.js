@@ -380,9 +380,23 @@ function mapViewer(item, address) {
     whole.disabled = !ready;
     placeButtons.forEach(function (button) { button.disabled = !ready; });
   }
+  function sizeSheet() {
+    var width = sizes[at] + '%';
+    if (ready && picture && picture.naturalWidth && picture.naturalHeight) {
+      var style = getComputedStyle(frame);
+      var height = parseFloat(style.maxHeight) - parseFloat(style.borderTopWidth) - parseFloat(style.borderBottomWidth);
+      if (height > 0) {
+        var available = frame.getBoundingClientRect().width - parseFloat(style.borderLeftWidth) - parseFloat(style.borderRightWidth);
+        var limit = height * picture.naturalWidth / picture.naturalHeight * sizes[at] / 100;
+        if (limit >= 1 && limit < available * sizes[at] / 100) { width = 'min(' + width + ', ' + Math.floor(limit) + 'px)'; }
+      }
+    }
+    sheet.style.width = width;
+  }
   function zoom(step) {
     at = step === 0 ? 0 : Math.max(0, Math.min(sizes.length - 1, at + step));
-    sheet.style.width = sizes[at] + '%';
+    sizeSheet();
+    if (at === 0) { frame.scrollLeft = 0; frame.scrollTop = 0; }
     controls();
   }
   function button(text, step) { return el('button', { type: 'button', 'class': 'btn quiet', text: text, on: { click: function () { zoom(step); } } }); }
@@ -425,7 +439,7 @@ function mapViewer(item, address) {
     next.addEventListener('load', function () {
       if (!finish()) { return; }
       var focused = document.activeElement === message;
-      ready = true; frame.hidden = false; status.hidden = true; controls();
+      ready = true; frame.hidden = false; status.hidden = true; sizeSheet(); controls();
       if (focused) { frame.focus({ preventScroll: true }); }
     });
     function fail() {
