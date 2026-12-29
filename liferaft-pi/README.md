@@ -30,7 +30,7 @@ says its password is in front of you when you sign in.
 
 ## Prepare regional resources
 
-1. Check the source, date, area and language. Check the provider's terms for offline use, attribution and sharing. See the [redistribution guide](../liferaft-docs/LICENSING_AND_REDISTRIBUTION.md).
+1. Check the source, date, area and language. Check the provider's terms for offline use, attribution and sharing. See the [redistribution guide](../liferaft-docs/LICENSING_AND_REDISTRIBUTION.md). Browse [candidate regional resource sources](../liferaft-docs/REGIONAL_RESOURCE_SOURCES.md).
 2. Check free space and confirm that the local reader supports the file format.
 3. For the preview, put compatible documents in `library/documents`, archives in `library/archives` and street maps in `library/maps`. [Depot](../liferaft-depot/README.md) plans packages separately and does not populate these folders.
 4. Refresh the text copies or place lists as described [below](#change-the-words). Open a sample offline and try a search.
