@@ -53,7 +53,11 @@
   /* ---- First page ---- */
   const MINI = 'Life Raft Mini on an ESP32 board', PI = 'Life Raft on a Raspberry Pi';
   const start = go(async () => {
-    about = await ask('about');
+    const gen = screen;
+    let info;
+    try { info = await ask('about'); } catch (e) { if (screen !== gen) return; throw e; }
+    if (screen !== gen) return;
+    about = info;
     document.getElementById('test').hidden = about.channel === 'release'; document.getElementById('version').textContent = 'Installer ' + about.installer;
     const item = (title, text, on) => el('li', null, el('button', { type: 'button', on }, el('strong', null, title), text));
     show('What would you like to do?',

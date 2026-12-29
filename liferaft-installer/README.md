@@ -1,6 +1,6 @@
 # Life Raft Installer
 
-If you downloaded the ZIP file, extract the entire ZIP to a folder on your PC. Open the extracted folder, not the ZIP file. Double-click **`Install Life Raft.cmd`**. It opens the installer in the browser. Everything runs on this PC.
+If you downloaded the ZIP file, extract the entire ZIP to a folder on your PC. Open the extracted folder, not the ZIP file. Double-click **`Install Life Raft.cmd`**. It opens the installer in the browser. Everything runs on this PC. Keep the installer's small window open until you're done.
 
 ## For developers
 

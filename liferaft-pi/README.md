@@ -35,8 +35,9 @@ says its password is in front of you when you sign in.
 | Private Wi-Fi "Life Raft" | `http://liferaft/` or `http://192.168.51.1/` | Your dashboard. The first time, it explains the certificate |
 
 The name works because the hub answers all questions for names on its own Wi-Fi.
-No domain, no Cloudflare and no internet is involved. A phone that uses a private
-DNS or its own data connection may not find the name, but the number always works.
+No domain, no Cloudflare and no internet is involved. If the name does not resolve,
+connect to the intended Life Raft Wi-Fi and try the corresponding numeric address
+in the table. Access depends on the hub and your phone's network connection.
 
 ## Put it on a memory card
 
