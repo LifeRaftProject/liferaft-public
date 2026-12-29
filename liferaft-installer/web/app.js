@@ -133,7 +133,7 @@
           country: country.value.trim().toUpperCase() || null, emergency_number: number.value.trim() || null, power_mode: power.value,
           owner_secret: custom.checked ? names.owner : undefined, guest_secret: access.value === 'password' && customGuest.checked ? names.guest : undefined });
         status.textContent = 'Profile ready. No device has been changed.'; faults.replaceChildren(); return true;
-      } catch (e) { result.value = ''; status.textContent = 'This profile cannot be made yet.'; faults.replaceChildren(...(e.problems || []).map((x) => el('li', null, LRSetupConfig.explain({ ...x, line: undefined })))); return false; }
+      } catch (e) { result.value = ''; status.textContent = 'This profile cannot be made yet.' + ((e.problems || []).length ? ' See the issues below.' : ''); faults.replaceChildren(...(e.problems || []).map((x) => el('li', null, LRSetupConfig.explain({ ...x, line: undefined })))); return false; }
     };
     const apply = (name) => { const s = PRESETS[name][1]; access.value = s.access; count.value = s.max_guests; duration.value = s.session_minutes; power.value = s.power_mode; };
     preset.addEventListener('change', () => { apply(preset.value); update(); });
@@ -146,7 +146,7 @@
       const text = file.size > 8192 ? null : await file.text();
       opened.value = '';
       const c = text === null ? { ok: false, problems: [{ code: 'too_large' }] } : LRSetupConfig.check(text, '', { without_secrets: true });
-      if (!c.ok) { status.textContent = 'That file was not opened.'; faults.replaceChildren(...c.problems.map((x) => el('li', null, LRSetupConfig.explain(x)))); return; }
+      if (!c.ok) { status.textContent = 'That file was not opened.' + (c.problems.length ? ' See the issues below.' : ''); faults.replaceChildren(...c.problems.map((x) => el('li', null, LRSetupConfig.explain(x)))); return; }
       const s = c.settings;
       hardware.value = s.hardware; ssid.value = s.ssid || ''; access.value = s.access; count.value = s.max_guests ?? ''; duration.value = s.session_minutes ?? '';
       country.value = s.country || ''; number.value = s.emergency_number || ''; power.value = s.power_mode || 'EMERGENCY';
