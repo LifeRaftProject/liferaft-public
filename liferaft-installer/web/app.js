@@ -65,7 +65,7 @@
         item('Manage an existing Mini', 'Open its owner Wi-Fi, see its version, print cards.', () => pick('manage')),
         item('Prepare an optional memory card', 'Extra content for a Mini with a card slot.', cardPage)),
       el('h2', null, PI), el('ul', { className: 'choices' },
-        item('Install Life Raft on a Raspberry Pi', 'Make a memory card that starts a new Life Raft.', () => piPage('install')),
+        item('Raspberry Pi card availability', 'This installer cannot make a bootable card. See what is available.', () => piPage('install')),
         item('Update an existing Life Raft', 'Put a newer version on a Life Raft that already runs.', () => piPage('update'))),
       el('h2', null, 'Any device'), el('ul', { className: 'choices' },
         item('Back up a device', 'Save what is on it to this PC.', () => pick('backup')),
