@@ -1,0 +1,25 @@
+[
+  {
+    "reader": "kiwix",
+    "rights": "review-required",
+    "source": "https://lb.download.kiwix.org/zim/example/fictional_fractions_2025-01.zim",
+    "download_bytes": 1048576,
+    "media_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "digest_verified": false
+  },
+  {
+    "reader": "kiwix",
+    "rights": "review-required",
+    "source": "https://lb.download.kiwix.org/zim/example/fictional_fractions_2025-02.zim",
+    "download_bytes": 1572864,
+    "media_hash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "digest_verified": false
+  },
+  {
+    "reader": "kolibri",
+    "rights": "review-required",
+    "channel_id": "cccccccccccccccccccccccccccccccc",
+    "version": 3,
+    "published_size": 8388608
+  }
+]

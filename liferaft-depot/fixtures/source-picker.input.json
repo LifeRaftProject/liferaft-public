@@ -1,0 +1,39 @@
+[
+  {
+    "provider": "kiwix",
+    "title": "Fictional fraction puzzles",
+    "subject": "Math",
+    "links": [
+      {
+        "type": "application/x-zim",
+        "rel": "http://opds-spec.org/acquisition/open-access",
+        "href": "https://lb.download.kiwix.org/zim/example/fictional_fractions_2025-01.zim",
+        "length": "1048576"
+      }
+    ],
+    "checksum": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa  fictional_fractions_2025-01.zim"
+  },
+  {
+    "provider": "kiwix",
+    "title": "Fictional fraction puzzles",
+    "subject": "Math",
+    "links": [
+      {
+        "type": "application/x-zim",
+        "rel": "http://opds-spec.org/acquisition/open-access",
+        "href": "https://lb.download.kiwix.org/zim/example/fictional_fractions_2025-02.zim",
+        "length": "1572864"
+      }
+    ],
+    "checksum": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb  fictional_fractions_2025-02.zim"
+  },
+  {
+    "provider": "kolibri",
+    "title": "Fictional story workshop",
+    "subject": "Reading",
+    "id": "cccccccccccccccccccccccccccccccc",
+    "public": true,
+    "version": 3,
+    "published_size": 8388608
+  }
+]
