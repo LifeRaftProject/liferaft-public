@@ -9,7 +9,7 @@ For the Mini, the Raspberry Pi 4 full hub, the Windows Mini installer and option
 | For | Obtain and verify while online |
 | --- | --- |
 | Hub | Rust, curl and dependencies: `cargo fetch` in `liferaft-pi`; then build/test with `--offline`. |
-| Hub card | Raspberry Pi OS Lite image, matching Kiwix reader, authorized library/maps, radio/phone resources if used, update key. `tools/make-card.sh --check` lists missing inputs; follow the full [hub guide](../../liferaft-pi/README.md). |
+| Hub card | Raspberry Pi OS Lite image, matching Kiwix reader, [authorized library/maps](../REGIONAL_CONTENT_CHECKLIST.md#while-you-have-internet), radio/phone resources if used, update key. `tools/make-card.sh --check` lists missing inputs; follow the full [hub guide](../../liferaft-pi/README.md). |
 | Mini pages, installer, Command | Node.js 22.13 or newer for source builds; Edge or Chrome for browser tests. Prepare the complete installer and compatible signed firmware package; never assume a loose build is accepted. |
 | Mini firmware | ESP-IDF 5.5.7 in Ubuntu in WSL for this source; build dependencies and development signing keys must be prepared in advance. |
 

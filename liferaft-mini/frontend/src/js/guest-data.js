@@ -238,9 +238,15 @@ function searchEntries() {
     });
   }
   packageItems().forEach(function (found) {
+    var words = (found.item.keywords || []).concat(found.item.tags || []);
+    var map = found.item.kind === 'map' && found.item.map;
+    if (map) {
+      words.push(pick(map.area));
+      (map.places || []).forEach(function (place) { words.push(pick(place.name)); });
+    }
     out.push({
       href: '#item=' + found.entry.id + '/' + found.item.id, title: pick(found.item.title), summary: pick(found.item.summary),
-      words: (found.item.keywords || []).concat(found.item.tags || []).join(' '), text: '', kind: pick(found.entry.title)
+      words: words.join(' '), text: '', kind: pick(found.entry.title)
     });
   });
   currentNotices().forEach(function (notice) {

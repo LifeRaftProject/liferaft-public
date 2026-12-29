@@ -11,8 +11,9 @@ try a fictional town library guide before preparing a whole collection.
 | Command | Optionally estimate storage for files already in its library. |
 
 **Today the process is manual.** Choosing a region or product does not fetch,
-convert or publish resources. A future guided download and setup wizard is
-outside this workflow.
+convert or publish resources. [Depot](../liferaft-depot/README.md) checks
+approved packages and dependencies against its catalog. A plan can skip
+optional items. It does not download or install files or fill the preview library.
 
 ## While you have internet
 
@@ -30,20 +31,25 @@ outside this workflow.
 
 ## Full Hub computer preview
 
+**Keep private files outside the preview library.** On first start the
+[preview launcher](../liferaft-pi/tools/preview.sh) can share the whole catalog.
+
 Use the [Full Hub guide](../liferaft-pi/README.md#prepare-regional-resources).
 These paths start in `liferaft-pi` and assume the default preview settings.
 They describe a computer preview. Preparing a Pi card is a separate task.
 
 | Item | Where it goes | What to check |
 | --- | --- | --- |
-| Document | Directly in `library/documents` | For searchable text, use lowercase `.pdf` or `.html` and unique base names. PDF text extraction needs `pdftotext`. |
-| Kiwix book | Local `.zim` in `library/archives` | Prepare the matching Kiwix server archive in `library/tools` while connected. |
-| Street map | `library/maps` | Choose PMTiles v3 with a gzip-compressed index and gzip-compressed vector tiles. Raw `.osm.pbf` cannot open here. |
+| Document | Directly in `library/documents` | Match a [listed document](../liferaft-pi/content/library.toml) and supported language using `<id>-<language>.pdf` or `.html`. Keep base names unique. The [catalog](../liferaft-pi/crates/core/src/catalog.rs) skips unlisted files. PDF text extraction needs `pdftotext`. |
+| [Kiwix book](OFFLINE_LEARNING.md) | Local `.zim` in `library/archives` | Prepare the matching Kiwix server archive in `library/tools` while connected. |
+| [Street map](OFFLINE_STREET_MAPS.md) | `library/maps` | Choose PMTiles v3 with a gzip-compressed index and gzip-compressed vector tiles. Raw `.osm.pbf` cannot open here. |
 
 - [ ] Follow [the refresh steps](../liferaft-pi/README.md#change-the-words)
   for document text or map place lists after adding or replacing files.
   Custom library settings can move documents and archives. Maps stay in
   `library/maps` in this preview.
+- [ ] Start or restart the preview. At `http://localhost:8443`, open
+  **What Guests See**, review all selections and choose **Save what guests see**.
 - [ ] Open the running preview's guest page at `http://localhost:8090` on the
   same computer. Check a document search, book article or local street.
 
@@ -57,6 +63,8 @@ work without a card. Choose one route for additional content.
   before switching networks. Join the Mini's owner Wi-Fi. On the owner page,
   open **Content** → **Add a package from this phone** → **Package file**.
   Check the size and available space, then choose **Send to the Mini**.
+  Keep the page open and screen on. If a partial upload remains, select
+  the same file and choose **Continue sending** when shown.
 - [ ] **Individual supported file on a PC.** If you already have the complete Windows Installer folder, open [its instructions](../liferaft-installer/README.md) and choose
   **Prepare an optional memory card** in the Windows Installer. Follow its
   prompts for the intended card. Renaming a PDF to `.lrpack` will not work.
@@ -75,13 +83,15 @@ work without a card. Choose one route for additional content.
   Leave private files private. Reduce the selection if over budget.
 - [ ] Product choice changes guidance only. It does not filter incompatible
   files. The estimate neither saves nor transfers anything. Check actual free
-  space separately. [Depot](../liferaft-depot/README.md) also keeps package
-  planning separate from installation.
+  space separately.
 
 ## Check before relying on the copy
 
 - [ ] With internet unavailable, keep the local connection needed for your
-  product. Open the item again as a guest. Check the language, date, readable
+  product. On a Mini or Pi, switch from owner Wi-Fi to the
+  [guest network and address](GUEST_QUICK_START.md#which-address). For the
+  computer preview, stay on the same computer. In a fresh browser session,
+  open the actual file, article or street map. Check language, date, readable
   text or map coverage, credits and absence of private material.
 - [ ] If it fails, keep the working copy. Check the format, reader, location
   and guest visibility. Repeat the guest test after each correction.
