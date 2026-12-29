@@ -67,6 +67,7 @@
         item('Install Life Raft Mini', 'Put the program on a new board, or a newer version on a Mini.', () => pick('install')),
         item('Create a reusable setup profile', 'Choose settings once, then import the YAML on a new Mini. No passwords are included.', profilePage),
         item('Manage an existing Mini', 'Open its owner Wi-Fi, see its version, print cards.', () => pick('manage')),
+        item('Set up a device for somebody else', 'A clean device without anything of yours.', giftPage),
         item('Prepare an optional memory card', 'Extra content for a Mini with a card slot.', cardPage)),
       el('h2', null, PI), el('ul', { className: 'choices' },
         item('Raspberry Pi card availability', 'This installer cannot make a bootable card. See what is available.', () => piPage('install')),
@@ -75,8 +76,7 @@
         item('Back up a device', 'Save what is on it to this PC.', () => pick('backup')),
         item('Restore a device', 'Put a saved copy back.', () => pick('restore')),
         item('Recover access', 'For a lost password or passphrase.', () => pick('recover')),
-        item('Check device health', 'See if a device answers and what it runs.', () => pick('health')),
-        item('Set up a device for somebody else', 'A clean device without anything of yours.', giftPage)),
+        item('Check device health', 'See if a device answers and what it runs.', () => pick('health'))),
       el('details', null, el('summary', null, 'Advanced'), p('Mini program in this installer: ', about.version || 'none', about.channel === 'development' ? '. It is a test version, signed with a test key. It is not meant to be passed on.' : '.'),
         about.boards.map((b) => p(b.name, ': ', b.tested.map((t) => `${t.kind}, ${t.passed} checks passed on ${when(t.date)}`).join('; '), '. Not yet tested with phones.')),
         p('For developer tools and tests, see liferaft-installer/README.md in the Life Raft source repository.')));

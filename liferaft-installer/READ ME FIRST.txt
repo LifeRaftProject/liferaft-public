@@ -1,7 +1,7 @@
 LIFE RAFT INSTALLER
 
 1. Copy this whole folder to your PC. Do not open it inside the ZIP file.
-2. Connect your ESP32 board with a USB cable that carries data.
+2. If you plan to install or manage a Mini, connect your ESP32 board with a USB cable that carries data.
 3. Double-click "Install Life Raft".
 
 The installer opens in your browser. It works without internet. Keep its small

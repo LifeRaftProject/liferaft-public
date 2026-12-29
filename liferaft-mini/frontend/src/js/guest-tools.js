@@ -101,7 +101,7 @@ function memoryGame() {
     open = [];
     if (cards[pair[0].getAttribute('data-place')] === cards[pair[1].getAttribute('data-place')]) {
       found += 1;
-      pair.forEach(function (one) { one.className = 'game-card found'; });
+      pair.forEach(function (one) { one.className = 'game-card found'; one.setAttribute('aria-disabled', 'true'); });
     } else {
       locked = true;
       setTimeout(function () { pair.forEach(function (one) { face(one, false); }); locked = false; }, 900);

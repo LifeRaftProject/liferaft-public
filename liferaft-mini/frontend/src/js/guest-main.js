@@ -186,12 +186,13 @@ function renderEmergency() {
 function renderState() {
   var banner = byId('state');
   var status = byId('hotspot-status');
-  status.textContent = t('state.' + known.state);
+  var invalid = known.state === 'none' && known.problem && known.problem.kind === 'invalid';
+  status.textContent = invalid ? t('problem.invalid') : t('state.' + known.state);
   byId('hotspot-led').setAttribute('data-state', known.state);
   var text = null;
   var action = null;
   if (known.state === 'saved') { text = t('state.saved.text', { time: formatTime(Math.floor(known.receivedAt / 1000)) }); }
-  if (known.state === 'none') { text = t(known.problem && known.problem.kind === 'invalid' ? 'state.invalid.text' : 'state.none.text'); }
+  if (known.state === 'none') { text = t(invalid ? 'state.invalid.text' : 'state.none.text'); }
   if (known.state === 'live' && known.catalog.firmware !== CONFIG.version) {
     text = t('state.newer.text');
     action = el('button', { type: 'button', 'class': 'btn', text: t('reload'), on: { click: function () { location.reload(); } } });
