@@ -336,7 +336,7 @@ function itemView(value) {
   else {
     var download = item.kind === 'download';
     body = el('div', { 'class': 'card' }, [
-      el('a', { 'class': 'btn', href: address, download: download ? file.path.split('/').pop() : null, text: (download ? t('item.save') : t('item.read')) + ' (' + formatBytes(file.size) + ')' }),
+      el('a', { 'class': 'btn', href: address, 'data-package-file': true, download: download ? file.path.split('/').pop() : null, text: (download ? t('item.save') : t('item.read')) + ' (' + formatBytes(file.size) + ')' }),
       item.kind === 'article' ? el('p', { 'class': 'hint', text: t('item.leaves') }) : null
     ]);
   }

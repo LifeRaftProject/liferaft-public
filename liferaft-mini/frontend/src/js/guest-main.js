@@ -267,9 +267,9 @@ function updateItem(value) {
   var place = byId('page'), shownState = place.getAttribute('data-item-state');
   var next = itemAvailability(value).state;
   if (shownState === next) { return; }
-  /* Keep an open reader through uncertainty, but a current readable catalog
-     or index that establishes absence must not leave a withdrawn item listed. */
-  if (shownState === 'ready' && next !== 'missing') { return; }
+  /* Keep an open reader through uncertainty. A file link still needs the
+     card, so show the retry view when its listing cannot be confirmed. */
+  if (shownState === 'ready' && next !== 'missing' && !place.querySelector('[data-package-file]')) { return; }
   var previous = discoveryFocus(place);
   render(false);
   restoreDiscoveryFocus(place, previous);
