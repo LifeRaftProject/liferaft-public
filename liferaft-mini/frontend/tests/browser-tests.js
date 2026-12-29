@@ -84,6 +84,26 @@ const PASS = 'synthetic canary passphrase 7Q';
   await failing('a dropped connection is reported', 'drop', 'none');
   await failing('no answer at all is reported after 8 seconds', 'hang', 'none');
   await failing('with a saved catalog, its age is shown', 'drop', 'saved', 'keep');
+  await test('MINI-01: keyboard Retry keeps focus when the warning changes', async () => {
+    await open();
+    page.origins = [device.guest];
+    await page.fresh();
+    const words = require('../src/locales/guest.en.json');
+    let fault = 'drop';
+    device.control.fault = r => r.path.endsWith('/bootstrap') ? fault : null;
+    try {
+      await page.go(`${device.guest}/`);
+      await page.until(`document.querySelector('#state p').textContent === ${JSON.stringify(words['state.none.text'])}`);
+      await page.eval(`document.querySelector('#state-retry').focus()`);
+      fault = { status: 200, body: '{}' };
+      await page.key('Enter');
+      await page.until(`document.querySelector('#state p').textContent === ${JSON.stringify(words['state.invalid.text'])}`);
+      must(await page.eval(`document.activeElement.matches('#state-retry') && !document.querySelector('#state').hidden`), 'Retry lost focus');
+      fault = null;
+      await page.key('Enter');
+      await page.until(`document.querySelector('#state').hidden && document.querySelector('#hotspot-led').dataset.state === 'live'`);
+    } finally { device.control.fault = null; }
+  });
   await test('MINI-01: a late old answer never replaces a newer one', async () => {
     // The old request must actually start before the new refresh. A client
     // may defer fetch to a microtask and cancel it before the wire otherwise.
