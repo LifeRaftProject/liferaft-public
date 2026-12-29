@@ -267,7 +267,7 @@ function incomingParts() {
     parts.push(el('p', { 'class': 'row' }, el('button', { type: 'button', 'class': 'btn quiet', id: 'upload-reconcile-scan', text: t('content.scan'), disabled: Boolean(cardScan), on: { click: scanUploadState } })));
   }
   var picked = el('p', { 'class': 'hint', id: 'upload-chosen' });
-  var button = el('button', { type: 'button', 'class': 'btn', id: 'upload-send', text: t('upload.send'), disabled: true, on: { click: startUpload } });
+  var button = el('button', { type: 'button', 'class': 'btn', id: 'upload-send', 'aria-describedby': 'upload-chosen', text: t('upload.send'), disabled: true, on: { click: startUpload } });
   function offer() {
     if (!toSend) { return; }
     var manifest = toSend.manifest;
