@@ -45,8 +45,10 @@ window.liferaftPi = (what) => {
     restore: async () => {
       const { backups } = await ask('pi-backups'); if (!backups.length) return show('No backup found', box('warn', p('There is no Life Raft backup from this installer on this PC. A file that you saved on the dashboard can be restored there, on the Hub page.')), leave());
       const word = password('Password of that day');
-      show('Which backup?', box('', backups.map((b) => el('label', null, el('input', { type: 'radio', name: 'copy', value: b.name }), el('span', null, el('strong', null, when(b.created)), el('br'), `Version ${b.version}${b.vault ? ', with vault' : ', without vault'}`)))), box('', el('h2', null, 'The dashboard password from the day of the backup'), word), button('Continue', go(async () => {
-        const name = document.querySelector('input[name=copy]:checked')?.value; if (!name) return document.querySelector('input[name=copy]').focus(); if (!word.value) return word.focus();
+      const err = el('p', { role: 'alert' }), choices = box('', backups.map((b) => el('label', null, el('input', { type: 'radio', name: 'copy', value: b.name }), el('span', null, el('strong', null, when(b.created)), el('br'), `Version ${b.version}${b.vault ? ', with vault' : ', without vault'}`))), err);
+      choices.addEventListener('change', () => { err.textContent = ''; });
+      show('Which backup?', choices, box('', el('h2', null, 'The dashboard password from the day of the backup'), word), button('Continue', go(async () => {
+        const name = document.querySelector('input[name=copy]:checked')?.value; if (!name) { err.textContent = 'Choose a backup before continuing.'; return document.querySelector('input[name=copy]').focus(); } if (!word.value) return word.focus();
         const r = await work('Preparing the restore', 'pi-plan-restore', { name, password: word.value });
         sure('Put the backup back?', [p(`Passwords, Wi-Fi, choices, notices and vault become what they were on ${when(r.chosen.created)}.`), p('What is there now was saved on this PC just now.'), p('If the Wi-Fi password was different then, this PC has to join with the old one after the restart.')], 'Yes, replace the settings of my Life Raft.', 'Restore now', async () => { const h = await work('Restoring your Life Raft', 'pi-restore', { plan: r.plan, yes: true }, 'Do not switch off your Life Raft or this PC.'); show('Your settings are back', condition(h), leave()); }, again);
       }, again)), leave());

@@ -12,12 +12,14 @@ use axum::routing::{get, post};
 use liferaft_core::access::SignedIn;
 use liferaft_core::bands::{BANDS, Band};
 use liferaft_core::catalog::Kind;
+use liferaft_core::content::Group;
 use liferaft_core::control::{Answer, Ask, Status};
 use liferaft_core::lang::Lang;
 use liferaft_core::locale::{Country, Locale, Numbers, Units, dial};
 use liferaft_core::mode::{Choice, Mode};
 use liferaft_core::net::MINUTES;
 use liferaft_core::shelf::Selection;
+use minijinja::value::Serde;
 use minijinja::{Value, context};
 use std::collections::BTreeSet;
 use std::sync::Arc;
@@ -54,6 +56,8 @@ struct Said {
     packs: Vec<String>,
     /// What guests see. Only the maps among it count here.
     maps: Selection,
+    // Retain the original revision even when a validation error redisplays edited maps.
+    rev: String,
     band: String,
     open: bool,
     minutes: u32,
@@ -126,6 +130,7 @@ async fn second(State(owner): App, axum::Extension(who): Who, Form(fields): Post
         units: l.units,
         numbers: l.numbers.all().map(|(_, number)| number.to_string()),
         packs: l.packs,
+        rev: super::selection_mark(&maps),
         maps,
         band: l.band,
         open,
@@ -156,13 +161,38 @@ fn details(owner: &Owner, who: &SignedIn, said: &Said, problems: Vec<String>) ->
         .map(|c| context! { code => c.code, name => c.name, on => said.packs.iter().any(|p| p == c.code) })
         .collect();
     let library = owner.hub.library();
+    // Only street maps are editable here. Count the other files from saved
+    // choices even when redisplaying a form with a validation error.
+    let (selected, pending) = {
+        let inner = owner.hub.lock();
+        (inner.saved.selection.clone(), inner.saved.pending_selection.clone())
+    };
+    let mut groups = Vec::new();
+    let (mut total, mut shared, mut bytes) = (0, 0, 0);
+    for group in Group::ALL {
+        let (mut count, mut on, mut size) = (0, 0, 0);
+        for i in library.catalog.iter().filter(|i| i.kind != Kind::Map && i.group == group) {
+            count += 1;
+            on += usize::from(selected.contains(&i.key));
+            size += i.bytes;
+        }
+        if count > 0 {
+            groups.push(context! { name => super::group_name(group), count, on, size => web::size(size) });
+            total += count;
+            shared += on;
+            bytes += size;
+        }
+    }
     let maps: Vec<Value> = library
         .catalog
         .iter()
         .filter(|i| i.kind == Kind::Map)
         .map(|i| {
             let (title, size) = (i.title.get(Lang::En), web::size(i.bytes));
-            context! { key => i.key.as_str(), title, size, on => said.maps.contains(&i.key) }
+            context! {
+                key => i.key.as_str(), title, size,
+                on => said.maps.contains(&i.key), review => pending.contains(&i.key),
+            }
         })
         .collect();
     let numbers: Vec<Value> = NUMBERS
@@ -172,6 +202,7 @@ fn details(owner: &Owner, who: &SignedIn, said: &Said, problems: Vec<String>) ->
         .collect();
     let more = context! {
         step => 2,
+        rev => &said.rev,
         language => said.language.code(),
         country => said.country.code,
         country_name => said.country.name,
@@ -183,7 +214,14 @@ fn details(owner: &Owner, who: &SignedIn, said: &Said, problems: Vec<String>) ->
         us_units => said.units == Units::Us,
         numbers,
         packs,
+        local_pack => site.content.packs.contains(said.country.code),
         maps,
+        groups,
+        total,
+        shared,
+        size => web::size(bytes),
+        archives => library.catalog.iter().any(|i| i.kind == Kind::Archive),
+        check => Serde(owner.library_finding()),
         chosen_band => said.band.as_str(),
         usual_bands,
         other_bands,
@@ -209,6 +247,7 @@ fn typed(country: Country, fields: &[(String, String)]) -> Said {
         numbers: NUMBERS.map(|(name, _)| field(fields, name).trim().to_string()),
         packs: all("pack").collect(),
         maps: all("map").collect(),
+        rev: field(fields, "rev").to_string(),
         band: field(fields, "band").to_string(),
         open: field(fields, "mode") == "open",
         minutes: field(fields, "minutes").parse().unwrap_or(0),
@@ -262,24 +301,24 @@ async fn save(State(owner): App, axum::Extension(who): Who, Form(fields): Posted
         Err(wrong) => return details(&owner, &who, &said, wrong),
     };
     let first = owner.hub.is_new_here();
-    let library = owner.hub.library();
-    let maps: Vec<String> = library.catalog.iter().filter(|i| i.kind == Kind::Map).map(|i| i.key.clone()).collect();
     let hub = Arc::clone(&owner.hub);
-    let (words, open, chosen) = (said.words, said.open, said.maps);
     let kept = tokio::task::spawn_blocking(move || {
-        let before = hub.change_access(|saved| {
-            saved.locale = Some(locale);
-            saved.region = words;
-            saved.later = false;
-            saved.open_guests = open;
-            saved.selection.clone()
-        })?;
-        let mut selection = before.clone();
-        selection.retain(|key| !maps.contains(key));
-        selection.extend(maps.into_iter().filter(|key| chosen.contains(key)));
-        Some(selection == before || hub.publish(selection).inspect_err(|e| eprintln!("could not share: {e}")).is_ok())
+        hub.save_setup(
+            |selection| super::selection_mark(selection) == said.rev,
+            said.maps,
+            |saved| {
+                saved.locale = Some(locale);
+                saved.region = said.words;
+                saved.later = false;
+                saved.open_guests = said.open;
+            },
+        )
     });
-    let Ok(Some(shared)) = kept.await else { return web::redirect("/setup?problem=save") };
+    let shared = match kept.await {
+        Ok(Ok(shared)) => shared,
+        Ok(Err("changed")) => return web::redirect("/setup?problem=changed"),
+        _ => return web::redirect("/setup?problem=save"),
+    };
     let media = status(&owner).await.is_some_and(|s| s.modes.choice(Mode::Normal).media);
     let choice = Choice { minutes: said.minutes, media };
     let mut refused = None;
@@ -293,6 +332,7 @@ async fn save(State(owner): App, axum::Extension(who): Who, Form(fields): Posted
     match (refused, shared) {
         (Some(why), _) => web::redirect(&format!("/settings?problem={why}")),
         (None, false) => web::redirect("/settings?problem=share"),
+        (None, true) if field(&fields, "next") == "share" => web::redirect("/share?done=setup"),
         (None, true) => web::redirect(if first { "/?done=setup" } else { "/settings?done=setup" }),
     }
 }

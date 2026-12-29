@@ -230,7 +230,11 @@ var PANELS = {
             add(clear(results), facts(test.checks.map(function (one) { return [t('check_name.' + one.id), t('result.' + one.result) + (one.detail ? ' (' + one.detail + ')' : '')]; })));
           }, function () { clear(results); }).finally(function () { run.disabled = false; });
         } } }),
-        el('button', { type: 'button', 'class': 'btn quiet', id: 'save-report', text: t('diag.report'), on: { click: function () { press(place, send('GET', 'report', undefined, 'diagnostic-report.json'), t('diag.report.saved')).then(function (report) { saveFile('life-raft-mini-report.json', JSON.stringify(report, null, 2)); }, quietly); } } }),
+        el('button', { type: 'button', 'class': 'btn quiet', id: 'save-report', text: t('diag.report'), on: { click: function () {
+          press(place, send('GET', 'report', undefined, 'diagnostic-report.json').then(function (report) {
+            saveFile('life-raft-mini-report.json', JSON.stringify(report, null, 2));
+          }), t('diag.report.saved')).catch(quietly);
+        } } }),
         el('button', { type: 'button', 'class': 'btn quiet', id: 'show-log', text: t('diag.log'), on: { click: function (event) {
           var button = event.currentTarget;
           if (button.disabled) { return; }

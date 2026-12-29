@@ -3,7 +3,7 @@
 {% block main %}
 <h1 class="plate">{{ icon("settings") }}Where this hub is</h1>
 {% if step == 1 %}
-<p class="lead">The hub has guessed nothing. Say where it is, so that it shows the right time, units and emergency numbers. You can change all of it later in Settings.</p>
+<p class="lead">Choose a country to review local settings, emergency numbers and offline content. You can change these later in Settings.</p>
 <form class="card narrow" method="post" action="/setup">
 <input type="hidden" name="key" value="{{ key }}">
 <fieldset><legend>Language for phones that ask for neither, the hub's own screen and answers by radio</legend>
@@ -24,9 +24,10 @@
 <div class="buttons"><button class="quiet">Do this later</button></div>
 </form>
 {% else %}
-<p class="lead">This is what is usual in {{ country_name }}. Look it over, change what isn't right, and save.</p>
+<p class="lead">Review the settings for {{ country_name }}. Check the numbers and <a href="#offline">offline content</a> before saving.</p>
 <form class="stack" method="post" action="/setup/save">
 <input type="hidden" name="key" value="{{ key }}">
+<input type="hidden" name="rev" value="{{ rev }}">
 <input type="hidden" name="language" value="{{ language }}">
 <input type="hidden" name="country" value="{{ country }}">
 <input type="hidden" name="words" value="{{ words }}">
@@ -53,14 +54,35 @@
 {% for n in numbers %}<label>{{ n.label }}<input name="{{ n.name }}" value="{{ n.typed }}" inputmode="tel" maxlength="24" autocomplete="off"></label>
 {% endfor %}</section>
 
-<section class="card narrow">
-<h2>What fits this place</h2>
-{% if packs %}<fieldset><legend>Extra guides and phone numbers made for</legend>
+<section class="card narrow" id="offline">
+<h2>Offline content for {{ country_name }}</h2>
+<p>Setup uses what’s on this hub. It won’t download or delete files.</p>
+{% if not local_pack %}<p><b>No extra guides or numbers for {{ country_name }}.</b> Check the emergency numbers above. You can add local files in the Library after saving.</p>{% endif %}
+{% if packs %}<fieldset><legend>Include extra guides and numbers for</legend>
 {% for p in packs %}<label class="pick"><input type="checkbox" name="pack" value="{{ p.code }}"{% if p.on %} checked{% endif %}>{{ p.name }}</label>
 {% endfor %}</fieldset>{% endif %}
-{% if maps %}<fieldset><legend>Maps that guests see</legend>
-{% for m in maps %}<label class="pick"><input type="checkbox" name="map" value="{{ m.key }}"{% if m.on %} checked{% endif %}>{{ m.title }} ({{ m.size }})</label>
-{% endfor %}</fieldset>{% endif %}
+{% if maps %}<fieldset><legend>Street maps to share with guests</legend>
+<p class="fine">Changing country keeps your map choices. Check that each map covers your area.</p>
+{% for m in maps %}<label class="pick"><input type="checkbox" name="map" value="{{ m.key }}"{% if m.on %} checked{% endif %}><span>{{ m.title }} ({{ m.size }}){% if m.review %} <b>Review before sharing</b>{% endif %}</span></label>
+{% endfor %}</fieldset>
+{% else %}<p><b>No street maps on this hub.</b> Keep a separate map of your area until you install one.</p>{% endif %}
+</section>
+
+<section class="card narrow">
+<h2>Other library files</h2>
+{% if total %}<p><b>{{ shared }} of {{ total }} selected for guests</b> · {{ size }} total. Saving keeps these choices.</p>
+<details><summary>Review by category</summary>
+<ul class="picklist">{% for g in groups %}<li><span><b>{{ g.name }}</b><small>{{ g.on }} of {{ g.count }} selected · {{ g.size }}</small></span></li>{% endfor %}</ul>
+</details>
+{% else %}<p>No other files in the library.</p>{% endif %}
+{% if archives %}<p class="fine">Open the archives you need from the guest preview to check that the offline reader works.</p>
+{% else %}<p class="fine">No offline Wikipedia or other archives installed.</p>{% endif %}
+{% if check.level != "good" %}<p class="flash bad">{{ check.text | replace("The Library page says which.", "") }} <a href="/library/check" target="_blank" rel="noopener">See affected files (new tab)</a></p>
+{% elif total or maps %}<p class="fine">{{ check.text }} <a href="/library/check" target="_blank" rel="noopener">Check files (new tab)</a></p>{% endif %}
+</section>
+
+<section class="card narrow">
+<h2>Radio settings</h2>
 <label>LoRa radio region<select name="band">
 <option value="">Decide later</option>
 {% if usual_bands %}<optgroup label="Usual in {{ country_name }}">{% for b in usual_bands %}<option value="{{ b.name }}"{% if b.name == chosen_band %} selected{% endif %}>{{ b.title }} ({{ b.name }})</option>{% endfor %}</optgroup>{% endif %}
@@ -82,7 +104,11 @@
 <p class="fine">This turns nothing on. Guest Wi-Fi stays off until you turn it on.</p>
 </section>
 
-<div class="buttons"><button>Save</button><a class="button quiet" href="/setup">Back</a></div>
+<div class="buttons">
+<button>Save</button>
+{% if total or maps %}<button class="quiet" name="next" value="share">Save and review guest sharing</button>{% endif %}
+<a class="button quiet" href="/setup">Back</a>
+</div>
 </form>
 {% endif %}
 {% endblock %}

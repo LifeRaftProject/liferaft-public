@@ -4,8 +4,9 @@
 <h1>{{ t.search_title }}</h1>
 <form class="find" action="/{{ lang }}/search" role="search">
 <label for="q">{{ t.search_label }}</label>
-<div><input id="q" name="q" type="search" value="{{ q }}" placeholder="{{ t.search_hint }}" autocomplete="off" enterkeyhint="search"><button>{{ t.search_button }}</button></div>
+<div><input id="q" name="q" type="search" maxlength="120" value="{{ q }}" placeholder="{{ t.search_hint }}" autocomplete="off" enterkeyhint="search"><button>{{ t.search_button }}</button></div>
 </form>
+{% if hits %}
 {% if corrected %}<p>{{ t.search_corrected }} <b>{{ corrected }}</b>.</p>{% endif %}
 <ol class="hits">
 {% for h in hits %}
@@ -14,6 +15,14 @@
 {% if h.more %}<p class="fine">{{ t.search_more_pages }} {% for m in h.more %}<a href="/{{ lang }}/read/{{ h.key }}/{{ m }}">{{ m }}</a>{% if not loop.last %}, {% endif %}{% endfor %}</p>{% endif %}</li>
 {% endfor %}
 </ol>
+{% elif q %}<p>{{ t.search_none }}</p>{% endif %}
 {% if on_map %}<p><a class="button quiet" href="{{ on_map }}">{{ t.search_on_map }}</a></p>{% endif %}
-{% if q and not hits %}<p>{{ t.search_none }}</p><p><a class="button" href="/{{ lang }}/guides">{{ t.all_guides }}</a></p>{% endif %}
+{% if not hits %}
+<nav class="quick-topics" aria-label="{{ t.quick_try }}">
+<span>{{ t.quick_try }}</span>
+{% for kw in [t.q_water, t.q_food, t.q_bleach] %}<a href="/{{ lang }}/search?q={{ kw }}">{{ kw }}</a>{% endfor %}
+</nav>
+<p class="buttons"><a class="button" href="/{{ lang }}/guides">{{ t.all_guides }}</a>
+<a class="button quiet" href="/{{ lang }}/help">{{ t.help_title }}</a></p>
+{% endif %}
 {% endblock %}

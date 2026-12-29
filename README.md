@@ -4,6 +4,8 @@ An offline-first resource hub for emergencies, outages, travel and community use
 
 Phones nearby open guides, maps and messages in their browser, over Wi-Fi that needs no internet, no account and no app.
 
+**Joining as a guest?** [Open the guest quick guide](liferaft-docs/GUEST_QUICK_START.md).
+
 | Product | Folder | What it is |
 | --- | --- | --- |
 | Life Raft | `liferaft-pi` | Raspberry Pi 4 hub: local library, street maps, guest page, owner dashboard, optional LoRa radio |
