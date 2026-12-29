@@ -13,7 +13,7 @@ pub fn list<'a>(content: &Content, items: impl Iterator<Item = &'a Item>, lang: 
         let file = files.iter().find(|i| i.id == a.id)?;
         Some(context! {
             id => &a.id,
-            key => &file.key,
+            key => liferaft_core::catalog::app_family(&file.key),
             name => &a.name,
             radio => a.radio.get(lang),
             version => version(&file.file, &a.prefix),

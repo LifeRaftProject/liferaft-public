@@ -61,6 +61,8 @@ pub enum Place {
 pub struct Store {
     root: PathBuf,
     place: Place,
+    #[cfg(test)]
+    before_app_copy: Option<fn(&Item, &Path) -> io::Result<()>>,
 }
 
 /// A shelf that is open for reading.
@@ -245,7 +247,12 @@ pub fn read_pages(path: &Path) -> Vec<String> {
 
 impl Store {
     pub fn new(root: impl Into<PathBuf>, place: Place) -> Store {
-        Store { root: root.into(), place }
+        Store {
+            root: root.into(),
+            place,
+            #[cfg(test)]
+            before_app_copy: None,
+        }
     }
 
     /// The name that always leads to the shelf guests see now.
@@ -335,7 +342,17 @@ impl Store {
                 return Err(io::Error::other(format!("{} is not a plain file", item.file)));
             }
             let target = dir.join("files").join(&item.file);
-            self.put(&item.path, &target)?;
+            let meta = if item.kind == Kind::App {
+                // An in-place update must never rewrite an approved guest copy.
+                #[cfg(test)]
+                if let Some(before) = self.before_app_copy {
+                    before(item, &target)?;
+                }
+                copy_app(item, &target)?
+            } else {
+                self.put(&item.path, &target)?;
+                meta
+            };
             let copy = text.map(|t| t.join(format!("{}.txt", item.key))).filter(|p| p.is_file());
             if let Some(copy) = &copy {
                 self.put(copy, &dir.join("text").join(format!("{}.txt", item.key)))?;
@@ -345,6 +362,7 @@ impl Store {
             let modified = seconds(&meta);
             let crc32 = match item.kind {
                 Kind::Archive | Kind::Map => 0,
+                Kind::App => checksum(&target)?,
                 _ => match known.and_then(|k| k.get(&item.key)) {
                     Some(k) if k.item.bytes == meta.len() && k.modified == modified => k.crc32,
                     _ => checksum(&item.path)?,
@@ -511,6 +529,34 @@ impl Store {
     }
 }
 
+/// Read at most one byte beyond the reviewed size, even if the source
+/// keeps growing. Only the verified guest copy describes the download.
+#[cfg(unix)]
+fn copy_app(item: &Item, target: &Path) -> io::Result<fs::Metadata> {
+    use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
+
+    let limit = item.bytes.checked_add(1).ok_or_else(|| io::Error::other("invalid app size"))?;
+    let input = fs::File::open(&item.path)?;
+    let mode = input.metadata()?.permissions().mode() & 0o666;
+    let mut output = fs::OpenOptions::new().write(true).create_new(true).mode(0o600).open(target)?;
+    let copied = io::copy(&mut input.take(limit), &mut output)?;
+    let staged = output.metadata()?;
+    if copied != item.bytes || staged.len() != item.bytes
+        || crate::catalog::app_key(&item.id, &item.file, target)? != item.key
+    {
+        return Err(io::Error::other("phone app changed since review"));
+    }
+    output.set_permissions(fs::Permissions::from_mode(mode))?;
+    output.sync_all()?;
+    Ok(staged)
+}
+
+// Do not create a guest copy without private staging permissions.
+#[cfg(not(unix))]
+fn copy_app(_item: &Item, _target: &Path) -> io::Result<fs::Metadata> {
+    Err(io::Error::new(io::ErrorKind::Unsupported, "private app staging is unavailable on this platform"))
+}
+
 /// Changes whenever anything on the list does.
 fn fingerprint(items: &[ShelfItem]) -> io::Result<String> {
     use sha2::{Digest, Sha256};
@@ -555,6 +601,67 @@ mod tests {
             fs::read_dir(dir).unwrap().map(|e| e.unwrap().file_name().into_string().unwrap()).collect();
         out.sort();
         out
+    }
+
+    #[test]
+    fn curated_app_overrun_stops_after_one_extra_byte() {
+        let dir = tempfile::tempdir().unwrap();
+        let catalog = sample(dir.path());
+        let app = catalog.download("app-meshtastic").unwrap();
+        fs::write(&app.path, [b'X'; 4096]).unwrap();
+        let target = dir.path().join("partial");
+        assert!(copy_app(app, &target).is_err());
+        assert_eq!(fs::metadata(target).unwrap().len(), app.bytes + 1);
+    }
+
+    #[test]
+    fn curated_manifest_describes_verified_copy_after_source_changes() {
+        let dir = tempfile::tempdir().unwrap();
+        let catalog = sample(dir.path());
+        let app = catalog.download("app-meshtastic").unwrap();
+        let mut store = Store::new(dir.path().join("share"), Place::Link);
+        // The source is short at stat time, then restored before the copy.
+        fs::write(&app.path, b"x").unwrap();
+        fs::File::open(&app.path).unwrap().set_modified(std::time::UNIX_EPOCH).unwrap();
+        store.before_app_copy = Some(|item, _| fs::write(&item.path, b"an app"));
+        store.publish(&catalog, &pick(&[&app.key]), None).unwrap();
+        let shelf = store.current().unwrap();
+        let entry = shelf.get(&app.key).unwrap();
+        let staged = fs::metadata(shelf.path(entry)).unwrap();
+        assert_eq!(staged.len(), app.bytes);
+        assert_eq!(entry.item.bytes, staged.len());
+        assert_eq!(entry.modified, seconds(&staged));
+    }
+
+    #[test]
+    fn curated_copy_failure_discards_the_draft_without_changing_approval() {
+        let dir = tempfile::tempdir().unwrap();
+        let catalog = sample(dir.path());
+        let app = catalog.download("app-meshtastic").unwrap();
+        let other = catalog.download("app-meshcore").unwrap();
+        let root = dir.path().join("share");
+        let mut store = Store::new(&root, Place::Link);
+        let old = store.publish(&catalog, &pick(&[&app.key]), None).unwrap();
+        let chosen = pick(&[&other.key]);
+        let fail = || panic!("failed build must not commit approval");
+        store.before_app_copy = Some(|_, path| {
+            fs::write(path, b"partial")?;
+            Err(io::ErrorKind::StorageFull.into())
+        });
+        let err = store.publish_with(&catalog, &chosen, None, fail).unwrap_err();
+        assert_eq!(err.kind(), io::ErrorKind::StorageFull);
+        store.before_app_copy = None;
+        let original = fs::read(&other.path).unwrap();
+        fs::write(&other.path, [b'X'; 4096]).unwrap();
+        assert!(store.publish_with(&catalog, &chosen, None, fail).is_err());
+        let shelf = store.current().unwrap();
+        assert_eq!(shelf.manifest, old);
+        assert_eq!(names(&root.join("shelves")), [old.rev]);
+        assert_eq!(fs::read(shelf.path(shelf.get(&app.key).unwrap())).unwrap(), b"an app");
+        fs::write(&other.path, original).unwrap();
+        store.publish(&catalog, &chosen, None).unwrap();
+        let current = store.current().unwrap();
+        assert!(current.get(&other.key).is_some() && current.get(&app.key).is_none());
     }
 
     #[test]

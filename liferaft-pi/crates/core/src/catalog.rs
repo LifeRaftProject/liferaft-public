@@ -184,22 +184,26 @@ impl Catalog {
         Ok(())
     }
 
-    /// The newest file of each phone app. The key has no version in it, so
-    /// what guests may see stays the same after an update.
+    /// Offer only the newest curated file. A changed file needs a new choice.
     fn apps(&mut self, content: &Content, mut files: Vec<(String, PathBuf, u64)>) {
         files.retain(|(name, ..)| name.ends_with(".apk"));
         files.sort_by_cached_key(|(name, ..)| std::cmp::Reverse(numbers(name)));
+        let mut newest = BTreeMap::new();
         for (name, path, bytes) in files {
             let known = content.apps.list.iter().find_map(|a| Some((a, version(&name, &a.prefix)?)));
             let Some((app, version)) = known else {
                 self.notes.push(format!("{name} is not an app this hub knows, so it is not offered."));
                 continue;
             };
-            let key = format!("app-{}", app.id);
-            if let Some(newer) = self.items.get(&key) {
-                self.notes.push(format!("{name} is older than {}, so it is not offered.", newer.file));
+            if let Some(newer) = newest.get(&app.id) {
+                self.notes.push(format!("{name} is older than {newer}, so it is not offered."));
                 continue;
             }
+            newest.insert(&app.id, name.clone());
+            let Ok(key) = app_key(&app.id, &name, &path) else {
+                self.notes.push(format!("{name} could not be read. Check the file and scan again."));
+                continue;
+            };
             self.add(Item {
                 key,
                 kind: Kind::App,
@@ -230,6 +234,11 @@ impl Catalog {
         }
     }
 
+    /// Stable links on the private network. Guest selection always uses get.
+    pub fn download(&self, key: &str) -> Option<&Item> {
+        self.get(key).or_else(|| self.iter().find(|i| i.kind == Kind::App && app_family(&i.key) == key))
+    }
+
     pub fn get(&self, key: &str) -> Option<&Item> {
         self.items.get(key)
     }
@@ -245,6 +254,33 @@ impl Catalog {
     pub fn is_empty(&self) -> bool {
         self.items.is_empty()
     }
+}
+
+/// Stable address for links and pending reminders, never an approval.
+pub fn app_family(key: &str) -> &str {
+    match key.split_once('.') {
+        Some((family, _)) if family.starts_with("app-") => family,
+        _ => key,
+    }
+}
+
+/// Bind the versioned filename and the complete file to one sharing choice.
+pub(crate) fn app_key(id: &str, name: &str, path: &Path) -> std::io::Result<String> {
+    use sha2::{Digest, Sha256};
+    use std::io::Read;
+    let mut file = std::fs::File::open(path)?;
+    let mut hash = Sha256::new();
+    hash.update(name.as_bytes());
+    hash.update([0]);
+    let mut buffer = vec![0; 128 * 1024];
+    loop {
+        let n = file.read(&mut buffer)?;
+        if n == 0 {
+            break;
+        }
+        hash.update(&buffer[..n]);
+    }
+    Ok(format!("app-{id}.{}", crate::hex(&hash.finalize())))
 }
 
 /// The version in the name of an app file: `2.8.5` in `Meshtastic-2.8.5.apk`.
@@ -386,10 +422,10 @@ pub(crate) mod tests {
     fn the_newest_app_counts() {
         let dir = tempfile::tempdir().unwrap();
         let c = sample(dir.path());
-        let app = c.get("app-meshtastic").unwrap();
+        let app = c.download("app-meshtastic").unwrap();
         assert_eq!((app.kind, app.group, app.file.as_str()), (Kind::App, Group::Apps, "Meshtastic-2.10.0.apk"));
         assert!(app.source_url.as_ref().unwrap().ends_with("/releases/tag/v2.10.0"));
-        assert_eq!(c.get("app-meshcore").unwrap().title.es, "Aplicación MeshCore para teléfonos Android");
+        assert_eq!(c.download("app-meshcore").unwrap().title.es, "Aplicación MeshCore para teléfonos Android");
         for (file, why) in [
             ("Meshtastic-2.9.4.apk", "older than Meshtastic-2.10.0.apk"),
             ("Game-1.apk", "not an app this hub knows"),

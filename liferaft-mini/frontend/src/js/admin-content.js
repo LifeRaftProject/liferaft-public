@@ -13,7 +13,7 @@ function mapsOf(items) { return items.filter(function (item) { return item.kind 
 
 /* Lists are read one after another: the Mini reads them from the card. */
 function readLists() {
-  if (listsBusy || !owner.state || owner.tab !== 'content') { return; }
+  if (listsBusy || !owner.state || owner.tab !== 'content' || contentCardCapability() === 'no') { return; }
   var next = owner.state.content.packages.filter(function (one) { return one.state !== 'damaged' && !packageLists[one.manifest_sha256]; })[0];
   if (!next) { return; }
   listsBusy = true;
@@ -40,7 +40,14 @@ function showList(one) {
 function storageSummary() {
   var storage = owner.state.status.storage;
   var content = owner.state.content;
-  var parts = [el('p', { text: t('storage.' + storage.state) })];
+  var capability = contentCardCapability();
+  if (capability === 'no') { return [el('p', { text: t('storage.unsupported') })]; }
+  var parts = [];
+  if (capability === 'unverified') {
+    parts.push(el('p', { text: t('storage.unverified') }));
+    if (storage.state === 'none') { return parts; }
+  }
+  parts.push(el('p', { text: t('storage.' + storage.state) }));
   if (storage.state !== 'ok' || storage.total_bytes === null || storage.free_bytes === null) { return parts; }
   var known = content.packages.filter(function (one) { return one.state !== 'damaged'; }).map(function (one) { return packageLists[one.manifest_sha256]; }).filter(function (list) { return list && !list.problem; });
   var items = everything(known.map(function (list) { return list.items; }));
@@ -89,9 +96,12 @@ function fillPackages() {
 }
 
 function packageRows() {
+  var capability = contentCardCapability();
+  if (capability === 'no') { return [el('p', { text: t('content.builtin') })]; }
   var list = owner.state.content.packages;
   if (!list.length) {
     var state = owner.state.status.storage.state;
+    if (capability === 'unverified' && state !== 'ok') { return [el('p', { text: t('content.unavailable') })]; }
     return [el('p', { text: t(state === 'ok' ? 'content.empty' : 'storage.' + state) })];
   }
   return list.map(function (one) {
@@ -127,7 +137,18 @@ function showCheckProblem(message, retry) {
   retry.disabled = checkBusy;
 }
 
+function contentCardCapability() {
+  var device = owner.state.device;
+  return device && device.capabilities && device.capabilities.card;
+}
+
 PANELS.content = function () {
+  var state = owner.state;
+  var core = card(t('content.core'), [facts([[t('fact.version'), state.content.core_version], [t('content.checked'), formatDay(state.content.core_verified)]])]);
+  var capability = contentCardCapability();
+  if (capability === 'no') {
+    return [core, card(t('part.card'), storageSummary().concat(packageRows()))];
+  }
   /* Retry failed lists once when the panel opens, never in the read loop. */
   Object.keys(packageLists).forEach(function (key) {
     if (packageLists[key].problem) { delete packageLists[key]; }
@@ -139,16 +160,15 @@ PANELS.content = function () {
   showCheckProblem(checkMessage, retry);
   showCardScanNotice(place);
   showCardScanNotice(uploadPlace);
-  var state = owner.state;
   setTimeout(readLists, 0);   /* after the panel is on the page */
   return [
-    card(t('content.core'), [facts([[t('fact.version'), state.content.core_version], [t('content.checked'), formatDay(state.content.core_verified)]])]),
-    card(t('content.storage'), [el('div', { id: 'storage-summary' }, storageSummary())]),
+    core,
+    card(capability === 'unverified' ? t('part.card') : t('content.storage'), [el('div', { id: 'storage-summary' }, storageSummary())]),
     card(t('upload.title'), [el('div', { id: 'incoming' }, incomingParts()), uploadPlace]),
     checkMessage, retry,
     card(t('content.card'), [
       el('p', { text: t('content.text') }), el('div', { id: 'package-list', 'class': 'rows' }, packageRows()), place,
-      el('button', { type: 'button', 'class': 'btn quiet', id: 'scan', text: t('content.scan'), disabled: Boolean(cardScan || sending), on: { click: scanContentCard } })
+      el('button', { type: 'button', 'class': 'btn quiet', id: 'scan', text: capability === 'unverified' ? t('again') : t('content.scan'), disabled: Boolean(cardScan || sending), on: { click: scanContentCard } })
     ])
   ];
 };
