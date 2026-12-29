@@ -13,6 +13,18 @@ Phones nearby open guides, maps and messages in their browser, over Wi-Fi that n
 
 Every hub and Mini works on its own. Command is never required.
 
+## Explore Life Raft
+
+Try the [interactive browser demo](https://liferaft.page/demo/) to see the guest and owner experiences before choosing hardware. The screenshots below show the website simulator with fictional example content, not deployed devices.
+
+| Full Hub: reading a book | Full Hub: offline map example |
+| --- | --- |
+| ![Simulator showing a fictional sample book reader](liferaft-docs/images/readme/full-hub-book.png) | ![Simulator showing a fictional local map](liferaft-docs/images/readme/full-hub-map.png) |
+| **Mini: guest information** | **Command: optional management** |
+| ![Mini simulator showing guest search and sample notices](liferaft-docs/images/readme/mini-guest.png) | ![Command simulator showing a fictional fleet](liferaft-docs/images/readme/command-practice.png) |
+
+[Compare editions](liferaft-docs/EDITION_COMPARISON.md) · [User guides](https://liferaft.page/docs/) · [Published releases](https://github.com/LifeRaftProject/liferaft-public/releases).
+
 ## Where to start
 
 - [Install and first start](INSTALL.md): which hardware to buy and how the first start goes.
