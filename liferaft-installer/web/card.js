@@ -30,7 +30,7 @@ window.liferaftCard = () => {
       field.focus();
     }
     show('Memory card for a Mini', about,
-      el('div', { className: 'box ', role: 'radiogroup', 'aria-labelledby': 'card-heading' }, el('h2', { id: 'card-heading' }, 'Which card?'), good.map((d, i) => el('label', null, driveInputs[i], el('span', null, el('strong', null, name(d)), el('br'), `${d.free_mb} MB free`)))),
+      el('div', { className: 'box ', role: 'radiogroup', 'aria-labelledby': 'card-heading' }, el('h2', { id: 'card-heading' }, 'Which card?'), good.map((d, i) => el('label', null, driveInputs[i], el('span', null, el('strong', null, name(d)), el('br'), `${d.free_mb} MiB free`)))),
       drives.filter((d) => d.problem).map((d) => box('warn', p(name(d) + ': ' + d.problem))),
       box('', el('h2', null, 'Name of the collection'), title), box('', el('h2', null, 'Documents'), files, p('Documents: PDF, TXT, PNG, JPG, JPEG, WebP. Download only: EPUB, CSV, GPX, MP3, MP4. GPX does not add an interactive map. File names become titles.'),
         p('Choose up to 60 local files you may copy and share with guests. Each must be under 2 GiB. Allow at least 4 MiB of extra space on the card beyond their total size. This picker cannot import a Depot plan or download files.')),
@@ -39,7 +39,16 @@ window.liferaftCard = () => {
       warning, button('Write to the card', go(async () => {
         clearWarning();
         const drive = document.querySelector('input[name=drive]:checked'); if (!drive) return warn(driveInputs[0], 'Choose a memory card.'); if (!title.value.trim()) return warn(title, 'Enter a name for the collection.'); if (!files.files.length) return warn(files, 'Choose at least one document.'); if (!yes.checked) return warn(yes, 'Confirm that you reviewed the documents and guests may see them.');
-        const chosen = [...files.files], called = title.value; let n = 0; const { collection } = await ask('card-drives');
+        if (files.files.length > 60) return warn(files, 'Choose at most 60 documents.');
+        if ([...files.files].some(f => f.size >= 2 * 1024 ** 3)) return warn(files, 'Each document must be under 2 GiB.');
+        const chosen = [...files.files], called = title.value;
+        const allowed = files.accept.split(',');
+        for (const file of chosen) {
+          const name = file.name.normalize('NFC').replace(/[\u0000-\u001f\u007f]/g, '').trim();
+          if (!allowed.includes(/\.[a-z0-9]+$/i.exec(name)?.[0].toLowerCase())) return warn(files, `"${name.slice(0, 60)}" cannot go on the card. Choose a listed file type.`);
+          if (!file.size) return warn(files, `"${name.slice(0, 60)}" is empty. Choose a file with content.`);
+        }
+        let n = 0; const { collection } = await ask('card-drives');
         for (const f of chosen) {
           show('Reading your documents', p(`${++n} of ${chosen.length}: ${f.name}`));
           try { await ask('card-file', f, collection); }

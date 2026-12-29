@@ -18,6 +18,17 @@ test('incorrect size rejects',()=>a.throws(()=>read({...cat,entries:[{...entry,i
 test('approved required package',()=>a.equal(select(read(cat),profile,dev,{approvedIds:[manifest.id]}).downloadBytes,payload.length));
 test('owner approval required',()=>a.throws(()=>select(read(cat),profile,dev),/missing/));
 test('rights review fails closed',()=>a.throws(()=>select(read({...cat,entries:[{...entry,rights:'review-required'}]}),profile,dev,{approvedIds:[manifest.id]}),/missing/));
+test('catalog entries need a region', () => {
+  const incomplete = { ...entry };
+  delete incomplete.region;
+  a.throws(() => read({ ...cat, entries: [incomplete] }), /catalog/);
+});
+test('approval does not override the storage requirement', () => {
+  const external = read({ ...cat, entries: [{ ...entry, storage: 'external' }] });
+  const approval = { approvedIds: [manifest.id] };
+  a.throws(() => select(external, profile, dev, approval), /missing/);
+  a.deepEqual(select(external, profile, { ...dev, storage: 'external' }, approval).ids, [manifest.id]);
+});
 test('shared dependency counts once and the profile limits installed bytes', () => {
   const make = (id, dependencies = []) => ({
     ...entry, manifest: { ...manifest, id, dependencies }
@@ -55,5 +66,16 @@ test('an oversized optional package leaves room for the next priority and its de
   a.equal(result.remaining, 0);
   a.equal(result.downloadBytes, 2 * entry.download_bytes);
 });
+test('a regional maps label does not override product compatibility', () => {
+  const maps = { ...entry, category: 'maps' };
+  const approval = { approvedIds: [manifest.id] };
+  const run = item => select(read({ ...cat, entries: [item] }), profile, dev, approval);
+  a.deepEqual(run(maps).ids, [manifest.id]);
+  const piOnly = { ...manifest, compatibility: { products: ['pi'] } };
+  a.throws(() => run({ ...maps, manifest: piOnly }), /incompatible/);
+});
 test('insufficient storage',()=>a.throws(()=>select(read(cat),profile,{...dev,freeBytes:0},{approvedIds:[manifest.id]}),/space/));
 test('payload integrity',()=>{a.equal(verifyPayload(payload,entry),true);a.throws(()=>verifyPayload(Buffer.from('changed'),entry),/integrity/)});
+test('payload must match the declared size even when the digest matches', () => {
+  a.throws(() => verifyPayload(payload, { ...entry, download_bytes: payload.length + 1 }), /integrity/);
+});

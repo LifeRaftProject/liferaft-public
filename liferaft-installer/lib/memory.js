@@ -94,7 +94,7 @@ function memory({ incoming, drives = windowsDrives }) {
     step('Looking at the card...');
     const d = (await drives()).find((x) => x.id === id); if (!d) throw new Plain('The card is gone.', 'Put it in again.');
     const bad = problem(d); if (bad) throw new Plain('This card cannot be used.', bad);
-    const need = files.reduce((n, f) => n + f.size, 0); if (need + 4 * 1048576 > d.free) throw new Plain('The card has too little space.', `The documents need ${Math.ceil(need / 1048576)} MB.`);
+    const need = files.reduce((n, f) => n + f.size, 0); if (need + 4 * 1048576 > d.free) throw new Plain('The card has too little space.', `Allow ${Math.ceil(need / 1048576) + 4} MiB in total, including 4 MiB of extra space.`);
     const slug = name.normalize('NFKD').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 24).replace(/-+$/, ''), pack = `own-${slug ? slug + '-' : ''}${crypto.randomBytes(3).toString('hex')}`;
     const day = new Date().toLocaleDateString('sv-SE'), version = '1.0.0', all = path.join(d.root, 'liferaft', 'packages'), folder = path.join(all, pack), listed = [], items = [];
     fs.mkdirSync(all, { recursive: true });
