@@ -16,7 +16,7 @@ export const ES = {
   "Enter a nonnegative whole number within the supported range.": "Introduzca un entero no negativo dentro del intervalo admitido.",
   "Budget in bytes: {n}.": "Presupuesto en bytes: {n}.",
   "Storage budget (whole units)": "Espacio previsto (unidades enteras)",
-  "Product guidance does not filter files. Missing files are excluded. Check dates, compatibility, rights and free space separately. Nothing is saved or transferred.": "La orientación sobre el producto no filtra archivos. Se excluyen los archivos ausentes. Compruebe por separado las fechas, la compatibilidad, los derechos y el espacio libre. No se guarda ni se transfiere nada.",
+  "Product guidance does not filter files. Missing files are excluded. Check that the files cover your region and language. Verify dates, compatibility, rights and free space separately. Nothing is saved or transferred.": "La orientación sobre el producto no filtra archivos. Se excluyen los archivos ausentes. Compruebe que los archivos correspondan a su región e idioma. Verifique por separado las fechas, la compatibilidad, los derechos y el espacio libre. No se guarda ni se transfiere nada.",
   "never": "nunca",
   "That did not work ({code}).": "Eso no funcionó ({code}).",
   "Your password, please": "Tu contraseña, por favor",

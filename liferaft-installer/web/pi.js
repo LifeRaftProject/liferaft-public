@@ -4,7 +4,7 @@ window.liferaftPi = (what) => {
   const { el, p, box, button, facts, show, ask, work, go, sure, home, when } = window.liferaftUi, again = () => window.liferaftPi(what);
   const titles = { install: 'Install Life Raft on a Raspberry Pi', update: 'Update your Life Raft', backup: 'Back up your Life Raft', restore: 'Restore your Life Raft', recover: 'Recover your dashboard password', health: 'Check your Life Raft' };
   const password = (name) => el('input', { type: 'password', autocomplete: 'off', 'aria-label': name, maxLength: 256 });
-  const condition = (h) => box(h.condition.some((c) => c.level === 'bad') ? 'bad' : 'good', facts([['Version', h.version], ...h.condition.map((c) => [c.what, c.text])]));
+  const condition = (h) => box(h.condition.some((c) => c.level === 'bad') ? 'bad' : h.condition.some((c) => c.level === 'look') ? 'warn' : 'good', facts([['Version', h.version], ...h.condition.map((c) => [c.what, c.text])]));
   const leave = () => button('Sign out and go back to the start', go(async () => { await ask('pi-forget'); window.liferaftUi.start(); }), true);
 
   if (what === 'install') return show(titles.install, box('warn', p('This version cannot make a card for a Raspberry Pi yet. A card holds the whole system and is made on the owner\'s PC with the Raspberry Pi project.')), p('If your Life Raft already runs, you can update it here.'), button('Update an existing Raspberry Pi Life Raft', () => window.liferaftPi('update')), home());
