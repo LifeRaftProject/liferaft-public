@@ -16,6 +16,8 @@ If you downloaded the ZIP file, extract the entire ZIP to a folder on your PC. O
 | Memory card, rules and pages | `node --test tests/memory.test.js` and `node --test tests/card-pages.test.js` |
 | Espressif's real tool with an emulated ESP32, about a minute | `node --test tests/emulated-board.test.js` |
 
+Before sharing the ZIP, extract it into a new folder and start `Install Life Raft.cmd` from there. The packaging check starts a copy of the staged folder before creating the ZIP. It does not test the extracted archive.
+
 The installer never builds firmware and never takes a loose build. It takes only the signed firmware package. If that is missing or changed, it says so and writes nothing.
 
 | Part | Job |
