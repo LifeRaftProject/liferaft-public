@@ -32,7 +32,7 @@ test('installer makes, opens and downloads setup profiles without hardware or cr
   await page.until("document.querySelector('#profile-status').textContent.includes('version 1')");
   const again=check(await value('#profile-output'),'',{without_secrets:true});assert.deepEqual([again.version,again.settings.ssid,again.settings.country,again.needs],[2,'Old Hub','BR',['old_words']]);
   await open('broken.yaml','schema_version: 2\nguest:\n  max_guests: 40');
-  await page.until("document.querySelector('#profile-status').textContent==='That file was not opened.'");
+  await page.until("document.querySelector('#profile-status').textContent==='That file was not opened. See the issues below.'");
   assert.match(await page.eval("document.querySelector('#profile-faults').textContent"),/^Line 3: guest\.max_guests/);
   assert.equal(await value('#profile-ssid'),'Old Hub','nothing is taken from a faulty file');
   assert.ok(await page.eval('document.documentElement.scrollWidth<=innerWidth'),'still fits');

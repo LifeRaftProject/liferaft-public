@@ -556,12 +556,7 @@ function topicView(id) {
       }
     }
   }
-  if (id === 'downloads') {
-    parts.push(el('div', { 'class': 'card' }, [
-      el('h2', { text: t('offline.title') }), el('p', { text: t('offline.about') }),
-      el('p', { 'class': 'row' }, [el('a', { 'class': 'btn', href: 'offline.html', download: 'life-raft-essentials.html', text: t('offline.save') }), el('a', { 'class': 'btn quiet', href: 'offline.html', text: t('offline.open') })])
-    ]));
-  }
+  if (id === 'downloads') { parts.push(offlineCard()); }
   var items = packageItems(function (item) { return item.section === id || (id === 'downloads' && item.kind === 'download'); });
   if (items.length) { parts.push(el('h2', { text: t('item.card') }), el('div', { 'class': 'link-list' }, items.map(itemCard))); }
   return { title: t('topic.' + id), parts: parts };
@@ -573,6 +568,17 @@ function noticesView() {
   return { title: t('topic.notices'), parts: [known.state === 'loading' ? el('p', { 'class': 'card', text: t('loading') }) : list.length ? el('div', { 'class': 'notices' }, list.map(function (notice) { return noticeCard(notice, false); })) : el('p', { 'class': 'card', text: empty })] };
 }
 
+function offlineCard() {
+  return el('section', { 'class': 'card' }, [
+    el('h2', { text: t('offline.title') }),
+    el('p', { text: t('offline.about') }),
+    el('p', { 'class': 'row' }, [
+      el('a', { 'class': 'btn', href: 'offline.html', download: 'life-raft-essentials.html', text: t('offline.save') }),
+      el('a', { 'class': 'btn quiet', href: 'offline.html', text: t('offline.open') })
+    ])
+  ]);
+}
+
 function bookmarkView() {
   return {
     title: t('topic.bookmark'), parts: [
@@ -580,6 +586,7 @@ function bookmarkView() {
         el('ol', { 'class': 'steps' }, ['1', '2', '3', '4'].map(function (n) { return el('li', { text: t('bookmark.step' + n) }); })),
         el('p', { 'class': 'addresses' }, [el('strong', { text: 'http://liferaft/' }), el('strong', { text: 'http://{{address}}/' })])
       ]),
+      offlineCard(),
       el('section', { 'class': 'card qr-card' }, [
         el('h2', { text: t('bookmark.other') }), el('p', { text: t('bookmark.other.text') }),
         el('img', { 'class': 'qr', src: CONFIG.portalCode, width: '200', height: '200', alt: t('bookmark.code') })

@@ -11,7 +11,7 @@
 <section class="card" data-again="3">
 <h1>{{ making.title }}</h1>
 <p class="lead">{{ making.text }}</p>
-{% if making.percent is not none %}<p><progress max="100" value="{{ making.percent }}">{{ making.percent }}%</progress> <b class="count">{{ making.percent }}%</b>{% if making.left %} · {{ making.left }}{% endif %}</p>{% endif %}
+{% if making.percent is not none %}<p><progress aria-label="Spare card progress" max="100" value="{{ making.percent }}">{{ making.percent }}%</progress> <b class="count">{{ making.percent }}%</b>{% if making.left %} · {{ making.left }}{% endif %}</p>{% endif %}
 <p class="fine">{{ making.name }}</p>
 </section>
 <form method="post" action="/hub/spare/stop"><input type="hidden" name="key" value="{{ key }}"><button class="quiet">Stop cloning</button></form>
