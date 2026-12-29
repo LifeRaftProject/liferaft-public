@@ -8,14 +8,32 @@ window.liferaftCard = () => {
     const about = box('', p('The guides are inside the Mini and need no card. A card adds your own documents, for example a map of your town as a PDF.'), p('Only a Mini with a card slot can read it, such as the XIAO ESP32-S3 Sense. The original ESP32 has none.'));
     if (!good.length) return show('Memory card for a Mini', about, drives.length ? drives.map((d) => box('warn', el('h2', null, name(d)), p(d.problem))) : box('warn', p('No memory card was found. Put one in, then look again.')), button('Look again', again), home());
     const title = el('input', { type: 'text', maxLength: 80, value: 'Our documents', 'aria-label': 'Name of the collection' }), files = el('input', { type: 'file', multiple: true, accept: '.pdf,.txt,.png,.jpg,.jpeg,.webp,.epub,.csv,.gpx,.mp3,.mp4', 'aria-label': 'Documents' }), yes = el('input', { type: 'checkbox' });
+    const warning = el('p', { id: 'card-warning', role: 'alert' });
+    function clearWarning() {
+      warning.textContent = '';
+      for (const field of [title, yes]) {
+        field.removeAttribute('aria-invalid');
+        field.removeAttribute('aria-describedby');
+      }
+    }
+    title.addEventListener('input', clearWarning);
+    yes.addEventListener('input', clearWarning);
+    function warn(field, message) {
+      warning.textContent = message;
+      field.setAttribute('aria-invalid', 'true');
+      field.setAttribute('aria-describedby', warning.id);
+      field.focus();
+    }
     show('Memory card for a Mini', about,
       el('div', { className: 'box ', role: 'radiogroup', 'aria-labelledby': 'card-heading' }, el('h2', { id: 'card-heading' }, 'Which card?'), good.map((d) => el('label', null, el('input', { type: 'radio', name: 'drive', value: d.id }), el('span', null, el('strong', null, name(d)), el('br'), `${d.free_mb} MB free`)))),
       drives.filter((d) => d.problem).map((d) => box('warn', p(name(d) + ': ' + d.problem))),
-      box('', el('h2', null, 'Name of the collection'), title), box('', el('h2', null, 'Documents'), files, p('PDF, TXT, PNG, JPG, JPEG, WebP, EPUB, CSV, GPX, MP3 or MP4. File names become titles.')),
+      box('', el('h2', null, 'Name of the collection'), title), box('', el('h2', null, 'Documents'), files, p('PDF, TXT, PNG, JPG, JPEG, WebP, EPUB, CSV, GPX, MP3 or MP4. File names become titles.'),
+        p('Choose local files you may copy and share with guests. Compare their total size with the free space above. This picker cannot import a Depot plan or download files.')),
       box('', el('label', null, yes, el('span', null, 'I looked through these documents today, and guests may see them.'))),
       p('Nothing on the card is erased or replaced.'),
-      button('Write to the card', go(async () => {
-        const drive = document.querySelector('input[name=drive]:checked'); if (!drive) return document.querySelector('input[name=drive]').focus(); if (!title.value.trim()) return title.focus(); if (!files.files.length) return files.focus(); if (!yes.checked) return yes.focus();
+      warning, button('Write to the card', go(async () => {
+        clearWarning();
+        const drive = document.querySelector('input[name=drive]:checked'); if (!drive) return document.querySelector('input[name=drive]').focus(); if (!title.value.trim()) return warn(title, 'Enter a name for the collection.'); if (!files.files.length) return files.focus(); if (!yes.checked) return warn(yes, 'Confirm that you reviewed the documents and guests may see them.');
         const chosen = [...files.files], called = title.value; let n = 0; const { collection } = await ask('card-drives');
         for (const f of chosen) {
           show('Reading your documents', p(`${++n} of ${chosen.length}: ${f.name}`));

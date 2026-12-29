@@ -152,7 +152,7 @@
   "content.delete_yes": "Borrar",
   "content.deleted": "Borrado de la tarjeta.",
   "upload.title": "Añadir un paquete desde este teléfono",
-  "upload.text": "Elija un archivo de paquete de Life Raft (termina en .lrpack). Va a la tarjeta de memoria por el Wi-Fi de la Mini, y nadie más lo ve hasta que usted lo publique.",
+  "upload.text": "Use una Mini con ranura para tarjeta; el perfil Classic compatible de Mini no la tiene. En Archivo del paquete, elija un archivo .lrpack para Mini. Compare su tamaño con el espacio libre, si se muestra. En el Wi-Fi de la Mini, pulse Enviar a la Mini. Enviar y publicar son pasos separados. Pulse Publicar cuando esté disponible y comparta solo si tiene permiso.",
   "upload.choose": "Archivo del paquete",
   "upload.send": "Enviar a la Mini",
   "upload.go_on": "Seguir enviando",
