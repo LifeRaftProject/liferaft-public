@@ -29,6 +29,30 @@ optional items. It does not download or install files or fill the preview librar
   publisher's checksum if supplied. Keep the original and credits together.
   A web bookmark alone will not work offline.
 
+## Check a local book or map before loading it
+
+For a **Kiwix book**, confirm the dated filename, exact byte count and
+SHA-256 with the publisher. A [Depot preview](../liferaft-depot/preview-sources.js)
+shows supplied metadata only. For a **regional map extract**, record the byte
+count and SHA-256 of the original extract before copying it. The full
+basemap has a different checksum. Follow the [map guide](OFFLINE_STREET_MAPS.md)
+for permitted sources, region selection and attribution.
+
+To check a copy in a separate working folder, run the matching command
+from the repository root in Ubuntu with Node.js. Replace `BYTES`, `SHA256`
+and the quoted path with the expected values and your local copy’s path.
+
+```sh
+node liferaft-depot/check-local-copy.js zim BYTES SHA256 < "book.zim"
+node liferaft-depot/check-local-copy.js pmtiles BYTES SHA256 < "region.pmtiles"
+```
+
+Stop on any error. Without a trusted reference, leave the copy unverified.
+A match checks the supplied size, digest and basic header only. Confirm
+permission before loading, then test [book reading](OFFLINE_LEARNING.md)
+or [map coverage and search](OFFLINE_STREET_MAPS.md#load-and-test-on-the-computer)
+offline.
+
 ## Full Hub computer preview
 
 **Keep private files outside the preview library.** On first start the

@@ -1,0 +1,59 @@
+# Check what works offline as a guest
+
+Ask the host which items they shared and which one to try first. Skip
+anything they haven’t prepared. Use the phone or computer you expect to
+use later. These checks need no owner sign-in.
+
+## Start on local Wi-Fi
+
+- [ ] Join the [guest network and open its address](GUEST_QUICK_START.md#which-address).
+  Stay connected if your phone says **No internet**. For the check, use
+  a guest device without mobile data or another internet connection.
+  Ask the host to confirm the local network is offline too.
+- [ ] Open a fresh private browser window and type the guest address.
+  The guest home page should load. If it doesn’t, check the Wi-Fi name
+  and address with the host. A bookmark alone won’t keep the hub available
+  when you leave its network.
+
+## Try a guide
+
+- [ ] **Mini.** Open **Be prepared** or enter a word from a guide title
+  and choose **Search**. Open a result and scroll through the text.
+  If the guides fail to load, reconnect and choose **Try again** or
+  **Open the essential guides** if offered.
+- [ ] **Full Hub.** Open **All guides**, choose a guide and read past the
+  first heading. If a PDF opens in a separate reader, check that its
+  text is readable there too.
+
+## Check shared extras
+
+- [ ] **Full Hub book.** Open **Books and Wikipedia** and choose the
+  book the host named. For a Kiwix book, open an article, follow a link
+  inside the book and check any pictures you need. If the reader is
+  starting, allow the page to refresh. If the title has no link or the
+  reader stays unavailable, use **Back to the guides** when offered and
+  tell the host which book failed.
+- [ ] **Full Hub street map.** Open **Maps**. If you see **Street map**,
+  move the map with two fingers on a phone and zoom in. Under **Find a
+  street, a place or a town**, enter a known street and choose **Search**.
+  Open a result and compare its position with a familiar landmark. If
+  only a picture appears, try its movement links. Report separately if
+  dragging, labels or search fail. A saved map file can open even when
+  interactive streets are unavailable. A successful check covers only the area you tried.
+- [ ] **Mini map.** Under **Maps**, open a shared map and check that you
+  can read its labels. If the list is incomplete, try **Check for maps
+  again** when shown. The Classic Mini has no card slot for map packages.
+- [ ] **Full Hub radio app, optional.** Open **Phone apps for radios**.
+  Check the app name, version, Android requirement and file size. Only
+  if you want the file, choose **Download for Android** and check that
+  the APK finishes in your browser’s downloads. Stop there. A completed
+  download says nothing about safety or whether the app will run. If
+  blocked, leave device protections in place. The iPhone option needs
+  the App Store and internet access.
+
+## Tell the host what happened
+
+If a section is missing, ask whether it was shared. Report the item,
+what opened and where it stopped. For example, “The Example Town map
+opened and I could zoom, but searching for Example Hall found nothing.”
+Repeat that check after the host makes a change.

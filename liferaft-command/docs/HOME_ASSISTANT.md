@@ -29,4 +29,6 @@ For example, a fictional setup might use `https://home.example.invalid:8123` and
 
 ## Change or stop reads
 
-At the same address, leaving **Token** blank keeps the saved token. Enter a new token when changing the address. Command does not display the saved token. To stop reads, clear **On** and save. Turning the integration off can leave the saved token in place.
+To keep the saved token, leave **Address** exactly as shown and **Token** blank. Even adding a slash at the end can make Command treat it as a different address. If Command asks for a token after a small edit, reopen **Change** and leave the saved address untouched. If you meant to change servers, enter a new token for the new address.
+
+To stop reads, clear **On** and save. Leaving the address unchanged keeps the saved token. Editing the address while turning reads off can clear it. Check **Token** before turning reads back on. If it says **None**, enter a token when you enable reads. Command never displays the token itself.
