@@ -12,7 +12,7 @@ Created by Robel.
 
 The exact boards, and how far each has been tried, are on the [hardware page](liferaft-docs/DEVICE_COMPATIBILITY.md). The USB adapter of a board does not tell which chip it has.
 
-There are no released builds yet. [Build the software](BUILDING.md) first.
+Check the [published prereleases](https://github.com/LifeRaftProject/liferaft-public/releases) for the matching Classic Mini, Android, Windows or Command preview and follow its documented requirements. The Full Hub has no listed bootable Pi card pack or signed Hub update package; use its [source preparation instructions](liferaft-pi/README.md) if building from source. For other source builds, see [Build the software](BUILDING.md).
 
 ## Life Raft Mini
 

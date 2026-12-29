@@ -24,7 +24,7 @@ Every hub and Mini works on its own. Command is never required.
 
 ## State of the project
 
-This is development software. There are no released builds here yet: you build it yourself. Much of it has only been tried with test programs and emulators, not on real devices; the [hardware page](liferaft-docs/DEVICE_COMPATIBILITY.md) says which. Life Raft does not replace emergency services. Do not rely on a development build as your only source of important information.
+This is development software. [Published prereleases](https://github.com/LifeRaftProject/liferaft-public/releases) include experimental Classic Mini firmware, an Android host test APK, a portable Windows desktop bundle and a Command container preview. The Full Hub remains a source preview: no bootable Pi card pack or signed Hub update package is listed. Check each release's requirements and limits before installing. Much of it has only been tried with test programs and emulators, not on real devices; the [hardware page](liferaft-docs/DEVICE_COMPATIBILITY.md) says which. Life Raft does not replace emergency services. Do not rely on a development build as your only source of important information.
 
 The hub's and the Mini's pages are in English and Spanish. Other languages are planned.
 
