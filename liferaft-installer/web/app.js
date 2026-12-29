@@ -144,11 +144,21 @@
     for (const input of [hardware, access, custom, customGuest, power]) input.addEventListener('change', update);
     for (const input of [ssid, count, duration, country, number]) input.addEventListener('input', update);
     /* A profile made earlier. It is checked first; nothing is taken from one that has a fault. */
+    let latestOpen = 0;
     opened.addEventListener('change', async () => {
       const file = opened.files && opened.files[0];
       if (!file) return;
-      const text = file.size > 8192 ? null : await file.text();
+      const attempt = ++latestOpen;
       opened.value = '';
+      let text;
+      try { text = file.size > 8192 ? null : await file.text(); }
+      catch {
+        if (attempt !== latestOpen) return;
+        status.textContent = 'Could not read that file. Choose it again or try another profile.';
+        faults.replaceChildren();
+        return;
+      }
+      if (attempt !== latestOpen) return;
       const c = text === null ? { ok: false, problems: [{ code: 'too_large' }] } : LRSetupConfig.check(text, '', { without_secrets: true });
       if (!c.ok) { status.textContent = 'That file was not opened.' + (c.problems.length ? ' See the issues below.' : ''); faults.replaceChildren(...c.problems.map((x) => el('li', null, LRSetupConfig.explain(x)))); return; }
       const s = c.settings;

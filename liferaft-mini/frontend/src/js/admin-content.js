@@ -116,6 +116,10 @@ function packageRows() {
 }
 
 PANELS.content = function () {
+  /* Retry failed lists once when the panel opens, never in the read loop. */
+  Object.keys(packageLists).forEach(function (key) {
+    if (packageLists[key].problem) { delete packageLists[key]; }
+  });
   var place = el('p', { 'class': 'message', id: 'content-message', tabindex: '-1', hidden: true });
   var uploadPlace = el('p', { 'class': 'message', id: 'upload-message', hidden: true });
   showCardScanNotice(place);
