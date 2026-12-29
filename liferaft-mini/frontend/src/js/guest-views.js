@@ -101,7 +101,7 @@ function tickStatus() {
   ]);
 }
 
-/* Keep the template only on text leaves, never on a checkbox or picture. */
+/* The first child holds the words. A drawing may follow them. */
 function guideTemplateAttrs(text, style) {
   var attrs = { text: withNumber(text), 'class': style };
   if (text.indexOf('{emergency}') !== -1) { attrs['data-emergency-template'] = text; }
@@ -185,7 +185,7 @@ function guideBlock(block, list) {
   if (block.type === 'steps' || block.type === 'list') {
     return el(block.type === 'steps' ? 'ol' : 'ul', { 'class': block.type }, block.items.map(function (item, at) {
       var picture = block.pictures && block.pictures[at];
-      return picture ? el('li', {}, [el('span', guideTemplateAttrs(item)), stepPicture(picture)]) : el('li', guideTemplateAttrs(item));
+      return el('li', guideTemplateAttrs(item), picture ? stepPicture(picture) : null);
     }));
   }
   return el('div', { 'class': 'table-box', tabindex: '0', role: 'region', 'aria-label': t('guide.table') }, el('table', {}, [
