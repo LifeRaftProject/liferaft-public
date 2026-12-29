@@ -45,18 +45,27 @@ function harness(lang, result) {
   context.clear=n=>{n.children=[];return n;}; context.add=(n,children)=>{n.children.push(...nodeChildren(children));return n;};
   context.owner.state=clone(adminState); context.owner.token='synthetic-fixture-token';
   context.watchChecks=()=>{}; context.signedOut=()=>{signedOut++;for(const n of nodes.values())n.isConnected=false;};
-  context.PANELS.security();
+  const panels = context.PANELS.security();
+  const restoreCard = panels.find(panel => panel.children.includes(nodes.get('restore-form')));
+  const warning = restoreCard.children.find(child => child.tag === 'p').textContent;
   const file=nodes.get('restore-file'), pass=nodes.get('restore-pass');
   const selected={size:100,text:async()=>{reads++;return JSON.stringify(backup);}};
   file.files=[selected]; pass.value='fictional-test-passphrase'; nodes.get('backup-pass').value='fictional-test-passphrase';
   function parts(id) {const form=nodes.get(id);return {form,place:form.children.find(n=>n.className.split(' ').includes('message')),button:descendants(form).find(n=>n.tag==='button'&&n.attrs.type==='submit')};}
   async function submit(id='restore-form') {const {form,button,place}=parts(id);form.on.submit({preventDefault(){}});await tick();if(result==='timeout' && button.disabled){for(const [id,fn] of [...timers]){timers.delete(id);fn();}await tick();}assert.equal(button.disabled,false,'form button recovers');return {form,button,place};}
-  return {context,file,pass,selected,requests,submit,parts,get reset(){return reset;},get signedOut(){return signedOut;},get reads(){return reads;}};
+  return {warning,context,file,pass,selected,requests,submit,parts,get reset(){return reset;},get signedOut(){return signedOut;},get reads(){return reads;}};
 }
 function assertPreserved(h) { assert.equal(h.reset,0,'failed operation does not reset');assert.equal(h.file.files[0],h.selected,'same selected file');assert.equal(h.pass.value,'fictional-test-passphrase'); }
 function assertAlert(place,text) {assert.equal(place.textContent,text);assert.equal(place.className,'message bad');assert.equal(place.attrs.role,'alert');assert.equal(place.hidden,false);}
 function assertRequest(h,path='restore') {assert.equal(h.requests.length,1,'no automatic resubmission');const r=h.requests[0];assert.equal(r.uri,`/api/v1/admin/${path}`);assert.equal(r.options.method,'POST');assert.equal(r.options.headers['X-Life-Raft-Token'],'synthetic-fixture-token');assert.equal(r.options.headers['X-Life-Raft'],'1');assert.equal(r.options.credentials,'same-origin');assert.equal(r.options.redirect,'error');}
 for(const lang of ['en','es']) {
+  test(`restore ${lang}: show the limits of a settings file before submission`, () => {
+    const h = harness(lang, 'offline');
+    assert.match(h.warning, lang === 'en' ? /guest Wi-Fi.*cannot restore supplies, notes, guest messages or check-in responses/i :
+      /Wi-Fi de invitados.*no recupera las provisiones, las notas, los mensajes de invitados ni las respuestas/i);
+    assert.equal(h.reads, 0);
+    assert.equal(h.requests.length, 0);
+  });
   test(`restore ${lang}: unconfirmed storage and internal failures warn without promising unchanged settings`,async()=>{
     for(const result of [refusal('not_stored',503),refusal('internal',500)]){
       const h=harness(lang,result), {place}=await h.submit();assertAlert(place,expected[lang]);assertPreserved(h);assertRequest(h);

@@ -258,8 +258,12 @@ function minuteOfClock(text) { var parts = /^([0-9]{1,2}):([0-9]{2})/.exec(text)
 /* Gives a text file to the person. Works without a server. */
 function saveFile(name, text, type) {
   var address = URL.createObjectURL(new Blob([text], { type: type || 'application/json' }));
-  var link = el('a', { href: address, download: name, hidden: true });
-  document.body.appendChild(link);
-  link.click();
-  setTimeout(function () { URL.revokeObjectURL(address); link.remove(); }, 2000);
+  var link;
+  try {
+    link = el('a', { href: address, download: name, hidden: true });
+    document.body.appendChild(link);
+    link.click();
+  } finally {
+    setTimeout(function () { URL.revokeObjectURL(address); if (link) { link.remove(); } }, 2000);
+  }
 }

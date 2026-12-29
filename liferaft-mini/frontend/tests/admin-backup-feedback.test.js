@@ -71,3 +71,15 @@ for(const lang of ['en','es']){
     const h=harness(lang,refusal('not_signed_in',401));await h.submit();assert.equal(h.signedOut,1);assert.equal(h.form.isConnected,false);assert.equal(h.blobs.length,0);assert.equal(h.reset,0);assertRequest(h);
   });
 }
+
+test('a throwing download click releases its temporary link and URL exactly once', async () => {
+  const h = harness('en', {status: 200, body: backup}, 'click');
+  await h.submit();
+  assertMessage(h, expected.en.failed, 'bad');
+  assertRequest(h);
+  assert.equal(h.clicks.length, 1);
+  h.cleanup();
+  const url = h.clicks[0].href;
+  assert.deepEqual(h.revoked, [url]);
+  assert.deepEqual(h.removed, [url]);
+});

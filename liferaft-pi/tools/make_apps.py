@@ -14,6 +14,7 @@ Needs only Python and the openssl program. The files are read, never run.
 How the signature is laid out: https://source.android.com/docs/security/features/apksigning/v2
 """
 import hashlib
+import re
 import shutil
 import struct
 import subprocess
@@ -261,6 +262,14 @@ def look(file):
     return facts, {sha256 for _, sha256, _ in signers}
 
 
+def catalog_version(version, file):
+    """Match crates/core/src/catalog.rs::version before replacing the previous apps."""
+    words = version.split() if isinstance(version, str) else []
+    if not words or not re.fullmatch(r"[0-9][0-9A-Za-z.-]*", words[0]):
+        raise ValueError(f"{file.name} has a version the hub cannot list. Choose another release.")
+    return words[0]
+
+
 def main(downloads, out):
     known = {a["package"]: a for a in tomllib.loads((HERE / "apps.toml").read_text("utf-8"))["app"]}
     newest = {}
@@ -272,12 +281,19 @@ def main(downloads, out):
         if signers != {app["certificate"]}:
             raise ValueError(f"{file.name} is not signed by the makers of {app['name']}")
         if facts["code"] > newest.get(app["name"], (0,))[0]:
-            newest[app["name"]] = (facts["code"], facts["version"].split()[0], file)
+            newest[app["name"]] = (facts["code"], facts["version"], file)
     if missing := known.keys() - {p for p, a in known.items() if a["name"] in newest}:
         raise ValueError(f"no file for {', '.join(sorted(missing))}")
     out = Path(out)
     out.mkdir(parents=True, exist_ok=True)
-    wanted = {f"{name}-{version}.apk": file for name, (_, version, file) in newest.items()}
+    wanted = {
+        f"{name}-{catalog_version(version, file)}.apk": file
+        for name, (_, version, file) in newest.items()
+    }
+    # The Hub checks the entire filename in catalog.rs::safe_file_name.
+    for name, file in wanted.items():
+        if len(name.encode("utf-8")) > 200:
+            raise ValueError(f"{file.name} would exceed the hub's 200-byte filename limit. Choose another release.")
     for old in out.glob("*.apk"):
         if old.name not in wanted:
             old.unlink()
