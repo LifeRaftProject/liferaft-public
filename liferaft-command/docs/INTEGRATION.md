@@ -1,6 +1,6 @@
 # How a device connects to Command (check-in 1)
 
-Status, December 25, 2026: server side finished, tested with pretend devices (`tests/pretend.mjs` is a small client to copy from). No Pi or Mini program has this yet. Nothing here changes what a device does without Command.
+Server-side tests use pretend devices (`tests/pretend.mjs`). The [source notes](SCREENS.md) describe optional wired LAN check-in in Pi 2.0.0-beta.7 preview source. Released Mini firmware does not provide this check-in. Check-in remains unverified on physical Pi and Mini hardware. Nothing here changes what a device does without Command.
 
 The exact form of both messages: `liferaft-shared/schemas/check-in.json` and `check-in-answer.json`.
 
