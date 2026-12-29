@@ -164,6 +164,13 @@ function reconcilePackageIndexes(before, after) {
 /* One after the other, so that a small device isn't flooded. */
 function loadPackages(mine) {
   var waiting = known.catalog.packages.filter(function (entry) { return !known.packages[packageKey(entry)] || known.packages[packageKey(entry)].problem; });
+  /* A refresh can interrupt the queue after several timeouts. Try unread
+     indexes first, then the oldest failures, without changing display order. */
+  function lastFailure(entry) {
+    var loaded = known.packages[packageKey(entry)];
+    return loaded && loaded.failedGeneration || 0;
+  }
+  waiting.sort(function (a, b) { return lastFailure(a) - lastFailure(b); });
   return waiting.reduce(function (before, entry) {
     return before.then(function () {
       if (mine !== generation) { return null; }
@@ -174,7 +181,7 @@ function loadPackages(mine) {
         known.packages[key] = { items: index.items, problem: null };
       }).then(null, function (problem) {
         if (mine !== generation) { return; }
-        known.packages[key] = { items: [], problem: problem };
+        known.packages[key] = { items: [], problem: problem, failedGeneration: mine };
       }).then(function () {
         if (mine !== generation) { return; }
         delete known.packageLoading[key];
