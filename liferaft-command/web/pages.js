@@ -6,7 +6,7 @@ const link = (text, page, id) => h('a', { href: `#${page}${id ? '/' + id : ''}` 
 const tile = (label, value, sub, page) => h('a', { class: 'kpi-tile interactive', href: '#' + page }, h('div', { class: 'kpi-top' }, label), h('div', { class: 'kpi-value' }, String(value)), h('div', { class: 'kpi-sub' }, sub))
 const done = text => { toast(text ?? t('Saved.')); show() }
 const checkLine = c => line([h('strong', {}, word('check.' + c.check)), c.device && [' · ', link(c.device, 'device', c.device_id)], h('div', { class: 'muted' }, word('why.' + c.why), c.at ? ` · ${when(c.at)}` : '')], badge(c.state))
-const noDevices = () => note([h('strong', {}, t('No Life Raft can connect to Command yet.')), ' ', t('The Pi and Mini versions of today work by themselves and do not check in here. The connection is ready on this side and tested with pretend devices.')])
+const noDevices = () => note([h('strong', {}, t('Command check-in availability')), ' ', t('Released Mini firmware does not check in to Command. Optional wired Pi check-in is available only in preview source; it has not been verified on physical hardware.')])
 
 // Asking devices for something: choose, see for each device what will happen, then confirm.
 const PARAMS = {
