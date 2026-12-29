@@ -2,7 +2,7 @@
 
 One place at home to look after your Life Rafts. Optional: every Life Raft works without it. Created by Robel.
 
-**Start:** `Run-Command.cmd`, then http://127.0.0.1:4317/ on the same computer. The window shows a private code once, for creating the owner account. Print the recovery codes. Needs Node.js 22.13 or newer, and nothing else: no packages, no internet, no account.
+**Start:** `Run-Command.cmd`, then http://127.0.0.1:4317/ on the same computer. The window shows a private code once, for creating the owner account. Print the recovery codes. Needs Node.js 22.13 or newer, and nothing else: no packages, no internet, no external account.
 
 **Coming from the first preview:** the first start copies the database to `command.sqlite.before-N` and moves the owner, the password, the devices and the activity over. The first preview can't open the new database; its copy can.
 
