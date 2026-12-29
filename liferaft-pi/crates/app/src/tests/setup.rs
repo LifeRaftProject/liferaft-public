@@ -67,6 +67,7 @@ async fn a_new_hub_asks_where_it_is() {
     let form = |police: &'static str| {
         let mut fields =
             vec![k, ("country", "DE"), ("language", "es"), ("words", "Am Fluss"), ("zone", "Europe/Berlin")];
+        fields.push(("rev", revision(&second)));
         fields.extend([("clock", "24"), ("units", "metric"), ("emergency", "112"), ("ambulance", ""), ("fire", "")]);
         fields.extend([("police", police), ("poison", "030 19240"), ("band", "EU_868"), ("mode", "open")]);
         fields.extend([("minutes", "60"), ("welcome", "1")]);
@@ -112,6 +113,64 @@ async fn a_new_hub_asks_where_it_is() {
 }
 
 #[tokio::test]
+async fn setup_plans_from_local_files_and_keeps_private_choices() {
+    let raft = new_hub();
+    let (cookie, key) = raft.sign_in(PASSWORD).await.unwrap();
+    let k = ("key", key.as_str());
+    raft.hub.publish(["water-en".into(), "map-ohio-region".into()].into()).unwrap();
+    let answers = [k, ("country", "DE"), ("language", "en")];
+    let page = text(raft.send("/setup", &cookie, &answers).await).await;
+    assert!(page.contains("No extra guides or numbers for Germany"));
+    assert!(page.contains("1 of 8 selected for guests"));
+    assert!(page.contains("No offline Wikipedia or other archives"));
+    assert!(words(&page).contains("hasn't read all files yet"));
+    assert!(links(&page).contains(&"/library/check".to_string()));
+    assert!(page.contains("name=\"map\" value=\"map-ohio-region\" checked"));
+
+    let mut form = answers.to_vec();
+    form.push(("rev", revision(&page)));
+    form.extend([("zone", "Europe/Berlin"), ("minutes", "60"), ("next", "share")]);
+    form.push(("police", "invalid"));
+    let wrong = text(raft.send("/setup/save", &cookie, &form).await).await;
+    assert_eq!(revision(&wrong), revision(&page));
+    assert!(wrong.contains("1 of 8 selected for guests"));
+    assert!(!wrong.contains("value=\"map-ohio-region\" checked"));
+    assert!(raft.hub.lock().saved.selection.contains("map-ohio-region"));
+
+    form.pop();
+    let saved = raft.send("/setup/save", &cookie, &form).await;
+    assert_eq!(location(&saved), "/share?done=setup");
+    let review = see(&raft, location(&saved), &cookie).await;
+    assert!(review.contains("Saved.") && review.contains("Preview guest page"));
+    assert_eq!(raft.hub.lock().saved.selection, ["water-en".into()].into());
+    assert_eq!(raft.get("/file/cert-en").await.status(), StatusCode::NOT_FOUND);
+}
+
+#[tokio::test]
+async fn a_missing_street_map_needs_review_when_it_returns() {
+    let raft = new_hub();
+    let (cookie, key) = raft.sign_in(PASSWORD).await.unwrap();
+    let answers = [("key", key.as_str()), ("country", "US")];
+    let map = raft.dir.path().join("maps/ohio-region.pmtiles");
+    let bytes = std::fs::read(&map).unwrap();
+    raft.hub.look_at_the_library(false);
+    std::fs::remove_file(&map).unwrap();
+    raft.hub.change_own(|_| Ok(())).unwrap();
+    raft.hub.look_at_the_library(true);
+    let page = text(raft.send("/setup", &cookie, &answers).await).await;
+    assert!(page.contains("No street maps on this hub"));
+    assert!(page.contains("See affected files"));
+    assert!(page.contains("name=\"pack\" value=\"US\" checked"));
+    assert!(!page.contains("No extra guides or numbers"));
+
+    std::fs::write(map, bytes).unwrap();
+    raft.hub.change_own(|_| Ok(())).unwrap();
+    let page = text(raft.send("/setup", &cookie, &answers).await).await;
+    assert!(page.contains("Review before sharing"));
+    assert!(!page.contains("value=\"map-ohio-region\" checked"));
+}
+
+#[tokio::test]
 async fn the_questions_can_wait() {
     let raft = new_hub();
     let (cookie, key) = raft.sign_in(PASSWORD).await.unwrap();
@@ -135,4 +194,104 @@ async fn a_hub_with_texts_for_one_home_has_nothing_to_ask() {
     assert_eq!(location(&raft.send("/setup/save", &cookie, &fields).await), "/settings");
     assert!(!words(&see(&raft, "/", &cookie).await).contains("doesn't know where it is"));
     assert!(!words(&see(&raft, "/settings", &cookie).await).contains("Where this hub is"));
+}
+
+fn revision(page: &str) -> &str {
+    page.split("name=\"rev\" value=\"").nth(1).unwrap().split('"').next().unwrap()
+}
+
+#[tokio::test]
+async fn stale_setup_cannot_restore_a_withdrawn_map() {
+    let raft = new_hub();
+    let (cookie, key) = raft.sign_in(PASSWORD).await.unwrap();
+    let k = ("key", key.as_str());
+    raft.hub.publish(["water-es".into(), "map-ohio-region".into()].into()).unwrap();
+    let first = [k, ("country", "DE"), ("language", "en")];
+    let old = text(raft.send("/setup", &cookie, &first).await).await;
+    assert!(old.contains("value=\"map-ohio-region\" checked"));
+    let mut form = first.to_vec();
+    form.extend([("zone", "Europe/Berlin"), ("minutes", "60"), ("map", "map-ohio-region"), ("next", "share")]);
+    form.push(("rev", revision(&old)));
+
+    // Saving the existing choices leaves the same shelf published.
+    let current = || std::fs::read_link(raft.dir.path().join("share/current")).unwrap();
+    let initial = current();
+    assert_eq!(location(&raft.send("/setup/save", &cookie, &form).await), "/share?done=setup");
+    assert_eq!(current(), initial);
+    assert_eq!(raft.hub.lock().saved.selection, ["water-es".into(), "map-ohio-region".into()].into());
+    form.push(("words", "Willowbrook"));
+
+    // The other tab removes the map and changes the shared guide.
+    let share = see(&raft, "/share", &cookie).await;
+    let newer = [k, ("rev", revision(&share)), ("item", "water-en")];
+    assert_eq!(location(&raft.send("/share", &cookie, &newer).await), "/share?done=shared");
+    assert!(!raft.page("/en/").await.contains("href=\"/en/map\""));
+    let before = current();
+
+    let stale = raft.send("/setup/save", &cookie, &form).await;
+    let now = raft.hub.lock().saved.selection.clone();
+    let visible = raft.page("/en/").await.contains("href=\"/en/map\"");
+    let changed = current() != before;
+    assert!(
+        !visible && !changed && now == ["water-en".into()].into(),
+        "redirect={}, selected={now:?}, guest map visible={visible}, shelf changed={changed}",
+        location(&stale)
+    );
+    assert!(raft.hub.lock().saved.region.is_empty());
+    assert_eq!(location(&stale), "/setup?problem=changed");
+    assert!(see(&raft, location(&stale), &cookie).await.contains("Check it and save again"));
+
+    // A fresh review shows the latest choices. The owner can still opt in.
+    let fresh = text(raft.send("/setup", &cookie, &first).await).await;
+    assert!(!fresh.contains("value=\"map-ohio-region\" checked"));
+    form.retain(|(name, _)| *name != "rev");
+    form.push(("rev", revision(&fresh)));
+    let saved = raft.send("/setup/save", &cookie, &form).await;
+    assert_eq!(location(&saved), "/share?done=setup");
+    assert_eq!(raft.hub.lock().saved.region, "Willowbrook");
+    assert!(raft.page("/en/").await.contains("href=\"/en/map\""));
+    assert_eq!(raft.hub.lock().saved.selection, ["water-en".into(), "map-ohio-region".into()].into());
+}
+
+#[tokio::test]
+async fn setup_keeps_missing_items_pending_and_requires_a_current_revision() {
+    let raft = new_hub();
+    let (cookie, key) = raft.sign_in(PASSWORD).await.unwrap();
+    let items: shelf::Selection = ["map-ohio-region".into(), "water-en".into(), "food-en".into()].into();
+    raft.hub.publish(items).unwrap();
+    let first = [("key", key.as_str()), ("country", "DE"), ("language", "en")];
+    let old = text(raft.send("/setup", &cookie, &first).await).await;
+    for name in ["maps/ohio-region.pmtiles", "docs/food-en.pdf"] {
+        std::fs::remove_file(raft.dir.path().join(name)).unwrap();
+    }
+    raft.hub.change_own(|_| Ok(())).unwrap();
+    let current = || std::fs::read_link(raft.dir.path().join("share/current")).unwrap();
+    let before = current();
+    let mut form = first.to_vec();
+    form.extend([("zone", "Europe/Berlin"), ("minutes", "60"), ("words", "Willowbrook")]);
+    // A form from an older version of the dashboard has no revision at all.
+    assert_eq!(location(&raft.send("/setup/save", &cookie, &form).await), "/setup?problem=changed");
+    form.push(("rev", revision(&old)));
+    form.push(("map", "map-ohio-region"));
+    form.push(("police", "invalid"));
+    let retry = text(raft.send("/setup/save", &cookie, &form).await).await;
+    assert_eq!(revision(&retry), revision(&old));
+    form.pop();
+    form.pop();
+    assert_eq!(location(&raft.send("/setup/save", &cookie, &form).await), "/setup?problem=changed");
+    assert_eq!(raft.hub.lock().saved.locale, None);
+
+    let fresh = text(raft.send("/setup", &cookie, &first).await).await;
+    assert!(fresh.contains("No street maps on this hub"));
+    assert_ne!(revision(&old), revision(&fresh));
+    form.pop();
+    form.push(("rev", revision(&fresh)));
+    assert_eq!(location(&raft.send("/setup/save", &cookie, &form).await), "/?done=setup");
+    assert_eq!(current(), before);
+    assert_eq!(raft.get("/file/food-en").await.status(), StatusCode::NOT_FOUND);
+    assert_eq!(raft.get("/file/water-en").await.status(), StatusCode::OK);
+    let inner = raft.hub.lock();
+    assert_eq!(inner.saved.region, "Willowbrook");
+    assert_eq!(inner.saved.selection, ["water-en".into()].into());
+    assert_eq!(inner.saved.pending_selection, ["food-en".into(), "map-ohio-region".into()].into());
 }

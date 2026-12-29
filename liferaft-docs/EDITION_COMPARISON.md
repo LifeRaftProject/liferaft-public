@@ -1,5 +1,7 @@
 # Which Life Raft fits your plans?
 
+**Joining as a guest?** [Open the guest quick guide](GUEST_QUICK_START.md).
+
 **Mini** is the small hotspot for an offline guide library. **Life Raft (Full Hub)** is the Raspberry Pi source preview for a larger local library, maps and media. **Command** is an optional server for managing hubs on your own network; Mini and Full Hub are designed to work without it. Installer is a separate Windows setup tool, not another hub.
 
 The table describes current documented features and limits, not fully qualified releases. Optional features depend on hardware, content and configuration. “Not established” means this comparison does not identify support for that use. See [published prereleases](https://github.com/LifeRaftProject/liferaft-public/releases) and [device compatibility](DEVICE_COMPATIBILITY.md) before choosing hardware or relying on a feature.

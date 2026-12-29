@@ -747,10 +747,44 @@ impl Hub {
         keep::save_json(&file, &saved.locale, false)
     }
 
+    /// Compare the form with the current shelf before saving any answers.
+    /// Keep the lock through publication so another choice cannot slip in.
+    /// As before, a failed map publication leaves the other settings saved.
+    pub fn save_setup(
+        &self,
+        current: impl FnOnce(&Selection) -> bool,
+        chosen: Selection,
+        change: impl FnOnce(&mut Saved),
+    ) -> Result<bool, &'static str> {
+        let _one = self.publishing.lock();
+        let before = self.lock().saved.selection.clone();
+        if !current(&before) {
+            return Err("changed");
+        }
+        self.change_access(change).ok_or("save")?;
+        let mut selection = before.clone();
+        for map in self.library().catalog.iter().filter(|i| i.kind == Kind::Map) {
+            if chosen.contains(&map.key) {
+                selection.insert(map.key.clone());
+            } else {
+                selection.remove(&map.key);
+            }
+        }
+        if selection == before {
+            return Ok(true);
+        }
+        Ok(self.publish_locked(selection).inspect_err(|e| eprintln!("could not share: {e}")).is_ok())
+    }
+
     /// Makes a new guest shelf. Guests keep the old one if anything fails.
     pub fn publish(&self, selection: Selection) -> io::Result<()> {
         self.require_readable_state()?;
         let _one = self.publishing.lock();
+        self.publish_locked(selection)
+    }
+
+    /// The caller holds the publication lock through the change of shelf.
+    fn publish_locked(&self, selection: Selection) -> io::Result<()> {
         let (active, pending) = {
             let inner = self.lock();
             (inner.saved.selection.clone(), inner.saved.pending_selection.clone())
