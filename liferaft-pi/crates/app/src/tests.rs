@@ -1287,6 +1287,131 @@ async fn sharing_changes_only_from_a_fresh_page() {
     assert_eq!(raft.get("/file/cert-en").await.status(), StatusCode::OK, "the old selection stays");
 }
 
+fn curated_key(raft: &Raft) -> String {
+    raft.hub.library().catalog.iter().find(|i| i.id == "meshtastic").unwrap().key.clone()
+}
+
+#[tokio::test]
+async fn curated_app_replacement_requires_a_fresh_choice() {
+    let raft = raft(1);
+    let (cookie, key) = raft.sign_in(PASSWORD).await.unwrap();
+    let share = async || text(raft.see("/share", &cookie).await).await;
+    let save = async |page: &str, item: &str| {
+        let fields = [("key", key.as_str()), ("rev", value(page, "rev")), ("item", item), ("item", "water-en")];
+        location(&raft.send("/share", &cookie, &fields).await).to_owned()
+    };
+    let path = raft.dir.path().join("apps/Meshtastic-2.8.5.apk");
+    let original = std::fs::read(&path).unwrap();
+    let first = curated_key(&raft);
+    let page = share().await;
+    assert_eq!(save(&page, &first).await, "/share?done=shared");
+    let download = "/file/app-meshtastic";
+    assert_eq!(raft.get(download).await.status(), StatusCode::OK);
+    let scan = || raft.hub.change_own(|_| Ok(())).unwrap();
+    scan();
+    assert_eq!(curated_key(&raft), first);
+    assert!(raft.hub.lock().saved.selection.contains(&first));
+    let stale = share().await;
+    let changed = vec![b'B'; original.len()];
+    std::fs::write(&path, &changed).unwrap();
+    let body = raft.get(download).await.into_body().collect().await.unwrap().to_bytes();
+    assert_eq!(body.as_ref(), original.as_slice());
+    scan();
+    let second = curated_key(&raft);
+    assert_ne!(first, second);
+    assert_eq!(raft.get(download).await.status(), StatusCode::NOT_FOUND);
+    assert_eq!(raft.get("/en/apps").await.status(), StatusCode::NOT_FOUND);
+    assert!(!raft.page("/en/search?q=meshtastic").await.contains("/apps#meshtastic"));
+    assert_eq!(raft.get("/file/water-en").await.status(), StatusCode::OK);
+    assert_eq!(save(&stale, &first).await, "/share?problem=changed");
+    let review = share().await;
+    assert!(review.contains("Review before sharing") && review.contains("Meshtastic-2.8.5.apk"));
+    assert!(review.contains(&format!("value=\"{second}\"><span>")));
+    assert_eq!(save(&review, &second).await, "/share?done=shared");
+    assert!(raft.hub.lock().saved.pending_selection.is_empty());
+    let body = raft.get(download).await.into_body().collect().await.unwrap().to_bytes();
+    assert_eq!(body.as_ref(), changed.as_slice());
+    std::fs::write(path.with_file_name("Meshtastic-2.9.0.apk"), &changed).unwrap();
+    scan();
+    assert_ne!(curated_key(&raft), second);
+    assert_eq!(raft.get(download).await.status(), StatusCode::NOT_FOUND);
+    assert!(share().await.contains("Meshtastic-2.9.0.apk"));
+}
+
+#[tokio::test]
+async fn curated_app_stale_catalog_cannot_authorize_replaced_bytes() {
+    let raft = raft(1);
+    let (cookie, key) = raft.sign_in(PASSWORD).await.unwrap();
+    let page = text(raft.see("/share", &cookie).await).await;
+    let first = curated_key(&raft);
+    let fields = [("key", key.as_str()), ("rev", value(&page, "rev")), ("item", &first)];
+    let path = raft.dir.path().join("apps/Meshtastic-2.8.5.apk");
+    std::fs::write(&path, vec![b'X'; std::fs::read(&path).unwrap().len()]).unwrap();
+    assert_ne!(location(&raft.send("/share", &cookie, &fields).await), "/share?done=shared");
+    assert!(!raft.hub.lock().saved.selection.contains(&first));
+    assert_eq!(raft.get("/file/app-meshtastic").await.status(), StatusCode::NOT_FOUND);
+}
+
+#[tokio::test]
+async fn curated_app_withdrawal_blocks_a_stale_form_and_preserves_private_access() {
+    let raft = raft(1);
+    let (cookie, key) = raft.sign_in(PASSWORD).await.unwrap();
+    let app = curated_key(&raft);
+    raft.share_also(&app, &cookie, &key).await;
+    let path = "/file/app-meshtastic";
+    let response = raft.get(path).await;
+    let size = response.headers()[header::CONTENT_LENGTH].to_str().unwrap().parse::<usize>().unwrap();
+    let bytes = response.into_body().collect().await.unwrap().to_bytes();
+    assert_eq!(size, bytes.len());
+    assert_eq!(bytes.as_ref(), b"PK made up Meshtastic-2.8.5.apk");
+    let page = text(raft.see("/share", &cookie).await).await;
+    let fields = [("key", key.as_str()), ("rev", value(&page, "rev")), ("item", "water-en")];
+    assert_eq!(location(&raft.send("/share", &cookie, &fields).await), "/share?done=shared");
+    let stale = [fields[0], fields[1], ("item", app.as_str())];
+    assert_eq!(location(&raft.send("/share", &cookie, &stale).await), "/share?problem=changed");
+    assert_eq!(raft.get(path).await.status(), StatusCode::NOT_FOUND);
+    assert_eq!(raft.get("/en/apps").await.status(), StatusCode::NOT_FOUND);
+    assert_eq!(raft.get("/file/water-en").await.status(), StatusCode::OK);
+    assert_eq!(raft.see(path, &cookie).await.status(), StatusCode::OK);
+    let reopened = reopen_settings(&raft, &raft.dir.path().join("share"));
+    reopened.prepare();
+    assert!(!reopened.lock().saved.selection.contains(&app));
+    assert_eq!(raft.get(path).await.status(), StatusCode::NOT_FOUND);
+}
+
+#[tokio::test]
+async fn curated_app_legacy_choices_wait_for_review_after_restart() {
+    let raft = raft(1);
+    let root = raft.dir.path();
+    raft.hub.publish(["water-en".into()].into()).unwrap();
+    let mut legacy = raft.hub.lock().saved.clone();
+    legacy.selection = ["app-meshtastic".into(), "water-en".into()].into();
+    let guard = serde_json::json!({"selection": legacy.selection, "pending": []});
+    keep::save_json(&root.join("state/hub.json"), &legacy, true).unwrap();
+    keep::save_json(&root.join("state/selection-authority.json"), &guard, true).unwrap();
+    let hub = reopen_settings(&raft, &root.join("share"));
+    hub.prepare();
+    assert!(hub.lock().saved.pending_selection.contains("app-meshtastic"));
+    assert!(hub.lock().saved.selection.contains("water-en"));
+    assert_eq!(raft.get("/file/app-meshtastic").await.status(), StatusCode::NOT_FOUND);
+    assert_eq!(raft.get("/file/water-en").await.status(), StatusCode::OK);
+    let item = curated_key(&raft);
+    hub.publish([item.clone(), "water-en".into()].into()).unwrap();
+    drop(hub);
+    let same = reopen_settings(&raft, &root.join("share"));
+    same.prepare();
+    assert!(same.lock().saved.selection.contains(&item));
+    assert!(same.lock().saved.pending_selection.is_empty());
+    assert_eq!(raft.get("/file/app-meshtastic").await.status(), StatusCode::OK);
+    drop(same);
+    std::fs::write(root.join("apps/Meshtastic-2.8.5.apk"), b"fictional replacement").unwrap();
+    let changed = reopen_settings(&raft, &root.join("share"));
+    changed.prepare();
+    assert!(changed.lock().saved.pending_selection.contains("app-meshtastic"));
+    assert_eq!(raft.get("/file/app-meshtastic").await.status(), StatusCode::NOT_FOUND);
+    assert_eq!(raft.get("/file/water-en").await.status(), StatusCode::OK);
+}
+
 #[tokio::test]
 async fn phones_get_the_apps_for_radios() {
     let raft = raft(1);
@@ -1321,7 +1446,9 @@ async fn phones_get_the_apps_for_radios() {
 
     let page = text(raft.see("/share", &cookie).await).await;
     assert!(page.contains("Phone apps for radios") && page.contains("not whether others may pass it on"));
-    let fields = [("key", key.as_str()), ("rev", value(&page, "rev")), ("item", "app-meshtastic")];
+    let app = curated_key(&raft);
+    assert!(page.contains(&format!("name=\"item\" value=\"{app}\"")));
+    let fields = [("key", key.as_str()), ("rev", value(&page, "rev")), ("item", app.as_str())];
     assert_eq!(location(&raft.send("/share", &cookie, &fields).await), "/share?done=shared");
     for (lang, connect) in [("en", "Connect your radio"), ("es", "Conecte su radio")] {
         assert!(raft.page(&format!("/{lang}/")).await.contains(&format!("/{lang}/apps")));

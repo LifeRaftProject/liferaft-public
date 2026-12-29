@@ -12,6 +12,9 @@ As a Command administrator, open **Clean and gift packages** and find the reques
 
 1. Review the collection. Include only files you have permission to share. Leave private files out. If two files have the same path, choose a collection with distinct paths.
 2. Choose **Make a clean package**. Check the product and **Extra files**. Give the retry a distinctive note so you can tell it apart from the earlier request.
-3. Wait for **Done** on the new entry. After downloading, compare the ZIP’s SHA-256 with **Checksum** on that same entry. If they differ, keep the ZIP out of use and check the download again.
+3. Wait for **Done** on the new entry. Choose **Download** and [check the ZIP’s SHA-256](PACKAGE_CHECKSUM.md) against **Checksum** on that entry.
+4. If you copy the ZIP to removable storage, check the copy on that storage against the same checksum before handing it over. If either check fails, stop and use the [recovery steps for a missing or mismatched ZIP](PACKAGE_CHECKSUM.md#if-the-file-is-missing-or-the-checksum-differs).
 
-A matching checksum confirms that the ZIP matches Command’s recorded copy. Review the contents and sharing rights separately. Building a package does not install software, connect a device or confirm that a guest can open the files. For a request to copy a collection to an existing device, see [managed sync recovery](MANAGED_SYNC.md).
+A match confirms the bytes of the recorded build. Review the contents and sharing rights again before handoff. Making a file private later leaves earlier ZIPs unchanged.
+
+**Download** saves a ZIP locally. It does not install software or send a collection to a managed device. For a compatible device, see [managed sync recovery](MANAGED_SYNC.md). Under **Devices → Requests**, **Done** means the device reported completion. Check guest access separately by opening the intended files offline in guest view and confirming private material stays hidden.

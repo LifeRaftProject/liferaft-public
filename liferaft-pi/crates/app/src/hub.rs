@@ -11,7 +11,7 @@ use crate::web::{LOCALE, Site, Texts};
 use liferaft_core::access::{Limiter, Proof, Recovery, Sessions};
 use liferaft_core::backup::Parts;
 use liferaft_core::bulletin::{Board, Clock, Draft, Problem};
-use liferaft_core::catalog::{Catalog, Folders, Item, Kind};
+use liferaft_core::catalog::{Catalog, Folders, Item, Kind, app_family};
 use liferaft_core::check;
 use liferaft_core::content::Group;
 use liferaft_core::control::{Answer, Ask, FirstOwner, Keepsake, No};
@@ -109,8 +109,9 @@ impl Saved {
         self.pending_selection.extend(
             self.selection.iter().filter(|key| catalog.get(key).is_none()).cloned(),
         );
-        // Pending choices stay off even when a file with the same key returns.
-        self.selection.retain(|key| catalog.get(key).is_some() && !self.pending_selection.contains(key));
+        // Legacy app choices and superseded revisions are reminders only.
+        self.pending_selection = self.pending_selection.iter().map(|k| app_family(k).to_owned()).collect();
+        self.selection.retain(|key| catalog.get(key).is_some() && !self.pending_selection.contains(app_family(key)));
     }
 
     pub fn idle(&self) -> u32 {
@@ -795,7 +796,10 @@ impl Hub {
     pub fn publish_if_current(&self, selection: Selection, current: impl FnOnce(&Selection) -> bool) -> io::Result<bool> {
         self.require_readable_state()?;
         let _one = self.publishing.lock();
-        if !current(&self.lock().saved.selection) {
+        let library = self.library();
+        if !current(&self.lock().saved.selection)
+            || selection.iter().any(|key| key.starts_with("app-") && library.catalog.get(key).is_none())
+        {
             return Ok(false);
         }
         self.publish_locked(selection)?;
@@ -815,7 +819,9 @@ impl Hub {
             return Err(e);
         }
         let mut next_pending = pending;
-        next_pending.retain(|key| !selection.contains(key));
+        for key in &selection {
+            next_pending.remove(app_family(key));
+        }
         self.store.publish_with(&self.library().catalog, &selection, Some(&self.places.text),
             || SelectionAuthority::record(&self.places, &selection, &next_pending))?;
         let mut inner = self.lock();

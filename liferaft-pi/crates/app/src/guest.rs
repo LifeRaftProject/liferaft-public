@@ -17,7 +17,7 @@ use axum::middleware::Next;
 use axum::response::Response;
 use axum::routing::get;
 use liferaft_core::bulletin::{Board, Clock};
-use liferaft_core::catalog::Kind;
+use liferaft_core::catalog::{Kind, app_family};
 use liferaft_core::content::{Evidence, Group, Section};
 use liferaft_core::keep::{self, Found};
 use liferaft_core::lang::{Both, Lang, doc_lang};
@@ -221,7 +221,9 @@ impl Guest {
         // its path on every request; reuse expensive indexes only for the
         // same verified snapshot. A replaced directory or manifest must not
         // be followed through a cached path.
-        let shelf = Shelf::best(&self.share);
+        let mut shelf = Shelf::best(&self.share);
+        // An older shelf may link directly to a file replaced during an update.
+        shelf.manifest.items.retain(|i| i.item.kind != Kind::App || app_family(&i.item.key) != i.item.key);
         let known = self.loaded.read().unwrap_or_else(|e| e.into_inner()).clone();
         if !restricted
             && let Some(known) = known.filter(|k| k.names == names && Arc::ptr_eq(&k.site, &site)
@@ -1270,7 +1272,10 @@ async fn file(
         let quiet = guest.posted().power.quiet;
         return web::play(&guest.seats, peer.map(|p| p.0), quiet, media, answer);
     }
-    match loaded.shelf.get(&key).filter(|i| is_file(i.item.kind) || i.item.kind == Kind::App) {
+    let item = loaded.shelf.get(&key).filter(|i| is_file(i.item.kind)).or_else(|| {
+        loaded.shelf.manifest.items.iter().find(|i| i.item.kind == Kind::App && app_family(&i.item.key) == key)
+    });
+    match item {
         Some(i) => send(&method, &headers, loaded.shelf.path(i), i),
         None => Failure::Missing(guest.wanted(&headers)).show(&guest),
     }

@@ -605,6 +605,7 @@ async fn check_clock(State(owner): App, axum::Extension(who): Who, Form(fields):
 fn edition(i: &Item) -> String {
     match i.kind {
         Kind::Document => doc_lang(&i.language).map_or(i.language.as_str(), |l| l.native).to_string(),
+        Kind::App => format!("{} · revision {:.12}", i.file, i.key.split_once('.').map_or("", |(_, rev)| rev)),
         _ => "Share it".into(),
     }
 }
@@ -643,7 +644,7 @@ async fn share(State(owner): App, axum::Extension(who): Who, Query(q): Query<Fie
             for i in &items {
                 let on = selection.contains(&i.key);
                 let row = docs.entry(&i.id).or_insert((&i.title.en, vec![]));
-                row.1.push(context! { key => &i.key, name => edition(i), size => web::size(i.bytes), on, review => pending.contains(&i.key) });
+                row.1.push(context! { key => &i.key, name => edition(i), size => web::size(i.bytes), on, review => pending.contains(liferaft_core::catalog::app_family(&i.key)) });
             }
             let mut docs: Vec<_> = docs.into_iter().collect();
             // In the order of the library file, which puts the main guides first.
@@ -656,7 +657,7 @@ async fn share(State(owner): App, axum::Extension(who): Who, Query(q): Query<Fie
                 .map(|(id, (title, editions))| context! { title, note => note(id), editions })
                 .collect();
             let on = items.iter().filter(|i| selection.contains(&i.key)).count();
-            (!items.is_empty()).then(|| context! { name => group_name(group), docs, on, total => items.len() })
+            (!items.is_empty()).then(|| context! { name => group_name(group), apps => group == Group::Apps, docs, on, total => items.len() })
         })
         .collect();
     owner.page(
@@ -925,7 +926,7 @@ async fn file(
     if let Some((i, kind)) = owner.hub.library().catalog.get(&key).and_then(|i| Some((i, media::of(i)?))) {
         return media::play(&owner, peer.map(|p| p.0), kind, || send(i, &method, &headers));
     }
-    match owner.hub.library().catalog.get(&key).filter(|i| is_file(i.kind) || i.kind == Kind::App) {
+    match owner.hub.library().catalog.download(&key).filter(|i| is_file(i.kind) || i.kind == Kind::App) {
         Some(i) => send(i, &method, &headers),
         None => web::redirect("/library"),
     }
@@ -933,7 +934,7 @@ async fn file(
 
 /// An app for a phone that isn't signed in.
 async fn plain_app(State(owner): App, Path(key): Path<String>, method: Method, headers: HeaderMap) -> Response {
-    match owner.hub.library().catalog.get(&key).filter(|i| i.kind == Kind::App) {
+    match owner.hub.library().catalog.download(&key).filter(|i| i.kind == Kind::App) {
         Some(i) => send(i, &method, &headers),
         None => web::redirect("/apps"),
     }

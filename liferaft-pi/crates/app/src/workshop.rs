@@ -129,12 +129,46 @@ pub fn new_places(args: &Args) -> Outcome {
         let mut maker = Maker::default();
         map.each(zoom, |x, y, square| maker.square(zoom, x, y, square, zoom < STREETS))?;
         let to = to.join(format!("map-{name}.txt"));
-        let mut out = std::io::BufWriter::new(fs::File::create(&to)?);
-        let many = maker.finish(&mut out)?;
-        out.into_inner().map_err(|e| e.into_error())?.sync_all()?;
+        let many = write_places(&to, |out| maker.finish(out))?;
         println!("{many} streets and places in {}", to.display());
     }
     Ok(())
+}
+
+/// A shelf may still have a hard link to the old list. Never truncate it.
+fn write_places(to: &Path, write: impl FnOnce(&mut dyn Write) -> std::io::Result<usize>) -> std::io::Result<usize> {
+    use std::io::{BufWriter, Error, ErrorKind};
+    use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
+
+    let folder = to.parent().ok_or_else(|| Error::other("missing output folder"))?;
+    let directory = fs::File::open(folder)?;
+    let mut options = fs::OpenOptions::new();
+    match fs::symlink_metadata(to) {
+        Ok(meta) if meta.is_file() => {
+            // Require the same write access as before, without truncating the file.
+            fs::OpenOptions::new().write(true).open(to)?;
+            options.mode(meta.permissions().mode() & 0o666);
+        }
+        Ok(_) => return Err(Error::other("expected a regular place list")),
+        Err(e) if e.kind() == ErrorKind::NotFound => (),
+        Err(e) => return Err(e),
+    }
+    let draft = folder.join(format!(".places-{}.tmp", hex(&random::<16>())));
+    let file = options.write(true).create_new(true).open(&draft)?;
+    let result = (|| {
+        let mut out = BufWriter::new(file);
+        let count = write(&mut out)?;
+        out.into_inner().map_err(|e| e.into_error())?.sync_all()?;
+        fs::rename(&draft, to)?;
+        Ok(count)
+    })();
+    if result.is_err() {
+        let _ = fs::remove_file(&draft);
+        return result;
+    }
+    // The new name is visible now. A directory sync failure is not a rollback.
+    directory.sync_all().map_err(|e| Error::other(format!("place list replaced but directory sync failed: {e}")))?;
+    result
 }
 
 /// Makes the settings for the first start of a new card. The card only gets
@@ -204,6 +238,80 @@ mod tests {
     fn args(folder: &Path, words: &[&str]) -> Args {
         let full = |w: &&str| if w.starts_with("--") { w.to_string() } else { folder.join(w).display().to_string() };
         Args::from(words.iter().map(full).collect::<Vec<_>>())
+    }
+
+    #[test]
+    fn places_rebuild_discards_interrupted_output_and_can_retry() {
+        use std::os::unix::fs::{MetadataExt, PermissionsExt};
+        let dir = tempfile::tempdir().unwrap();
+        let target = dir.path().join("map-bay.txt");
+        let interrupt = || write_places(&target, |out| {
+            out.write_all(b"partial")?;
+            out.flush()?;
+            Err(std::io::Error::other("interrupted"))
+        });
+        assert!(interrupt().is_err());
+        assert_eq!(fs::read_dir(dir.path()).unwrap().count(), 0);
+
+        let original = b"Life Raft places 1\n";
+        fs::write(&target, original).unwrap();
+        fs::set_permissions(&target, fs::Permissions::from_mode(0o600)).unwrap();
+        let mut reader = fs::File::open(&target).unwrap();
+        assert!(interrupt().is_err());
+        assert_eq!(fs::read_dir(dir.path()).unwrap().count(), 1);
+        assert_eq!(fs::read(&target).unwrap(), original);
+        assert_eq!(fs::metadata(&target).unwrap().ino(), reader.metadata().unwrap().ino());
+
+        let next = b"Life Raft places 1\n bay\t\ttown\t44.61250\t-32.34560\tBay\t\n";
+        assert_eq!(write_places(&target, |out| { out.write_all(next)?; Ok(1) }).unwrap(), 1);
+        assert_eq!(fs::read(&target).unwrap(), next);
+        assert_eq!(fs::metadata(&target).unwrap().permissions().mode() & 0o777, 0o600);
+        let mut old = Vec::new();
+        reader.read_to_end(&mut old).unwrap();
+        assert_eq!(old, original);
+    }
+
+    #[test]
+    fn places_rebuild_leaves_a_symlink_alone() {
+        let dir = tempfile::tempdir().unwrap();
+        let target = dir.path().join("map-bay.txt");
+        let other = dir.path().join("other");
+        fs::write(&other, b"unchanged").unwrap();
+        std::os::unix::fs::symlink(&other, &target).unwrap();
+        assert!(write_places(&target, |_| Ok(0)).is_err());
+        assert_eq!(fs::read_link(&target).unwrap(), other);
+        assert_eq!(fs::read(&other).unwrap(), b"unchanged");
+    }
+
+    #[test]
+    fn places_rebuild_keeps_the_previous_hard_link() {
+        use liferaft_core::{places::NOWHERE, square, tiles};
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        let maps = root.join("maps");
+        fs::create_dir(&maps).unwrap();
+        let file = maps.join("bay.pmtiles");
+        let target = root.join("text/map-bay.txt");
+        let held = root.join("previous.txt");
+        let options = args(root, &["--maps", "maps", "--out", "text"]);
+        let build = |name: &str| {
+            let (x, y, ..) = tiles::square(15, NOWHERE.lat, NOWHERE.lon);
+            let tags = [("kind", "hospital"), ("name", name)];
+            let tile = square::pretend(15, x, y, &[("pois", square::Shape::Points, &tags, &[NOWHERE])]);
+            fs::write(&file, tiles::pretend(&[(15, x, y, tile)])).unwrap();
+            new_places(&options).unwrap();
+        };
+        build("Juniper Hospital");
+        let old = fs::read_to_string(&target).unwrap();
+        assert!(old.contains("Juniper Hospital"));
+        fs::hard_link(&target, &held).unwrap();
+        fs::write(&file, b"incomplete").unwrap();
+        assert!(new_places(&options).is_err());
+        assert_eq!(fs::read_to_string(&target).unwrap(), old);
+        build("Willow Hospital");
+        let fresh = fs::read_to_string(&target).unwrap();
+        assert!(fresh.contains("Willow Hospital") && !fresh.contains("Juniper Hospital"));
+        assert_eq!(fs::read_to_string(&held).unwrap(), old);
     }
 
     #[test]
