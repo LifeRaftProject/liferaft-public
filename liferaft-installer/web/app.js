@@ -79,7 +79,7 @@
         item('Set up a device for somebody else', 'A clean device without anything of yours.', giftPage)),
       el('details', null, el('summary', null, 'Advanced'), p('Mini program in this installer: ', about.version || 'none', about.channel === 'development' ? '. It is a test version, signed with a test key. It is not meant to be passed on.' : '.'),
         about.boards.map((b) => p(b.name, ': ', b.tested.map((t) => `${t.kind}, ${t.passed} checks passed on ${when(t.date)}`).join('; '), '. Not yet tested with phones.')),
-        p('Tools for developers are described in README.md in the installer folder.')));
+        p('For developer tools and tests, see liferaft-installer/README.md in the Life Raft source repository.')));
   });
 
   /* ---- Reusable setup profile (local, no hardware or network access) ---- */
