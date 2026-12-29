@@ -147,6 +147,85 @@ async fn setup_plans_from_local_files_and_keeps_private_choices() {
 }
 
 #[tokio::test]
+async fn map_review_uses_local_indexer_and_keeps_the_shelf_unchanged() {
+    use liferaft_core::{square, tiles};
+
+    let raft = raft_by(
+        1,
+        radios,
+        |device| {
+            let root = device.parent().unwrap();
+            let (x, y, ..) = tiles::square(15, NOWHERE.lat, NOWHERE.lon);
+            let tags = [("kind", "hospital"), ("name", "Juniper Hospital")];
+            let tile = square::pretend(15, x, y, &[("pois", square::Shape::Points, &tags, &[NOWHERE])]);
+            let maps = root.join("maps");
+            std::fs::write(maps.join("ohio-region.pmtiles"), tiles::pretend(&[(15, x, y, tile)])).unwrap();
+            let args = vec![
+                "--maps".into(),
+                maps.display().to_string(),
+                "--out".into(),
+                root.join("text").display().to_string(),
+            ];
+            crate::workshop::new_places(&args.into()).unwrap();
+            Setup::without_updates(device)
+        },
+        nowhere,
+    );
+    let (cookie, key) = raft.sign_in(PASSWORD).await.unwrap();
+    let answers = [("key", key.as_str()), ("country", "DE")];
+    let shelf = || std::fs::read_link(raft.dir.path().join("share/current")).unwrap();
+    let before = shelf();
+    let saved = raft.hub.lock().saved.selection.clone();
+    let page = text(raft.send("/setup", &cookie, &answers).await).await;
+    assert!(page.contains("ohio-region.pmtiles"));
+    assert!(page.contains("Place index detected"));
+    assert!(page.contains("Coverage unverified"));
+    assert!(page.contains("value=\"map-ohio-region\" checked"));
+    assert!(page.contains("Open local maps (new tab)"));
+    assert!(see(&raft, "/map?q=juniper", &cookie).await.contains("Juniper Hospital"));
+    assert!(!text(raft.send("/setup", "", &answers).await).await.contains("ohio-region.pmtiles"));
+    assert_eq!(shelf(), before);
+    assert_eq!(raft.hub.lock().saved.selection, saved);
+}
+
+#[tokio::test]
+async fn map_review_explains_recovery_without_selecting_a_private_map() {
+    let raft = new_hub();
+    let (cookie, key) = raft.sign_in(PASSWORD).await.unwrap();
+    raft.hub.publish(["water-en".into()].into()).unwrap();
+    let answers = [("key", key.as_str()), ("country", "US")];
+    let root = raft.dir.path();
+    let index = root.join("text/map-ohio-region.txt");
+    let map = root.join("maps/ohio-region.pmtiles");
+    let current = || std::fs::read_link(root.join("share/current")).unwrap();
+    let before = current();
+    let review = async || {
+        let page = text(raft.send("/setup", &cookie, &answers).await).await;
+        assert!(!page.contains("value=\"map-ohio-region\" checked"));
+        assert!(page.contains("library/maps") && page.contains("bash tools/dev/places.sh"));
+        page
+    };
+    std::fs::rename(&index, root.join("previous.txt")).unwrap();
+    assert!(review().await.contains("Place index missing"));
+    std::fs::write(&index, "Life Raft places 1\n").unwrap();
+    assert!(review().await.contains("No places indexed"));
+    std::fs::write(&index, "broken").unwrap();
+    assert!(review().await.contains("Cannot read the place index"));
+    std::fs::write(&index, PLACES).unwrap();
+    std::fs::File::open(&index).unwrap().set_modified(std::time::UNIX_EPOCH).unwrap();
+    assert!(review().await.contains("Place index is older than the map"));
+    std::fs::write(&map, b"incomplete").unwrap();
+    let broken = review().await;
+    assert!(broken.contains("Cannot open this map"));
+    assert!(!broken.contains("Open local maps (new tab)"));
+    std::fs::rename(&map, root.join("previous.pmtiles")).unwrap();
+    assert!(review().await.contains("Map file missing"));
+    assert_eq!(current(), before);
+    assert_eq!(raft.hub.lock().saved.selection, ["water-en".into()].into());
+    assert_eq!(location(&raft.get("/en/map").await), "/en/guides/maps");
+}
+
+#[tokio::test]
 async fn a_missing_street_map_needs_review_when_it_returns() {
     let raft = new_hub();
     let (cookie, key) = raft.sign_in(PASSWORD).await.unwrap();

@@ -28,15 +28,14 @@ const KEPT: usize = 24;
 pub struct Map {
     file: File,
     index: Vec<Entry>,
-    leaves: u64,
-    tiles: u64,
+    sections: Sections,
     pub zooms: (u8, u8),
     /// West, south, east and north end, in degrees.
     pub bounds: [f64; 4],
     /// The day that it shows, such as "2026-12-23", if it says so.
     pub day: Option<String>,
     /// The parts of the index that were read last, the newest at the end.
-    kept: Mutex<Vec<(u64, Vec<Entry>)>>,
+    kept: Mutex<Vec<(Entry, Vec<Entry>)>>,
 }
 
 /// Where a square or a further part of the index is.
@@ -54,6 +53,21 @@ fn broken(what: &str) -> io::Error {
     io::Error::new(ErrorKind::InvalidData, format!("the map is damaged: {what}"))
 }
 
+/// Sections may appear in any order. Directory offsets are relative to
+/// one of these two sections, even in a nested leaf.
+struct Sections {
+    leaves: std::ops::Range<u64>,
+    tiles: std::ops::Range<u64>,
+}
+
+fn section(start: u64, bytes: u64, size: u64) -> io::Result<std::ops::Range<u64>> {
+    if bytes != 0 && start < HEAD as u64 {
+        return Err(broken("a section starts inside the header"));
+    }
+    let end = start.checked_add(bytes).filter(|&end| end <= size).ok_or_else(|| broken("incomplete section"))?;
+    Ok(start..end)
+}
+
 impl Map {
     pub fn open(path: &Path) -> io::Result<Map> {
         let file = File::open(path)?;
@@ -69,14 +83,34 @@ impl Map {
         if (head[97], head[98], head[99]) != (2, 2, 1) {
             return Err(broken("it is packed in another way"));
         }
-        let index = directory(&file, long(0), long(1))?;
+        let size = file.metadata()?.len();
+        let root = section(long(0), long(1), size)?;
+        let metadata = section(long(2), long(3), size)?;
+        let sections = Sections {
+            leaves: section(long(4), long(5), size)?,
+            tiles: section(long(6), long(7), size)?,
+        };
+        if sections.tiles.is_empty() {
+            return Err(broken("its tiles are missing"));
+        }
+        // An in-bounds tile must not serve directory or metadata bytes.
+        // Empty sections occupy no bytes, even when their offsets coincide.
+        let areas = [&root, &metadata, &sections.leaves, &sections.tiles];
+        for (i, a) in areas.iter().enumerate() {
+            for b in &areas[..i] {
+                if !a.is_empty() && !b.is_empty() && a.start < b.end && b.start < a.end {
+                    return Err(broken("its sections overlap"));
+                }
+            }
+        }
+        let index = directory(&file, root.start, long(1), &sections)?;
         let bounds = [0, 1, 2, 3].map(degrees);
         let zooms = (head[100], head[101]);
         if zooms.0 > zooms.1 || zooms.1 > 24 {
             return Err(broken("its zooms make no sense"));
         }
-        let day = about(&file, long(2), long(3));
-        Ok(Map { index, leaves: long(4), tiles: long(6), zooms, bounds, day, kept: Mutex::default(), file })
+        let day = about(&file, metadata.start, long(3));
+        Ok(Map { index, sections, zooms, bounds, day, kept: Mutex::default(), file })
     }
 
     /// One square, still packed with gzip the way browsers take it. `None` if
@@ -96,25 +130,22 @@ impl Map {
     }
 
     fn packed(&self, e: Entry) -> io::Result<Vec<u8>> {
-        if e.bytes > LARGEST_TILE {
-            return Err(broken("a square is too large"));
-        }
         let mut out = vec![0; e.bytes as usize];
-        self.file.read_exact_at(&mut out, self.tiles.saturating_add(e.at))?;
+        self.file.read_exact_at(&mut out, e.at)?;
         Ok(out)
     }
 
     fn further(&self, e: Entry, id: u64) -> io::Result<Option<Entry>> {
         let mut kept = self.kept.lock().unwrap_or_else(|e| e.into_inner());
-        if let Some(i) = kept.iter().position(|(at, _)| *at == e.at) {
+        if let Some(i) = kept.iter().position(|(entry, _)| *entry == e) {
             let part = kept.remove(i);
             kept.push(part);
         } else {
-            let part = directory(&self.file, self.leaves.saturating_add(e.at), e.bytes)?;
+            let part = directory(&self.file, e.at, e.bytes, &self.sections)?;
             if kept.len() >= KEPT {
                 kept.remove(0);
             }
-            kept.push((e.at, part));
+            kept.push((e, part));
         }
         Ok(kept.last().and_then(|(_, part)| find(part, id)))
     }
@@ -136,7 +167,7 @@ impl Map {
                     if parts.len() > 4 {
                         return Err(broken("its index has no end"));
                     }
-                    parts.push(directory(&self.file, self.leaves.saturating_add(e.at), e.bytes)?.into_iter());
+                    parts.push(directory(&self.file, e.at, e.bytes, &self.sections)?.into_iter());
                 }
                 continue;
             }
@@ -170,14 +201,26 @@ fn find(part: &[Entry], id: u64) -> Option<Entry> {
 
 /// Reads one part of the index: a list of numbers, all of the first kind, then
 /// all of the next.
-fn directory(file: &File, at: u64, bytes: u64) -> io::Result<Vec<Entry>> {
+fn directory(file: &File, at: u64, bytes: u64, sections: &Sections) -> io::Result<Vec<Entry>> {
     if bytes > LARGEST_INDEX {
         return Err(broken("its index is too large"));
     }
     let mut packed = vec![0; bytes as usize];
     file.read_exact_at(&mut packed, at)?;
     let plain = unpack(&packed, LARGEST_INDEX as usize)?;
-    read_index(&plain).ok_or_else(|| broken("its index makes no sense"))
+    let mut entries = read_index(&plain).filter(|v| !v.is_empty()).ok_or_else(|| broken("invalid index"))?;
+    // Resolve only after decoding all relative offsets. Neither the cache nor
+    // the place indexer should ever receive an unchecked file position.
+    for e in &mut entries {
+        let (area, limit) = if e.run == 0 { (&sections.leaves, LARGEST_INDEX) } else { (&sections.tiles, LARGEST_TILE) };
+        let outside = || broken("an index entry is outside its section");
+        let start = area.start.checked_add(e.at).ok_or_else(outside)?;
+        if e.bytes == 0 || e.bytes > limit || start.checked_add(e.bytes).is_none_or(|end| end > area.end) {
+            return Err(outside());
+        }
+        e.at = start;
+    }
+    Ok(entries)
 }
 
 fn read_index(mut plain: &[u8]) -> Option<Vec<Entry>> {
@@ -428,6 +471,168 @@ mod tests {
         map.each(4, |x, y, plain| seen.push((4u8, x, y, plain.to_vec()))).unwrap();
         seen.sort();
         assert_eq!(seen, squares().into_iter().filter(|s| s.0 == 4).collect::<Vec<_>>());
+    }
+
+    #[test]
+    fn opening_requires_an_index_and_complete_tile_storage() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("region.pmtiles");
+        assert!(Map::open(&path).is_err());
+        let good = pretend(&squares());
+        let mut overflow = good.clone();
+        overflow[56..64].copy_from_slice(&u64::MAX.to_le_bytes());
+        for bad in [pretend(&[]), good[..good.len() - 1].to_vec(), overflow] {
+            std::fs::write(&path, bad).unwrap();
+            assert!(Map::open(&path).is_err());
+        }
+        std::fs::write(&path, good).unwrap();
+        assert!(Map::open(&path).is_ok());
+    }
+
+    // One root entry and optionally one leaf. Keep extra bytes after the
+    // declared tile section so an out-of-range read can still succeed at EOF.
+    fn region(root: &[u8], leaves: &[u8], tile: &[u8]) -> Vec<u8> {
+        let mut file = pretend(&[])[..HEAD].to_vec();
+        for (i, data) in [pack(root), pack(b"{}"), leaves.to_vec(), tile.to_vec()].iter().enumerate() {
+            let start = 8 + i * 16;
+            let offset = file.len() as u64;
+            file[start..start + 8].copy_from_slice(&offset.to_le_bytes());
+            file[start + 8..start + 16].copy_from_slice(&(data.len() as u64).to_le_bytes());
+            file.extend(data);
+        }
+        file.extend_from_slice(b"trailing bytes");
+        file
+    }
+
+    #[test]
+    fn section_alias_cannot_serve_the_root_directory_as_a_tile() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("alias.pmtiles");
+        let tile = pack(b"local");
+        let mut bytes = region(&[1, 0, 1, tile.len() as u8, 1], &[], &tile);
+        bytes.copy_within(8..24, 56);
+        std::fs::write(&path, &bytes).unwrap();
+        if let Ok(map) = Map::open(&path) {
+            let served = map.tile(0, 0, 0).unwrap().unwrap();
+            assert_eq!(served, bytes[HEAD..HEAD + tile.len()]);
+            panic!("the directory was served as tile data");
+        }
+    }
+
+    #[test]
+    fn section_pairs_cannot_share_even_one_byte() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("overlap.pmtiles");
+        let tile = pack(b"local");
+        let leaf = pack(&[1, 0, 1, tile.len() as u8, 1]);
+        let good = region(&[1, 0, 0, leaf.len() as u8, 1], &leaf, &tile);
+        let field = |i: usize| u64::from_le_bytes(good[i..i + 8].try_into().unwrap());
+        let mut accepted = Vec::new();
+        for (a, b) in [(8, 24), (8, 40), (8, 56), (24, 40), (24, 56), (40, 56)] {
+            let mut bad = good.clone();
+            let start = field(a) + field(a + 8) - 1;
+            bad[b..b + 8].copy_from_slice(&start.to_le_bytes());
+            std::fs::write(&path, bad).unwrap();
+            if Map::open(&path).is_ok() {
+                accepted.push((a, b));
+            }
+        }
+        assert!(accepted.is_empty(), "accepted overlapping header fields {accepted:?}");
+    }
+
+    #[test]
+    fn section_order_and_empty_optional_sections_are_flexible() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("order.pmtiles");
+        let tile = pack(b"local");
+        let leaf = pack(&[1, 0, 1, tile.len() as u8, 1]);
+        let root = pack(&[1, 0, 0, leaf.len() as u8, 1]);
+        let mut bytes = pretend(&[])[..HEAD].to_vec();
+        for (field, part) in [(8, &root), (56, &tile), (40, &leaf), (24, &pack(b"{}"))] {
+            let start = bytes.len() as u64;
+            bytes[field..field + 8].copy_from_slice(&start.to_le_bytes());
+            bytes[field + 8..field + 16].copy_from_slice(&(part.len() as u64).to_le_bytes());
+            bytes.extend(part);
+        }
+        std::fs::write(&path, bytes).unwrap();
+        assert_eq!(Map::open(&path).unwrap().tile(0, 0, 0).unwrap().unwrap(), tile);
+
+        // Empty leaf and metadata ranges occupy no bytes, even inside the root.
+        let mut direct = region(&[1, 0, 1, tile.len() as u8, 1], &[], &tile);
+        for field in [24, 40] {
+            direct[field..field + 8].copy_from_slice(&(HEAD as u64 + 1).to_le_bytes());
+            direct[field + 8..field + 16].fill(0);
+        }
+        std::fs::write(&path, direct).unwrap();
+        assert_eq!(Map::open(&path).unwrap().tile(0, 0, 0).unwrap().unwrap(), tile);
+    }
+
+    #[test]
+    fn root_tile_entries_must_fit_the_tile_section() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("direct.pmtiles");
+        let tile = pack(b"local");
+        let n = tile.len() as u8;
+        std::fs::write(&path, region(&[1, 0, 1, n, 1], &[], &tile)).unwrap();
+        let map = Map::open(&path).unwrap();
+        assert_eq!(map.tile(0, 0, 0).unwrap().unwrap(), tile);
+        for (length, offset) in [(0, 1), (n + 1, 1), (n, 2), (1, n + 1)] {
+            std::fs::write(&path, region(&[1, 0, 1, length, offset], &[], &tile)).unwrap();
+            assert!(Map::open(&path).is_err(), "{length} {offset}");
+        }
+    }
+
+    #[test]
+    fn root_leaf_references_must_fit_the_leaf_section() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("root.pmtiles");
+        let tile = pack(b"local");
+        let leaf = pack(&[1, 0, 1, tile.len() as u8, 1]);
+        let n = leaf.len() as u8;
+        for (length, offset) in [(n + 1, 1), (0, 1), (n, 2), (1, n + 1)] {
+            std::fs::write(&path, region(&[1, 0, 0, length, offset], &leaf, &tile)).unwrap();
+            assert!(Map::open(&path).is_err(), "{length} {offset}");
+        }
+        let mut bad = region(&[1, 0, 0, n, 1], &leaf, &tile);
+        bad[40..48].copy_from_slice(&u64::MAX.to_le_bytes());
+        std::fs::write(&path, bad).unwrap();
+        assert!(Map::open(&path).is_err());
+    }
+
+    #[test]
+    fn leaf_entries_are_checked_before_serving_or_indexing() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("leaf.pmtiles");
+        let tile = pack(b"local");
+        let n = tile.len() as u8;
+        for entry in [[1, 0, 1, n + 1, 1], [1, 0, 1, 0, 1], [1, 0, 0, 1, 100]] {
+            let leaf = pack(&entry);
+            std::fs::write(&path, region(&[1, 0, 0, leaf.len() as u8, 1], &leaf, &tile)).unwrap();
+            let map = Map::open(&path).unwrap();
+            assert!(map.tile(0, 0, 0).is_err(), "{entry:?}");
+            assert!(map.each(0, |_, _, _| panic!("unexpected tile")).is_err(), "{entry:?}");
+            assert!(map.kept.lock().unwrap().is_empty());
+        }
+    }
+
+    #[test]
+    fn a_short_tile_section_is_not_extended_by_the_rest_of_the_file() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("short.pmtiles");
+        let tile = pack(b"local");
+        let entry = [1, 0, 1, tile.len() as u8, 1];
+        let mut direct = region(&entry, &[], &tile);
+        direct[64..72].copy_from_slice(&1u64.to_le_bytes());
+        std::fs::write(&path, direct).unwrap();
+        assert!(Map::open(&path).is_err());
+
+        let leaf = pack(&entry);
+        let mut lazy = region(&[1, 0, 0, leaf.len() as u8, 1], &leaf, &tile);
+        lazy[64..72].copy_from_slice(&1u64.to_le_bytes());
+        std::fs::write(&path, lazy).unwrap();
+        let map = Map::open(&path).unwrap();
+        assert!(map.tile(0, 0, 0).is_err());
+        assert!(map.each(0, |_, _, _| panic!("unexpected tile")).is_err());
     }
 
     #[test]

@@ -115,6 +115,13 @@ function packageRows() {
   });
 }
 
+function showCheckProblem(message, retry) {
+  if (!message || !retry) { return; }
+  say(message, checkProblem ? explain(checkProblem) : '', 'bad');
+  retry.hidden = !checkProblem;
+  retry.disabled = checkBusy;
+}
+
 PANELS.content = function () {
   /* Retry failed lists once when the panel opens, never in the read loop. */
   Object.keys(packageLists).forEach(function (key) {
@@ -122,6 +129,9 @@ PANELS.content = function () {
   });
   var place = el('p', { 'class': 'message', id: 'content-message', tabindex: '-1', hidden: true });
   var uploadPlace = el('p', { 'class': 'message', id: 'upload-message', hidden: true });
+  var checkMessage = el('p', { 'class': 'message', id: 'check-message', hidden: true });
+  var retry = el('button', { type: 'button', 'class': 'btn quiet', id: 'check-retry', text: t('again'), hidden: true, on: { click: function () { if (checkProblem) { readCheckState(); } } } });
+  showCheckProblem(checkMessage, retry);
   showCardScanNotice(place);
   showCardScanNotice(uploadPlace);
   var state = owner.state;
@@ -130,6 +140,7 @@ PANELS.content = function () {
     card(t('content.core'), [facts([[t('fact.version'), state.content.core_version], [t('content.checked'), formatDay(state.content.core_verified)]])]),
     card(t('content.storage'), [el('div', { id: 'storage-summary' }, storageSummary())]),
     card(t('upload.title'), [el('div', { id: 'incoming' }, incomingParts()), uploadPlace]),
+    checkMessage, retry,
     card(t('content.card'), [
       el('p', { text: t('content.text') }), el('div', { id: 'package-list', 'class': 'rows' }, packageRows()), place,
       el('button', { type: 'button', 'class': 'btn quiet', id: 'scan', text: t('content.scan'), disabled: Boolean(cardScan || sending), on: { click: scanContentCard } })

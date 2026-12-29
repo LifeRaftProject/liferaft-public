@@ -295,7 +295,7 @@
   async function restore(d) {
     const { backups } = await ask('backups');
     const fit = backups.filter((b) => b.mb === d.flash_mb);
-    if (!fit.length) return show('No backup found', box('warn', p('There is no backup on this PC yet.')), home());
+    if (!fit.length) return show(backups.length ? 'No matching backup' : 'No backup found', box('warn', p(backups.length ? 'None of the listed backups matches the detected flash memory size.' : 'The installer could not find any backups on this PC.')), home());
     const radios = fit.map((b) => el('label', null, el('input', { type: 'radio', name: 'copy', value: b.name }), el('span', null, el('strong', null, when(b.created)), el('br'), `${b.was || 'Program not recognized'}, ${b.mb} MB${b.known ? '' : '. Made by an earlier installer, so check yourself that it is from this board.'}`)));
     show('Which backup?', about_device(d), box('', radios), p('Before anything is replaced, the installer saves what is on the board now.'), button('Continue', go(async () => {
       const name = main.querySelector('input[name=copy]:checked')?.value; if (!name) return main.querySelector('input[name=copy]').focus();
