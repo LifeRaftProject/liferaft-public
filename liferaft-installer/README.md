@@ -13,6 +13,7 @@ If you downloaded the ZIP file, extract the entire ZIP to a folder on your PC. O
 | Rules, with a pretend board | `node --test test.js classic.test.js tests/flows.test.js` |
 | Package order and error details | `node --test tests/package-order.test.js tests/error-details.test.js` |
 | All Mini pages in Edge or Chrome | `node --test tests/pages.test.js` |
+| Setup profiles (make, open, download) in Edge or Chrome | `node --test tests/setup-profile.test.js` |
 | Codes on the printed cards, read back from a picture | `node --test tests/card-codes.test.js` |
 | Memory card, rules and pages | `node --test tests/memory.test.js` and `node --test tests/card-pages.test.js` |
 | Espressif's real tool with an emulated ESP32, about a minute | `node --test tests/emulated-board.test.js` |
