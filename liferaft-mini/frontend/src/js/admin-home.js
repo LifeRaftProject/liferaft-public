@@ -92,6 +92,7 @@ PANELS.home = function () {
       say(status, t('home.featured.load_failed'), 'bad');
       retry.disabled = false;
       retry.hidden = false;
+      if (retryFocused && (!document.activeElement || document.activeElement === document.body)) { retry.focus(); }
     });
   }
   readFeatured();

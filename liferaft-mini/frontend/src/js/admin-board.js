@@ -36,10 +36,13 @@ function loadBoardItems() {
   var mine = boardRound;
   return allMessages().then(function (list) {
     if (mine !== boardRound || !byId('board-items')) { return; }
+    say(byId('board-load-error'), '');
     countOnTab(list);
     add(clear(byId('board-items')), boardRows(list));
   }, function (problem) {
-    if (mine === boardRound && byId('board-message')) { say(byId('board-message'), explain(problem), 'bad'); }
+    if (mine !== boardRound || !byId('board-items')) { return; }
+    if (byId('board-loading')) { clear(byId('board-items')); }
+    say(byId('board-load-error'), explain(problem), 'bad');
   });
 }
 
@@ -136,7 +139,8 @@ PANELS.messages = function () {
         } } })
       ]),
       ask,
-      el('div', { 'class': 'rows', id: 'board-items' }, el('p', { text: t('loading') }))
+      el('p', { 'class': 'message', id: 'board-load-error', hidden: true }),
+      el('div', { 'class': 'rows', id: 'board-items' }, el('p', { id: 'board-loading', text: t('loading') }))
     ])
   ];
 };
