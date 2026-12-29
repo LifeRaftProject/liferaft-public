@@ -32,7 +32,7 @@ says its password is in front of you when you sign in.
 
 1. Check the source, date, area and language. Check the provider's terms for offline use, attribution and sharing. See the [redistribution guide](../liferaft-docs/LICENSING_AND_REDISTRIBUTION.md). Browse [candidate regional resource sources](../liferaft-docs/REGIONAL_RESOURCE_SOURCES.md).
 2. Check free space and confirm that the local reader supports the file format.
-3. For the preview, put compatible documents in `library/documents`, archives in `library/archives` and street maps in `library/maps`. [Depot](../liferaft-depot/README.md) plans packages separately and does not populate these folders.
+3. For the default preview library, put compatible documents in `library/documents`, archives in `library/archives` and street maps in `library/maps`. [Depot](../liferaft-depot/README.md) plans packages separately and does not populate these folders.
 4. Refresh the text copies or place lists as described [below](#change-the-words). Open a sample offline and try a search.
 
 ## Open it
@@ -142,12 +142,16 @@ if a page has no source, a language is missing or a number can't be dialed.
 For phone numbers, edit `content/contacts.toml`. The top of the file lists the
 official page for each number. Set `checked` to the day you compared them all.
 
-For text copies, put files directly in `library/documents` and use lowercase
+For text copies, put files directly in the documents folder and use lowercase
 `.pdf` or `.html` extensions. Give each file a different name before the extension, ignoring letter case.
 For example, `town.pdf` and `town.html` both write to `town.txt`.
 
 For PDFs, Ubuntu needs `pdftotext` installed.
-After adding or replacing documents, refresh the text copies in Ubuntu:
+After adding or replacing documents, refresh the text copies in Ubuntu.
+If you set `LIFERAFT_LIBRARY`, use its `documents` and `archives` subfolders
+instead of the defaults in step 3. Replace `"library/documents"` below with
+the quoted path to the documents folder used by the preview. Explicit
+`LIFERAFT_DOCUMENTS` or `LIFERAFT_ARCHIVES` paths take precedence.
 
 ```bash
 python3 tools/make_text.py "library/documents" build/text

@@ -7,6 +7,12 @@ The owner must approve each package, including dependencies. Depot plans
 only packages marked redistributable in the catalog that match the product,
 version and storage requirements. Selecting a package does not download or install it.
 
+A successful plan can omit optional packages. Compare `ids` with the approved
+packages and check `skipped` for reasons. `bytes` totals the selected file
+sizes and `downloadBytes` totals their download sizes. Check free space on
+the target separately. For the [Full Hub preview](../liferaft-pi/README.md#prepare-regional-resources),
+prepare local files separately. Depot does not populate the library.
+
 # Platform transfer checkpoint
 
 The owner-only staging helper validates the signed catalog and revision,
