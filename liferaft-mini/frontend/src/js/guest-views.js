@@ -252,7 +252,7 @@ function packageItemCard(found, showPackage) {
   var item = found.item;
   var file = itemFile(item);
   var about = [t('item.' + item.kind), file && item.kind !== 'guide' ? formatBytes(file.size) : null].filter(Boolean).join(' · ');
-  if (showPackage && item.kind === 'map') { about += ' · ' + pick(found.entry.title); }
+  if (showPackage) { about += ' · ' + pick(found.entry.title); }
   return linkCard('#item=' + found.entry.id + '/' + item.id, pick(item.title), pick(item.summary), { map: 'map', download: 'download', document: 'guide' }[item.kind] || 'book', about, {
     title: pickLanguage(item.title), summary: pickLanguage(item.summary)
   });

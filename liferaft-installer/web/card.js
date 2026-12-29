@@ -21,7 +21,14 @@ window.liferaftCard = () => {
       }
     }
     title.addEventListener('input', clearWarning);
-    files.addEventListener('change', clearWarning);
+    const estimate = el('p', { role: 'status' });
+    files.addEventListener('change', () => {
+      clearWarning();
+      const bytes = [...files.files].reduce((sum, file) => sum + file.size, 0);
+      estimate.textContent = files.files.length
+        ? `Allow ${Math.ceil(bytes / 1048576) + 4} MiB on the card, including 4 MiB of extra space.`
+        : '';
+    });
     yes.addEventListener('input', clearWarning);
     function warn(field, message) {
       warning.textContent = message;
@@ -32,7 +39,7 @@ window.liferaftCard = () => {
     show('Memory card for a Mini', about,
       el('div', { className: 'box ', role: 'radiogroup', 'aria-labelledby': 'card-heading' }, el('h2', { id: 'card-heading' }, 'Which card?'), good.map((d, i) => el('label', null, driveInputs[i], el('span', null, el('strong', null, name(d)), el('br'), `${d.free_mb} MiB free`)))),
       drives.filter((d) => d.problem).map((d) => box('warn', p(name(d) + ': ' + d.problem))),
-      box('', el('h2', null, 'Name of the collection'), title), box('', el('h2', null, 'Documents'), files, p('Documents: PDF, TXT, PNG, JPG, JPEG, WebP. Download only: EPUB, CSV, GPX, MP3, MP4. GPX does not add an interactive map. File names become titles.'),
+      box('', el('h2', null, 'Name of the collection'), title), box('', el('h2', null, 'Documents'), files, estimate, p('Documents: PDF, TXT, PNG, JPG, JPEG, WebP. Download only: EPUB, CSV, GPX, MP3, MP4. GPX does not add an interactive map. File names become titles.'),
         p('Choose up to 60 local files you may copy and share with guests. Each must be under 2 GiB. Allow at least 4 MiB of extra space on the card beyond their total size. This picker cannot import a Depot plan or download files.')),
       box('', el('label', null, yes, el('span', null, 'I looked through these documents today, and guests may see them.'))),
       p('Nothing on the card is erased or replaced.'),

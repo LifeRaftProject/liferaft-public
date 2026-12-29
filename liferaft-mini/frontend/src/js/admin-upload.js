@@ -11,7 +11,10 @@ var cardScanNotice = null;      /* retain the current scan status across a panel
 
 function looksLikeManifest(one) {
   return Boolean(one && one.schema === 'liferaft.content-manifest/1' && typeof one.id === 'string' && typeof one.version === 'string' && one.title && typeof one.title.en === 'string' &&
-    one.compatibility && Array.isArray(one.compatibility.products) && Array.isArray(one.files) && one.files.every(function (file) { return file && typeof file.size === 'number'; }));
+    one.compatibility && Array.isArray(one.compatibility.products) && typeof one.index === 'string' && one.index &&
+    Array.isArray(one.files) && one.files.length <= 256 && one.files.every(function (file) {
+      return file && typeof file.path === 'string' && file.path && Number.isInteger(file.size) && file.size >= 1 && file.size <= 2147483647;
+    }) && one.files.some(function (file) { return file.path === one.index; }));
 }
 /* Read with FileReader, which older phones have. */
 function bytesOf(blob) {

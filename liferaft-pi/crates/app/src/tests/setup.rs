@@ -295,3 +295,66 @@ async fn setup_keeps_missing_items_pending_and_requires_a_current_revision() {
     assert_eq!(inner.saved.selection, ["water-en".into()].into());
     assert_eq!(inner.saved.pending_selection, ["food-en".into(), "map-ohio-region".into()].into());
 }
+
+#[test]
+fn queued_share_cannot_undo_a_completed_setup() {
+    use tokio::runtime::Builder;
+
+    let setup = Builder::new_current_thread().enable_time().build().unwrap();
+    let share = Builder::new_current_thread().enable_time().max_blocking_threads(1).build().unwrap();
+    let raft = setup.block_on(async { new_hub() });
+    let (cookie, key) = setup.block_on(raft.sign_in(PASSWORD)).unwrap();
+    let k = ("key", key.as_str());
+    raft.hub.publish(["water-es".into(), "map-ohio-region".into()].into()).unwrap();
+    let page = setup.block_on(see(&raft, "/share", &cookie));
+    let first = [k, ("country", "DE"), ("language", "en")];
+    let review = setup.block_on(text(setup.block_on(raft.send("/setup", &cookie, &first))));
+    assert_eq!(revision(&page), revision(&review));
+    assert!(review.contains("value=\"map-ohio-region\" checked"));
+
+    // Occupy Share's only blocking worker, then poll the real POST up to its
+    // queued write. Setup has a separate worker, so it can finish first.
+    let (release, wait) = std::sync::mpsc::channel::<()>();
+    let busy = share.spawn_blocking(move || wait.recv());
+    let items = [k, ("rev", revision(&page)), ("item", "map-ohio-region"), ("item", "water-en")];
+    let mut queued = Box::pin(raft.send("/share", &cookie, &items));
+    share.block_on(async {
+        tokio::select! {
+            biased;
+            _ = &mut queued => panic!("Share finished before its worker was available"),
+            _ = std::future::ready(()) => {}
+        }
+    });
+
+    let mut form = first.to_vec();
+    form.extend([("rev", revision(&review)), ("zone", "Europe/Berlin"), ("minutes", "60")]);
+    let saved = setup.block_on(raft.send("/setup/save", &cookie, &form));
+    assert_eq!(location(&saved), "/?done=setup");
+    let current = || std::fs::read_link(raft.dir.path().join("share/current")).unwrap();
+    let before = current();
+    assert!(!setup.block_on(raft.page("/en/")).contains("href=\"/en/map\""));
+
+    release.send(()).unwrap();
+    share.block_on(busy).unwrap().unwrap();
+    let stale = share.block_on(queued);
+    let visible = setup.block_on(raft.page("/en/")).contains("href=\"/en/map\"");
+    let selected = raft.hub.lock().saved.selection.clone();
+    assert_eq!(
+        location(&stale),
+        "/share?problem=changed",
+        "selected={selected:?}, guest map visible={visible}, shelf changed={}",
+        current() != before
+    );
+    assert!(!visible);
+    assert_eq!(current(), before);
+    assert_eq!(selected, ["water-es".into()].into());
+    assert_eq!(setup.block_on(raft.get("/file/water-en")).status(), StatusCode::NOT_FOUND);
+    assert_eq!(setup.block_on(raft.get("/file/water-es")).status(), StatusCode::OK);
+
+    let fresh = setup.block_on(see(&raft, location(&stale), &cookie));
+    assert!(fresh.contains("Check it and save again"));
+    let chosen = [k, ("rev", revision(&fresh)), ("item", "water-en")];
+    let saved = share.block_on(raft.send("/share", &cookie, &chosen));
+    assert_eq!(location(&saved), "/share?done=shared");
+    assert_eq!(raft.hub.lock().saved.selection, ["water-en".into()].into());
+}

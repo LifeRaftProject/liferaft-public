@@ -7,6 +7,13 @@ The owner must approve each package, including dependencies. Depot plans
 only packages marked redistributable in the catalog that match the product,
 version and storage requirements. Selecting a package does not download or install it.
 
+Before planning, compare each entry's `region`, `languages` and `category`
+with what guests need. Check the publisher's coverage and date separately.
+For each package you approve, including dependencies, put its `manifest.id`
+in `approvedIds`. List the packages you want in `profile.packages`, then call
+`select(catalog, profile, device, { approvedIds })`. The planner does not
+filter by country or region.
+
 A successful plan can omit optional packages. Compare `ids` with the approved
 packages and check `skipped` for reasons. `bytes` totals the selected file
 sizes and `downloadBytes` totals their download sizes. Check free space on
