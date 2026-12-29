@@ -34,7 +34,7 @@
 </div>
 
 <h2 id="backup">Encrypted settings &amp; vault backup</h2>
-<p class="fine">Saves one encrypted <code>.backup</code> file containing your passwords, Wi-Fi configuration, notices, supplies, TLS certificate, KeePass vault, and Incident Desk notebook. This backup excludes the offline library. Keep a separate copy of your library files.</p>
+<p class="fine">Saves one encrypted <code>.backup</code> file containing your passwords, Wi-Fi configuration, notices, supplies, TLS certificate, KeePass vault, and Incident Desk notebook. This backup excludes the offline library. Keep separate copies of maps, books and uploaded media.</p>
 <div class="pair cards">
 <form class="card" method="post" action="/hub/backup">
 <h2>Save a backup</h2>
@@ -52,9 +52,11 @@
 
 <h2>Spare microSD card</h2>
 <section class="card">
-  <p>A complete bootable clone (system, settings, offline library, and street maps) ready to swap in if the primary card ever fails.
-  {% if spare.busy %}<b>A spare card clone is currently running.</b>{% elif spare.last %}Last verified spare card: <b>{{ spare.last }}</b>.{% else %}<b>No spare card created yet.</b>{% endif %}</p>
-  <p class="buttons"><a class="button{% if spare.last and not spare.busy %} quiet{% endif %}" href="/hub/spare">{% if spare.busy %}View cloning progress{% elif spare.last %}Update spare card{% else %}Create a spare card{% endif %}</a></p>
+  <p>Copy the system, settings and offline library to another card. Check the files you need before switching cards.</p>
+  {% if spare.busy %}<p>Copying to a spare card.</p>
+  {% elif spare.incomplete %}<p class="flash bad" role="alert">The last copy is missing files. Keep the original card.</p>
+  {% elif spare.last %}<p>Last recorded copy on {{ spare.last }}.</p>{% endif %}
+  <p class="buttons"><a class="button{% if spare.last and not spare.busy and not spare.incomplete %} quiet{% endif %}" href="/hub/spare">{% if spare.busy %}View cloning progress{% elif spare.incomplete %}Review missing files{% elif spare.last %}Update spare card{% else %}Create a spare card{% endif %}</a></p>
 </section>
 
 <h2>Label for the case</h2>
@@ -68,7 +70,7 @@
 <p class="fine">Running Life Raft {{ version }}. Signed offline updates are active when booted from a dedicated Life Raft microSD image.</p>
 {% if changes %}<details><summary>What is new in {{ version }}</summary><ul class="points">{% for point in changes %}<li>{{ point }}</li>{% endfor %}</ul></details>{% endif %}
 {% else %}
-{% if updates.failed %}<div class="flash bad" role="alert"><p><b>Automatic rollback:</b> Version {{ updates.failed }} failed startup health checks, so the hub reverted safely to the previous working version.</p><form method="post" action="/hub/update/noted"><input type="hidden" name="key" value="{{ key }}"><button class="quiet">Dismiss</button></form></div>{% endif %}
+{% if updates.failed %}<div class="flash bad" role="alert"><p><b>Automatic rollback:</b> Version {{ updates.failed }} failed a startup check. Check the running version below and open the library files you need.</p><form method="post" action="/hub/update/noted"><input type="hidden" name="key" value="{{ key }}"><button class="quiet">Dismiss</button></form></div>{% endif %}
 {% if updates.asleep %}<div class="flash bad" role="alert"><p>After repeated interrupted starts, the hub booted the base image instead of version {{ updates.asleep }}. Restart cleanly to retry that update.</p></div>{% endif %}
 <p class="fine">{% if updates.running %}Running update <b>{{ updates.running }}</b>{% if updates.on_trial %} (2-minute health trial in progress){% endif %}.{% else %}Running base card version <b>{{ version }}</b>.{% endif %}
 {% if updates.waiting %} Version <b>{{ updates.waiting }}</b> will activate on the next restart.{% endif %}</p>
@@ -82,12 +84,12 @@
 <label>Signed update package (.liferaft)<input type="file" name="file" accept=".liferaft" required></label>
 <div class="buttons"><button>Upload &amp; verify update</button></div>
 </form>{% else %}{{ again("/hub", "install one") }}{% endif %}
-<p class="fine">Only cryptographically signed packages are accepted; failed updates roll back automatically.</p>
+<p class="fine">Only signed updates are accepted. If startup fails, the hub can fall back to earlier software. Rollback cannot recover settings or library files.</p>
 </section>
 {% if updates.running or updates.asleep %}
 <section class="card">
 <h2>Roll back to base version</h2>
-<p class="fine">Reverts software to the card's original version while keeping all settings, notices, vault, and library guides intact.</p>
+<p class="fine">Cancels any queued update and returns to the original software on restart. Check dashboard access and your library afterwards.</p>
 {% if fresh %}<form method="post" action="/hub/update/back">
 <input type="hidden" name="key" value="{{ key }}">
 <button class="quiet">Revert to base software</button>

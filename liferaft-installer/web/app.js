@@ -290,7 +290,7 @@
     if (!d.flash_mb) return show('A backup is not possible', about_device(d), box('bad', p('The size of the flash memory could not be read, so a copy might miss a part.')), home());
     const r = await work('Backing up your device', 'save', { device: d.device }, 'This takes two to ten minutes, depending on the USB connection. Leave the cable connected.');
     const { folder } = await ask('backups');
-    show('Your backup is saved', box('good', p(`${r.mb} MB, compared with the board byte by byte.`), p('It is in: ', folder), p('It may hold Wi-Fi passwords. Do not send it to anybody or put it in the cloud.')), p('This proves that the copy is right. It does not prove that a board starts after the copy is put back.'), home());
+    show('Your backup is saved', box('good', p(`${r.mb} MB, verified against the board when saved.`), p('It is in: ', folder), p('It may hold Wi-Fi passwords. Do not send it to anybody or put it in the cloud.')), p('The check does not prove that the board will start after you restore the backup.'), home());
   }
   async function restore(d) {
     const { backups } = await ask('backups');

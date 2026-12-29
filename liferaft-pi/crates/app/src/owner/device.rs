@@ -42,7 +42,7 @@ async fn page(State(owner): App, axum::Extension(who): Who, Query(q): Query<Fiel
     let spares = owner.spares().await.unwrap_or_default();
     let more = context! {
         lately => owner.lately(4).await,
-        spare => context! { busy => spares.is_busy(), last => spares.last.map(on_day) },
+        spare => spare_summary(&spares),
         there => status.is_some(),
         condition => status.as_ref().map(|s| {
             Serde(condition(s).into_iter().chain([owner.library_finding()]).collect::<Vec<_>>())
@@ -97,6 +97,12 @@ fn on_day(seconds: i64) -> String {
     jiff::Timestamp::from_second(seconds).map_or_else(|_| String::new(), |t| web::day(web::local(t).date(), Lang::En))
 }
 
+fn spare_summary(view: &View) -> Value {
+    let end = view.making.as_ref().and_then(|m| m.end.as_ref());
+    let incomplete = matches!(end, Some(End::Good { unread }) if !unread.is_empty());
+    context! { busy => view.is_busy(), last => view.last.map(on_day), incomplete }
+}
+
 /// Says how it is going, or how it went.
 fn making(making: &Making) -> Value {
     let (title, text) = match (&making.end, making.step) {
@@ -111,11 +117,11 @@ fn making(making: &Making) -> Value {
         (None, Step::Finishing) => ("Finishing", "Only a moment longer."),
         (Some(End::Good { unread }), _) if unread.is_empty() => (
             "The spare card is ready.",
-            "Every file on it was read again and is right. Take it out, write today's date on it and keep it somewhere safe.",
+            "Copy checks passed. Label the card with today’s date and keep it private. Check the files you need before relying on it.",
         ),
         (Some(End::Good { .. }), _) => (
-            "The spare card is ready, but the card in the hub is wearing out.",
-            "These files could not be read any more, so they are not on the spare. Use the spare from now on.",
+            "The spare card is incomplete.",
+            "The hub could not read the files below. Keep the original card. Check your other copies for missing files before switching cards.",
         ),
         (Some(End::Stopped), _) => ("Stopped.", "The card isn't a spare yet. You can start again at any time."),
         (Some(End::Failed { why }), _) => (
@@ -137,6 +143,7 @@ fn making(making: &Making) -> Value {
     context! {
         title,
         text,
+        unread_count => unread.len(),
         unread => unread.iter().take(50).cloned().collect::<Vec<_>>(),
         good => making.end.as_ref().map(|e| matches!(e, End::Good { unread } if unread.is_empty())),
         end => making.end.is_some(),
@@ -344,5 +351,65 @@ async fn restore(State(owner): App, axum::Extension(who): Who, form: Multipart) 
     match done {
         Ok(()) => owner.leave(&who, Power::Restart, "restored"),
         Err(why) => web::redirect(&format!("/hub?problem={why}")),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn base(site: &web::Site) -> Value {
+        context! {
+            there => true, fresh => true, key => "fixture", tab => "hub", must_change => false,
+            t => site.words(Lang::En), signed_in_for => 120, preview => false, done => false, problems => false, static => web::static_base()
+        }
+    }
+
+    #[test]
+    fn incomplete_spare_warns_before_switching_cards() {
+        let site = web::Site::load(None).unwrap();
+        let mut copy = Making::begin("Test card", 100);
+        let mut files = vec!["library/maps/<bay>.pmtiles".to_owned()];
+        files.extend((1..52).map(|i| format!("library/books/book-{i}.pdf")));
+        copy.end = Some(End::Good { unread: files });
+        let render = |copy: &Making| {
+            site.render(
+                "owner/spare.html",
+                context! { making => making(copy), drives => Vec::<String>::new(), needs => "1 GB", ..base(&site) },
+            )
+            .unwrap()
+        };
+        let page = render(&copy);
+        assert!(page.contains("The spare card is incomplete."));
+        assert!(page.contains("Showing 50 of 52") && !page.contains("book-51.pdf"));
+        assert!(page.contains("&lt;bay&gt;") && !page.contains("Use the spare from now on"));
+        copy.end = Some(End::Good { unread: vec![] });
+        let page = render(&copy);
+        assert!(page.contains("The spare card is ready.") && !page.contains("Showing 50"));
+    }
+
+    #[test]
+    fn rollback_guidance_separates_software_from_owner_data() {
+        let site = web::Site::load(None).unwrap();
+        let updates =
+            context! { failed => "2.0.2", running => "2.0.1", asleep => false, waiting => false, on_trial => false };
+        let mut view = View::pretend();
+        let mut copy = Making::begin("Test card", 100);
+        copy.end = Some(End::Good { unread: vec!["library/maps/bay.pmtiles".into()] });
+        view.making = Some(copy);
+        let page = site
+            .render(
+                "owner/hub.html",
+                context! {
+                    updates, spare => spare_summary(&view), condition => Vec::<String>::new(), saving => false,
+                    saver => "auto", battery => false, changes => false, lately => false, door => false,
+                    credits => Vec::<String>::new(), ..base(&site)
+                },
+            )
+            .unwrap();
+        assert!(page.contains("Review missing files") && !page.contains("Last verified spare"));
+        assert!(page.contains("Running update <b>2.0.1") && page.contains("<b>Automatic rollback:</b>"));
+        assert!(page.contains("Rollback cannot recover settings or library files."));
+        assert!(page.contains("Keep separate copies of maps, books and uploaded media."));
     }
 }

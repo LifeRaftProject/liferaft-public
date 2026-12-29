@@ -20,8 +20,8 @@
 {% else %}
 <h1>Spare microSD card</h1>
 {% if making %}<div class="flash{% if not making.good %} bad{% endif %}" role="status"><p><b>{{ making.title }}</b> {{ making.text }}</p>
-{% if making.unread %}<ul>{% for file in making.unread %}<li>{{ file }}</li>{% endfor %}</ul>{% endif %}</div>{% endif %}
-<p class="lead">Creates a verified second memory card containing the full operating system, your settings, guides, and street maps — ready to swap in immediately if the main card ever fails.</p>
+{% if making.unread %}{% if making.unread_count > making.unread|length %}<p>Showing {{ making.unread|length }} of {{ making.unread_count }} missing files.</p>{% endif %}<ul>{% for file in making.unread %}<li>{{ file }}</li>{% endfor %}</ul>{% endif %}</div>{% endif %}
+<p class="lead">Copy the system, settings and library to a second card. Check the result for missing files before relying on it.</p>
 {% if drives %}
 {% for d in drives %}
 <form class="card narrow" method="post" action="/hub/spare">
@@ -49,7 +49,7 @@
 {% else %}
 <section class="card"><p>Insert a microSD card (at least <b>{{ needs }}</b>) into a USB card reader and plug it into the hub, then <a href="/hub/spare">check again</a>.</p></section>
 {% endif %}
-<p class="fine">Allow ~15 minutes per 10 GB. Every written sector is read back and verified so defective cards are caught now rather than during an emergency. Store the spare card securely — it contains your hub's credentials and vault.</p>
+<p class="fine">Allow ~15 minutes per 10 GB. The hub checks copied files. A completed copy does not prove the card will boot. Store the spare card securely — it contains your hub's credentials and vault.</p>
 {% endif %}
 <script src="{{ static }}/owner.js" defer></script>
 {% endblock %}
