@@ -246,10 +246,13 @@ function guideView(id) {
 function missingView() { return { title: t('missing.title'), parts: [el('p', { 'class': 'card', text: t('missing.text') })] }; }
 
 /* ---- Published items ---- */
-function itemCard(found) {
+function itemCard(found) { return packageItemCard(found, false); }
+
+function packageItemCard(found, showPackage) {
   var item = found.item;
   var file = itemFile(item);
   var about = [t('item.' + item.kind), file && item.kind !== 'guide' ? formatBytes(file.size) : null].filter(Boolean).join(' · ');
+  if (showPackage && item.kind === 'map') { about += ' · ' + pick(found.entry.title); }
   return linkCard('#item=' + found.entry.id + '/' + item.id, pick(item.title), pick(item.summary), { map: 'map', download: 'download', document: 'guide' }[item.kind] || 'book', about);
 }
 
@@ -500,7 +503,7 @@ function mapsParts(view) {
       retry ? el('button', { type: 'button', 'class': 'btn', 'data-testid': 'maps-retry', text: t('maps.retry'), on: { click: refresh } }) : null
     ]));
   }
-  if (view.items.length) { parts.push(el('h2', { text: t('item.card') }), el('div', { 'class': 'link-list' }, view.items.map(itemCard))); }
+  if (view.items.length) { parts.push(el('h2', { text: t('item.card') }), el('div', { 'class': 'link-list' }, view.items.map(function (found) { return packageItemCard(found, true); }))); }
   return parts;
 }
 

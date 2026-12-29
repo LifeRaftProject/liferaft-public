@@ -6,7 +6,7 @@
 <h1 class="plate">{{ icon("media") }}Music and videos</h1>
 <p class="lead">For long evenings without internet. The hub sends files as they are, so it stays quick for everything else.</p>
 {% if quiet %}<p class="flash bad" role="alert">The hub is saving power, so music and videos are off. Change that under <a href="/mode#choices">Mode</a> or <a href="/hub">Hub</a>.</p>{% endif %}
-<div id="media" data-power="The hub is saving power, so music and videos are off." data-full="Too many phones are playing something. Try again when one of them has stopped." data-kind="This phone can't play that file. Videos need to be MP4 with H.264, and the hub can't convert them." data-away="The hub can't find that file now. Is the drive still plugged in?">
+<div id="media" data-power="The hub is saving power, so music and videos are off." data-full="Too many phones are playing something. Try again when one of them has stopped." data-kind="This browser can't play that file. Check for MP3, M4A or M4B audio without copy protection, or MP4 video with H.264 and AAC up to 1080p. The hub can't convert files." data-away="The hub can't find that file now. Is the drive still plugged in?">
 {% if not quiet %}
 {% if audio %}<h2>Music and audiobooks</h2><ul class="media">{% for m in audio %}{{ row(m, "audio") }}{% endfor %}</ul>{% endif %}
 {% if video %}<h2>Videos</h2><ul class="media">{% for m in video %}{{ row(m, "video") }}{% endfor %}</ul>{% endif %}
