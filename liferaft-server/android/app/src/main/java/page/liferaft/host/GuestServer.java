@@ -28,7 +28,10 @@ final class GuestServer implements AutoCloseable {
             boolean valid=req.length==3&&(req[2].equals("HTTP/1.1")||req[2].equals("HTTP/1.0"));
             boolean method=valid&&(req[0].equals("GET")||req[0].equals("HEAD"));
             boolean ok=method&&req[1].equals("/");
-            byte[] body=ok?HOME:"Not found".getBytes(StandardCharsets.UTF_8);
+            byte[] body = ok ? HOME : ("Page not found on Life Raft.\n\n"
+                    + "Stay on the host's Wi-Fi, even if your phone says there is no internet. "
+                    + "Ask the host for the guest page address and open it in your browser.")
+                    .getBytes(StandardCharsets.UTF_8);
             String h="HTTP/1.1 "+(ok?"200 OK":"404 Not Found")+"\r\nContent-Type: "+(ok?"text/html; charset=utf-8":"text/plain; charset=utf-8")+"\r\nContent-Length: "+body.length+"\r\nConnection: close\r\nCache-Control: no-store\r\nContent-Security-Policy: default-src 'none'; frame-ancestors 'none'; base-uri 'none'\r\nX-Content-Type-Options: nosniff\r\n\r\n";
             OutputStream out=client.getOutputStream();out.write(h.getBytes(StandardCharsets.US_ASCII));if(!valid||!req[0].equals("HEAD"))out.write(body);out.flush();
         }catch(IOException ignored){}

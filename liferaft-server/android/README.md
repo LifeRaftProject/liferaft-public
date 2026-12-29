@@ -4,16 +4,28 @@ Created by Robel. This is a separate optional host, not a replacement for the
 ESP32 firmware and not an Android guest-only application. No Command required.
 **Development source:** the published [Android 0.3.0-alpha.5 prerelease](https://github.com/LifeRaftProject/liferaft-public/releases/tag/android-v0.3.0-alpha.5) includes a signed Android 8+ test APK. For the matching build source, use the release's attached source ZIP; this repository snapshot is not a new released APK. Native Wi-Fi pairing and end-to-end transfers on physical devices remain unverified.
 
-## Target experience
+## First launch from this source tree
 
-1. Visit liferaft.page/android on the spare phone.
-2. The published alpha.5 release provides a signed test APK for Android 8+. The system must
-   authorize installation. Never bypass Android's consent or security screens.
-3. Choose a preset and languages, download signed packages while online, and
-   verify storage and contents before starting the offline hub.
-4. Start local-only hotspot. Show Wi-Fi and local-page QR separately. Admin
-   stays in the native app; guests only see explicitly published content.
-5. Join from a second phone and test with internet disconnected.
+These steps cover **0.1.0-dev** on Android 8 or later. The alpha.5 APK is a
+different build. Follow Android's installation and permission prompts.
+
+1. Open **Life Raft Host (development)** and tap **Start offline hotspot**.
+2. On Android 8 through 12L, this build asks for **Location** for the hotspot.
+   On Android 13 or later, it asks for **Nearby devices**, then **Notifications**
+   for the sharing notice. This build waits for both grants on Android 13 or later.
+3. Wait for **Join Wi-Fi** and the local address. Keep the host screen private.
+   On the guest phone, join the displayed Wi-Fi network and enter the key if asked.
+4. Stay connected even if the guest phone reports no internet. In the browser,
+   enter the full address shown on the host, including `http://` and `:8080/`.
+   Only a sample page is available offline. There is no library or messaging.
+5. On the host, tap **Stop sharing** when finished.
+
+If you declined a permission, tap **Start offline hotspot** to try again. If no
+prompt appears, review the app's permissions in Android settings and retry.
+If the host reports **Sharing stopped**, wait for a new **Join Wi-Fi** message
+after restarting sharing. Use the address shown there instead of a saved address.
+
+## Prototype limits
 
 The first prototype contains a native, no-dependency Activity, foreground
 service, Android local-only hotspot reservation and bounded read-only guest

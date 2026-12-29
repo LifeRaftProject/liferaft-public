@@ -15,9 +15,9 @@
 {% else %}
 <section class="card" data-again="2">
 <p class="overline fine">{{ name }}</p>
-<h1>{{ title }}</h1>
+<h1 id="work-title">{{ title }}</h1>
 <p class="lead">{{ text }}</p>
-{% if percent is not none %}<p><progress max="100" value="{{ percent }}">{{ percent }}%</progress> <b class="count">{{ percent }}%</b></p>{% endif %}
+{% if percent is not none %}<p><progress aria-labelledby="work-title" max="100" value="{{ percent }}">{{ percent }}%</progress> <b class="count">{{ percent }}%</b></p>{% endif %}
 </section>
 {% if harmless %}<form method="post" action="/radios/work/stop"><input type="hidden" name="key" value="{{ key }}"><button class="quiet">Cancel operation</button></form>{% endif %}
 <p class="fine">You can safely leave this page — the hub finishes the operation on its own.</p>
