@@ -58,6 +58,10 @@ cargo run --offline -p liferaft -- new-key --out keys
 sudo bash tools/make-card.sh --check --empty-card   # lists what is missing
 ```
 
+The check looks for the `build/text` directory and tools including
+`aarch64-linux-gnu-gcc`. It reports free space and checks for prerequisites.
+It does not build or write a card.
+
 Keep `keys/updates.private` to yourself and keep a copy somewhere safe: whoever has it
 can change your hub. Making and writing a card has not yet been tried from a fresh copy
 of this source, so treat it as experimental and use a card with nothing on it.

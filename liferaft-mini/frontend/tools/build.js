@@ -62,10 +62,10 @@ function essentialPage(documents, logo, pictures) {
   /* The drawings stand still here: this page has no script, so nothing could stop them. */
   const drawing = (one) => `<svg class="pic" viewBox="0 0 ${drawings.size.join(' ')}" role="img" aria-label="${escapeHtml(one.alt)}"><rect class="bg" width="${drawings.size[0]}" height="${drawings.size[1]}" rx="12"/>${drawings.still(pictures[one.id])}</svg>`;
   const words = {
-    en: { title: 'Essential guides', call: 'Life in danger? Call your local emergency number first.', number: 'the emergency number', warning: 'Warning', note: 'Good to know', sources: 'Sources', checked: 'Compared with the sources on December 24, 2026.', back: 'Back to the Mini. Works only on its Wi-Fi:', jump: 'Guides' },
-    es: { title: 'Guías esenciales', call: '¿Hay una vida en peligro? Llame primero al número de emergencia local.', number: 'número de emergencia', warning: 'Advertencia', note: 'Conviene saber', sources: 'Fuentes', checked: 'Comparado con las fuentes el 24 de diciembre de 2026.', back: 'Volver a la Mini. Solo funciona en su Wi-Fi:', jump: 'Guías' }
+    en: { title: 'Essential guides', call: 'Life in danger? Call your local emergency number first.', number: 'the emergency number', warning: 'Warning', note: 'Good to know', sources: 'Sources', checked: 'Compared with the sources on December 24, 2026.', back: 'Back to the Mini. Works only on its Wi-Fi:', returnLabel: 'Back to guides' },
+    es: { title: 'Guías esenciales', call: '¿Hay una vida en peligro? Llame primero al número de emergencia local.', number: 'número de emergencia', warning: 'Advertencia', note: 'Conviene saber', sources: 'Fuentes', checked: 'Comparado con las fuentes el 24 de diciembre de 2026.', back: 'Volver a la Mini. Solo funciona en su Wi-Fi:', returnLabel: 'Volver a las guías' }
   };
-  const css = shrink(read('src', 'css', 'offline.css') + read('src', 'css', 'offline-pictures.css'));
+  const css = shrink(read('src', 'css', 'offline.css') + read('src', 'css', 'offline-pictures.css') + read('src', 'css', 'essential-navigation.css'));
   const parts = documents.map((document) => {
     const w = words[document.language];
     const say = (text) => escapeHtml(text.replace(/\{emergency\}/g, w.number));
@@ -78,8 +78,8 @@ function essentialPage(documents, logo, pictures) {
     };
     const list = ESSENTIAL.map((id) => document.guides.find((guide) => guide.id === id));
     if (list.some((guide) => !guide)) throw new Error('An essential guide is missing');
-    return `<section lang="${document.language}" id="${document.language}">\n<h2>${w.title}</h2>\n<p class="call">${w.call}</p>\n<p>${w.jump}: ${list.map((guide) => `<a href="#${document.language}-${guide.id}">${escapeHtml(guide.title)}</a>`).join(' · ')}</p>\n${
-      list.map((guide) => `<article id="${document.language}-${guide.id}"><h3>${escapeHtml(guide.title)}</h3><p>${say(guide.summary)}</p>${guide.blocks.map(block).join('')}<p class="small">${w.sources}: ${guide.sources.map((source) => escapeHtml(source.name)).join('; ')}.</p></article>`).join('\n')
+    return `<section lang="${document.language}" id="${document.language}" tabindex="-1">\n<h2>${w.title}</h2>\n<p class="call">${w.call}</p>\n<nav class="guide-index" aria-label="${w.title}">${list.map((guide) => `<a href="#${document.language}-${guide.id}">${escapeHtml(guide.title)}</a>`).join('')}</nav>\n${
+      list.map((guide) => `<article id="${document.language}-${guide.id}" tabindex="-1"><h3>${escapeHtml(guide.title)}</h3><p>${say(guide.summary)}</p>${guide.blocks.map(block).join('')}<p class="small">${w.sources}: ${guide.sources.map((source) => escapeHtml(source.name)).join('; ')}.</p><a class="guide-return" href="#${document.language}">${w.returnLabel}</a></article>`).join('\n')
     }\n<p class="small">${w.checked}</p>\n<p>${w.back} <a href="${NAME_ADDRESS}">${NAME_ADDRESS}</a> · <a href="${NUMBER_ADDRESS}">${NUMBER_ADDRESS}</a></p>\n</section>`;
   });
   const csp = `default-src 'none'; style-src 'sha256-${crypto.createHash('sha256').update(css).digest('base64')}'; base-uri 'none'; form-action 'none'`;

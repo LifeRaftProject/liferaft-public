@@ -27,7 +27,7 @@ What was changed: smaller stacks for the main and web tasks (measured first), no
 
 ## Life Raft
 
-Raspberry Pi 4 only. See the README of the hub.
+Raspberry Pi 4 only. See the [Full Hub source guide for preparing a memory card](../liferaft-pi/README.md#put-it-on-a-memory-card). Card preparation is experimental.
 
 ## Relay
 

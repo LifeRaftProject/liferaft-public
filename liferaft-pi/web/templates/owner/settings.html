@@ -65,7 +65,7 @@
 <input type="hidden" name="key" value="{{ key }}">
 <label class="pick"><input type="checkbox" name="welcome" value="1"{% if welcome %} checked{% endif %}>Let phones open the guest page by themselves when they join Guest Wi-Fi</label>
 <button class="quiet">Save preference</button>
-<p class="fine">Takes effect the next time Guest Wi-Fi is turned on. Most phones then show a window or a message such as "Sign in to network". Some don't: a private DNS or VPN on the phone, or an older visit, can keep it away. The page always opens at <b>{{ short }}</b> or <b>http://{{ guest_address }}</b>, also without this choice.</p>
+<p class="fine">Takes effect the next time Guest Wi-Fi is turned on. Most phones then show a window or a message such as "Sign in to network". Some don't: a private DNS or VPN on the phone, or an older visit, can keep it away. Even with this option off, guests connected to Guest Wi-Fi can try <b>{{ short }}</b> or <b>http://{{ guest_address }}</b> in their browser.</p>
 </form>
 
 <form class="card narrow" method="post" action="/settings/screen-messages" id="screen">

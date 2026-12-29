@@ -1,0 +1,4 @@
+.guide-index { display: flex; flex-wrap: wrap; gap: .25rem .85rem; margin-bottom: 1rem; }
+.guide-index a, .guide-return { display: inline-flex; align-items: center; min-height: 44px; max-width: 100%; overflow-wrap: anywhere; }
+.guide-index a:focus, .guide-return:focus, article[tabindex]:focus, section[tabindex]:focus { outline: 3px solid currentColor; outline-offset: 3px; }
+@media print { .guide-index, .guide-return { display: none; } }

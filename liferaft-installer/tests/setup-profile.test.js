@@ -28,6 +28,11 @@ test('installer makes, opens and downloads setup profiles without hardware or cr
   const open_=check(await value('#profile-output'),'',{without_secrets:true}).settings;assert.deepEqual([open_.access,open_.max_guests,open_.session_minutes],['open',10,0]);
   await set('#profile-hardware','esp32-classic-4mb');assert.match(await page.eval("document.querySelector('#profile-able').textContent"),/No card slot/);
   await page.type('#profile-guests','30');await page.until("document.querySelector('#profile-faults li')");assert.equal(await value('#profile-output'),'');
+  assert.equal(await page.eval("document.querySelector('#profile-status').textContent"), 'This profile cannot be made yet. See the issues below.');
+  await page.type('#profile-guests', '4');
+  assert.equal(await page.eval("document.querySelector('#profile-status').textContent"), 'Profile ready. No device has been changed.');
+  assert.equal(await page.eval("document.querySelectorAll('#profile-faults li').length"), 0);
+  assert.ok(await value('#profile-output'));
   await open('old.yaml','schema_version: 1\nowner:\n  password_mode: custom\n  secret_ref: old_words\nguest:\n  ssid: "Old Hub"\nregion:\n  country: BR');
   await page.until("document.querySelector('#profile-status').textContent.includes('version 1')");
   const again=check(await value('#profile-output'),'',{without_secrets:true});assert.deepEqual([again.version,again.settings.ssid,again.settings.country,again.needs],[2,'Old Hub','BR',['old_words']]);
