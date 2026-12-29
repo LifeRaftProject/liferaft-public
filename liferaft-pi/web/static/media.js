@@ -16,7 +16,7 @@
     });
     el.addEventListener("timeupdate", () => {
       // Short songs begin at the beginning.
-      if (el.duration < 600 || Math.abs(el.currentTime - last) < 5) return;
+      if (!(el.duration >= 600) || Math.abs(el.currentTime - last) < 5) return;
       last = el.currentTime;
       keep(el, Math.floor(last));
     });
