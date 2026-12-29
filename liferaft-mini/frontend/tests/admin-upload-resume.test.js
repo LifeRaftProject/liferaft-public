@@ -244,8 +244,9 @@ test('neutral reconciliation message is present in both existing locales', () =>
 /* Real Content panel builder plus the exact upload controller/message helpers.
    Only DOM rendering boundaries and synthetic send outcomes are represented. */
 const contentSource = read('admin-content.js');
-const panelSource = contentSource.slice(contentSource.indexOf('PANELS.content = function () {'));
-assert.ok(panelSource.startsWith('PANELS.content = function'));
+const panelSource = between(contentSource, 'function showCheckProblem(', 'PANELS.content = function () {') +
+  contentSource.slice(contentSource.indexOf('PANELS.content = function () {')) + '\n' +
+  between(read('admin-main.js'), 'var checkProblem =', '\n\nfunction resetCheckRead(');
 function panelFixture(received = SIZE) {
   const content = { incoming: partial(received), packages: [], core_version: 'synthetic', core_verified: null };
   const owner = { state: { content } };
