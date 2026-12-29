@@ -20,7 +20,7 @@ test('every Raspberry Pi page', { timeout: 110000 }, async (t) => {
   const click = (x) => page.eval(`(() => { const e = [...document.querySelectorAll('main button')].find((q) => (q.querySelector('strong') || q).textContent === ${JSON.stringify(x)}); if (!e) throw new Error('no button ' + ${JSON.stringify(x)}); if (e.disabled) throw new Error('switched off'); e.click(); return true; })()`);
   const signIn = async (title, pw = h.password) => { await at(title); await click('Continue'); await at('Your Life Raft was found'); await page.type('input[type=password]', pw); await click('Sign in'); };
   await page.go(url + '#' + s.key); await at('What would you like to do?');
-  await click('Install Life Raft on a Raspberry Pi'); await at('Install Life Raft on a Raspberry Pi'); await click('Update an existing Life Raft');
+  await click('Raspberry Pi card availability'); await at('Install Life Raft on a Raspberry Pi'); await click('Update an existing Raspberry Pi Life Raft');
   await signIn('Update your Life Raft'); await at('Choose the update');
   await page.eval(`(() => { const d = new DataTransfer(); d.items.add(new File([Uint8Array.from(atob(${JSON.stringify(updateFile('2.0.0-beta.5').toString('base64'))}), (c) => c.charCodeAt(0))], 'x.liferaft')); document.querySelector('input[type=file]').files = d.files; })()`);
   await click('Continue'); await at('Update to 2.0.0-beta.5?'); assert.equal(h.version, '2.0.0-beta.4'); assert.match(await page.eval('document.body.innerText'), /One new thing/); await assert.rejects(click('Update now'), /switched off/);
