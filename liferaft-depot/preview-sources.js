@@ -1,6 +1,7 @@
 'use strict';
 
 // node liferaft-depot/preview-sources.js [search] < choices.json
+// node liferaft-depot/preview-sources.js --prepare N [--room-bytes B] < choices.json
 // Input is a small, normalized metadata list. See preview-sources.test.js.
 // Only render review text. Never forward discovery records to package planning.
 const { create } = require('../liferaft-shared/js/schema');
@@ -25,21 +26,56 @@ const checker = create({
   ] }
 });
 
-function describe(row) {
+function describe(row, number) {
   if (!checker.isValid('choice.json', row)) throw Error();
   for (const value of [row.title, row.subject]) {
     if (!value.trim() || /[\p{C}\p{Zl}\p{Zp}]/u.test(value)) throw Error();
   }
-  const heading = row.subject + ' | ' + row.title;
+  const heading = '[' + number + '] ' + row.subject + ' | ' + row.title;
   if (row.provider === 'kiwix') {
     const book = kiwixCandidate(row, row.checksum);
-    return [heading, 'Kiwix ZIM · ' + book.download_bytes + ' bytes', book.source,
-      'Expected SHA-256 (file unverified) ' + book.media_hash].join('\n');
+    return { book, text: [heading, 'Kiwix ZIM · ' + book.download_bytes + ' bytes', book.source,
+      'Expected SHA-256 (file unverified) ' + book.media_hash].join('\n') };
   }
   const channel = kolibriCandidate(row);
-  return [heading, 'Kolibri · version ' + channel.version + ' · ' + channel.channel_id,
+  return { text: [heading, 'Kolibri · version ' + channel.version + ' · ' + channel.channel_id,
     'Whole channel · ' + channel.published_size + ' bytes',
-    'No file digest. Review resources in Kolibri under Device → Channels.'].join('\n');
+    'No file digest. Review resources in Kolibri under Device → Channels.'].join('\n') };
+}
+
+// Only validated discovery metadata reaches this point. No files or devices are inspected.
+function preparation(book, room) {
+  if (!book) return [
+    'Use Kolibri separately. Life Raft cannot import a channel.',
+    '1. Confirm the channel ID, version and permission for each lesson in Kolibri.',
+    '2. Check space on the Kolibri device. The channel total may exceed your selected topic.',
+    '3. Import the permitted topic in Kolibri while connected. Try a lesson offline.'
+  ];
+  const filename = book.source.split('/').pop();
+  // Full Hub owner uploads keep at most 100 stem characters (core/src/own.rs).
+  if (filename.slice(0, -4).length > 100) return [
+    'Stop. The Hub would shorten this filename and could lose the edition date.',
+    'Choose an edition with a shorter name or review a unique local name before transfer.'
+  ];
+  if (room !== undefined && room < book.download_bytes) return [
+    'Stop. Your Full Hub space estimate is short by ' + (book.download_bytes - room) + ' bytes.',
+    'Choose a smaller edition or check available space again.'
+  ];
+  return [
+    'Prepare one .zim for the Full Hub',
+    '1. Confirm the dated filename, size and SHA-256 with the publisher. Stop if rights or source are unclear.',
+    '2. Check space on the sending device and the room shown on the Hub’s Add a file page.' +
+      (room === undefined ? '' : ' Your Hub estimate is ' + room + ' bytes. Recheck before transfer.'),
+    '3. Obtain the permitted file separately. Compare its exact byte count and SHA-256 locally with the publisher’s values. Stop on any mismatch.',
+    '4. In Library → Add your own files (or Your own files), choose the .zim under File and select Add it. Resume only with the identical file.',
+    '5. To share, open What Guests See, tick the book, review all selections and choose Save what guests see.',
+    '6. Stay on Hub Wi-Fi without internet. In a fresh guest session, open an article and follow a link offline.'
+  ];
+}
+
+function usage() {
+  console.error('Choose a listed number with --prepare N. For ZIM only, optionally add --room-bytes B for usable Hub space.');
+  process.exitCode = 1;
 }
 
 async function main() {
@@ -52,22 +88,41 @@ async function main() {
   }
   const rows = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(Buffer.concat(chunks)));
   if (!Array.isArray(rows) || rows.length > 64) throw Error();
-  const query = process.argv.slice(2).join(' ').trim().toLowerCase();
+  const args = process.argv.slice(2);
+  const prepare = args[0] === '--prepare';
+  const query = args.join(' ').trim().toLowerCase();
   const choices = [];
   for (const [index, row] of rows.entries()) {
     try {
-      const text = describe(row);
-      if ([row.title, row.subject].some(s => s.toLowerCase().includes(query))) choices.push(text);
+      const choice = describe(row, index + 1);
+      if (prepare || [row.title, row.subject].some(s => s.toLowerCase().includes(query))) choices.push(choice);
     } catch {
       console.error('Check record ' + (index + 1) + ' against the provider metadata.');
       process.exitCode = 1;
       return;
     }
   }
+  let output;
+  if (prepare) {
+    if (![2, 4].includes(args.length) || !/^[1-9][0-9]?$/.test(args[1])) return usage();
+    const selected = choices[Number(args[1]) - 1];
+    if (!selected) return usage();
+    let room;
+    if (args.length === 4) {
+      if (!selected.book || args[2] !== '--room-bytes' || !/^(0|[1-9][0-9]{0,15})$/.test(args[3])) return usage();
+      room = Number(args[3]);
+      if (!Number.isSafeInteger(room)) return usage();
+    }
+    output = selected.text + '\n\n' + preparation(selected.book, room).join('\n');
+  } else {
+    output = choices.map(choice => choice.text).join('\n\n') +
+      '\n\nFor manual steps, replace the search with --prepare N. Use the bracketed number from this same list.' +
+      (choices.some(c => c.book) ? '\nFor ZIM, optionally add --room-bytes B with usable Hub space in bytes.' : '');
+  }
   if (!choices.length) return console.log('No matching sources. Try a title or subject.');
-  console.log('Preview only. Nothing downloaded or shared.');
+  console.log('Preview only. Nothing downloaded or shared. Confirm the supplied metadata with the provider.');
   console.log('Rights review required for every item. Check license, media credits and permission to share.\n');
-  console.log(choices.join('\n\n'));
+  console.log(output);
 }
 
 main().catch(() => {

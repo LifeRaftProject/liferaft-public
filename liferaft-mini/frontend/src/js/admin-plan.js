@@ -163,12 +163,16 @@ function noteRow(one) {
 /* A text file with the supplies and the notes, oldest note first. */
 function savePlanCopy() {
   var place = byId('note-message');
+  var token = owner.token, generation = owner.copyGeneration;
+  if (!place || !token || owner.copiesClosed) { return; }
   press(place, Promise.all([send('GET', 'supplies', undefined, 'admin-supplies.json'), allNotes()])).then(function (both) {
     var lines = [t('plan.supplies')].concat(both[0].supplies.map(function (one) {
       return '- ' + one.name + ': ' + amountText(one.have) + (one.unit ? ' ' + one.unit : '') + (one.use ? ', ' + t('plan.per_day', { n: amountText(one.use) }) : '');
     }));
     lines = lines.concat(['', t('plan.notes')], both[1].slice().reverse().map(function (one) { return (one.time === null ? t('time.unknown') : formatTime(one.time)) + '  ' + one.text; }));
-    saveFile('life-raft-mini-supplies-and-notes.txt', lines.join('\n') + '\n', 'text/plain;charset=utf-8');
+    if (owner.copyGeneration !== generation || owner.token !== token || byId('note-message') !== place) { return; }
+    try { saveFile('life-raft-mini-supplies-and-notes.txt', lines.join('\n') + '\n', 'text/plain;charset=utf-8'); }
+    catch (e) { say(place, t('backup.download_failed'), 'bad'); return; }
     say(place, t('plan.saved'), 'good');
   }, quietly);
 }

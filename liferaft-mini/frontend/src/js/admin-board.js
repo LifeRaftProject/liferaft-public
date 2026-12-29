@@ -103,8 +103,12 @@ function boardRows(list) {
 
 function exportBoard() {
   var place = byId('board-message');
+  var token = owner.token, generation = owner.copyGeneration;
+  if (!place || !token || owner.copiesClosed) { return; }
   press(place, allMessages()).then(function (list) {
-    saveFile('life-raft-mini-messages.json', JSON.stringify({ messages: list }, null, 2));
+    if (owner.copyGeneration !== generation || owner.token !== token || byId('board-message') !== place) { return; }
+    try { saveFile('life-raft-mini-messages.json', JSON.stringify({ messages: list }, null, 2)); }
+    catch (e) { say(place, t('backup.download_failed'), 'bad'); return; }
     say(place, t('messages.exported'), 'good');
   }, quietly);
 }
