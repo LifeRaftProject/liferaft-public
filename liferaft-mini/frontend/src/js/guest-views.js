@@ -11,7 +11,7 @@ var SHORTCUT_ICONS = { 'cpr-adult': 'heart', choking: 'medical', bleeding: 'drop
 function linkCard(href, title, about, iconName, extra, langs) {
   return el('a', { 'class': 'link-card', href: href }, [
     iconName ? el('span', { 'class': 'tile-icon' }, icon(iconName)) : null,
-    el('span', { 'class': 'link-copy' }, [el('strong', { text: title, lang: langs && langs.title }), about ? el('span', { text: about, lang: langs && langs.summary }) : null, extra ? el('small', { text: extra }) : null])
+    el('span', { 'class': 'link-copy' }, [el('strong', { text: title, lang: langs && langs.title }), about ? el('span', langs ? { text: about, lang: langs.summary } : guideTemplateAttrs(about)) : null, extra ? el('small', { text: extra }) : null])
   ]);
 }
 
@@ -101,6 +101,13 @@ function tickStatus() {
   ]);
 }
 
+/* The first child holds the words. A drawing may follow them. */
+function guideTemplateAttrs(text, style) {
+  var attrs = { text: withNumber(text), 'class': style };
+  if (text.indexOf('{emergency}') !== -1) { attrs['data-emergency-template'] = text; }
+  return attrs;
+}
+
 function checkList(items, list) {
   return el('ul', { 'class': 'checklist' }, items.map(function (item) {
     var key = list + '/' + item.id;
@@ -108,7 +115,7 @@ function checkList(items, list) {
       if (box.checked) { ticks()[key] = 1; } else { delete ticks()[key]; }
       saveTicks();
     } } });
-    return el('li', {}, el('label', {}, [box, el('span', { text: withNumber(item.text) })]));
+    return el('li', {}, el('label', {}, [box, el('span', guideTemplateAttrs(item.text))]));
   }));
 }
 
@@ -170,20 +177,20 @@ function stepPicture(picture) {
 
 function guideBlock(block, list) {
   if (block.type === 'checks') { return checkList(block.items, list); }
-  if (block.type === 'heading') { return el('h2', { text: withNumber(block.text) }); }
-  if (block.type === 'text') { return el('p', { text: withNumber(block.text) }); }
+  if (block.type === 'heading') { return el('h2', guideTemplateAttrs(block.text)); }
+  if (block.type === 'text') { return el('p', guideTemplateAttrs(block.text)); }
   if (block.type === 'warning' || block.type === 'note') {
-    return el('div', { 'class': 'callout ' + block.type }, [el('strong', { text: t('guide.' + block.type) }), el('p', { text: withNumber(block.text) })]);
+    return el('div', { 'class': 'callout ' + block.type }, [el('strong', { text: t('guide.' + block.type) }), el('p', guideTemplateAttrs(block.text))]);
   }
   if (block.type === 'steps' || block.type === 'list') {
     return el(block.type === 'steps' ? 'ol' : 'ul', { 'class': block.type }, block.items.map(function (item, at) {
       var picture = block.pictures && block.pictures[at];
-      return picture ? el('li', {}, [withNumber(item), stepPicture(picture)]) : el('li', { text: withNumber(item) });
+      return el('li', guideTemplateAttrs(item), picture ? stepPicture(picture) : null);
     }));
   }
   return el('div', { 'class': 'table-box', tabindex: '0', role: 'region', 'aria-label': t('guide.table') }, el('table', {}, [
     el('thead', {}, el('tr', {}, block.columns.map(function (name) { return el('th', { scope: 'col', text: name }); }))),
-    el('tbody', {}, block.rows.map(function (row) { return el('tr', {}, row.map(function (cell) { return el('td', { text: withNumber(cell) }); })); }))
+    el('tbody', {}, block.rows.map(function (row) { return el('tr', {}, row.map(function (cell) { return el('td', guideTemplateAttrs(cell)); })); }))
   ]));
 }
 
@@ -213,7 +220,7 @@ function guideParts(guide, verified) {
   var body = guideBody(guide);
   var checklist = isChecklist(guide);
   return [
-    el('p', { 'class': 'lead', text: withNumber(guide.summary) }),
+    el('p', guideTemplateAttrs(guide.summary, 'lead')),
     body,
     checklist ? el('p', {}, el('button', { type: 'button', 'class': 'btn quiet no-print', 'data-testid': 'clear-ticks', text: t('checks.clear'), on: { click: function () { clearTicks(guide.id, body); } } })) : null,
     related.length ? el('section', {}, [el('h2', { text: t('guide.related') }), el('div', { 'class': 'link-list' }, related.map(guideCard))]) : null,
@@ -222,7 +229,7 @@ function guideParts(guide, verified) {
   ];
 }
 
-function guideCard(guide) { return linkCard('#guide=' + guide.id, guide.title, withNumber(guide.summary)); }
+function guideCard(guide) { return linkCard('#guide=' + guide.id, guide.title, guide.summary); }
 
 function guidesMissing() {
   if (!known.guidesProblem) { return el('p', { 'class': 'card', role: 'status', text: t('loading') }); }
@@ -352,7 +359,7 @@ function remoteGuide(address) {
       clear(place);
       document.guides.forEach(function (guide) {
         if (document.guides.length > 1) { place.appendChild(el('h2', { text: guide.title })); }
-        add(place, [el('p', { 'class': 'lead', text: withNumber(guide.summary) }), guideBody(guide, document.language), sourceList(guide.sources, guide.verified || document.verified)]);
+        add(place, [el('p', guideTemplateAttrs(guide.summary, 'lead')), guideBody(guide, document.language), sourceList(guide.sources, guide.verified || document.verified)]);
       });
       if (focused) { byId('page-title').focus({ preventScroll: true }); }
     }, function (problem) {
@@ -645,7 +652,7 @@ function searchParts(query, view) {
       view.retry ? el('button', { type: 'button', 'class': 'btn', 'data-testid': 'search-retry', text: t('search.retry'), on: { click: refresh } }) : null
     ]));
   }
-  if (hits.length) { parts.push(el('div', { 'class': 'link-list', 'data-testid': 'search-results-list' }, hits.map(function (hit) { return linkCard(hit.href, hit.title, withNumber(hit.summary), null, hit.kind); }))); }
+  if (hits.length) { parts.push(el('div', { 'class': 'link-list', 'data-testid': 'search-results-list' }, hits.map(function (hit) { return linkCard(hit.href, hit.title, hit.summary, null, hit.kind); }))); }
   if (!currentGuides()) { parts.push(guidesMissing()); }
   return parts;
 }

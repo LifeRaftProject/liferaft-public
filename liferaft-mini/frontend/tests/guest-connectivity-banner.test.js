@@ -55,3 +55,145 @@ for (const language of ['en', 'es']) {
     });
   }
 }
+
+for (const transition of ['changed', 'invalid', 'removed']) {
+  test('open guide keeps checklist and position when emergency number is ' + transition, async () => {
+    let answer = '0001';
+    const nodes = {};
+    const node = (tag, attrs = {}, children = []) => ({
+      tag, ...attrs, textContent: attrs.text || '', children: [].concat(children),
+      getAttribute(key) { return this[key]; }, removeAttribute(key) { delete this[key]; }
+    });
+    const walk = n => typeof n === 'string' ? [{ textContent: n }] : typeof n === 'object' && n ? [n, ...n.children.flatMap(walk)] : [];
+    const reader = nodes.page = node('main', { scrollTop: 314,
+      querySelectorAll(selector) { return walk(this).filter(n => selector.slice(1, -1) in n); }
+    });
+    const page = vm.createContext({
+      language: 'en', window: {}, document: { readyState: 'loading', addEventListener() {} }, location: { hash: '#guide=demo' },
+      media: () => ({}), icon: () => null, setTimeout() {}, clearTimeout() {}, keep: { set() {}, get() {} },
+      el: node, byId: id => nodes[id] ||= node('div'), t: key => key,
+      clear(n) { n.children = []; }, add(n, children) { n.children = children; },
+      async call() {
+        if (answer === 'invalid' || answer === 'offline') throw { kind: answer };
+        return { content: { storage: 'none' }, region: { emergency_number: answer }, packages: [] };
+      }
+    });
+    vm.runInContext(source, page);
+    page.renderState = page.renderUrgent = page.applyPalette = () => {};
+    page.render = () => assert.fail('must not rebuild the open guide');
+    page.ticks = () => ({});
+    const picture = node('figure');
+    page.stepPicture = () => picture;
+    page.changeListeners.push(page.onChange);
+    await page.refresh();
+    reader.children.push(page.guideBlock({ type: 'text', text: 'Demo {emergency}' }),
+      page.guideBlock({ type: 'steps', items: ['Step {emergency}'], pictures: ['fixture'] }),
+      page.guideBlock({ type: 'checks', items: [{ id: 'a', text: 'Check {emergency}' }] }, 'demo'));
+    const box = walk(reader).find(n => n.tag === 'input');
+    box.checked = true;
+    page.document.activeElement = box;
+    function verify(value) {
+      const text = walk(reader).map(n => n.textContent).filter(Boolean);
+      assert.deepEqual(text, ['Demo ' + value, 'Step ' + value, 'Check ' + value]);
+      assert.ok(walk(reader).includes(picture));
+      assert.equal(walk(reader).find(n => n.tag === 'input'), box);
+      assert.equal(box.checked, true);
+      assert.equal(page.document.activeElement, box);
+      assert.equal(reader.scrollTop, 314);
+      const unknown = value === 'emergency.unknown';
+      assert.equal(nodes['sos-call'].hidden, unknown);
+      assert.equal(nodes['sos-call'].href, unknown ? undefined : 'tel:' + value);
+    }
+    verify('0001');
+    answer = transition === 'changed' ? '0002' : transition === 'removed' ? null : 'invalid';
+    await page.refresh();
+    verify(transition === 'changed' ? '0002' : 'emergency.unknown');
+    answer = 'offline';
+    await page.refresh();
+    verify(transition === 'changed' ? '0002' : 'emergency.unknown');
+    answer = '0003';
+    await page.refresh();
+    verify('0003');
+  });
+}
+
+function sharedGuest() {
+  const files = require('../tools/surfaces.json').guest.js;
+  const bundle = files.map(file => fs.readFileSync(path.join(__dirname, '../src/js', file), 'utf8')).join('\n');
+  const ui = vm.createContext({ window: {}, document: { readyState: 'loading', addEventListener() {} },
+    LRSchema: require('../../../liferaft-shared/js/schema'), SCHEMAS: require('../../../liferaft-shared/js/load-schemas').readAll(),
+    location: { hash: '#guide=demo' }, TEXT: { en: require('../src/locales/guest.en.json') } });
+  vm.runInContext(bundle, ui);
+  const node = (tag, attrs = {}, children = []) => ({ tag, ...attrs, textContent: attrs.text || '',
+    children: [].concat(children), getAttribute(key) { return this[key]; }, removeAttribute(key) { delete this[key]; } });
+  const walk = n => Array.isArray(n) ? n.flatMap(walk) :
+    n && typeof n === 'object' ? [n, ...n.children.flatMap(walk)] : [];
+  const nodes = {}, reader = nodes.page = node('main');
+  reader.querySelectorAll = selector => walk(reader).filter(n => selector.slice(1, -1) in n);
+  Object.assign(ui, { el: node, byId: id => nodes[id] ||= node('div'), icon() {}, formatDay: String,
+    clear(n) { n.children = []; }, add(n, children) { n.children = children; },
+    renderState() {}, renderUrgent() {}, applyPalette() {}, render() { assert.fail('unexpected full render'); } });
+  ui.known.state = 'live';
+  ui.known.catalog = { content: { storage: 'none' }, time: { unix: null }, announcements: [], packages: [], region: { emergency_number: '0001' } };
+  return { ui, reader, nodes, walk };
+}
+
+test('shared guest bundle indexes guide bodies and updates visible cards and text leaves', () => {
+  const { ui, reader, nodes, walk } = sharedGuest();
+  const guide = { id: 'demo', title: 'Demo', section: 'water', summary: 'Lead {emergency}',
+    related: ['other'], sources: [], blocks: [
+      ...['heading', 'text', 'warning', 'note'].map(type => ({ type, text: type + ' {emergency}' })),
+      { type: 'list', items: ['quartz {emergency}'] },
+      { type: 'table', columns: ['Fixture'], rows: [['cell {emergency}']] }
+    ] };
+  ui.known.guides.en = { guides: [guide, { ...guide, id: 'other', title: 'Other', summary: 'Related {emergency}', blocks: [] }] };
+  assert.equal(ui.search('quartz')[0].href, '#guide=demo');
+  reader.children = ui.guideParts(guide, '2025-01-01');
+  function verify(prefixes, value) {
+    const words = walk(reader).map(n => n.textContent);
+    for (const prefix of prefixes) assert.ok(words.includes(prefix + ' ' + value), prefix + ' ' + value);
+  }
+  const prefixes = ['Lead', 'Related', 'heading', 'text', 'warning', 'note', 'quartz', 'cell'];
+  verify(prefixes, '0001');
+  ui.known.catalog.region.emergency_number = '0002';
+  ui.onChange('catalog');
+  verify(prefixes, '0002');
+  ui.location.hash = '#search=quartz';
+  reader.children = ui.searchView('quartz').parts;
+  nodes['search-results'] = reader.children[0];
+  verify(['Lead'], '0002');
+  ui.known.catalog.region.emergency_number = '0003';
+  ui.onChange('catalog');
+  verify(['Lead'], '0003');
+  assert.equal(reader.children[0], nodes['search-results']);
+});
+
+for (const route of ['messages', 'safety']) {
+  test(route + ' updates emergency warnings without replacing the draft', () => {
+    const { ui, reader, nodes, walk } = sharedGuest();
+    ui.known.catalog.safety = { on: true };
+    ui.known.catalog.board = { mode: 'open' };
+    ui.loadBoard = () => {};
+    ui.draft.category = 'help';
+    reader.querySelector = () => walk(reader).find(n => n['data-safety']);
+    ui.location.hash = '#view=' + route;
+    reader.children = route === 'messages' ? ui.boardView().parts : ui.safetyView().parts;
+    const field = () => walk(reader).find(n => n.id === (route === 'messages' ? 'board-text' : 'safety-note'));
+    const input = field();
+    input.value = 'Fixture draft';
+    const warnings = walk(reader).filter(n => n.textContent.includes('0001'));
+    assert.equal(warnings.length, route === 'messages' ? 2 : 1);
+    for (const number of [null, '0002']) {
+      ui.invalidRegion = !number;
+      if (number) ui.known.catalog.region.emergency_number = number;
+      ui.onChange('catalog');
+      assert.equal(nodes['sos-call'].hidden, !number);
+      for (const warning of warnings) {
+        assert.ok(warning.textContent.includes(number || ui.t('emergency.unknown')));
+        assert.ok(!warning.textContent.includes('0001'));
+      }
+      assert.equal(field(), input);
+      assert.equal(input.value, 'Fixture draft');
+    }
+  });
+}

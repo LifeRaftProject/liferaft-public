@@ -208,7 +208,8 @@ function paintBoard() {
 function composeForm() {
   if (board.mode === 'read_only') { return el('p', { 'class': 'card', 'data-testid': 'board-readonly', text: t('board.readonly') }); }
   if (draft.name === null) { var saved = keep.get('board_name'); draft.name = typeof saved === 'string' ? saved : ''; }
-  var helpNote = el('p', { 'class': 'callout warning', hidden: draft.category !== 'help', text: t('board.help_note', { number: emergencyNumber() || t('emergency.unknown') }) });
+  var helpNote = el('p', guideTemplateAttrs(t('board.help_note', { number: '{emergency}' }), 'callout warning'));
+  helpNote.hidden = draft.category !== 'help';
   function setName(value) { draft.name = value; keep.set('board_name', value); }
   var name = el('input', { id: 'board-name', type: 'text', maxlength: '24', autocomplete: 'nickname', value: draft.name, on: { input: function (event) { setName(event.target.value); } } });
   return el('form', { 'class': 'card no-print', id: 'board-compose', 'data-testid': 'board-compose', novalidate: true, on: { submit: sendMessage } }, [
@@ -242,7 +243,7 @@ function boardView() {
   var urgent = currentNotices('urgent');
   return {
     title: title, parts: [
-      el('div', { 'class': 'callout caution' }, [el('strong', { text: t('board.not_emergency.title') }), el('p', { text: t('board.not_emergency', { number: emergencyNumber() || t('emergency.unknown') }) })]),
+      el('div', { 'class': 'callout caution' }, [el('strong', { text: t('board.not_emergency.title') }), el('p', guideTemplateAttrs(t('board.not_emergency', { number: '{emergency}' })))]),
       el('p', { 'class': 'hint', text: t('board.who') }),
       urgent.length ? el('div', { 'class': 'notices' }, urgent.map(function (notice) { return noticeCard(notice, true); })) : null,
       composeForm(),
