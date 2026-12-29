@@ -135,7 +135,12 @@ function loadNotes() {
   return allNotes().then(function (list) {
     if (mine !== noteRound || !byId('note-items')) { return; }
     add(clear(byId('note-items')), list.length ? list.map(noteRow) : [el('p', { text: t('plan.notes.none') })]);
-  }, function (problem) { if (mine === noteRound && byId('note-message')) { say(byId('note-message'), explain(problem), 'bad'); } });
+  }, function (problem) {
+    if (mine !== noteRound) { return; }
+    var loading = byId('note-loading');
+    if (loading) { loading.remove(); }
+    if (byId('note-message')) { say(byId('note-message'), explain(problem), 'bad'); }
+  });
 }
 
 function changeNotes(method, path, done) {
@@ -186,7 +191,7 @@ function notesCard() {
     ]),
     ask,
     el('p', { 'class': 'hint', text: t('plan.notes.kept') }),
-    el('div', { 'class': 'rows', id: 'note-items' }, el('p', { text: t('loading') }))
+    el('div', { 'class': 'rows', id: 'note-items' }, el('p', { id: 'note-loading', text: t('loading') }))
   ]);
 }
 

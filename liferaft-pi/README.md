@@ -155,6 +155,9 @@ python3 tools/make_text.py "library/documents" build/text
 
 Street maps require PMTiles v3 with a gzip-compressed index and gzip-compressed
 vector tiles. The reader cannot open raw `.osm.pbf` files directly.
+Before choosing an archive, check its coverage and the date of the map data
+if available. The reader rejects a maximum zoom above 24 or a minimum zoom
+higher than the maximum. Zoom levels alone do not guarantee street coverage.
 
 The preview and the place-list tool both look for street maps in `library/maps`,
 even when you set `LIFERAFT_LIBRARY`. After adding or replacing a street map,
