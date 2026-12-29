@@ -9,7 +9,7 @@ One place at home to look after your Life Rafts. Optional: every Life Raft works
 **What is real, and what isn't yet:** everything on a screen comes from this server. No released Life Raft Pi or Mini checks in yet. The check-in is finished on this side and tested with pretend devices that sign like real ones. See [docs/SCREENS.md](docs/SCREENS.md).
 
 - [docs/INTEGRATION.md](docs/INTEGRATION.md): how a device connects
-- [docs/UNRAID.md](docs/UNRAID.md): on a server at home. Image not built yet.
+- [docs/UNRAID.md](docs/UNRAID.md): on a server at home. [Container preview 2](https://github.com/LifeRaftProject/liferaft-public/releases/tag/command-container-v0.2.0-alpha.1-2) provides a Docker source ZIP and Unraid template; live device pairing remains unverified.
 - [docs/SCREENS.md](docs/SCREENS.md): each screen, its server part and its test
 
 **Where things are:** `%USERPROFILE%\.liferaft-command`. The database isn't encrypted (backups are), so protect the Windows account. `import` is for files you put in, `content` is the library, `previous` has the versions before.
