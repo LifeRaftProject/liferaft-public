@@ -7,7 +7,7 @@ Phones nearby open guides, maps and messages in their browser, over Wi-Fi that n
 | Product | Folder | What it is |
 | --- | --- | --- |
 | Life Raft | `liferaft-pi` | Raspberry Pi 4 hub: local library, street maps, guest page, owner dashboard, optional LoRa radio |
-| Life Raft Mini | `liferaft-mini` | ESP32 hotspot with offline guides, content packages on a memory card (also added from the owner's phone), the owner's notices and home page, an optional message board and its own setup |
+| Life Raft Mini | `liferaft-mini` | ESP32 hotspot with offline guides, content packages on a memory card where supported (also added from the owner's phone), the owner's notices and home page, an optional message board and its own setup |
 | Life Raft Installer | `liferaft-installer` | Windows program that installs, backs up and restores a Mini |
 | Life Raft Command | `liferaft-command` | Optional server for your own network that looks after several hubs |
 

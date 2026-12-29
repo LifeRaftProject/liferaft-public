@@ -63,7 +63,7 @@
   "topic.messages.words": "message board post write people chat notes",
   "hotspot.title": "This Wi-Fi",
   "hotspot.text": "It belongs to a Life Raft Mini nearby. It has no internet and needs none.",
-  "hotspot.session": "A visit lasts {time}. After that, just connect again.",
+  "hotspot.session": "A visit lasts {time}. After that, connect again when the Wi-Fi is on.",
   "hotspot.schedule": "To save power, the Wi-Fi is on for {on} in every {period}.",
   "hotspot.hours": "To save power, the Wi-Fi is on every day from {from} to {to}.",
   "hotspot.open": "This Wi-Fi has no password. Don't send anything private over it.",

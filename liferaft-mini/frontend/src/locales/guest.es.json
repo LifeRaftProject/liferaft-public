@@ -63,7 +63,7 @@
   "topic.messages.words": "mensaje tablón publicar escribir personas notas",
   "hotspot.title": "Este Wi-Fi",
   "hotspot.text": "Es de una Life Raft Mini cercana. No tiene internet y no lo necesita.",
-  "hotspot.session": "Una visita dura {time}. Después, simplemente vuelva a conectarse.",
+  "hotspot.session": "Una visita dura {time}. Después, vuelva a conectarse cuando el Wi-Fi esté encendido.",
   "hotspot.schedule": "Para ahorrar energía, el Wi-Fi está encendido {on} de cada {period}.",
   "hotspot.hours": "Para ahorrar energía, el Wi-Fi está encendido cada día de {from} a {to}.",
   "hotspot.open": "Este Wi-Fi no tiene contraseña. No envíe nada privado por él.",
