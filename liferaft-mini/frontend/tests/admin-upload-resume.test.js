@@ -818,3 +818,44 @@ test('keyboard: a failed status read leaves the error visible and retry ready wi
   assert.equal(f.pieces.length, 1);
   assert.deepEqual(f.requests, [['GET', 'state']]);
 });
+
+for (const language of ['en', 'es']) {
+  test(language + ' / pause replaces a stale estimate with one polite check before any receipt', async () => {
+    const f = keyboardPanel(400), pack = f.context.toSend;
+    const labels = require('../src/locales/admin.' + language);
+    f.context.t = (key, args) => (labels[key] || key).replace(/\{(\w+)\}/g, (_, name) => args[name]);
+    f.context.t2 = () => '1 s';
+    f.activate('upload-send');
+    const progress = f.find('upload-progress'), bar = f.find('upload-bar');
+    const hint = f.find('upload-hint');
+    assert.equal(hint?.role, 'status');
+    assert.equal(hint.textContent, labels['upload.keep_open']);
+    assert.equal(progress.role, undefined);
+    assert.equal(progress['aria-live'], undefined);
+    assert.equal(bar['aria-describedby'], progress.id);
+    let changes = 0, words = hint.textContent;
+    Object.defineProperty(hint, 'textContent', { get() { return words; }, set(value) { changes++; words = value; } });
+    for (let at = 410; at <= 600; at += 10) f.context.showProgress(at, at - 400);
+    assert.equal(bar.value, 600);
+    assert.equal(changes, 0);
+    f.activate('upload-pause');
+    assert.equal(f.doc.activeElement, f.find('upload-pause'));
+    assert.equal(f.doc.activeElement['aria-disabled'], 'true');
+    assert.equal(progress.hidden, true);
+    assert.equal(bar.hidden, true);
+    assert.match(hint.textContent, language === 'en' ? /checking how much the Mini received/i : /comprobando cuánto ha recibido la Mini/i);
+    assert.equal(f.context.toSend, pack);
+    assert.deepEqual(f.requests, []);
+    f.fire(500);
+    f.find('upload-pause').on.click();
+    assert.equal(changes, 1);
+    assert.deepEqual(f.requests, [['GET', 'state']]);
+    f.pending[0].reject({ kind: 'offline' }); await settle();
+    assert.equal(f.find('upload-hint'), null);
+    assert.equal(f.find('upload-message').role, 'alert');
+    assert.equal(f.find('upload-message').textContent, 'offline');
+    assert.equal(f.doc.activeElement, f.find('upload-send'));
+    assert.equal(f.context.toSend, pack);
+    assert.equal(f.pieces.length, 1);
+  });
+}

@@ -17,10 +17,12 @@ description to create a guest download page.
 
 ## Review each version before sharing
 
-1. Keep a separate record of the app name, purpose, platform, minimum OS,
-   version, file size, publisher, source and [permission to redistribute](LICENSING_AND_REDISTRIBUTION.md).
-   Compare the file’s SHA-256 with a trusted publisher value if available.
-   Mark the comparison unverified if unavailable. Stop on a mismatch.
+1. For each release, keep a private record of the publisher, app name,
+   short description, platform, minimum OS, version, filename, size, release
+   URL and [permission to redistribute](LICENSING_AND_REDISTRIBUTION.md).
+   Record the file’s full SHA-256 and compare it with the publisher’s
+   checksum for that exact file. If none is available, mark the comparison
+   unverified. Stop on a mismatch.
 2. Check the terms for that exact release. For Meshtastic, meet the GPLv3
    license and corresponding source requirements. The Hub’s MeshCore note
    describes keeping a copy offline. It leaves permission to pass it on
@@ -34,9 +36,11 @@ description to create a guest download page.
 
 The Full Hub [catalog](../liferaft-pi/content/apps.toml) lists **Meshtastic**
 (Android 8 or later) and **MeshCore** (Android 7 or later). Check the exact
-release’s requirements. No specific app version is pinned. Use the
-[Meshtastic Android releases](https://github.com/meshtastic/Meshtastic-Android/releases)
-or the Downloads link at [MeshCore](https://meshcore.io/) to check provenance.
+release’s requirements. No specific app version is pinned. While online,
+use [Meshtastic Android releases](https://github.com/meshtastic/Meshtastic-Android/releases)
+or the Downloads link at [MeshCore](https://meshcore.io/). Download only
+an APK you have permission to keep. If you cannot confirm the source or
+the right to share it, keep it off the Hub.
 
 1. Keep candidates outside the Hub and any shared folder. The
    [preparation tool](../liferaft-pi/tools/make_apps.py) requires both apps
@@ -44,7 +48,10 @@ or the Downloads link at [MeshCore](https://meshcore.io/) to check provenance.
 2. From `liferaft-pi` with Python 3.11+ and OpenSSL, run
    `python3 -I tools/make_apps.py INPUT OUTPUT`. Replace INPUT with the
    candidate folder and OUTPUT with a new, separate private folder.
-   The tool removes other APKs in OUTPUT.
+   The tool removes other APKs in OUTPUT. It checks the APK signature and
+   matches the signer against the catalog. Use the printed `sha256` for the
+   file comparison. The `certificate` value identifies the signing certificate.
+   Neither check grants permission to redistribute.
 3. For each app it selects the highest Android version code supplied.
    The first word of the version must start with a digit and contain only
    ASCII letters, digits, dots or hyphens. The complete output filename
@@ -70,12 +77,14 @@ The dashboard cannot add an APK. If the app is missing, stop here.
    sharing** flags a previous choice. The short revision shown is different
    from the APK’s own checksum. Leave unapproved files unticked.
    Avoid **Tick all**. If you decide to allow guest access, tick only the
-   approved revision and choose **Save what guests see**.
+   approved revision and choose **Save what guests see**. Repeat the review
+   for every replacement, even if its name, size and version look unchanged.
 3. On Guest Wi-Fi, follow the [guest check](GUEST_OFFLINE_CHECK.md).
    **Phone apps for radios** (`/en/apps` in English) should list only shared
    apps. With none shared, the page may be unavailable. If an unexpected
    app appears, untick it, save and check again on Guest Wi-Fi.
 
-**Download for Android** saves an APK. Installation is a separate manual
-decision. Keep Android protections on and stop if the phone warns or blocks
-the file. An iPhone needs the App Store and internet access.
+**Download for Android** saves an APK. The Hub does not run the APK,
+install it on a phone or automatically update it. Installation is a separate
+manual decision. Keep Android protections on and stop if the phone warns
+or blocks the file. An iPhone needs the App Store and internet access.

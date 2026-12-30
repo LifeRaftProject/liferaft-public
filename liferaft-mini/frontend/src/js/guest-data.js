@@ -276,6 +276,16 @@ function searchEntries() {
   }
   packageItems().forEach(function (found) {
     var words = (found.item.keywords || []).concat(found.item.tags || []);
+    var label = packageListingLabel(found);
+    // Index only the format of the file this guest would open, never the path or contents.
+    if (found.item.kind === 'document' || found.item.kind === 'download') {
+      var file = found.item.files && itemFile(found.item);
+      var format = file && /\.(epub|pdf|txt)$/.exec(file.path);
+      if (format) {
+        label = format[1].toUpperCase() + ' · ' + label;
+        words.push(label);
+      }
+    }
     var map = found.item.kind === 'map' && found.item.map;
     if (map) {
       words.push(pick(map.area));
@@ -283,7 +293,7 @@ function searchEntries() {
     }
     out.push({
       href: '#item=' + found.entry.id + '/' + found.item.id, title: pick(found.item.title), summary: pick(found.item.summary),
-      words: words.join(' '), text: '', kind: packageListingLabel(found)
+      words: words.join(' '), text: '', kind: label
     });
   });
   currentNotices().forEach(function (notice) {

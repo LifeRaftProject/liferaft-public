@@ -178,6 +178,7 @@
   "upload.bar": "Progreso del envío",
   "upload.keep_open": "Mantenga esta página abierta y la pantalla encendida hasta que termine.",
   "upload.pause": "Pausar",
+  "upload.pausing": "Comprobando cuánto ha recibido la Mini. Mantenga esta página abierta y la pantalla encendida.",
   "upload.paused": "En pausa. La Mini indica que ha recibido {bytes} bytes de este paquete.",
   "upload.added": "Abajo figura un paquete con el mismo ID y la misma versión. Revise los detalles antes de publicarlo.",
   "upload.checking": "Comprobando {title}: {n} de {total} archivos",
