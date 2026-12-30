@@ -117,10 +117,11 @@ function suppliesCard() {
 }
 
 /* Every note, newest first. At most four pages. */
-function allNotes() {
+function allNotes(current) {
   var all = [];
   function page(before) {
     return send('GET', before ? 'notes-before/' + before : 'notes', undefined, 'admin-notes.json').then(function (data) {
+      if (current && !current()) { return []; }
       all = all.concat(data.notes);
       return data.older === null ? all : page(data.older);
     });
@@ -184,13 +185,16 @@ function noteRow(one) {
 function savePlanCopy() {
   var place = byId('note-message');
   var token = owner.token, generation = owner.copyGeneration;
-  if (!place || !token || owner.copiesClosed) { return; }
-  press(place, Promise.all([send('GET', 'supplies', undefined, 'admin-supplies.json'), allNotes()])).then(function (both) {
+  function current() {
+    return !owner.copiesClosed && owner.copyGeneration === generation && owner.token === token && byId('note-message') === place;
+  }
+  if (!place || !token || !current()) { return; }
+  press(place, Promise.all([send('GET', 'supplies', undefined, 'admin-supplies.json'), allNotes(current)])).then(function (both) {
     var lines = [t('plan.supplies')].concat(both[0].supplies.map(function (one) {
       return '- ' + one.name + ': ' + amountText(one.have) + (one.unit ? ' ' + one.unit : '') + (one.use ? ', ' + t('plan.per_day', { n: amountText(one.use) }) : '');
     }));
     lines = lines.concat(['', t('plan.notes')], both[1].slice().reverse().map(function (one) { return (one.time === null ? t('time.unknown') : formatTime(one.time)) + '  ' + one.text; }));
-    if (owner.copyGeneration !== generation || owner.token !== token || byId('note-message') !== place) { return; }
+    if (!current()) { return; }
     try { saveFile('life-raft-mini-supplies-and-notes.txt', lines.join('\n') + '\n', 'text/plain;charset=utf-8'); }
     catch (e) { say(place, t('backup.download_failed'), 'bad'); return; }
     say(place, t('plan.saved'), 'good');
@@ -207,8 +211,9 @@ function notesCard() {
       return send('POST', 'notes', { text: text }, 'admin-notes.json').then(function () { byId('note-text').value = ''; loadNotes(); return t('plan.note.added'); });
     }),
     el('p', { 'class': 'message', id: 'note-message', hidden: true }),
+    el('p', { 'class': 'hint', id: 'plan-copy-warning', text: t('plan.copy.warning') }),
     el('p', { 'class': 'row' }, [
-      el('button', { type: 'button', 'class': 'btn quiet', id: 'plan-save', text: t('plan.save'), on: { click: savePlanCopy } }),
+      el('button', { type: 'button', 'class': 'btn quiet', id: 'plan-save', 'aria-describedby': 'plan-copy-warning', text: t('plan.save'), on: { click: savePlanCopy } }),
       el('button', { type: 'button', 'class': 'btn danger', id: 'notes-clear', text: t('plan.clear'), on: { click: function () {
         askFirst(ask, t('plan.clear.ask'), t('plan.clear'), function () { changeNotes('DELETE', 'notes', t('plan.cleared')); });
       } } })

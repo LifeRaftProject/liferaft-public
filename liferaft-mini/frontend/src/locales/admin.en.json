@@ -504,6 +504,7 @@
   "plan.notes.matches": "Showing {count} of {total} notes.",
   "plan.notes.no_match": "No matching notes.",
   "plan.notes.kept": "The Mini keeps the 24 newest notes.",
+  "plan.copy.warning": "The copy includes supplies and all saved notes in one unencrypted text file. Keep it private.",
   "plan.save": "Save a copy",
   "plan.saved": "Download requested. Check your browser's downloads for the supplies and notes file. Keep it private.",
   "plan.clear": "Delete all notes",

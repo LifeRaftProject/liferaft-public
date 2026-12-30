@@ -223,7 +223,9 @@ function sendNext() {
             if (now ? now.state !== 'partial' || !matchesIncoming(one.pack, now) : to === one.pack.file.size) {
               reconcileIncoming(); return;
             }
-            one.offset = arrivedOf(one.pack); sendNext();
+            one.offset = arrivedOf(one.pack);
+            showProgress(one.offset, 0);
+            sendNext();
           }, function (later) { if (sending === one) { stopUpload(uploadProblem(later)); } });
         }, 2000 * one.tries);
         return;
@@ -341,6 +343,7 @@ function uploadBudget(pack) {
   var spare = Math.min(Math.floor(storage.total_bytes / 16), 16 * 1024 * 1024);
   var left = storage.free_bytes - spare;
   var offset = arrivedOf(pack);
+  if (offset >= pack.file.size) { return null; }  /* A recheck sends no more bytes. */
   var need = offset ? pack.file.size - offset : pack.manifest.files.reduce(function (sum, file) { return sum + file.size; }, 0);
   return need > left ? t('upload.short', { size: formatBytes(need - left) }) : t('upload.available', { size: formatBytes(left) });
 }

@@ -189,3 +189,37 @@ for (const id of ['reading-format', 'reading-collection', 'reading-summary', 're
     assert.ok(!walk(parts).some(n => n.href?.startsWith('#item=')));
   });
 }
+
+for (const language of ['en', 'es']) {
+  test(language + ' / search keeps guide retry distinct from catalog retry as offline files change', () => {
+    const { ui, walk, a } = readingPage(language);
+    const guides = ui.known.guides[language];
+    ui.known.guides = {};
+    ui.known.guidesProblem = { kind: 'offline' };
+    ui.known.state = 'saved';
+    const title = ui.el('h1', { id: 'page-title', tabindex: '-1' });
+    const parts = [title, ...ui.searchView('river').parts];
+    ui.byId = key => walk(parts).find(n => n.id === key);
+    const matches = ui.byId('search-matches');
+    matches.querySelectorAll = selector => {
+      assert.equal(selector, 'a[href], button[data-testid]');
+      return walk([matches]).filter(n => n.href || (n.tag === 'button' && n['data-testid']));
+    };
+    const retry = handler => walk([matches]).find(n => n.on?.click === handler);
+    assert.ok(retry(ui.refresh));
+    const original = retry(ui.retryGuides);
+    original.focus();
+    ui.known.state = 'live';
+    ui.known.catalog.packages = [a];
+    ui.updateSearch('river');
+    assert.notEqual(retry(ui.retryGuides), original);
+    assert.equal(ui.document.activeElement, retry(ui.retryGuides));
+    assert.equal(retry(ui.refresh), undefined);
+    ui.known.guides[language] = guides;
+    ui.known.guidesProblem = null;
+    ui.updateSearch('river');
+    assert.equal(retry(ui.retryGuides), undefined);
+    assert.equal(ui.document.activeElement, title);
+    assert.ok(walk([matches]).some(n => n.href === '#guide=water'));
+  });
+}

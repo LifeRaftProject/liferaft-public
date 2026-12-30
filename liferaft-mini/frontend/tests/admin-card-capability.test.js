@@ -129,3 +129,36 @@ for (const language of ['en', 'es']) {
     assert.doesNotMatch(cardless, /\.lrpack|upload-file|make-lrpack/);
   });
 }
+
+for (const language of ['en', 'es']) {
+  test(language + ' / Overview distinguishes card support from a missing or unreadable card', () => {
+    const { ui, labels } = content(language, 'yes', 'none');
+    Object.assign(labels, require('../src/locales/owner.' + language));
+    vm.runInContext(fs.readFileSync(path.join(__dirname, '../src/js/admin-views.js'), 'utf8'), ui);
+    Object.assign(ui, {
+      cardForGuests() {}, formatNumber: String, formatMinutes: String
+    });
+    const state = ui.owner.state;
+    Object.assign(state, { board: {}, safety: {}, hotspot: {}, power: {}, region: {}, announcements: [],
+      owner_network: { closes_in_seconds: 900 } });
+    Object.assign(state.status, { power: { battery_percent: { value: null } }, time: { unix: null } });
+    ui.add = (node, children) => { node.children = (node.children || []).concat(children); };
+    for (const support of ['no', 'unverified', 'yes', undefined]) {
+      state.device.capabilities = support ? { card: support } : undefined;
+      for (const storage of ['none', 'error', 'ok']) {
+        state.status.storage.state = storage;
+        const facts = ui.PANELS.overview().find(n => n?.children?.some(child => child?.tag === 'dl'))
+          .children.find(child => child?.tag === 'dl').children;
+        const at = facts.findIndex(n => n.tag === 'dt' && n.text === labels['fact.card']);
+        assert.ok(at >= 0);
+        const value = facts[at + 1].text;
+        const reading = labels['storage.' + storage];
+        if (support === 'no') assert.equal(value, labels['storage.unsupported']);
+        else if (support === 'unverified') {
+          assert.ok(value.includes(labels['storage.unverified']));
+          assert.equal(value.includes(reading), storage !== 'none');
+        } else assert.equal(value, reading);
+      }
+    }
+  });
+}

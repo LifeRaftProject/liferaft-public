@@ -236,7 +236,7 @@ function guidesMissing() {
   return el('div', { 'class': 'card', role: 'alert' }, [
     el('p', { text: t('guide.missing') }),
     el('p', { 'class': 'row' }, [
-      el('button', { type: 'button', 'class': 'btn', text: t('again'), on: { click: retryGuides } }),
+      el('button', { type: 'button', 'class': 'btn', 'data-testid': 'guide-retry', text: t('again'), on: { click: retryGuides } }),
       el('a', { 'class': 'btn quiet', href: 'offline.html', text: t('offline.open') })
     ])
   ]);

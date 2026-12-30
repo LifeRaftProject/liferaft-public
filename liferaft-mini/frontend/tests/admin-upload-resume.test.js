@@ -897,3 +897,31 @@ for (const language of ['en', 'es']) {
     assert.equal(f.pieces.length, 1);
   });
 }
+
+for (const language of ['en', 'es']) {
+  for (const retained of [true, false]) {
+    test(language + ' / retry redraws the reported offset before new progress, retained=' + retained, async () => {
+      const size = retained ? SIZE : PIECE + 800;
+      const offset = retained ? 600 : 0;
+      const f = fixture(partial(400, size), retained ? partial(offset, size) : null, { size });
+      const ui = f.context, lookup = ui.byId;
+      const labels = require('../src/locales/admin.' + language + '.json');
+      ui.byId = id => f.find(id) || lookup(id);
+      ui.t = (key, values) => (labels[key] || key).replace(/\{(\w+)\}/g, (_, k) => values[k]);
+      ui.t2 = String;
+      ui.startUpload();
+      const pause = f.find('upload-pause');
+      ui.showProgress(400 + f.pieces[0].size, f.pieces[0].size);
+      await f.loseReply();
+      await f.retry();
+      assert.equal(f.pieces[1].offset, offset);
+      assert.equal(f.find('upload-bar').value, offset);
+      assert.equal(f.find('upload-progress').textContent, ui.uploadProgressText(offset, size, 0));
+      assert.equal(f.find('upload-pause'), pause);
+      assert.equal(ui.toSend, f.pack);
+      assert.deepEqual(f.requests, [['GET', 'state']]);
+      assert.equal(f.pieces.length, 2);
+      assert.equal(ui.arriving, null);
+    });
+  }
+}

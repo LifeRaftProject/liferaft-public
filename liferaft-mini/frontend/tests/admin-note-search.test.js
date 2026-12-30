@@ -33,7 +33,13 @@ for (const lang of ['en', 'es']) {
     });
     vm.runInContext(fs.readFileSync(path.join(__dirname, '../src/js/owner-shared.js'), 'utf8'), ui);
     vm.runInContext(fs.readFileSync(path.join(__dirname, '../src/js/admin-plan.js'), 'utf8'), ui);
-    ui.notesCard();
+    const parts = ui.notesCard();
+    const save = nodes['plan-save'];
+    const warning = nodes[save['aria-describedby']];
+    assert.ok(warning && parts.includes(warning));
+    assert.ok(parts.indexOf(warning) < parts.findIndex(part => part.children?.includes(save)));
+    assert.match(warning.text, lang === 'en' ? /supplies.*all saved notes.*unencrypted/i : /suministros.*todas las notas guardadas.*sin cifrar/i);
+    assert.equal(calls.length, 0);
     await ui.loadNotes();
     const search = nodes['note-filter'], status = nodes['note-matches'];
     assert.ok(search);
