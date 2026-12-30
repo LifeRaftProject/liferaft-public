@@ -132,6 +132,10 @@ input[type="checkbox"], input[type="radio"] { flex: none; width: 1.4rem; height:
 .foot a { display: inline-flex; align-items: center; min-height: 44px; }
 .facts { display: grid; grid-template-columns: minmax(7rem, auto) 1fr; gap: .4rem 1rem; }
 .facts dt { color: var(--soft); } .facts dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
+@media screen and (max-width: 25em) {
+  .facts { grid-template-columns: minmax(0, 1fr); row-gap: .1rem; }
+  .facts dd + dt { margin-top: .6rem; }
+}
 .table-box { overflow-x: auto; margin: 0 0 .9rem; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); }
 table { width: 100%; border-collapse: collapse; }
 th, td { padding: .5rem .7rem; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
