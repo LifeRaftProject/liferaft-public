@@ -48,7 +48,24 @@ says its password is in front of you when you sign in.
 **On a configured Full Hub**, choose a country in setup to review local
 content. Changing country does not download files or clear previous map choices.
 
-- **Before saving**, check **Street maps to share with guests** if shown.
+In **Settings** → **Where this hub is** → **Change** (or **Set it up**),
+choose **Country**. Without a [local list](#prepare-an-optional-local-area-list),
+leave the lookup blank, open **Enter a locality manually**, enter a town or
+region and choose **Next**. Never enter a street address.
+
+With a list, use **ZIP, postal code or locality (optional)** → **Next**.
+Postal codes ignore spaces and ASCII letter case. Town names match in full
+regardless of case. If there is no match or more than eight distinct
+matches, choose **Search again**
+or **Enter a locality manually** → **Review this area**.
+
+Check the town and region before choosing **Confirm this area**. Locations
+are approximate. Map suggestions use only the listed bounds. Always
+[check actual coverage](../liferaft-docs/OFFLINE_STREET_MAPS.md#check-a-configured-full-hub).
+Confirmation only opens settings review. Saving keeps the area label and
+discards the search and coordinates.
+
+- **Before either Save button**, check **Street maps to share with guests** if shown.
   Untick any map you do not intend to share. **Save and review guest sharing**
   saves checked maps for guests before opening **What Guests See**.
 - The total under **Other library files** is the size of files already on
@@ -61,6 +78,27 @@ content. Changing country does not download files or clear previous map choices.
 2. Check free space and confirm that the local reader supports the file format.
 3. For fictional preview samples only, put compatible documents in `library/documents`, archives in `library/archives` and street maps in `library/maps`. [Depot](../liferaft-depot/README.md) plans packages separately and does not populate these folders.
 4. Refresh the text copies or place lists as described [below](#change-the-words). Open a sample offline and try a search.
+
+### Prepare an optional local area list
+
+This source includes a [reader](crates/app/src/owner/area.rs). It supplies
+no postal dataset or installer for it. Have the Hub maintainer prepare
+`areas-CC.tsv` in the private state directory (default
+`/var/lib/liferaft/state`, or `state` under `--data`). Replace `CC` with the
+selected uppercase country code, for example `areas-US.tsv`. Keep this
+file out of the guest library. Record the trusted source, revision and
+coverage. Check that the license permits your use and keep required credits.
+
+Use a nonempty regular UTF-8 file, no symlink, up to 16 MiB. Each row
+must fit in 2,048 bytes. Use GeoNames postal format without a header,
+with exactly 12 columns separated by 11 tabs. Keep empty columns in place.
+
+1. **Columns 1–3** — matching country code, postal code as text (keep leading zeros), place name. All three are required.
+2. **Columns 4–9** — administrative name and code for each of three levels, in order. Keep the combined label (`Town, Region` or `Town`) within 80 characters without control characters.
+3. **Columns 10–12** — latitude (−85 to 85), longitude (−180 to 180), accuracy. Use decimal degrees. The reader ignores accuracy.
+
+If the Hub cannot read the list, check the whole file for malformed rows
+and mixed countries. One bad row can prevent lookup even for another town.
 
 ## Open it
 
