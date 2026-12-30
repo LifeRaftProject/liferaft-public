@@ -106,6 +106,32 @@ test('Bookmarked items and search distinguish unavailability from actual absence
     assert.equal(await has(page, searchStatus + ' [role="status"]'), true);
     await checked(page, device);
   });
+  await t.test('reading filters collapse fully and stay legible when open in both languages', async sub => {
+    const { page, device } = await open(sub, ['example-town'], '#search=map');
+    await live(page);
+    const closed = `document.querySelector('#reading-summary').getClientRects().length > 0 &&
+      ['reading-format', 'reading-collection', 'reading-clear'].every(id => !document.getElementById(id).getClientRects().length)`;
+    for (const [lang, label] of [['en', 'Clear filters'], ['es', 'Quitar filtros']]) {
+      if (lang === 'es') await page.click('#lang-toggle');
+      await page.until(`document.documentElement.lang === '${lang}' && document.querySelector('#reading-controls:not([hidden])')`, 'available reading filters');
+      assert.equal(await page.eval(closed), true);
+      await checked(page, device);
+      await page.click('#reading-summary');
+      await page.until("document.querySelector('#reading-clear').getClientRects().length > 0", 'visible clear button');
+      assert.equal(await page.eval("document.querySelector('#reading-clear').textContent"), label);
+      await page.eval(`for (const id of ['reading-format', 'reading-collection']) {
+        const select = document.getElementById(id);
+        select.selectedIndex = 1;
+        select.dispatchEvent(new Event('change', { bubbles: true }));
+      }`);
+      assert.equal(await page.eval("document.querySelector('#reading-collection').value"), 'example-town');
+      await checked(page, device);
+      await page.click('#reading-clear');
+      assert.deepEqual(await page.eval("[document.activeElement.id, document.querySelector('#reading-format').value, document.querySelector('#reading-collection').value]"), ['reading-format', '', '']);
+      await page.click('#reading-summary');
+      assert.equal(await page.eval(closed), true);
+    }
+  });
   await t.test('search after a failed index labels incomplete results and retries in Spanish', async sub => {
     const { page, device } = await open(sub, ['example-town'], '#search=zzqvnoresult', r => r.path === index ? notRead : null);
     await live(page); await requested(device, index);
