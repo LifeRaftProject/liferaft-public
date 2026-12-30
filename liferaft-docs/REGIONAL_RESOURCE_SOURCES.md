@@ -34,6 +34,11 @@ a proposal. Choosing a place or searching a catalog does not transfer files.
   If CC BY-NC-SA applies, give credit, use it only for noncommercial
   purposes under that license and share adaptations under the same terms.
   Check exceptions for third-party figures. Open a page with diagrams.
+- [NASA’s International Space Station Activity Book](https://www.nasa.gov/stem-content/international-space-station-activity-book/)
+  is listed for grades K–4 and 5–8 (April 18, 2023, PDF, 2.5 MB).
+  Keep this as a link until you check [NASA’s usage guidance](https://www.nasa.gov/nasa-brand-center/images-and-media/),
+  confirm rights for the exact file and third-party material, check branding
+  and credit requirements, and test the PDF offline in your reader.
 - [Khan Academy through Kolibri](OFFLINE_LEARNING.md#practice-with-khan-academy-in-a-separate-player).
   Check the channel and lesson terms. If offered and permitted, import
   a small topic in Kolibri and test a video and exercise offline there.
