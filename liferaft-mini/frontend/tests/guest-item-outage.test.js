@@ -98,3 +98,64 @@ for (const language of ['en', 'es']) {
     assert.equal(find(n => n.text === require('../src/locales/guest.' + language + '.json')['guide.print']).disabled, true);
   });
 }
+
+for (const storage of ['none', 'error']) {
+  test('selected download survives a saved listing but a late index cannot undo ' + storage + ' storage', async () => {
+    const { ui, page, find, catalog, update } = open('download');
+    const link = () => find(n => n['data-package-file']);
+    const entry = catalog.packages[0];
+    const index = JSON.parse(town.files[entry.index].body);
+    let reply = catalog;
+    const reads = [];
+    Object.assign(ui, {
+      keep: { set() {} }, setTimeout() {}, clearTimeout() {},
+      async call(method, url) {
+        assert.equal(method, 'GET');
+        if (url === ui.CATALOG) {
+          if (!reply) throw { kind: 'offline' };
+          return reply;
+        }
+        assert.equal(url, ui.contentPath(entry.id, entry.index));
+        return new Promise(resolve => reads.push(resolve));
+      }
+    });
+    ui.changeListeners.push(update);
+    await ui.refresh();
+    const initial = link();
+    assert.ok(initial);
+    initial.focus();
+    reply = null;
+    await ui.refresh();
+    assert.equal(ui.known.state, 'saved');
+    assert.equal(link(), initial, 'a timeout alone does not withdraw a listing');
+    assert.equal(reads.length, 0);
+
+    const removed = { ...catalog, content: { storage }, packages: [] };
+    reply = removed;
+    await ui.refresh();
+    assert.equal(link(), undefined);
+    assert.equal(ui.document.activeElement.id, 'page-title');
+    assert.equal(page['data-item-state'], 'unavailable');
+    reply = catalog;
+    await find(n => n['data-testid'] === 'item-retry').on.click();
+    assert.equal(page['data-item-state'], 'loading');
+    assert.equal(reads.length, 1);
+    reply = removed;
+    await ui.refresh();
+    reads[0](index);
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(page['data-item-state'], 'unavailable');
+    assert.equal(link(), undefined);
+    reply = null;
+    await ui.refresh();
+    assert.equal(ui.known.state, 'saved');
+    assert.equal(link(), undefined, 'saved state uses the last card report');
+    reply = catalog;
+    await ui.refresh();
+    assert.equal(reads.length, 2, 'read the index again after card recovery');
+    assert.equal(link(), undefined);
+    reads[1](index);
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(link().href, initial.href);
+  });
+}

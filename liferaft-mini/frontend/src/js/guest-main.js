@@ -110,12 +110,13 @@ function featuredCards() {
   return cards;
 }
 
-function renderHome() {
+function renderHome(change) {
   var home = homeSettings();
   var hidden = (home && home.hidden) || [];
   renderWelcome();
 
-  add(clear(byId('shortcuts')), shortcuts());
+  /* Catalog polling and package reads must not replace focused first-help controls. */
+  if (change !== 'catalog' && change !== 'packages') { add(clear(byId('shortcuts')), shortcuts()); }
   var pinned = orderNotices(currentNotices()).filter(function (notice) { return notice.level !== 'urgent' && (notice.level === 'important' || notice.pinned); });
   add(clear(byId('pinned')), pinned.map(function (notice) { return noticeCard(notice, true); }));
   var featured = featuredCards();
@@ -236,7 +237,7 @@ function onChange(what) {
   applyPalette();
   if (what === 'catalog') { renderUrgent(); }
   var route = readRoute();
-  if (route.name === 'home') { renderHome(); return; }
+  if (route.name === 'home') { renderHome(what); return; }
   if (route.name === 'view' && route.value === 'messages') { if (what === 'catalog') { boardChanged(); } return; }
   /* What a person typed stays on the page. */
   if (route.name === 'view' && route.value === 'meet') { return; }

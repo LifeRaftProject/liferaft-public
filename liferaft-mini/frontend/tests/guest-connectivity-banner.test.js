@@ -472,3 +472,52 @@ for (const selected of ['en', 'es']) {
     }
   });
 }
+
+for (const target of ['shortcut', 'retry button', 'offline link']) {
+  test('first visit without a catalog keeps focus on the ' + target + ' during refresh', async () => {
+    const nodes = {};
+    const document = { readyState: 'loading', addEventListener() {} };
+    const walk = node => node ? [node, ...(node.children || []).flatMap(walk)] : [];
+    const page = vm.createContext({
+      window: {}, document, location: { hash: '' }, language: 'en', CONFIG: { guides: { en: 'fixture.json' } },
+      media: () => ({}), icon: () => null, t: key => key, setTimeout() {}, clearTimeout() {},
+      keep: { get() { return null; } }, orderNotices: list => list, safetyOn() {}, boardMode() {},
+      byId: id => nodes[id] ||= { children: [], get firstChild() { return this.children[0]; } },
+      el: (tag, attrs, children) => ({ tag, ...attrs, children: [].concat(children || []) }),
+      clear(node) {
+        if (walk(node).includes(document.activeElement)) document.activeElement = null;
+        node.children = [];
+        return node;
+      },
+      add(node, children) { node.children = children; },
+      async call(method, url) {
+        if (url === 'fixture.json' && page.available) return { guides: [{ id: 'example', shortcut: 'Example' }] };
+        throw { kind: 'offline' };
+      }
+    });
+    vm.runInContext(source, page);
+    Object.assign(page, { renderUrgent() {}, renderEmergency() {}, renderState() {}, applyPalette() {} });
+    page.changeListeners.push(page.onChange);
+    page.renderHome();
+    page.available = target === 'shortcut';
+    await page.loadGuides('en');
+    const controls = () => walk(nodes.shortcuts);
+    const active = controls().find(n => target === 'retry button' ? n.tag === 'button'
+      : n.href === (target === 'shortcut' ? '#guide=example' : 'offline.html'));
+    assert.ok(active);
+    document.activeElement = active;
+    for (let i = 0; i < 2; i++) {
+      await page.refresh();
+      assert.equal(page.known.state, 'none');
+      assert.equal(page.known.catalog, null);
+      assert.equal(document.activeElement, active);
+      assert.ok(controls().includes(active));
+    }
+    page.changed('packages');
+    assert.equal(document.activeElement, active);
+    page.available = true;
+    await page.loadGuides('en');
+    assert.ok(controls().some(n => n.href === '#guide=example'));
+    assert.ok(!controls().some(n => n.tag === 'button'));
+  });
+}
