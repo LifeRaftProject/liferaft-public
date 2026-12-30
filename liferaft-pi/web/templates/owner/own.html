@@ -7,23 +7,26 @@
 {% if not there %}
 <p>The hub can't use its memory card for this right now. <a href="/library/own">Try again</a>, or look at the <a href="/hub">hub's condition</a>.</p>
 {% else %}
-<p class="lead">Add guides, books and whole archives. To share a private file, select it in <a href="/share">What Guests See</a> and choose <b>Save what guests see</b>.</p>
+<p class="lead">Add guides, books and whole archives. To share a private file, select it in <a href="/share">What Guests See</a> and choose <b>Save what guests see</b>. Check the actual guest page to confirm access.</p>
 {% if files %}<ul class="entries">
-{% for f in files %}<li>{% if f.href %}<a href="{{ f.href }}"><b><bdi>{{ f.title }}</bdi></b></a>{% else %}<b><bdi>{{ f.title }}</bdi></b>{% endif %}<br>
-<bdi>{{ f.native }}</bdi>, {{ f.kind }}, {{ f.size }}, {% if f.shared %}shared with guests{% else %}private{% endif %}
+{% for f in files %}<li>{% if f.href %}<a href="{{ f.href }}" aria-describedby="stored-{{ loop.index }}"><b><bdi>{{ f.title }}</bdi></b></a>{% else %}<b><bdi>{{ f.title }}</bdi></b>{% endif %}<br>
+<bdi>{{ f.native }}</bdi>, {{ f.kind }}, {{ f.size }}, {% if f.shared %}selected for guests{% else %}private{% endif %}
+<p class="fine" id="stored-{{ loop.index }}">Stored file · <bdi>{{ f.file }}</bdi> · {{ f.bytes }} {% if f.bytes == 1 %}byte{% else %}bytes{% endif %} at last scan</p>
 {% if f.kind == "ZIM" %}
 <p class="fine">When importing a ZIM through this page, the hub checks its header and length. <strong>SHA-256 unverified unless supplied at upload.</strong></p>
 {% if f.shared %}
-<p class="fine">On the guest page, open <b>Books and Wikipedia</b> while offline. Open an article to confirm it works. If the book has no link on that guest page, the reader is unavailable there.</p>
+<p class="fine">On the guest page, open <b>Books and Wikipedia</b> while offline. If listed, try opening an article. If there is no link, check guest sharing and the Kiwix reader.</p>
 {% endif %}
 {% endif %}
-<details><summary>Change the title or remove it</summary>
+<details><summary aria-describedby="stored-{{ loop.index }}">Change the title or remove it</summary>
+<p class="fine">Saving changes the title and language. The stored filename and contents stay the same.{% if f.shared %} Guests may see your edits.{% endif %}</p>
 <form method="post" action="/library/own/name"><input type="hidden" name="key" value="{{ key }}"><input type="hidden" name="file" value="{{ f.file }}">
 <div class="pair"><label>Title<input name="title" value="{{ f.title }}" maxlength="120" autocomplete="off" required></label>
 <label>Language{{ languages_list(f.language) }}</label></div>
 <button>Save</button></form>
 <form method="post" action="/library/own/remove"><input type="hidden" name="key" value="{{ key }}"><input type="hidden" name="file" value="{{ f.file }}">
-<label class="pick"><input type="checkbox" name="sure" value="1" required>Yes, erase it from the hub{% if f.shared %}. Guests lose it too{% endif %}</label>
+<label class="pick"><input type="checkbox" name="sure" value="1" required>Yes, erase <bdi>{{ f.file }}</bdi> from this hub</label>
+<p class="fine">Check guest access after removal. Previously downloaded copies remain on other devices.</p>
 <button class="quiet">Remove it</button></form></details></li>
 {% endfor %}</ul>{% endif %}
 {% for c in coming %}

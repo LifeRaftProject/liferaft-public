@@ -8,7 +8,7 @@ const temp=mkdtempSync(join(tmpdir(),'life-raft-check-'))
 const run=(...args)=>execFileSync(process.execPath,args,{cwd,stdio:'inherit'})
 try {
   for(const name of ['schemas','setup-config','lrpack','selection']) run('liferaft-shared/tests/test-'+name+'.js')
-  run('--test','liferaft-depot/catalog.test.js','liferaft-depot/transfer.test.js','liferaft-installer/remote-release.test.js','liferaft-intelligence/search.test.js','liferaft-integrations/registry.test.js')
+  run('--test','liferaft-depot/catalog.test.js','liferaft-depot/transfer.test.js','liferaft-depot/preview-books.test.js','liferaft-installer/remote-release.test.js','liferaft-intelligence/search.test.js','liferaft-integrations/registry.test.js')
   run('liferaft-mini/frontend/tests/test-client-recovery.js')
   run('--test','--test-reporter=tap','liferaft-mini/frontend/tests/locale-pack.test.js')
   run('--test','--test-reporter=tap','liferaft-mini/frontend/tests/locale-draft-adapter.test.js')

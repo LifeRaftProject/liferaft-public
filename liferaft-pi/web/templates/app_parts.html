@@ -3,7 +3,7 @@
 <section class="steps" id="{{ a.id }}">
 <h2>{{ a.name }}</h2>
 <p>{{ a.radio }}</p>
-<p><a class="button" href="{{ href }}">{{ t.apps_download }} ({{ a.size }})</a></p>
+<p><a aria-label="{{ t.apps_download }} ({{ a.size }}) - {{ a.name }}" class="button" href="{{ href }}">{{ t.apps_download }} ({{ a.size }})</a></p>
 <ul>
 <li><b>Android:</b> {{ t.apps_needs }} Android {{ a.android }} {{ t.apps_newer }}. {{ t.apps_version }} {{ a.version }}.</li>
 <li><b>iPhone:</b> {{ t.apps_iphone }} <b>{{ a.name }}</b> {{ t.apps_by }} {{ a.maker }}. {{ t.apps_needs }} iOS {{ a.iphone }} {{ t.apps_newer }}.</li>
