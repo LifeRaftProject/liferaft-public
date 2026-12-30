@@ -2,7 +2,23 @@
 
 Created by Robel. This is a separate optional host, not a replacement for the
 ESP32 firmware and not an Android guest-only application. No Command required.
-**Development source:** the published [Android 0.3.0-alpha.5 prerelease](https://github.com/LifeRaftProject/liferaft-public/releases/tag/android-v0.3.0-alpha.5) includes a signed Android 8+ test APK. For the matching build source, use the release's attached source ZIP; this repository snapshot is not a new released APK. Native Wi-Fi pairing and end-to-end transfers on physical devices remain unverified.
+
+## Guest visibility in Android Host 0.3.0-alpha.5
+
+**Test build on hold. Use fictional test files only.** Keep private files off
+this test host, including when testing local copies.
+
+In a JVM test with fictional files, a change to guest visibility failed to save.
+A private test file was accessible to guests until the test reopened the saved
+state. This result has not been confirmed on a physical phone.
+
+**If a sharing change fails to save, stop guest hosting.** Restarting alone
+does not confirm that files are private.
+
+[Historical Android 0.3.0-alpha.5 release notes](https://github.com/LifeRaftProject/liferaft-public/releases/tag/android-v0.3.0-alpha.5) describe the signed Android 8+ test APK.
+The matching source is in the release’s attached source ZIP. This development
+snapshot is a different build. Physical Wi-Fi pairing and end-to-end transfers
+remain unverified.
 
 **Joining as a guest?** [Open the guest quick guide](../../liferaft-docs/GUEST_QUICK_START.md). You only need a browser and the guest connection details.
 

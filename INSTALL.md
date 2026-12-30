@@ -14,22 +14,72 @@ The exact boards, and how far each has been tried, are on the [hardware page](li
 
 ## Choose a prerelease
 
-Guests joining a running Life Raft use a browser. If you only want to read guest resources, you can stop here.
+**Joining someone else's network?** Use the [guest quick guide](liferaft-docs/GUEST_QUICK_START.md).
+You only need a browser.
 
-These are test builds. Check the [published prereleases](https://github.com/LifeRaftProject/liferaft-public/releases) for changes. Open the matching release and look under **Assets** for the exact filename. GitHub’s automatic source archives are repository snapshots. Check the supplied checksum before use. Stop if verification fails or the hardware differs.
+Choose **Details & setup** to check requirements and first steps. **Download**
+opens the matching GitHub test release. Under **Assets**, find the exact
+file named below. GitHub’s automatic source archives are repository snapshots.
+Check the supplied checksum before use. Stop if verification fails or the
+hardware differs. Check [GitHub releases and test builds](https://github.com/LifeRaftProject/liferaft-public/releases)
+for changes.
+
+**Android Host 0.3.0-alpha.5 · Test build on hold.** Use fictional test files only.
+If a sharing change fails to save, stop guest hosting. Restarting alone
+does not confirm that files are private. [Read the guest visibility warning](liferaft-server/android/README.md#guest-visibility-in-android-host-030-alpha5).
 
 ### Host or manage a network
 
-- **Windows x64** — [Desktop alpha.1](https://github.com/LifeRaftProject/liferaft-public/releases/tag/desktop-v0.1.0-alpha.1) provides `LifeRaft-Desktop-0.1.0-alpha.1-win-x64.zip`. Compare it with `SHA256SUMS.txt`. The bundle has no code signature. Extract the entire ZIP, run `Verify files.cmd`, then choose `Start Windows Host.cmd` to host or `Start Command.cmd` to manage devices. Both start locally. Keep the Admin address and setup code private. Share the host only on a trusted network because guest traffic uses HTTP.
-- **Android 8 or later** — [Android alpha.5](https://github.com/LifeRaftProject/liferaft-public/releases/tag/android-v0.3.0-alpha.5) provides the signed test app `LifeRaft-Android-0.3.0-alpha.5.apk`. For pairing on Android 8–9, join the network in Settings first. Physical Wi-Fi pairing and end-to-end transfers remain unverified in this release.
-- **Docker or Unraid** — [Command container preview 2](https://github.com/LifeRaftProject/liferaft-public/releases/tag/command-container-v0.2.0-alpha.1-2) provides `LifeRaft-Command-0.2.0-alpha.1-container2.zip` with Docker source and a first-install template. Keep Command on a private management network. Live device pairing remains unverified.
-- **Raspberry Pi 4** — Follow the [Full Hub source instructions](liferaft-pi/README.md). Desktop’s `Full Hub card tool.cmd` requires a separate verified card pack. No bootable Pi card pack or signed Hub update package is listed.
+| Product | Requirements | Details & setup | Download or status |
+| --- | --- | --- | --- |
+| Desktop | Windows x64 | [Windows host or manager](#desktop-for-windows) | [Download Desktop ZIP](https://github.com/LifeRaftProject/liferaft-public/releases/tag/desktop-v0.1.0-alpha.1) |
+| Android Host | Android 8 or later | [Android sharing risk](#android-host) | **Test build on hold** |
+| Command | Docker or Unraid | [Private server setup](#command-container) | [Download Command container files](https://github.com/LifeRaftProject/liferaft-public/releases/tag/command-container-v0.2.0-alpha.1-2) |
+| Full Hub | Raspberry Pi 4, 2 GB RAM or more | [Full Hub source setup](liferaft-pi/README.md) | Source preview only |
+| Classic Mini | Original ESP32, revision 3 or newer, 4 MiB flash | [Check the board and choose firmware](#choose-the-classic-mini-firmware) | [Download Classic Mini firmware](https://github.com/LifeRaftProject/liferaft-public/releases/tag/mini-0.1.3) |
+| Mini Installer | Windows 10 or 11, USB data cable | [Prepared Installer setup](#use-a-prepared-windows-mini-installer) | Separate complete folder required |
+
+#### Desktop for Windows
+
+Desktop alpha.1 · `LifeRaft-Desktop-0.1.0-alpha.1-win-x64.zip`
+
+Compare the ZIP with `SHA256SUMS.txt`. The bundle has no code signature.
+Extract the entire ZIP, run `Verify files.cmd`, then choose `Start Windows Host.cmd`
+to host or `Start Command.cmd` to manage devices. Both start locally.
+Keep the Admin address and setup code private. Share the host only on a
+trusted network because guest traffic uses HTTP.
+
+The Mini Installer is separate. Desktop’s `Full Hub card tool.cmd` requires a
+separate verified card pack. No bootable Pi card pack or signed Hub update
+package is listed.
+
+#### Android Host
+
+**Test build on hold** · [Historical Android 0.3.0-alpha.5 release notes](https://github.com/LifeRaftProject/liferaft-public/releases/tag/android-v0.3.0-alpha.5)
+
+The affected test file is `LifeRaft-Android-0.3.0-alpha.5.apk`. In a JVM test,
+a failed visibility save left a fictional private file accessible to guests.
+Use fictional test files only. If saving fails, stop guest hosting.
+Restarting alone does not confirm privacy. Physical Wi-Fi pairing and
+end-to-end transfers remain unverified.
+
+#### Command container
+
+Command container preview 2 · `LifeRaft-Command-0.2.0-alpha.1-container2.zip`
+
+The ZIP contains Docker source and a first-install template. Follow the
+[Command guide](liferaft-command/README.md) or [Unraid instructions](liferaft-command/docs/UNRAID.md).
+Keep Command on a private management network. Live device pairing remains
+unverified.
 
 ## Life Raft Mini
 
 ### Choose the Classic Mini firmware
 
-[Mini 0.1.3](https://github.com/LifeRaftProject/liferaft-public/releases/tag/mini-0.1.3) is experimental. Use only the original ESP32 specified above. The release excludes S3, C3, display boards, radios and locked boards. **Do not use these files on the XIAO.** Its 8 MiB Sense profile lacks physical validation.
+Mini 0.1.3 is experimental. Use only the original ESP32 specified above.
+The release excludes S3, C3, display boards, radios and locked boards.
+**Do not use these files on the XIAO.** Check the [Mini hardware profiles](liferaft-docs/DEVICE_COMPATIBILITY.md#life-raft-mini)
+and [LoRa and Heltec details](liferaft-docs/DEVICE_COMPATIBILITY.md#relay) before choosing a file.
 
 Before any write, keep a private backup and ensure stable power.
 
