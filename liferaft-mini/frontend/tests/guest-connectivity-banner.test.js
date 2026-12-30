@@ -566,3 +566,148 @@ for (const outcome of ['loaded', 'offline', 'moved']) {
     else assert.equal(nodes['page-title'].text, 'Fixture');
   });
 }
+
+for (const language of ['en', 'es']) {
+  test(language + ' / Keep a copy distinguishes empty, missing card and interrupted file lists', () => {
+    const { ui, walk } = sharedGuest();
+    const labels = { ...require('../src/locales/common.' + language), ...require('../src/locales/guest.' + language) };
+    ui.language = language;
+    ui.TEXT[language] = labels;
+    ui.location.hash = '#view=downloads';
+    let retries = 0;
+    ui.refresh = () => { retries++; };
+    const catalog = ui.known.catalog;
+    function check(status, retry) {
+      const view = ui.topicView(ui.readRoute().value);
+      assert.ok(walk(view.parts[0]).some(n => n.href === 'offline.html' && n.download === 'life-raft-essentials.html'));
+      const panel = walk(view.parts).find(n => n.id === 'topic-packages');
+      assert.ok(panel && !panel.hidden, status);
+      const nodes = walk(panel);
+      const note = nodes.find(n => n.role === 'status');
+      assert.ok(note?.text && note.text === labels['downloads.' + status], status);
+      const button = nodes.find(n => n.tag === 'button');
+      assert.equal(Boolean(button), retry);
+      if (retry) {
+        assert.equal(button.type, 'button');
+        assert.equal(button.text, labels['search.retry']);
+        const before = retries;
+        button.on.click();
+        assert.equal(retries, before + 1);
+      }
+      return nodes;
+    }
+    check('nocard', false);
+    catalog.content.storage = 'ok';
+    check('none', false);
+    catalog.content.storage = 'error';
+    check('storage', true);
+    catalog.content.storage = 'ok';
+    const town = require('../demo/fixtures').packages().find(p => p.manifest.id === 'example-town');
+    const entry = town.manifest, other = { id: 'another-package', version: '1.0.0' };
+    catalog.packages = [entry, other];
+    check('loading', false);
+    ui.known.packages[ui.packageKey(entry)] = JSON.parse(town.files[entry.index].body);
+    ui.known.packages[ui.packageKey(other)] = { problem: true };
+    const listed = nodes => nodes.some(n => n.href?.startsWith('#item=example-town/'));
+    assert.ok(listed(check('incomplete', true)));
+    ui.known.state = 'saved';
+    assert.ok(listed(check('saved', true)));
+    ui.known.state = 'none';
+    ui.known.catalog = null;
+    check('unreachable', true);
+    assert.equal(retries, 4);
+  });
+}
+
+test('Keep a copy updates an empty list in place and keeps retry focus across errors', () => {
+  const { ui, walk, reader, nodes } = sharedGuest();
+  ui.location.hash = '#view=downloads';
+  ui.known.catalog.content.storage = 'error';
+  reader.children = ui.topicView('downloads').parts;
+  const guides = reader.children[0];
+  const panel = nodes['topic-packages'] = reader.children[1];
+  panel.contains = active => walk(panel).includes(active);
+  panel.querySelectorAll = () => walk(panel).filter(n => n.tag === 'button' || n.href);
+  panel.setAttribute = (key, value) => { panel[key] = value; };
+  ui.clear = n => { n.children = []; return n; };
+  const el = ui.el;
+  ui.el = (...args) => {
+    const n = el(...args);
+    n.focus = () => { ui.document.activeElement = n; };
+    return n;
+  };
+  const retry = () => walk(panel).find(n => n['data-testid'] === 'downloads-retry');
+  const first = ui.document.activeElement = retry();
+  assert.ok(first);
+  ui.known.state = 'saved';
+  ui.onChange('catalog');
+  assert.ok(retry() && retry() !== first);
+  assert.equal(ui.document.activeElement, retry());
+  const save = ui.document.activeElement = walk(guides).find(n => n.download);
+  ui.known.state = 'live';
+  ui.known.catalog.content.storage = 'ok';
+  ui.onChange('catalog');
+  assert.equal(retry(), undefined);
+  assert.ok(walk(panel).some(n => n.text === ui.t('downloads.none')));
+  assert.equal(reader.children[0], guides);
+  assert.equal(ui.document.activeElement, save);
+});
+
+for (const start of ['saved', 'storage']) {
+  test('Keep a copy / ' + start + ' retry immediately shows checking until the catalog settles', async () => {
+    const { ui, walk, reader, nodes } = sharedGuest();
+    ui.location.hash = '#view=downloads';
+    ui.known.receivedAt = Date.now();
+    const town = require('../demo/fixtures').packages().find(p => p.manifest.id === 'example-town');
+    if (start === 'saved') {
+      ui.known.state = 'saved';
+      ui.known.catalog.content.storage = 'ok';
+      ui.known.catalog.packages = [town.manifest];
+      ui.known.packages[ui.packageKey(town.manifest)] = JSON.parse(town.files[town.manifest.index].body);
+    } else {
+      ui.known.catalog.content.storage = 'error';
+    }
+    let fail;
+    const requests = [];
+    const el = ui.el;
+    Object.assign(ui, {
+      setTimeout() {}, clearTimeout() {},
+      call(method, url) {
+        requests.push([method, url]);
+        return new Promise((resolve, reject) => { fail = reject; });
+      },
+      clear(n) { n.children = []; return n; },
+      el(...args) {
+        const n = el(...args);
+        n.focus = () => { ui.document.activeElement = n; };
+        return n;
+      }
+    });
+    reader.children = ui.topicView('downloads').parts;
+    const panel = nodes['topic-packages'] = reader.children[1];
+    panel.contains = active => walk(panel).includes(active);
+    panel.querySelectorAll = () => walk(panel).filter(n => n.tag === 'button' || n.href);
+    panel.setAttribute = (key, value) => { panel[key] = value; };
+    const retry = () => walk(panel).find(n => n['data-testid'] === 'downloads-retry');
+    const listed = () => walk(panel).find(n => n.href?.startsWith('#item='));
+    const save = walk(reader).find(n => n.download);
+    const original = start === 'saved' ? listed() : save;
+    assert.ok(original);
+    ui.document.activeElement = original;
+    ui.changeListeners.push(ui.onChange);
+    const pending = retry().on.click();
+    assert.equal(retry(), undefined);
+    assert.ok(walk(panel).some(n => n.role === 'status' && n.text === ui.t('downloads.loading')));
+    assert.equal(ui.document.activeElement.href, original.href);
+    assert.equal(walk(reader).find(n => n.download), save);
+    assert.equal(Boolean(listed()), start === 'saved');
+    ui.document.activeElement = save;
+    fail({ kind: 'offline' });
+    await pending;
+    assert.ok(retry());
+    assert.ok(walk(panel).some(n => n.text === ui.t('downloads.saved')));
+    assert.equal(ui.document.activeElement, save);
+    assert.equal(Boolean(listed()), start === 'saved');
+    assert.deepEqual(requests, [['GET', ui.CATALOG]]);
+  });
+}

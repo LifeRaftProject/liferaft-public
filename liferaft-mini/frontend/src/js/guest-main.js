@@ -228,6 +228,7 @@ function onChange(what) {
   if (what === 'package-loading') {
     var current = readRoute();
     if (current.name === 'view' && current.value === 'maps') { updateMaps(); }
+    if (current.name === 'view' && current.value === 'downloads') { updateTopicPackages(current.value); }
     if (current.name === 'item') { updateItem(current.value); }
     if (current.name === 'search') { updateSearch(current.value); }
     return;

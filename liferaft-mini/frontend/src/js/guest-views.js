@@ -492,10 +492,13 @@ function mapViewer(item, address) {
   ]);
 }
 
-/* A missing index is not an empty map list. The catalog says which indexes
+/* A missing index is not an empty list. The catalog says which indexes
    exist, but their contents are known only after each one was read. */
 function mapsPresentation() {
-  var items = packageItems(function (item) { return item.kind === 'map' || item.section === 'maps'; });
+  return publishedList(packageItems(function (item) { return item.kind === 'map' || item.section === 'maps'; }));
+}
+
+function publishedList(items) {
   var catalog = known.catalog, state = known.state, status = null;
   var unresolved = catalog && (catalog.content.storage === 'error' || catalog.packages.some(function (entry) {
     var key = packageKey(entry);
@@ -583,17 +586,29 @@ function topicView(id) {
   }
   if (id === 'downloads') { parts.push(offlineCard()); }
   var view = topicPackages(id);
-  parts.push(el('div', { id: 'topic-packages', 'data-list': view.key, hidden: !view.items.length }, topicPackageParts(view.items)));
+  parts.push(el('div', { id: 'topic-packages', 'data-list': view.key, hidden: !view.status && !view.items.length }, topicPackageParts(view)));
   return { title: t('topic.' + id), parts: parts };
 }
 
 function topicPackages(id) {
   var items = packageItems(function (item) { return item.section === id || (id === 'downloads' && item.kind === 'download'); });
+  if (id === 'downloads') { return publishedList(items); }
   return { items: items, key: JSON.stringify(items.map(function (found) { return [packageKey(found.entry), found.item.id]; })) };
 }
 
-function topicPackageParts(items) {
-  return items.length ? [el('h2', { text: t('item.card') }), el('div', { 'class': 'link-list' }, items.map(itemCard))] : [];
+function topicPackageParts(view) {
+  var parts = [];
+  if (view.status) {
+    var words = { loading: 'downloads.loading', unreachable: 'downloads.unreachable', saved: 'downloads.saved',
+      nocard: 'downloads.nocard', storage: 'downloads.storage', incomplete: 'downloads.incomplete', none: 'downloads.none' };
+    var retry = ['unreachable', 'saved', 'storage', 'incomplete'].indexOf(view.status) !== -1;
+    parts.push(el('div', { 'class': 'card' }, [
+      el('p', { role: 'status', text: t(words[view.status]) }),
+      retry ? el('button', { type: 'button', 'class': 'btn', 'data-testid': 'downloads-retry', text: t('search.retry'), on: { click: refresh } }) : null
+    ]));
+  }
+  if (view.items.length) { parts.push(el('h2', { text: t('item.card') }), el('div', { 'class': 'link-list' }, view.items.map(itemCard))); }
+  return parts;
 }
 
 /* With no packages left, no index response follows the catalog. Keep built-in sections open. */
@@ -601,8 +616,8 @@ function updateTopicPackages(id) {
   var place = byId('topic-packages'), view = topicPackages(id);
   if (!place || place.getAttribute('data-list') === view.key) { return; }
   var previous = discoveryFocus(place);
-  add(clear(place), topicPackageParts(view.items));
-  place.hidden = !view.items.length;
+  add(clear(place), topicPackageParts(view));
+  place.hidden = !view.status && !view.items.length;
   place.setAttribute('data-list', view.key);
   restoreDiscoveryFocus(place, previous);
 }

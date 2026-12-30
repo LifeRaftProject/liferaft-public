@@ -179,6 +179,7 @@
   "upload.bar": "Sending progress",
   "upload.keep_open": "Keep this page open and the screen on until it's done.",
   "upload.pause": "Pause",
+  "upload.pausing": "Checking how much the Mini received. Keep this page open and the screen on.",
   "upload.paused": "Paused. The Mini reports {bytes} bytes received for this package.",
   "upload.added": "A package with the same ID and version is listed below. Review its details before publishing.",
   "upload.checking": "Checking {title}: {n} of {total} files",

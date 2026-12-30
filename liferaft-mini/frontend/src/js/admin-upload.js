@@ -281,6 +281,15 @@ function pauseUpload() {
   var one = sending, token = owner.token, mine = ++owner.pauseGeneration;
   sending = null;
   if (one.stop) { one.stop(); }
+  // The last speed and ETA no longer apply. Keep focus on Pause while the
+  // state read is pending, and announce only this transition, not every byte.
+  var hint = byId('upload-hint');
+  if (hint) {
+    byId('upload-bar').hidden = true;
+    byId('upload-progress').hidden = true;
+    byId('upload-pause').setAttribute('aria-disabled', 'true');
+    hint.textContent = t('upload.pausing');
+  }
   function current() {
     return mine === owner.pauseGeneration && token && owner.token === token && owner.state && toSend === one.pack && !sending;
   }
@@ -319,7 +328,7 @@ function sendingParts() {
     el('p', {}, el('strong', { text: pick(pack.manifest.title) + ' ' + pack.manifest.version })),
     el('progress', { id: 'upload-bar', max: String(pack.file.size), value: String(sending.offset), 'aria-label': t('upload.bar'), 'aria-describedby': 'upload-progress' }),
     el('p', { id: 'upload-progress', 'class': 'hint', text: uploadProgressText(sending.offset, pack.file.size, 0) }),
-    el('p', { 'class': 'hint', text: t('upload.keep_open') }),
+    el('p', { 'class': 'hint', id: 'upload-hint', role: 'status', text: t('upload.keep_open') }),
     el('p', { 'class': 'row' }, el('button', { type: 'button', 'class': 'btn quiet', id: 'upload-pause', text: t('upload.pause'), on: { click: pauseUpload } }))
   ];
 }
