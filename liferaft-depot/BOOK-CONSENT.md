@@ -1,0 +1,19 @@
+# Confirm one private text edition
+
+This adapter requires book-stage.js. It has no executable download command, network client, real review key, login route or configured owner session. No live file has been approved. Run the isolated tests on Node 24 and POSIX with `node --test liferaft-depot/book-consent.test.js liferaft-depot/book-stage.test.js liferaft-depot/transfer.test.js`.
+
+## Evidence required
+
+Project Gutenberg's [terms](https://www.gutenberg.org/policy/terms_of_use.html) and [robot policy](https://www.gutenberg.org/policy/robot_access.html) direct automated use away from ordinary site pages. Its [mirror list](https://www.gutenberg.org/MIRRORS.ALL) lists the HTTPS mirror gutenberg.pglaf.org with generated files. The [mirroring guide](https://www.gutenberg.org/help/mirroring.html) describes differing cache/generated and cache/epub layouts and regular regeneration. Only the exact HTTPS mirror origin and the staging helper's numeric TXT path are candidates. No rewriting, fallback host, main-site file link or redirect is allowed. The mirror's exact object path, current terms, availability and headers still need independent confirmation.
+
+For example, the public [edition 1342 landing page](https://www.gutenberg.org/ebooks/1342) identifies a text, plain-text option and US public-domain declaration. That cannot establish the current mirror bytes, applicable territory or component rights. See [permission guidance](https://www.gutenberg.org/policy/permission.html). This example gets no approval. A trusted reviewer must verify the exact version, work, translation, illustrations, commentary, local private-copy rights, no loan or DRM, mirror machine-access permission, exact size, strong ETag and SHA-256. Preserve evidence outside the catalog, indexed by the signed evidence digests. No approval from a search result, a user note or an untrusted signing key.
+
+## Integration boundary
+
+A trusted local owner process retains one ownerBookReview instance with a private root, jurisdiction, separately pinned Ed25519 public key, currentGrant and trusted transport. Never let catalog records, command arguments or user files supply these dependencies. The closed review schema uses the key order in book-consent.js, compact UTF-8 JSON, Unix milliseconds and a detached signature. Review revocation must remove the trusted current digest and abort outstanding work. The signer attests legal review. The adapter checks the signature and fields without making an independent legal determination.
+
+Pass only the chosen numeric Gutenberg ID, maximum bytes, signed envelope and cancellation signal to the returned request function. currentGrant(id) must return a stable opaque owner-session object plus the current trusted reviewDigest. Replace the object on sign-out or role change. Absent or stale authority stops the request. The default prompt requires a local terminal. Each action requires an exact fresh challenge response. The ask override is for controlled tests only. No search, belief or owner name is needed.
+
+The 120-second confirmation window includes staging. The underlying 60-second transfer timeout also applies. The helper requires a confirmed digest even when the lower-level helper permits an unverified local hash. It returns a frozen receipt, a checksum and a private stage path only on completion. The receipt is neither a reusable permission nor tamper-proof persistent evidence. Store the checksum independently if durable auditing is required. Never serve the file, publish the receipt or infer permission to redistribute.
+
+Before any live use, independently review the mirror, evidence authority, session and clock source, network destination constraints, cancellation, private storage and cleanup. The tests use an injected prompt, synthetic keys and invented bytes. No real terminal login, network or provider behavior was qualified.
