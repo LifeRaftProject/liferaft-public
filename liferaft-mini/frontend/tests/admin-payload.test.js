@@ -113,3 +113,38 @@ test('a new checked file clears the skipped-check notice and a mismatch stays bl
   assert.equal(ui.nodes['upload-chosen'].textContent, '');
   assert.equal(ui.nodes['upload-message'].textContent, 'upload.not_pack');
 });
+
+test('a local check that finishes after reopening Content updates the visible Send button', async () => {
+  let release;
+  const gate = new Promise(resolve => { release = resolve; });
+  const ui = chooser({ async digest(...args) {
+    await gate;
+    return crypto.webcrypto.subtle.digest(...args);
+  } });
+  ui.nodes.incoming = {};
+  ui.ctx.clear = node => node;
+  ui.ctx.add = () => {};
+  const file = sample();
+  const first = ui.nodes['upload-send'];
+  const pending = ui.choose(file);
+  ui.ctx.fillIncoming();
+  assert.notEqual(ui.nodes['upload-send'], first);
+  assert.equal(ui.nodes['upload-send'].disabled, true);
+  release();
+  assert.equal(await pending, file);
+  assert.equal(ui.nodes['upload-send'].disabled, false);
+  assert.match(ui.nodes['upload-chosen'].textContent, /Example 1\.0\.0/);
+  assert.equal(ui.ctx.sending, null);
+});
+
+test('a newer selection on the reopened panel supersedes the old file check', async () => {
+  const ui = chooser();
+  const old = ui.choose(sample());
+  ui.ctx.incomingParts();
+  const next = sample(25);
+  assert.equal(await ui.choose(next), next);
+  await old;
+  assert.equal(ui.ctx.toSend.file, next);
+  assert.equal(ui.nodes['upload-send'].disabled, false);
+  assert.equal(ui.ctx.sending, null);
+});

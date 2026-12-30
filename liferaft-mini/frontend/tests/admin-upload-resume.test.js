@@ -689,3 +689,39 @@ for (const action of ['scan', 'upload-discard']) {
     });
   }
 }
+
+for (const valid of [true, false]) {
+  test('choosing another file retires the previous private listing notice before ' + (valid ? 'acceptance' : 'rejection'), async () => {
+    const f = fixture(null, null);
+    f.context.startUpload();
+    f.content.incoming = checking();
+    f.pieces[0].resolve(); await settle();
+    assert.ok(f.find('upload-checking'));
+    assert.equal(f.find('upload-added'), null);
+    f.content.incoming = null;
+    f.content.packages = [{ ...installed }];
+    f.redraw();
+    const notice = f.find('upload-added');
+    assert.ok(notice);
+    let visible = true;
+    notice.remove = () => { visible = false; };
+    const lookup = f.context.byId;
+    f.context.byId = id => id === 'upload-added' && visible ? notice : lookup(id);
+    f.context.readPack = () => valid
+      ? Promise.resolve({ ...f.pack.manifest, id: 'other-package', title: { en: 'Other package' } })
+      : Promise.reject('Invalid fixture');
+    const input = f.find('upload-file');
+    input.files = [{ size: SIZE }];
+    input.on.change();
+    assert.equal(visible, false, 'old listing notice must disappear immediately');
+    await settle();
+    assert.equal(f.find('upload-send').disabled, !valid);
+    if (valid) assert.match(f.find('upload-chosen').textContent, /Other package/);
+    else assert.equal(f.message.textContent, 'Invalid fixture');
+    f.redraw();
+    assert.equal(f.find('upload-added'), null);
+    assert.deepEqual(f.content.packages, [installed]);
+    assert.equal(f.pieces.length, 1);
+    assert.deepEqual(f.requests, []);
+  });
+}

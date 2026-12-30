@@ -29,6 +29,28 @@ What was changed: smaller stacks for the main and web tasks (measured first), no
 
 Raspberry Pi 4 only. See the [Full Hub source guide for preparing a memory card](../liferaft-pi/README.md#put-it-on-a-memory-card). Card preparation is experimental.
 
+### What will fit on a configured Full Hub?
+
+Open **Library** → **Add your own files** or **Your own files**. The
+[upload allowance](CONTENT_STORAGE.md#find-the-usable-space) beside
+“There is room for … more” already excludes the Hub’s 1 GB reserve.
+Add up the actual sizes of new files you have permission to share.
+Leave a margin for rounding and recheck the allowance after each file.
+
+These are fictional upload budgets. Choose by the tasks guests need.
+
+| Room shown | What to prioritize |
+| --- | --- |
+| 2 GB | Start with selected local PDFs and [lessons](LEARNING_RESOURCE_CHECK.md) in PDF or EPUB. Keep room for the next local update. |
+| 20 GB | Start with the same files. If a complete Kiwix ZIM fits the remaining budget and the Hub has a reader, add it before optional media. [Test an article offline](GUEST_OFFLINE_CHECK.md#check-shared-extras). |
+
+Plan a [regional PMTiles map](OFFLINE_STREET_MAPS.md#check-compatibility-before-loading)
+and its search index separately in the Pi build. The upload picker accepts
+neither PMTiles archives nor APKs. For [curated Android apps](APP_FILE_SHARING.md),
+check the exact release, distribution channel and redistribution rights.
+A catalog size or version cannot confirm the signer or compatibility with
+an installed app. Check actual room again after any build change.
+
 ## Relay
 
 | Device | Status |

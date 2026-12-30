@@ -38,6 +38,28 @@ Prepare real maps in a separate Pi build workspace. Never run the demo
 there. Changing the library setting still leaves the demo reading
 `library/maps`. The dashboard file picker cannot import street maps. **Open street map** views an existing map.
 
+### Before a trip, check what guests can open
+
+- [ ] **Owner dashboard.** In **Library**, search for a word from the file’s
+  title. **Title only** means the pages are not indexed. Check for **shared
+  with guests** on intended items and **owner private** on others. Browse
+  the file list for maps and ZIM archives. Review **What Guests See** if
+  anything differs from your plan.
+- [ ] **Guest device.** Start a [fresh offline session on Guest Wi-Fi](GUEST_OFFLINE_CHECK.md#start-on-local-wi-fi)
+  on the device you will take. Check each item you need.
+  - [ ] [PDF or EPUB lesson](OFFLINE_LEARNING.md#add-a-lesson-learners-can-find).
+    In **Search the guides**, try a title word, open the result and choose
+    **Open the original**. Read the intended page and check its diagrams.
+  - [ ] [Kiwix book](OFFLINE_LEARNING.md#read-a-book-on-a-configured-full-hub).
+    In **Books and Wikipedia**, read an article and follow an internal link.
+  - [ ] [Street map](MAP_FRESHNESS.md#check-the-replacement-offline).
+    Pan and zoom, then search for a known street and check its position.
+    Record picture-only display separately. This checks the sampled area
+    only and cannot establish route guidance.
+
+Mark missing, failed or untested tasks as **unconfirmed**. Retest after
+changes. A saved bookmark still needs a connection to the Hub.
+
 ## Mini
 
 **Classic Mini** has built-in guides and no card slot. There is no place to

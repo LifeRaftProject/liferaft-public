@@ -654,6 +654,8 @@ function restoreDiscoveryFocus(place, previous) {
 
 function searchPresentation(query) {
   var hits = search(query), content = discoveryCatalogState();
+  /* A live Mini without a card can still search everything it lists. */
+  if (known.state === 'live' && known.catalog && known.catalog.content.storage === 'none' && !known.catalog.packages.length) { content = 'ready'; }
   if (content === 'ready') {
     if (known.catalog.packages.some(function (entry) { return discoveryIndexState(entry) === 'loading'; })) { content = 'loading'; }
     else if (known.catalog.packages.some(function (entry) { return discoveryIndexState(entry) === 'unavailable'; })) { content = 'unavailable'; }

@@ -375,8 +375,9 @@ function incomingParts() {
   }
   var picked = el('p', { 'class': 'hint', id: 'upload-chosen', role: 'status' });
   var button = el('button', { type: 'button', 'class': 'btn', id: 'upload-send', 'aria-describedby': 'upload-chosen', text: t('upload.send'), disabled: true, on: { click: startUpload } });
-  function offer() {
+  function offer(picked, button) {
     if (!toSend) { return; }
+    var now = owner.state.content.incoming;
     var manifest = toSend.manifest;
     var other = now && now.state === 'partial' && (now.id !== manifest.id || now.version !== manifest.version || now.total !== toSend.file.size);
     var there = owner.state.content.packages.filter(function (one) { return one.id === manifest.id; })[0];
@@ -392,6 +393,9 @@ function incomingParts() {
     if (cardScan) { return; }
     owner.pauseGeneration += 1;
     var file = input.files[0];
+    arriving = null;
+    var invitation = byId('upload-added');
+    if (invitation) { invitation.remove(); }
     toSend = null;
     reconcileUpload = false;
     forgetCardScanNotice('upload-message');
@@ -403,12 +407,17 @@ function incomingParts() {
     function current() { return generation === (owner.pauseGeneration || 0) && input.files[0] === file; }
     var selection = { file: file, checkedOnPhone: false };
     readPack(file, current, selection).then(function (manifest) {
-      if (manifest && current()) { selection.manifest = manifest; toSend = selection; offer(); }
+      if (manifest && current()) {
+        selection.manifest = manifest;
+        toSend = selection;
+        /* Content may have reopened while this phone was checking the file. */
+        offer(byId('upload-chosen') || picked, byId('upload-send') || button);
+      }
     }, function (words) {
       if (current()) { say(byId('upload-message'), typeof words === 'string' ? words : t('upload.not_pack'), 'bad'); }
     });
   } } });
-  offer();                                                     /* a file picked before a pause stays picked */
+  offer(picked, button);                                       /* a file picked before a pause stays picked */
   parts.push(el('div', { 'class': 'field' }, [el('label', { 'for': 'upload-file', text: t('upload.choose') }), input]), picked, el('p', { 'class': 'row' }, button));
   return parts;
 }
