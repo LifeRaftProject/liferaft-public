@@ -359,7 +359,7 @@ function itemView(value) {
   var address = contentPath(found.entry.id, file.path);
   var body = null;
   if (item.kind === 'map') { body = mapViewer(item, address); }
-  else if (item.kind === 'guide') { body = remoteGuide(address); }
+  else if (item.kind === 'guide') { body = remoteGuide(address, value, item); }
   else {
     var download = item.kind === 'download';
     body = el('div', { 'class': 'card' }, [
@@ -373,11 +373,21 @@ function itemView(value) {
 
 /* A guide document from a package. Retry the file itself, not its catalog or
    the whole reader, so a transient read failure does not lose the route. */
-function remoteGuide(address) {
+function remoteGuide(address, value, item) {
   var place = el('div', {});
   var retry = null;
   function load() {
     var move = retry && document.activeElement === retry;
+    if (retry) {
+      if (!document.documentElement.contains(retry)) { return; }
+      // A reconnect may have replaced the index while this reader stayed open.
+      var current = itemAvailability(value).found;
+      if (!current || current.item !== item) {
+        render(false);
+        if (move) { byId('page-title').focus({ preventScroll: true }); }
+        return;
+      }
+    }
     var waiting = el('p', { 'class': 'card', role: 'status', tabindex: '-1', text: t('loading') });
     add(clear(place), waiting);
     if (move) { waiting.focus({ preventScroll: true }); }
@@ -538,7 +548,7 @@ function mapsParts(view) {
   var parts = [];
   if (view.status) {
     var retry = ['unreachable', 'saved', 'storage', 'incomplete'].indexOf(view.status) !== -1;
-    var showGuides = !view.items.length && ['nocard', 'storage', 'none'].indexOf(view.status) !== -1;
+    var showGuides = !view.items.length;
     var words = { loading: 'maps.loading', unreachable: 'maps.unreachable', saved: 'maps.saved', nocard: 'maps.nocard',
       storage: 'maps.storage', incomplete: 'maps.incomplete', none: 'maps.none' };
     parts.push(el('div', { 'class': 'card', 'data-testid': 'maps-status', 'data-state': view.status }, [
@@ -707,8 +717,8 @@ function restoreDiscoveryFocus(place, previous) {
 }
 
 function searchPresentation(query, filter) {
-  var collections = [];
-  var hits = search(query, filter, collections), content = discoveryCatalogState();
+  var collections = [], count = { total: 0 };
+  var hits = search(query, filter, collections, count), content = discoveryCatalogState();
   /* A live Mini without a card can still search everything it lists. */
   if (known.state === 'live' && known.catalog && known.catalog.content.storage === 'none' && !known.catalog.packages.length) { content = 'ready'; }
   if (content === 'ready') {
@@ -718,13 +728,16 @@ function searchPresentation(query, filter) {
   var guides = currentGuides() ? 'ready' : known.guidesProblem ? 'unavailable' : 'loading';
   var status = content === 'loading' || guides === 'loading' ? 'loading' : content === 'unavailable' || guides === 'unavailable' ? 'incomplete' : null;
   var retry = content === 'unavailable';
-  var key = JSON.stringify([status, retry, guides, filter, collections, hits.map(function (hit) { return [hit.href, hit.title, hit.summary, hit.kind]; })]);
-  return { hits: hits, status: status, retry: retry, key: key, collections: collections, filter: filter };
+  var key = JSON.stringify([status, retry, guides, filter, collections, count.total, hits.map(function (hit) { return [hit.href, hit.title, hit.summary, hit.kind]; })]);
+  return { hits: hits, total: count.total, status: status, retry: retry, key: key, collections: collections, filter: filter };
 }
 
 function searchParts(query, view) {
   var hits = view.hits;
   var words = hits.length ? t2('search.found', hits.length) : t(view.status ? 'search.partial.zero' : 'search.nothing', { query: query });
+  if (view.total > hits.length) {
+    words = t('search.limited', { shown: formatNumber(hits.length), total: formatNumber(view.total) });
+  }
   if (!hits.length && view.filter) { words = t('reading.none'); }
   var parts = [el('p', { role: 'status', 'data-testid': 'search-count', text: words })];
   if (view.status) {

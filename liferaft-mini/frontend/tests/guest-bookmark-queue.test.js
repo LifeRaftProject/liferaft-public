@@ -62,3 +62,55 @@ for (const value of ['example-town', 'example-town/', 'example-town//town-map',
 test('an exact item path keeps priority with a literal separator', async () => {
   assert.equal(await run('#item=example-town/town-map'), 0);
 });
+
+for (const kind of ['document', 'download']) {
+  test(kind + ' / Featured keeps focus by bookmark, never by matching title', () => {
+    const nodes = {}, document = { readyState: 'loading', addEventListener() {} };
+    function el(tag, attrs = {}, children = []) {
+      return { tag, ...attrs, children, getAttribute(key) { return this[key]; },
+        focus() { document.activeElement = this; } };
+    }
+    const byId = id => nodes[id] ||= el('div', { id });
+    const ui = vm.createContext({
+      document, window: {}, location: { hash: '' }, language: 'en', byId, el,
+      media: () => ({}), t: key => key, pick: v => v?.en, pickLanguage: () => 'en',
+      formatBytes: String, icon() {}, orderNotices: list => list, safetyOn() {}, boardMode() {},
+      clear(node) {
+        if (document.activeElement?.parentNode === node) document.activeElement = null;
+        node.children = [];
+        return node;
+      },
+      add(node, children) {
+        node.children = children;
+        for (const child of children) if (child) child.parentNode = node;
+      }
+    });
+    for (const file of ['guest-data.js', 'guest-views.js', 'guest-main.js']) {
+      vm.runInContext(fs.readFileSync(path.join(__dirname, '../src/js', file), 'utf8'), ui);
+    }
+    const entry = { id: 'shelf', version: '1.0.0' };
+    const other = { ...entry, id: 'other' };
+    const item = { kind, id: 'book', title: { en: 'River' }, files: { any: { path: 'river.pdf', size: 10 } } };
+    ui.known.state = 'live';
+    ui.known.catalog = { home: { featured: ['package:shelf', 'package:other'] }, packages: [entry, other],
+      content: { storage: 'ok' }, announcements: [], time: { unix: null }, hotspot: { password_required: true } };
+    const shelf = ui.known.packages[ui.packageKey(entry)] = { items: [item] };
+    ui.known.packages[ui.packageKey(other)] = { items: [item] };
+    ui.renderHome('catalog');
+    const links = () => nodes['featured-list'].children;
+    links()[0].focus();
+    shelf.items.unshift({ ...item, id: 'new' });
+    ui.renderHome('packages');
+    assert.equal(document.activeElement, links()[1]);
+    assert.equal(document.activeElement.href, '#item=shelf/book');
+    shelf.items.pop();
+    ui.renderHome('catalog');
+    assert.equal(ui.itemAvailability('shelf/book').state, 'missing');
+    assert.equal(document.activeElement, byId('main'));
+    assert.deepEqual(Array.from(links(), n => n.href), ['#item=shelf/new', '#item=other/book']);
+    const outside = byId('search-input');
+    outside.focus();
+    ui.renderHome('packages');
+    assert.equal(document.activeElement, outside);
+  });
+}

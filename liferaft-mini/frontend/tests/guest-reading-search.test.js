@@ -125,6 +125,42 @@ for (const language of ['en', 'es']) {
     assert.ok(ui.search('river pdf').some(n => n.href === '#guide=water'));
     assert.equal(ui.search('river absent', { format: 'txt' }).length, 0);
   });
+
+  test(language + ' / search reports the visible limit and tracks matches beyond it', () => {
+    const { ui, walk, a } = readingPage(language);
+    const parts = ui.searchView('river').parts;
+    ui.byId = id => walk(parts).find(n => n.id === id);
+    const count = () => walk(parts).find(n => n['data-testid'] === 'search-count' && n.role === 'status').text;
+    const limited = total => language === 'en' ? 'Showing 30 of ' + total + ' results.' : 'Se muestran 30 de ' + total + ' resultados.';
+    assert.equal(count(), limited(33));
+    ui.byId('reading-controls').open = true;
+    const format = ui.byId('reading-format');
+    format.focus();
+    format.value = 'txt';
+    format.on.change();
+    assert.equal(count(), limited(31));
+    const links = () => Array.from(walk(parts).filter(n => n.href), n => n.href);
+    const first = links();
+    assert.equal(first.length, 30);
+    ui.known.packages[ui.packageKey(a)].items.pop();
+    ui.updateSearch('river');
+    assert.equal(count(), ui.t2('search.found', 30));
+    assert.deepEqual(links(), first);
+    assert.equal(ui.document.activeElement, format);
+  });
+
+  test(language + ' / a saved list cannot establish that there are no matches', () => {
+    const { ui, walk } = readingPage(language);
+    const query = 'zzzz';
+    const parts = ui.searchView(query).parts;
+    ui.byId = id => walk(parts).find(n => n.id === id);
+    const count = () => walk(parts).find(n => n['data-testid'] === 'search-count').text;
+    assert.equal(count(), ui.t('search.nothing', { query }));
+    ui.known.state = 'saved';
+    ui.updateSearch(query);
+    assert.equal(count(), ui.t('search.partial.zero', { query }));
+    assert.ok(walk(parts).some(n => n['data-testid'] === 'search-retry'));
+  });
 }
 
 function readingPage(language) {
@@ -222,4 +258,85 @@ for (const language of ['en', 'es']) {
     assert.equal(ui.document.activeElement, title);
     assert.ok(walk([matches]).some(n => n.href === '#guide=water'));
   });
+}
+
+for (const language of ['en', 'es']) {
+  for (const outcome of ['retained', 'withdrawn', 'different search']) {
+    test(language + ' / browser Back from a filtered reading result: ' + outcome, async () => {
+      const { ui, walk, a, last, labels } = readingPage(language);
+      const events = {};
+      ui.document.readyState = 'loading';
+      ui.document.addEventListener = () => {};
+      ui.location = { hash: '#search=river' };
+      ui.window.addEventListener = (name, fn) => { events[name] = fn; };
+      ui.window.scrollTo = () => {};
+      vm.runInContext(fs.readFileSync(path.join(__dirname, '../src/js/guest-main.js'), 'utf8'), ui);
+      const nodes = {};
+      for (const id of ['home', 'page', 'search-box', 'search-form', 'search-input', 'skip']) {
+        nodes[id] = ui.el('div', { id, addEventListener() {} });
+      }
+      const page = nodes.page;
+      ui.byId = id => nodes[id] || walk([page]).find(n => n.id === id);
+      const links = () => walk([page]).filter(n => n.href?.startsWith('#item='));
+      const make = ui.el;
+      ui.el = (...args) => {
+        const node = make(...args);
+        if (node.tag === 'select') {
+          let value = '';
+          Object.defineProperty(node, 'value', {
+            get() { return value; },
+            set(next) { value = node.children.some(option => option.value === next) ? next : ''; }
+          });
+        }
+        node.querySelectorAll = function (selector) {
+          assert.equal(selector, 'a[href]');
+          return walk([this]).filter(n => n.href);
+        };
+        return node;
+      };
+      const noop = () => {};
+      Object.assign(ui, {
+        loadPreferences: noop, translatePage: noop, setUpDisplayControls: noop, renderEmergency: noop,
+        renderState: noop, renderUrgent: noop, refresh: noop, loadGuides: async () => {}, LANGUAGES: [],
+        icon: noop, formatBytes: String, formatDay: String, call() { assert.fail('unexpected request'); }
+      });
+      last.source = { name: 'Fixture' };
+      last.section = 'downloads';
+      ui.start();
+      const controls = ui.byId('reading-controls');
+      controls.open = true;
+      for (const [id, value] of [['reading-format', 'epub'], ['reading-collection', 'south']]) {
+        const field = ui.byId(id);
+        field.value = value;
+        field.on.change();
+      }
+      assert.equal(links().length, 1);
+      const href = links()[0].href;
+      links()[0].focus();
+      ui.location.hash = href;
+      events.hashchange();
+      assert.equal(ui.document.activeElement, ui.byId('page-title'));
+      if (outcome === 'withdrawn') ui.known.catalog.packages = [a];
+      ui.location.hash = outcome === 'different search' ? '#search=safety' : '#search=river';
+      events.hashchange();
+      const same = outcome !== 'different search';
+      assert.equal(ui.byId('reading-format').value, same ? 'epub' : '');
+      assert.equal(ui.byId('reading-collection').value, same ? 'south' : '');
+      if (same) {
+        assert.equal(ui.byId('reading-controls').open, true);
+        assert.ok(ui.byId('reading-summary').textContent.includes(labels['reading.filters']));
+      }
+      if (outcome === 'retained') {
+        assert.equal(links().length, 1);
+        assert.equal(links()[0].href, href);
+        assert.equal(ui.document.activeElement, links()[0]);
+      } else {
+        assert.equal(ui.document.activeElement, ui.byId('page-title'));
+        if (outcome === 'withdrawn') {
+          assert.equal(links().length, 0);
+          assert.ok(ui.byId('reading-summary').textContent.includes(labels['reading.unavailable']));
+        }
+      }
+    });
+  }
 }

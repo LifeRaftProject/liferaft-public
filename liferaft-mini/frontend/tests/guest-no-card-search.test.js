@@ -56,3 +56,54 @@ for (const language of ['en', 'es']) {
     assert.equal(ui.searchParts('Tamarack', results()).at(-1).role, 'alert');
   });
 }
+
+for (const language of ['en', 'es']) {
+  test(language + ' / empty search can reach loaded guides without fetching the essentials file', async () => {
+    const html = fs.readFileSync(path.join(__dirname, '../src/pages/guest.html'), 'utf8');
+    const footer = html.split('<footer')[1];
+    const nav = footer.match(/<nav [^>]*data-i18n-label="guide.builtin"[^>]*>([\s\S]*?)<\/nav>/);
+    assert.ok(nav, 'named guide navigation outside the replaceable page');
+    assert.match(nav[1], /href="offline.html" data-i18n="offline.open"/);
+    const link = nav[1].match(/<a id="foot-guides" href="([^"]+)" data-i18n="guide.builtin" hidden>/);
+    assert.ok(link, 'no scripted route before a guide document is available');
+    const labels = require('../src/locales/guest.' + language);
+    assert.ok(labels['guide.builtin'] && labels['offline.open']);
+    const nodes = {}, requests = [];
+    const ui = vm.createContext({
+      language, media: () => ({}), location: { hash: '' }, window: {}, document: { readyState: 'loading', addEventListener() {} },
+      byId: id => nodes[id] ||= { addEventListener() {} },
+      t: key => labels[key] || key, clear() {}, add() {},
+      el: (tag, attrs, children) => ({ tag, ...attrs, children }),
+      CONFIG: { guides: { [language]: 'fixture.json' } },
+      async call(method, url) {
+        requests.push([method, url]);
+        if (requests.length === 1) throw { kind: 'offline' };
+        return { guides: [{ id: 'fixture', section: 'guides', title: 'Juniper', blocks: [] }] };
+      }
+    });
+    for (const name of ['guest-data', 'guest-views', 'guest-main']) {
+      vm.runInContext(fs.readFileSync(path.join(__dirname, '../src/js', name + '.js'), 'utf8'), ui);
+    }
+    const noop = () => {};
+    Object.assign(ui, { loadPreferences: noop, translatePage: noop, setUpDisplayControls: noop,
+      languageListeners: [], renderEmergency: noop, renderState: noop, render: noop, refresh: noop,
+      onChange: noop, LANGUAGES: [] });
+    ui.window.addEventListener = noop;
+    ui.start();
+    ui.known.state = 'none';
+    await ui.guideRequests[language];
+    assert.equal(nodes['foot-guides'].hidden, true);
+    const input = ui.document.activeElement = {};
+    ui.retryGuides();
+    await ui.guideRequests[language];
+    assert.equal(ui.document.activeElement, input);
+    assert.equal(nodes['foot-guides'].hidden, false);
+    assert.equal(ui.searchPresentation('Unlisted').hits.length, 0);
+    ui.location.hash = link[1];
+    const route = ui.readRoute();
+    assert.equal(route.name, 'view');
+    const view = ui.topicView(route.value);
+    assert.ok(view.parts.some(n => n.children?.some(child => child.href === '#guide=fixture')));
+    assert.deepEqual(requests, [['GET', 'fixture.json'], ['GET', 'fixture.json']]);
+  });
+}

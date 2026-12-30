@@ -77,7 +77,10 @@
 </main>
 <footer class="foot">
   <p data-i18n="foot.note">No internet, no account, no tracking.</p>
-  <p><a href="offline.html" data-i18n="offline.open">Open the essential guides</a></p>
+  <nav class="row" aria-label="Built-in guides" data-i18n-label="guide.builtin">
+    <a id="foot-guides" href="#view=guides" data-i18n="guide.builtin" hidden>Built-in guides</a>
+    <a href="offline.html" data-i18n="offline.open">Open the essential guides</a>
+  </nav>
   <p>Life Raft Mini {{version}} · <a href="changes.html" data-i18n="foot.changes">What’s new</a></p>
   <p><span data-i18n="foot.project">Project website (needs internet):</span> <a href="{{project}}" target="_blank" rel="noopener noreferrer">{{project_name}}</a></p>
   <p>Created by Robel</p>
