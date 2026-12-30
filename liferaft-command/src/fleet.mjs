@@ -39,6 +39,10 @@ export function fleet(store, now, keys) {
   const pending = new Map()
   let claims = []
 
+  const alertScope = `(? OR (a.device_id <> '' AND EXISTS (
+    SELECT 1 FROM group_devices g JOIN user_groups u ON u.group_id=g.group_id
+    WHERE g.device_id=a.device_id AND u.user_id=?)))`
+  const alertArgs = s => [s.all ? 1 : 0, s.all ? null : s.user]
   const inScope = (s, device) => s.all || !!get('SELECT 1 FROM group_devices g JOIN user_groups u ON u.group_id=g.group_id WHERE g.device_id=? AND u.user_id=?', device, s.user)
   const mine = (s, device) => { const d = get('SELECT * FROM devices WHERE id=?', device); if (!d || !inScope(s, d.id)) refuse(404, 'device_unavailable'); return d }
 
@@ -239,7 +243,11 @@ export function fleet(store, now, keys) {
       return rows.map(actionShown)
     },
     alerts(s) {
-      return all('SELECT a.*, d.name AS device FROM alerts a LEFT JOIN devices d ON d.id=a.device_id ORDER BY a.closed IS NOT NULL, a.opened DESC LIMIT 300').filter(a => a.device_id ? inScope(s, a.device_id) : s.all)
+      return all(`SELECT a.*, d.name AS device FROM alerts a LEFT JOIN devices d ON d.id=a.device_id
+        WHERE ${alertScope} ORDER BY a.closed IS NOT NULL, a.opened DESC LIMIT 300`, ...alertArgs(s))
+    },
+    openAlertCount(s) {
+      return get(`SELECT count(*) AS n FROM alerts a WHERE a.closed IS NULL AND ${alertScope}`, ...alertArgs(s)).n
     }
   }
 }

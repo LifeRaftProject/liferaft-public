@@ -101,3 +101,31 @@ for (const language of ['en', 'es']) {
       part.class === 'link-list' && part.children.some(item => item.href === '#guide=demo')));
   });
 }
+
+for (const language of ['en', 'es']) {
+  test(language + ' / Content explains the local package source before selection and separates publication', () => {
+    const { ui, labels } = content(language, 'yes', 'ok');
+    const upload = ui.PANELS.content().find(section => section.title === labels['upload.title']);
+    const help = upload.children.find(node => node.tag === 'details');
+    assert.ok(help);
+    assert.equal(help.children[0].tag, 'summary');
+    assert.match(help.children[0].text, /\.lrpack/);
+    const words = help.children.slice(1).map(node => node.text).join(' ');
+    assert.match(words, /make-lrpack\.js/);
+    assert.match(words, /Command/);
+    assert.match(words, /ZIP/);
+    assert.match(words, /Depot/);
+    assert.doesNotMatch(JSON.stringify(help), /"href"|"on"|https?:/);
+    const picker = upload.children.find(node => node.id === 'incoming');
+    assert.ok(upload.children.indexOf(help) < upload.children.indexOf(picker));
+    const instructions = picker.children[0].text;
+    const choose = instructions.indexOf(labels['upload.choose']);
+    const send = instructions.indexOf(labels['upload.send']);
+    const publish = instructions.indexOf(labels['content.publish']);
+    assert.ok(choose >= 0 && choose < send && send < publish);
+    assert.match(instructions.slice(send, publish), language === 'en' ? /Mini.*check/i : /Mini.*compruebe/i);
+    const cardless = content(language, 'no', 'none').panel;
+    assert.ok(cardless.includes(labels['content.core']));
+    assert.doesNotMatch(cardless, /\.lrpack|upload-file|make-lrpack/);
+  });
+}

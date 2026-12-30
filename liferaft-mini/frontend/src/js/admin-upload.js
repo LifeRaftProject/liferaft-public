@@ -364,7 +364,7 @@ function incomingParts() {
     else {
       var amounts = uploadAmounts(now.received, now.total);
       amounts.title = pick(now.title) + ' ' + now.version;
-      words = t('upload.partial', amounts);
+      words = now.received === now.total ? t('upload.recheck', amounts) : t('upload.partial', amounts);
     }
     parts.push(el('p', { id: 'upload-unfinished', 'class': 'callout caution', text: words }));
     parts.push(el('p', { 'class': 'row' }, el('button', { type: 'button', 'class': 'btn quiet', id: 'upload-discard', text: t('upload.discard'), disabled: Boolean(cardScan), on: { click: discardIncoming } })));
@@ -384,7 +384,8 @@ function incomingParts() {
       toSend.checkedOnPhone ? null : t('upload.unchecked'),
       other ? null : uploadBudget(toSend),
       there ? t('upload.updates', { version: there.version }) : null, other ? t('upload.replaces', { title: pick(now.title) }) : null].filter(Boolean).join(' · ');
-    button.textContent = arrivedOf(toSend) ? t('upload.go_on') : t('upload.send');
+    var offset = arrivedOf(toSend);
+    button.textContent = offset >= toSend.file.size ? t('content.scan') : offset ? t('upload.go_on') : t('upload.send');
     button.disabled = Boolean(cardScan);
   }
   var input = el('input', { id: 'upload-file', type: 'file', disabled: Boolean(cardScan), on: { change: function () {
