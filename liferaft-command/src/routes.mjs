@@ -94,7 +94,7 @@ export function routes({ store, fleet, users, lib, saves, links, dirs, now, vers
     const every = [...checks, ...own], contact = Object.fromEntries(['online', 'sleeping', 'late', 'missed', 'never'].map(k => [k, devices.filter(d => d.contact === k).length]))
     return { server_time: now(), devices: devices.length, contact, checks: Object.fromEntries(['good', 'attention', 'bad', 'unknown'].map(k => [k, count(every, k)])), own, by_check: Object.fromEntries([...new Set(checks.map(c => c.check))].map(k => { const l = checks.filter(c => c.check === k); return [k, Object.fromEntries(['good', 'attention', 'bad', 'unknown'].map(v => [v, count(l, v)]))] })),
       problems: every.filter(c => c.state !== 'good').sort((a, b) => 'bad attention unknown'.indexOf(a.state) - 'bad attention unknown'.indexOf(b.state)).slice(0, 200),
-      alerts: fleet.alerts(s).filter(a => !a.closed).length, actions_waiting: fleet.actions(s).filter(a => ['queued', 'sent', 'accepted'].includes(a.state)).length, incidents: all('SELECT id,title,drill,opened FROM incidents WHERE closed IS NULL'), emergency: emergency() }
+      alerts: fleet.alerts(s).filter(a => !a.closed).length, actions_waiting: devices.reduce((total, d) => total + d.waiting, 0), incidents: all('SELECT id,title,drill,opened FROM incidents WHERE closed IS NULL'), emergency: emergency() }
   }
   on('get readiness', 'view', {}, (q, s) => summary(s))
   on('emergency', 'emergency', { shape: { on: flag, reason: text(0, 200) }, recent: true }, (b, s) => {
