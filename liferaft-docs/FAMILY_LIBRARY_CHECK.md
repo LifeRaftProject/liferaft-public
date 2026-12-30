@@ -25,3 +25,14 @@ Check only what works. Skip activities you won’t use.
 
 Use the fallback. Ask the library organizer to check the edition and
 reader. Try the same activity again after the copy changes.
+
+## For organizers choosing a book
+
+Use Open Library’s [search](https://openlibrary.org/dev/docs/api/search) and
+[book records](https://openlibrary.org/dev/docs/api/books) to identify the edition.
+A catalog entry or a [Read, Borrow or Preview option](https://openlibrary.org/help/faq/reading)
+doesn’t grant permission to redistribute the book. If sharing rights are unclear,
+keep a link to the official edition page and choose another book for offline use.
+
+Don’t automate downloads or lending. Before connecting any software, review
+Open Library’s [registration requirements and API use policy](https://openlibrary.org/developers/api).
