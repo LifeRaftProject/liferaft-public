@@ -390,9 +390,16 @@ function incomingParts() {
     var manifest = toSend.manifest;
     var other = now && now.state === 'partial' && (now.id !== manifest.id || now.version !== manifest.version || now.total !== toSend.file.size);
     var there = owner.state.content.packages.filter(function (one) { return one.id === manifest.id; })[0];
+    var extensions = ['epub', 'pdf', 'txt'].filter(function (ext) {
+      return Array.isArray(manifest.files) && manifest.files.some(function (file) {
+        return file.path && file.path.toLowerCase().slice(-ext.length - 1) === '.' + ext;
+      });
+    });
     picked.textContent = [pick(manifest.title) + ' ' + manifest.version, formatBytes(toSend.file.size),
       toSend.checkedOnPhone ? null : t('upload.unchecked'),
       other ? null : uploadBudget(toSend),
+      extensions.length ? t('upload.extensions', { list: extensions.join(', ').toUpperCase() }) : null,
+      manifest.visibility === 'private' ? t('upload.private') : manifest.visibility === 'public' ? t('upload.review') : null,
       there ? t('upload.updates', { version: there.version }) : null, other ? t('upload.replaces', { title: pick(now.title) }) : null].filter(Boolean).join(' · ');
     var offset = arrivedOf(toSend);
     button.textContent = offset >= toSend.file.size ? t('content.scan') : offset ? t('upload.go_on') : t('upload.send');

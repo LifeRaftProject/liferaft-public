@@ -44,3 +44,122 @@ for (const language of ['en', 'es']) {
     assert.equal(ui.search(collection).length, 0);
   });
 }
+
+for (const language of ['en', 'es']) {
+  test(language + ' / explicit reading filters narrow before ranking and clear back to general search', () => {
+    const { ui, walk, a, last, labels } = readingPage(language);
+    const query = 'river';
+    const links = () => Array.from(walk(parts).filter(n => n.href), n => n.href);
+    const parts = ui.searchView(query).parts;
+    ui.byId = id => walk(parts).find(n => n.id === id);
+    assert.equal(links().length, 30);
+    const format = ui.byId('reading-format'), collection = ui.byId('reading-collection');
+    for (const field of [format, collection]) {
+      assert.equal(field?.tag, 'select');
+      assert.ok(walk(parts).some(n => n.tag === 'label' && n.for === field.id && n.text));
+    }
+    function choose(field, value) {
+      assert.ok(field.children.some(option => option.value === value));
+      field.focus(); field.value = value; field.on.change();
+      assert.equal(ui.document.activeElement, field);
+      assert.equal(ui.byId(field.id), field);
+    }
+    choose(format, 'pdf');
+    assert.deepEqual(links(), [], 'PDF in keywords must not match an EPUB file');
+    choose(format, '');
+    choose(collection, 'south');
+    assert.deepEqual(links(), ['#item=south/later']);
+    choose(format, 'pdf');
+    assert.deepEqual(links(), []);
+    assert.ok(walk(parts).some(n => n.role === 'status' && n.text.includes(labels['reading.none'])));
+    choose(format, 'epub');
+    assert.deepEqual(links(), ['#item=south/later']);
+    assert.match(ui.byId('reading-summary').textContent, /EPUB/);
+    last.expires = '2000-01-01';
+    ui.updateSearch(query);
+    assert.deepEqual(links(), []);
+    delete last.expires;
+    ui.updateSearch(query);
+    assert.deepEqual(links(), ['#item=south/later']);
+    ui.known.catalog.packages = [a];
+    ui.updateSearch(query);
+    assert.deepEqual(links(), []);
+    assert.equal(collection.value, 'south');
+    assert.ok(collection.children.some(n => n.value === 'south' && n.text === labels['reading.unavailable']));
+    ui.known.state = 'saved';
+    ui.updateSearch(query);
+    assert.ok(walk(parts).some(n => n['data-testid'] === 'search-retry'));
+    assert.deepEqual(links(), []);
+    ui.known.state = 'live';
+    ui.byId('reading-clear').on.click();
+    assert.equal(ui.document.activeElement, format);
+    assert.equal(format.value, '');
+    assert.equal(collection.value, '');
+    assert.ok(links().includes('#guide=water'));
+    assert.ok(ui.search('river pdf').some(n => n.href === '#guide=water'));
+    assert.equal(ui.search('river absent', { format: 'txt' }).length, 0);
+  });
+}
+
+function readingPage(language) {
+  const labels = { ...require('../src/locales/common.' + language), ...require('../src/locales/guest.' + language) };
+  const ui = vm.createContext({ document: {}, window: {}, TEXT: { en: labels, [language]: labels } });
+  for (const file of ['base', 'guest-data', 'guest-views']) {
+    vm.runInContext(fs.readFileSync(path.join(__dirname, '../src/js', file + '.js'), 'utf8'), ui);
+  }
+  ui.language = language;
+  const walk = nodes => nodes.flatMap(n => n && typeof n === 'object' ? [n, ...walk(n.children)] : []);
+  ui.el = (tag, attrs, children) => ({
+    tag, ...attrs, children: [].concat(children || []), textContent: attrs?.text || '',
+    getAttribute(key) { return this[key]; }, setAttribute(key, value) { this[key] = value; },
+    contains(n) { return walk([this]).includes(n); }, focus() { ui.document.activeElement = this; }
+  });
+  ui.clear = n => { n.children = []; return n; };
+  ui.add = (n, value) => n.children.push(...[].concat(value));
+  const shelf = id => ({ id, version: '1.0.0', title: { en: 'Juniper Books' } });
+  const a = shelf('north'), b = shelf('south');
+  ui.known.state = 'live';
+  ui.known.catalog = { content: { storage: 'ok' }, packages: [a, b], announcements: [], time: { unix: null } };
+  ui.known.guides[language] = { guides: [{ id: 'water', title: 'River safety', section: 'water', blocks: [] }] };
+  const book = (id, ext) => ({ id, kind: 'download', title: { en: 'River' }, files: { any: { path: id + '.' + ext } } });
+  ui.known.packages[ui.packageKey(a)] = { items: Array.from({ length: 31 }, (_, i) => book('book-' + i, 'txt')) };
+  const last = book('later', 'epub');
+  last.keywords = ['pdf']; // A keyword is not proof of the selected file format.
+  ui.known.packages[ui.packageKey(b)] = { items: [last] };
+  return { ui, walk, a, last, labels };
+}
+
+for (const id of ['reading-format', 'reading-collection', 'reading-summary', 'reading-clear', 'search-input']) {
+  test('last collection withdrawn while focused on ' + id, async () => {
+    const { ui, walk, a } = readingPage('en');
+    ui.known.catalog.packages = [a];
+    const title = ui.el('h1', { id: 'page-title', tabindex: '-1' });
+    const input = ui.el('input', { id: 'search-input', value: 'draft' });
+    const parts = [title, input, ...ui.searchView('river').parts];
+    ui.byId = key => walk(parts).find(n => n.id === key);
+    const controls = ui.byId('reading-controls');
+    assert.equal(controls.hidden, false);
+    controls.open = true;
+    const active = ui.byId(id);
+    active.focus();
+    let finish;
+    Object.assign(ui, {
+      clearTimeout() {}, setTimeout() {}, keep: { set() {} },
+      call(method, path) {
+        assert.equal(method, 'GET');
+        assert.equal(path, ui.CATALOG);
+        return new Promise(resolve => { finish = resolve; });
+      }
+    });
+    ui.changeListeners.push(() => ui.updateSearch('river'));
+    const pending = ui.refresh();
+    assert.equal(ui.document.activeElement, active);
+    finish({ ...ui.known.catalog, packages: [] });
+    await pending;
+    assert.equal(controls.hidden, true);
+    assert.equal(ui.document.activeElement, active === input ? input : title);
+    assert.equal(input.value, 'draft');
+    assert.ok(walk(parts).some(n => n.href === '#guide=water'));
+    assert.ok(!walk(parts).some(n => n.href?.startsWith('#item=')));
+  });
+}

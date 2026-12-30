@@ -266,7 +266,7 @@ function packageListingLabel(found) {
   return area + ' · ' + title;
 }
 
-function searchEntries() {
+function searchEntries(collections) {
   var out = [];
   var document = currentGuides();
   if (document) {
@@ -276,14 +276,17 @@ function searchEntries() {
   }
   packageItems().forEach(function (found) {
     var words = (found.item.keywords || []).concat(found.item.tags || []);
-    var label = packageListingLabel(found);
+    var label = packageListingLabel(found), format = null;
     // Index only the format of the file this guest would open, never the path or contents.
     if (found.item.kind === 'document' || found.item.kind === 'download') {
       var file = found.item.files && itemFile(found.item);
-      var format = file && /\.(epub|pdf|txt)$/.exec(file.path);
+      format = file && /\.(epub|pdf|txt)$/.exec(file.path);
       if (format) {
         label = format[1].toUpperCase() + ' · ' + label;
         words.push(label);
+        if (collections && (!collections.length || collections[collections.length - 1].id !== found.entry.id)) {
+          collections.push({ id: found.entry.id, title: pick(found.entry.title) });
+        }
       }
     }
     var map = found.item.kind === 'map' && found.item.map;
@@ -293,7 +296,7 @@ function searchEntries() {
     }
     out.push({
       href: '#item=' + found.entry.id + '/' + found.item.id, title: pick(found.item.title), summary: pick(found.item.summary),
-      words: words.join(' '), text: '', kind: label
+      words: words.join(' '), text: '', kind: label, format: format && format[1], collection: found.entry.id
     });
   });
   currentNotices().forEach(function (notice) {
@@ -308,7 +311,7 @@ function searchEntries() {
   return out;
 }
 
-function search(query) {
+function search(query, filter, collections) {
   var words = plain(query).split(/[^a-z0-9]+/).filter(Boolean);
   /* A single letter says nothing next to a real word. */
   var longer = words.filter(function (word) { return word.length > 1 || /[0-9]/.test(word); });
@@ -323,10 +326,18 @@ function search(query) {
     if ((' ' + plain(entry.text)).indexOf(' ' + word) !== -1) { score += 1; }
     return score;
   }
-  var scored = searchEntries().map(function (entry) {
+  var filtered = filter && (filter.format || filter.collection);
+  var entries = searchEntries(collections);
+  if (filtered) {
+    entries = entries.filter(function (entry) {
+      return entry.format && (!filter.format || entry.format === filter.format) &&
+        (!filter.collection || entry.collection === filter.collection);
+    });
+  }
+  var scored = entries.map(function (entry) {
     var each = words.map(function (word) { return points(entry, word); });
     return { entry: entry, all: each.every(Boolean), total: each.reduce(function (a, b) { return a + b; }, 0) };
   }).filter(function (one) { return one.total > 0; });
   var complete = scored.filter(function (one) { return one.all; });
-  return (complete.length ? complete : scored).sort(function (a, b) { return b.total - a.total; }).slice(0, 30).map(function (one) { return one.entry; });
+  return (filtered || complete.length ? complete : scored).sort(function (a, b) { return b.total - a.total; }).slice(0, 30).map(function (one) { return one.entry; });
 }
