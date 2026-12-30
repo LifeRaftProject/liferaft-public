@@ -1,0 +1,67 @@
+{% extends "owner/base.html" %}
+{% block title %}Private map plans{% endblock %}
+{% macro bounds(p) %}
+<p><bdi>{{ p.name }}</bdi> · {{ p.radius }} {{ p.unit }} radius<br>Center {{ p.center }}</p>
+<p>Approximate bounding rectangle<br>{{ p.extent }}{% if p.wraps %}<br>Crosses the international date line.{% endif %}{% if p.clipped %}<br>Part of this area extends beyond the supported map latitude.{% endif %}</p>
+{% if p.matches %}<p>Local map bounds include the center</p>
+<ul>{% for m in p.matches %}<li><bdi>{{ m.file }}</bdi> · {{ m.size }} for the whole file. {{ m.note }}</li>{% endfor %}</ul>
+<p class="fine">Check streets and the edges of the area offline. File bounds cannot confirm coverage.</p>
+{% else %}<p>No readable local map matched the center. Check the Library and rescan after adding files.</p>{% endif %}
+{% endmacro %}
+{% block main %}
+<h1>Private map plans</h1>
+<p>Plan up to 24 areas on this hub. Saving stores the name, center and radius privately. It leaves your hub location and guest choices alone.</p>
+<p class="fine">Downloads are unavailable here. No space is reserved. Download size is unknown. {% if free %}Library storage · {{ free }} free.{% else %}Free space unavailable.{% endif %}</p>
+{% if problem %}<p class="flash bad" role="alert">{{ problem }}</p><a href="/setup/plans">Reopen plans</a>
+{% else %}
+<form class="card narrow" action="/setup/plans" method="post" autocomplete="off">
+<input type="hidden" name="key" value="{{ key }}">
+<input type="hidden" name="rev" value="{{ rev }}">
+<input type="hidden" name="slot" value="{{ slot }}">
+{% if action == "remove" %}
+<h2>Delete <bdi>{{ item.name }}</bdi>?</h2>
+<p>Only the plan leaves this list. Map files stay in the Library. A previous copy may remain in private storage.</p>
+<button name="action" value="delete">Delete plan</button>
+{% elif action == "preview" %}
+<h2>Review your area</h2>
+<svg width="220" height="148" viewBox="0 0 220 148" role="img" aria-label="Radius from the center to the edge of the planned circle. North is up.">
+<rect x="47" y="12" width="126" height="126" fill="none" stroke="currentColor" stroke-dasharray="4 4"/>
+<circle cx="110" cy="75" r="63" stroke="currentColor" fill="currentColor" fill-opacity=".07"/>
+<circle cx="110" cy="75" r="3" fill="currentColor"/>
+<path d="M110 75H173" stroke="currentColor" stroke-width="2"/>
+<text x="141" y="67" text-anchor="middle" font-size="13" fill="currentColor">{{ item.radius }} {{ item.unit }}</text>
+</svg>
+{{ bounds(item) }}
+<input type="hidden" name="name" value="{{ item.name }}">
+<input type="hidden" name="center" value="{{ item.center }}">
+<input type="hidden" name="radius" value="{{ item.radius }}">
+<input type="hidden" name="unit" value="{{ item.unit }}">
+<button name="action" value="save">Save private plan</button>
+<button name="action" value="adjust" class="quiet">Adjust</button>
+{% else %}
+<h2>{% if item %}Edit plan{% else %}New area{% endif %}</h2>
+<label>Plan name<input name="name" value="{{ item.name if item else '' }}" required maxlength="80" placeholder="North trail"></label>
+<label>Center · latitude, longitude<input name="center" value="{{ item.center if item else (seed or '') }}" required maxlength="60" placeholder="44.6125, -32.3456"></label>
+<p class="fine">Use an approximate center. We round to four decimal places. You can also pick a point on the <a href="/map">local map</a> before entering details.</p>
+<label>Radius<input type="number" min="1" max="250" step="1" required name="radius" value="{{ item.radius if item else 10 }}"></label>
+<label>Units<select name="unit"><option value="mi">Miles</option><option value="km"{% if item and item.unit == "km" %} selected{% endif %}>Kilometers</option></select></label>
+<button name="action" value="preview">Preview area</button>
+{% endif %}
+{% if action != "list" %}<a class="button quiet" href="/setup/plans">Cancel</a>{% endif %}
+</form>
+{% if action == "list" %}
+<h2>Saved plans ({{ plans|length }})</h2>
+{% for p in plans %}
+<form class="card narrow" action="/setup/plans" method="post">
+<input type="hidden" name="key" value="{{ key }}">
+<input type="hidden" name="rev" value="{{ rev }}">
+<input type="hidden" name="slot" value="{{ loop.index0 }}">
+{{ bounds(p) }}
+<button class="quiet" name="action" value="edit">Edit</button>
+<button class="quiet" name="action" value="remove">Delete…</button>
+</form>
+{% else %}<p>No areas saved yet.</p>{% endfor %}
+{% endif %}
+{% endif %}
+<p><a href="/library">Library</a> · <a href="/settings">Settings</a></p>
+{% endblock %}

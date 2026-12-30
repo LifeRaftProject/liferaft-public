@@ -741,3 +741,100 @@ async fn previous_country_cannot_be_confirmed_after_a_new_search() {
     assert!(review.contains("Review Lake Violet") && review.contains("Approximate postal prefix"));
     assert_eq!(std::fs::read(state.join("hub.json")).unwrap(), before);
 }
+
+#[tokio::test]
+async fn private_area_plans_support_review_revision_edit_and_delete_without_publishing() {
+    let raft = new_hub();
+    let url = "/setup/plans";
+    let (cookie, key) = raft.sign_in(PASSWORD).await.unwrap();
+    let k = ("key", key.as_str());
+    let state = raft.dir.path().join("state");
+    let file = state.join("area-plans.json");
+    let snapshot = || (std::fs::read(state.join("hub.json")).unwrap(), std::fs::read_link(raft.dir.path().join("share/current")).unwrap());
+    let before = snapshot();
+    assert!(!raft.see(url, "").await.status().is_success());
+    let page = see(&raft, url, &cookie).await;
+    assert!(page.contains("No areas saved yet") && page.contains("value=\"mi\">Miles"));
+    assert!(see(&raft, "/settings", &cookie).await.contains("Private map plans"));
+    let mut first = [k, ("rev", revision(&page)), ("slot", "0"), ("action", "preview"), ("name", "Hidden Trail"),
+        ("center", "44.6125, -32.3456"), ("radius", "10"), ("unit", "mi")];
+    let post = async |fields: &[(&str, &str)]| text(raft.send(url, &cookie, fields).await).await;
+    let preview = post(&first).await;
+    assert!(preview.contains("Review your area") && preview.contains("ohio-region.pmtiles") && preview.contains("10 mi radius"));
+    assert!(preview.contains("Save private plan") && preview.contains("Approximate bounding rectangle"));
+    assert!(preview.contains("North 44.7572°") && preview.contains("Free space unavailable"));
+    assert!(!file.exists());
+    first[3].1 = "save";
+    assert_eq!(location(&raft.send(url, &cookie, &first[1..]).await), "/setup?problem=form");
+    for (i, bad) in [(6,"0"), (6,"251"), (6,"NaN"), (7,"yards"), (5,"NaN, 1"), (5,"90,0"), (5,"-90,0"), (5,"0,181")] {
+        let mut invalid = first;
+        invalid[i].1 = bad;
+        assert!(post(&invalid).await.contains("whole radius"));
+    }
+    assert!(!file.exists());
+    assert_eq!(location(&raft.send(url, &cookie, &first).await), url);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        assert_eq!(file.metadata().unwrap().permissions().mode() & 0o077, 0);
+    }
+    assert!(post(&first).await.contains("Plans changed"));
+    let one = see(&raft, url, &cookie).await;
+    let mut second = [k, ("rev", revision(&one)), ("slot", "1"), ("action", "save"), ("name", "hidden trail"),
+        ("center", "84.9, 179.99"), ("radius", "50"), ("unit", "km")];
+    assert!(post(&second).await.contains("already used"));
+    second[4].1 = "Windward";
+    assert_eq!(location(&raft.send(url, &cookie, &second).await), url);
+    let two = see(&raft, url, &cookie).await;
+    assert!(two.contains("Saved plans (2)") && two.contains("Crosses the international date line"));
+    assert!(two.contains("beyond the supported") && two.contains("No readable local map"));
+    let editing = post(&[k, ("rev", revision(&two)), ("slot", "0"), ("action", "edit")]).await;
+    assert!(editing.contains("Edit plan") && editing.contains("Hidden Trail"));
+    first[1].1 = revision(&editing);
+    first[6].1 = "20";
+    assert_eq!(location(&raft.send(url, &cookie, &first).await), url);
+    let edited = see(&raft, url, &cookie).await;
+    assert!(edited.contains("20 mi radius") && edited.contains("50 km radius"));
+    let mut deletion = [k, ("rev", revision(&edited)), ("slot", "0"), ("action", "remove")];
+    assert!(post(&deletion).await.contains("Delete plan"));
+    deletion[3].1 = "delete";
+    assert_eq!(location(&raft.send(url, &cookie, &deletion).await), url);
+    assert!(post(&deletion).await.contains("Plans changed"));
+    let last = see(&raft, url, &cookie).await;
+    assert!(last.contains("Windward") && !last.contains("Hidden Trail"));
+    assert!(!raft.page("/en/").await.contains("Windward"));
+    std::fs::write(&file, b"damaged").unwrap();
+    assert!(post(&first).await.contains("Could not confirm"));
+    assert_eq!(std::fs::read(&file).unwrap(), b"damaged");
+    assert_eq!(snapshot(), before);
+}
+
+#[tokio::test]
+async fn private_area_plan_starts_from_confirmed_list_or_owner_map_without_saving_search() {
+    let raft = new_hub();
+    let (cookie, key) = raft.sign_in(PASSWORD).await.unwrap();
+    let k = ("key", key.as_str());
+    let state = raft.dir.path().join("state");
+    let path = state.join("areas-DE.tsv");
+    let row = "DE\t00000\tSilent Lake\tWest Reach\tWR\t\t\t\t\t44.61\t-32.34\t4\n";
+    std::fs::write(&path,row).unwrap();
+    let country = ("country","DE");
+    let choices = text(raft.send("/setup", &cookie, &[k,country,("lookup","00000")]).await).await;
+    let area = choices.split_once("name=\"area\" value=\"").unwrap().1.split('"').next().unwrap();
+    let fields = [k,country,("area",area),("words","Silent Lake, West Reach"),("action","center")];
+    let review = text(raft.send("/setup", &cookie, &fields[..4]).await).await;
+    assert!(review.contains("Plan a radius around this point"));
+    let url = "/setup/plans";
+    let draft = text(raft.send(url, &cookie, &fields).await).await;
+    assert!(draft.contains("44.6100, -32.3400") && !draft.contains("Silent Lake") && !draft.contains(area));
+    std::fs::write(&path,row.replace("44.61","44.62")).unwrap();
+    assert_eq!(location(&raft.send(url,&cookie,&fields).await),"/setup?problem=area");
+    let map = see(&raft,"/map?q=44.66,-32.35",&cookie).await;
+    assert!(map.contains("Plan a radius around this point"));
+    let point = value(&map,"center");
+    let picked = text(raft.send(url,&cookie,&[k,("action","center"),("center",point)]).await).await;
+    assert!(picked.contains("44.6600, -32.3500"));
+    let manual = text(raft.send(url,&cookie,&[k,("action","center"),("center","44.61251,-32.34005")]).await).await;
+    assert!(manual.contains("44.6125, -32.34"));
+    assert!(!state.join("area-plans.json").exists());
+}

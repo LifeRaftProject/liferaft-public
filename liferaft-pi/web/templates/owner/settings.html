@@ -29,6 +29,11 @@
 </section>{% endif %}
 
 <section class="card narrow">
+<h2>Private map plans</h2>
+<p>Save separate areas and review local map files.</p>
+<a class="button quiet" href="/setup/plans">Manage map plans</a>
+</section>
+<section class="card narrow">
 <h2>If you forget the password</h2>
 <p>{% if codes %}You have <b>{{ codes }}</b> recovery code{% if codes != 1 %}s{% endif %} on paper. Each signs you in once.{% else %}<b>You have no recovery codes.</b> Print some now, while you know the password.{% endif %}</p>
 <p class="buttons"><a class="button{% if codes > 2 %} quiet{% endif %}" href="/settings/codes">{% if codes %}Recovery codes{% else %}Print recovery codes{% endif %}</a></p>

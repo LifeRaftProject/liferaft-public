@@ -10,6 +10,36 @@ selects no optional library items for guests by default. Older previews
 may have shared everything. Saved choices can persist. Review **What Guests See**.
 Keep real files out of the demo, even if cleared for sharing.
 
+## Find a book by subject or genre
+
+The Full Hub accepts local files. A built-in catalog downloader and filters
+for religion or genre are proposed features. For now, search a local copy of
+the [Project Gutenberg catalog](https://www.gutenberg.org/ebooks/offline_catalogs.html)
+on your computer. The weekly CSV opens in a spreadsheet. For machine imports,
+use the daily XML/RDF metadata and follow the
+[automated access rules](https://www.gutenberg.org/policy/robot_access.html).
+Do not scrape book pages or start a bulk download.
+
+1. Filter by language and search titles or subjects for a genre such as
+   poetry or history. For religion and spirituality, try terms such as
+   Buddhism, Christianity, Islam, Judaism or comparative religion. Keep
+   searches local. Describe the book without recording readers’ beliefs.
+2. Compare the translator, edition, language, format and reading level
+   where listed. A Gutenberg release date is not the original print date.
+   Mark missing details **Unknown**, including size and rights.
+3. Check [permissions](https://www.gutenberg.org/policy/permission.html)
+   for the exact translation and images where you will use and share them.
+   A catalog entry alone grants no rights. US public domain status can
+   differ elsewhere. Keep required notices and credits.
+4. While online, obtain one authorized file from the publisher or a permitted
+   source. Confirm its actual size and that it opens offline with your reader.
+   Do not assume it is free of access restrictions. If sharing rights remain
+   unclear, keep it off the Hub.
+
+For a PDF or EPUB, [add the local file](#add-a-lesson-learners-can-find).
+For a Kiwix ZIM archive, [check the Hub reader](#read-a-book-on-a-configured-full-hub).
+Uploading and guest sharing are separate steps.
+
 ## Add a lesson learners can find
 
 On Full Hub builds with owner uploads, search uses the titles you enter.
@@ -25,9 +55,11 @@ Put the subject and topic in **Title**. These are fictional examples.
    including its illustrations. Check [available space](CONTENT_STORAGE.md#find-the-usable-space).
    A PDF needs a compatible browser or reader. An EPUB needs a reading app.
 2. In **Library**, choose **Add your own files** or **Your own files**.
-   Enter the title, select **File** and use **Expected SHA-256 (optional)**
+   Select **File**, enter a distinctive **Title** with the edition and choose
+   **Language**. Use **Expected SHA-256 (optional)**
    if you have a trusted checksum for that edition. Choose **Add it**.
-   Open the private copy and review it before sharing.
+   Check for **private** and review the copy before sharing. A matching
+   checksum confirms the bytes. You still need permission to share them.
 3. Under **What Guests See**, tick that file, review the full selection
    and choose **Save what guests see**.
 4. Before an outage, use a [fresh offline guest session](GUEST_OFFLINE_CHECK.md#start-on-local-wi-fi).

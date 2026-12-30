@@ -5,6 +5,7 @@
 {% if step == 1 %}
 {% if area_changed %}<p class="flash bad" role="alert">This area could not be confirmed. Search again or enter a locality manually.</p>{% endif %}
 <p class="lead">Choose a country to review local settings, emergency numbers and offline content. You can change these later in Settings.</p>
+<p><a href="/setup/plans">Plan another map area without changing hub settings</a></p>
 <form class="card narrow" method="post" action="/setup">
 <input type="hidden" name="key" value="{{ key }}">
 <fieldset><legend>Language for phones that ask for neither, the hub's own screen and answers by radio</legend>
@@ -169,5 +170,15 @@
 <a class="button quiet" href="/setup">Back</a>
 </div>
 </form>
+{% if area %}
+<form method="post" action="/setup/plans">
+<input type="hidden" name="key" value="{{ key }}">
+<input type="hidden" name="country" value="{{ country }}">
+<input type="hidden" name="words" value="{{ words }}">
+<input type="hidden" name="area" value="{{ area.reference }}">
+<button class="quiet" name="action" value="center">Plan a radius around this point</button>
+<p class="fine">Opens a private plan. Unsaved changes on this page will be lost.</p>
+</form>
+{% endif %}
 {% endif %}
 {% endblock %}
