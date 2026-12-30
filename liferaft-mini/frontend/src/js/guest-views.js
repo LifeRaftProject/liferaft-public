@@ -680,8 +680,9 @@ function restoreDiscoveryFocus(place, previous) {
   (next || sameLink || byId('page-title')).focus({ preventScroll: true });
 }
 
-function searchPresentation(query) {
-  var hits = search(query), content = discoveryCatalogState();
+function searchPresentation(query, filter) {
+  var collections = [];
+  var hits = search(query, filter, collections), content = discoveryCatalogState();
   /* A live Mini without a card can still search everything it lists. */
   if (known.state === 'live' && known.catalog && known.catalog.content.storage === 'none' && !known.catalog.packages.length) { content = 'ready'; }
   if (content === 'ready') {
@@ -691,13 +692,14 @@ function searchPresentation(query) {
   var guides = currentGuides() ? 'ready' : known.guidesProblem ? 'unavailable' : 'loading';
   var status = content === 'loading' || guides === 'loading' ? 'loading' : content === 'unavailable' || guides === 'unavailable' ? 'incomplete' : null;
   var retry = content === 'unavailable';
-  var key = JSON.stringify([status, retry, guides, hits.map(function (hit) { return [hit.href, hit.title, hit.summary, hit.kind]; })]);
-  return { hits: hits, status: status, retry: retry, key: key };
+  var key = JSON.stringify([status, retry, guides, filter, collections, hits.map(function (hit) { return [hit.href, hit.title, hit.summary, hit.kind]; })]);
+  return { hits: hits, status: status, retry: retry, key: key, collections: collections, filter: filter };
 }
 
 function searchParts(query, view) {
   var hits = view.hits;
   var words = hits.length ? t2('search.found', hits.length) : t(view.status ? 'search.partial.zero' : 'search.nothing', { query: query });
+  if (!hits.length && view.filter) { words = t('reading.none'); }
   var parts = [el('p', { role: 'status', 'data-testid': 'search-count', text: words })];
   if (view.status) {
     parts.push(el('div', { 'class': 'card', 'data-testid': 'search-status', 'data-state': view.status }, [
@@ -710,16 +712,70 @@ function searchParts(query, view) {
   return parts;
 }
 
+/* Keep native controls outside the changing results. A new search starts unfiltered. */
+function readingOptions(collections, selected) {
+  var options = [el('option', { value: '', text: t('reading.any') })];
+  collections.forEach(function (one) {
+    options.push(el('option', { value: one.id, text: one.title + ' (' + one.id + ')' }));
+  });
+  if (selected && !collections.some(function (one) { return one.id === selected; })) {
+    options.push(el('option', { value: selected, text: t('reading.unavailable') }));
+  }
+  return options;
+}
+
+function readingControls(query, collections) {
+  function change() { updateSearch(query); }
+  var format = el('select', { id: 'reading-format', value: '', on: { change: change } },
+    [el('option', { value: '', text: t('reading.any') })].concat(['epub', 'pdf', 'txt'].map(function (ext) {
+      return el('option', { value: ext, text: ext.toUpperCase() });
+    })));
+  var collection = el('select', { id: 'reading-collection', value: '', on: { change: change } }, readingOptions(collections));
+  return el('details', { id: 'reading-controls', 'class': 'card', hidden: !collections.length, 'data-options': JSON.stringify([collections, '']) }, [
+    el('summary', { id: 'reading-summary', text: t('reading.filters') }),
+    el('div', { 'class': 'fields' }, [
+      el('div', {}, [el('label', { 'for': format.id, text: t('reading.format') }), format]),
+      el('div', {}, [el('label', { 'for': collection.id, text: t('reading.collection') }), collection])
+    ]),
+    el('button', { id: 'reading-clear', type: 'button', 'class': 'btn quiet', on: { click: function () {
+      format.value = ''; collection.value = ''; change();
+      if (!byId('reading-controls').hidden) { format.focus(); }
+    } }, text: t('reading.clear') })
+  ]);
+}
+
 function searchView(query) {
   var view = searchPresentation(query);
-  return { title: t('search.title', { query: query }), parts: [el('div', { id: 'search-results', 'data-search-key': view.key }, searchParts(query, view))], search: true };
+  return { title: t('search.title', { query: query }), parts: [
+    el('div', { id: 'search-results', 'data-search-key': view.key }, [readingControls(query, view.collections),
+      el('div', { id: 'search-matches' }, searchParts(query, view))])
+  ], search: true };
 }
 
 function updateSearch(query) {
-  var place = byId('search-results'), view = searchPresentation(query);
-  if (!place || place.getAttribute('data-search-key') === view.key) { return; }
+  var results = byId('search-results');
+  if (!results) { return; }
+  var format = byId('reading-format').value, select = byId('reading-collection');
+  var selected = select.value;
+  var filter = format || selected ? { format: format, collection: selected } : undefined;
+  var view = searchPresentation(query, filter);
+  if (results.getAttribute('data-search-key') === view.key) { return; }
+  var place = byId('search-matches'), controls = byId('reading-controls');
+  var hide = !filter && !view.collections.length;
+  var focusTitle = hide && !controls.hidden && controls.contains(document.activeElement);
+  var chosen = view.collections.filter(function (one) { return one.id === selected; })[0];
+  var options = JSON.stringify([view.collections, chosen ? '' : selected]);
+  if (controls.getAttribute('data-options') !== options) {
+    add(clear(select), readingOptions(view.collections, selected));
+    select.value = selected;
+    controls.setAttribute('data-options', options);
+  }
+  controls.hidden = hide;
+  if (focusTitle) { byId('page-title').focus({ preventScroll: true }); }
+  var label = chosen ? chosen.title + ' (' + chosen.id + ')' : selected && t('reading.unavailable');
+  byId('reading-summary').textContent = [t('reading.filters'), format.toUpperCase(), label].filter(Boolean).join(' · ');
   var previous = discoveryFocus(place);
   add(clear(place), searchParts(query, view));
-  place.setAttribute('data-search-key', view.key);
+  results.setAttribute('data-search-key', view.key);
   restoreDiscoveryFocus(place, previous);
 }

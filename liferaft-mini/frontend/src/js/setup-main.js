@@ -137,7 +137,13 @@ var VIEWS = {
         el('dt', { text: t('fact.phone_time') }), el('dd', { text: formatTime(Math.floor(Date.now() / 1000)) })
       ]),
       el('p', { 'class': 'hint', text: t('setup.time') }),
-      importProfile()
+      importProfile(),
+      el('details', {}, [
+        el('summary', { text: t('setup.library') }),
+        el('p', { text: t('setup.library.guides') }),
+        el('p', { text: device.storage === 'ok' ? t('setup.library.pack') : t('setup.library.card') }),
+        el('p', { text: t('setup.library.hub') })
+      ])
     ];
   },
   passphrase: function () {

@@ -2,6 +2,13 @@
 
 The exact rules are the JSON schemas in `liferaft-shared/schemas`. If this text and a schema disagree, the schema wins.
 
+## Choose content during Mini setup
+
+- **Guides only.** Finish setup without a card. The Classic profile has no supported card slot. Check the [Mini hardware profiles](DEVICE_COMPATIBILITY.md#life-raft-mini) before buying storage.
+- **Small local collections.** On a supported Mini with a readable card, open **Content** on owner Wi-Fi after setup. Check free space and choose a trusted Mini `.lrpack`. Review the package and rights after file checks. Unapproved packs stay private. Previously approved, unchanged copies can return automatically after verification.
+- **Reading and media.** A package can offer PDF or TXT documents and EPUB, MP3 or MP4 downloads. Test a copy offline in a compatible reader or player. A Mini map is a packaged image. See the [Mini reading guide](../liferaft-mini/frontend/README.md#reading-books-from-a-mini-memory-card).
+- **Larger collections.** Compare the [Full Hub source preview](../liferaft-pi/README.md#prepare-regional-resources) for street maps and compatible Wikipedia or WikiMed ZIM archives with a local Kiwix server. Check [resource requirements](REGIONAL_RESOURCE_SOURCES.md) separately. Kolibri courses need a compatible learning service. Mini setup does not install these services or fetch collections.
+
 ## On the memory card
 
 ```text

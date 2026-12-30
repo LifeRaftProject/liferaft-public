@@ -64,11 +64,62 @@ function storageSummary() {
   return parts;
 }
 
+/* Review the reading formats declared by the local index. No file reads. */
+function readingReview(one, items) {
+  function readable() {
+    var state = owner.state;
+    return state && state.status && state.status.storage && state.status.storage.state === 'ok' &&
+      contentCardCapability() !== 'no' && state.content.packages.some(function (entry) {
+        return entry.id === one.id && entry.manifest_sha256 === one.manifest_sha256 && entry.state !== 'damaged';
+      });
+  }
+  if (!readable()) { return null; }
+  var formats = [], titles = [];
+  items.forEach(function (item) {
+    if (item.kind !== 'document' && item.kind !== 'download') { return; }
+    var files = [];
+    Object.keys(item.files || {}).forEach(function (code) {
+      var file = item.files[code], match = /\.(epub|pdf|txt)$/.exec(file.path);
+      if (!match) { return; }
+      var format = match[1].toUpperCase();
+      if (formats.indexOf(format) < 0) { formats.push(format); }
+      files.push({ code: code, format: format, size: file.size });
+    });
+    if (files.length) { titles.push({ item: item, files: files }); }
+  });
+  if (!titles.length) { return null; }
+  var summary = pick(one.title) + ' [' + one.id + '] · ' + formats.join(', ') + ' · ' + formatBytes(one.size_bytes);
+  var filled = false;
+  var details = el('details', { 'data-review': one.id + ':' + one.manifest_sha256, on: { toggle: function () {
+    if (!details.open || filled || details.isConnected === false || !readable() ||
+        !packageLists[one.manifest_sha256] || packageLists[one.manifest_sha256].items !== items) { return; }
+    filled = true;
+    var current = owner.state && owner.state.status && owner.state.status.storage;
+    if (current && current.state === 'ok' && Number.isFinite(current.free_bytes) && Number.isFinite(current.total_bytes)) {
+      add(details, el('p', { text: t('content.free') + ' · ' + t('content.space', {
+        free: formatBytes(current.free_bytes), total: formatBytes(current.total_bytes)
+      }) }));
+    }
+    add(details, el('ul', { 'class': 'list' }, titles.map(function (title) {
+      return el('li', {}, [
+        el('strong', { text: pick(title.item.title), lang: pickLanguage(title.item.title) }),
+        el('div', { text: title.files.map(function (file) {
+          return [file.code === 'any' ? null : languageName(file.code), file.format, formatBytes(file.size)].filter(Boolean).join(' · ');
+        }).join(' · ') }),
+        el('div', { 'class': 'hint', text: t('content.licences', { list: title.item.license }) })
+      ]);
+    })));
+  } } }, el('summary', { text: summary }));
+  return details;
+}
+
 function packageDetails(one) {
   var parts = [el('p', { 'class': 'hint', text: t('content.publisher', { publisher: one.publisher, date: formatDay(one.created) }) })];
   var known = packageLists[one.manifest_sha256];
   if (one.state === 'damaged' || !known) { return parts; }
   if (known.problem) { return parts.concat(el('p', { 'class': 'hint', text: t('content.no_list') })); }
+  var review = readingReview(one, known.items);
+  if (review) { parts.push(review); }
   var languages = languagesOf(known.items);
   var maps = mapsOf(known.items);
   var kinds = ['guide', 'article', 'document', 'download'].map(function (kind) {
@@ -90,7 +141,24 @@ function fillPackages() {
     arriving = null;
     invitation.remove();
   }
-  add(clear(byId('package-list')), packageRows());
+  /* Polls replace the rows. Keep only reviews of the very same manifest. */
+  var list = byId('package-list'), opened = [], focused = null;
+  function reviews(visit) {
+    if (list.firstChild) { Array.prototype.forEach.call(list.querySelectorAll('[data-review]'), visit); }
+  }
+  reviews(function (detail) {
+    var key = detail.getAttribute('data-review');
+    if (detail.open) { opened.push(key); }
+    if (detail.firstChild === document.activeElement) { focused = key; }
+  });
+  add(clear(list), packageRows());
+  var target = null;
+  reviews(function (detail) {
+    var key = detail.getAttribute('data-review');
+    if (opened.indexOf(key) !== -1) { detail.open = true; }
+    if (key === focused) { target = detail.firstChild; }
+  });
+  if (focused) { (target || byId('tab-title')).focus(); }
   add(clear(byId('storage-summary')), storageSummary());
   readLists();
 }

@@ -16,6 +16,8 @@ The saved file works without the Mini or JavaScript. It contains six guides in E
 
 **Guests.** Search the guest page for a title, collection name or file format. For example, try `juniper epub` for a fictional collection called *Juniper Books*. Search uses local listings and the file selected for your language. It can return partial matches, so check the format and collection shown under the title. The Mini does not search the internet or the text inside books.
 
+When reading files are listed, open **Filter reading files** on the results page. Select a format, a collection or both. Filtered results must match your selections and require every indexed search term. A term can still match part of a word. Typing `pdf` alone is still an ordinary keyword search. Choose **Clear filters** to include guides and other results again. A new search starts without filters.
+
 Open a result to check its source, license and size. **Keep a copy** also lists published downloads. Choose **Save on this phone** for a downloadable file. Open an EPUB from Downloads in a compatible reader. A PDF or plain text document may open in your browser or be saved, depending on your phone. Before leaving the hotspot, check that the saved book opens offline. Saving the essential guides does not save any books.
 
 **Owners.** Use a card-capable Mini with a readable card. Obtain a trusted Mini `.lrpack` locally and check the right to redistribute each edition, including translations and illustrations. Keep required attribution and license notices with the files. A free download alone does not establish permission to share.

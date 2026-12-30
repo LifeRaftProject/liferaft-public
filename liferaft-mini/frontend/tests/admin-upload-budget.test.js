@@ -7,7 +7,7 @@ const vm = require('node:vm');
 const source = fs.readFileSync(path.join(__dirname, '../src/js/admin-upload.js'), 'utf8');
 const MiB = 1024 * 1024;
 
-function preview(free, total, incoming = null, state = 'ok', language = 'en', checkedOnPhone = false) {
+function preview(free, total, incoming = null, state = 'ok', language = 'en', checkedOnPhone = false, metadata = {}) {
   const labels = require('../src/locales/admin.' + language + '.json');
   const nodes = {};
   const ui = vm.createContext({
@@ -17,7 +17,7 @@ function preview(free, total, incoming = null, state = 'ok', language = 'en', ch
     pick: title => title.en, formatBytes: bytes => bytes + ' B'
   });
   vm.runInContext(source, ui);
-  ui.toSend = { manifest: { id: 'town', version: '1.0.0', title: { en: 'Town' }, files: [{ size: 400 }, { size: 600 }] }, file: { size: 1500 }, checkedOnPhone };
+  ui.toSend = { manifest: { id: 'town', version: '1.0.0', title: { en: 'Town' }, files: [{ size: 400 }, { size: 600 }], ...metadata }, file: { size: 1500 }, checkedOnPhone };
   ui.incomingParts();
   assert.equal(nodes['upload-send'].disabled, false, 'a storage estimate cannot authorize or block transfer');
   return nodes['upload-chosen'].textContent;
@@ -50,3 +50,25 @@ test('Unknown or absent card space produces no estimate', () => {
     }
   }
 });
+
+for (const language of ['en', 'es']) {
+  test(language + ' / local selection distinguishes declared extensions, privacy and card limits', () => {
+    const files = [{ path: 'fixture.pdf', size: 400 }, { path: 'copy.pdf', size: 100 },
+      { path: 'fixture.epub', size: 200 }, { path: 'fixture.txt.zip', size: 300 }];
+    const show = visibility => preview(16 * MiB + 999, 512 * MiB, null, 'ok', language, true, { visibility, files });
+    const selected = show('public');
+    assert.match(selected, /EPUB, PDF/);
+    assert.doesNotMatch(selected, /fixture|TXT|ZIP/);
+    assert.match(selected, language === 'en' ? /1 B more/ : /1 B más/);
+    assert.match(selected, language === 'en' ? /licences.*Publish/ : /licencias.*Publicar/);
+    assert.match(show('private'), language === 'en' ? /cannot be published/ : /no se puede publicar/);
+    assert.doesNotMatch(show('private'), /Publish|Publicar/);
+    assert.doesNotMatch(show(undefined), /Publish|Publicar/);
+    const labels = require('../src/locales/admin.' + language + '.json');
+    const ui = vm.createContext({ t: key => labels[key] });
+    vm.runInContext(source, ui);
+    const refused = ui.uploadProblem({ kind: 'refused', code: 'full' });
+    assert.match(refused, language === 'en' ? /space.*package limit/ : /espacio.*límite de paquetes/);
+    assert.doesNotMatch(refused, /delete|borre/i);
+  });
+}
