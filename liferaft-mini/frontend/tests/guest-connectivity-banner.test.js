@@ -160,6 +160,63 @@ function sharedGuest() {
   return { ui, reader, nodes, walk };
 }
 
+for (const language of ['en', 'es']) {
+  test(language + ' / delayed background guide after reconnect keeps the open section and its link', async () => {
+    const { ui, reader, walk, nodes } = sharedGuest();
+    let offline = true;
+    const other = language === 'en' ? 'es' : 'en';
+    const guides = { guides: [{ id: 'fixture', section: 'water', title: 'Fixture', summary: 'Demo' }] };
+    let release;
+    const delayed = new Promise(resolve => { release = resolve; });
+    Object.assign(ui, {
+      language, CONFIG: { guides: { en: 'en', es: 'es' } }, clearTimeout() {}, setTimeout() {},
+      clear(node) { node.children = []; return node; },
+      call(method, path) {
+        assert.equal(method, 'GET');
+        if (path === ui.CATALOG) return Promise.resolve(ui.known.catalog);
+        if (path === other) return delayed;
+        return offline ? Promise.reject({ kind: 'offline' }) : Promise.resolve(guides);
+      },
+      render() {
+        ui.renderPage(ui.readRoute());
+        nodes['topic-packages'] = walk(reader).find(n => n.id === 'topic-packages');
+      }
+    });
+    ui.location.hash = '#view=guides';
+    reader.setAttribute = (name, value) => { reader[name] = value; };
+    ui.changeListeners.push(ui.onChange);
+    await ui.loadGuides(language);
+    assert.ok(walk(reader).some(n => n.role === 'alert'));
+    const background = ui.loadGuides(other);
+    offline = false;
+    await ui.refresh();
+    await ui.guideRequests[language];
+    const section = walk(reader).find(n => n.tag === 'details');
+    section.open = true;
+    const link = walk(section).find(n => n.href === '#guide=fixture');
+    assert.ok(link);
+    ui.document.activeElement = link;
+    release({ guides: [] });
+    await background;
+    assert.ok(ui.known.guides[other]);
+    assert.equal(ui.currentGuides(), guides);
+    assert.ok(walk(reader).includes(section) && section.open);
+    assert.ok(walk(reader).includes(ui.document.activeElement));
+  });
+}
+
+test('English fallback and then selected guide recovery both notify readers', async () => {
+  const { ui } = sharedGuest();
+  ui.language = 'es';
+  ui.CONFIG = { guides: { en: 'en', es: 'es' } };
+  ui.call = async (method, path) => ({ language: path, guides: [] });
+  const seen = [];
+  ui.changeListeners.push(what => { if (what === 'guides') seen.push(ui.currentGuides().language); });
+  await ui.loadGuides('en');
+  await ui.loadGuides('es');
+  assert.deepEqual(seen, ['en', 'es']);
+});
+
 test('shared guest bundle indexes guide bodies and updates visible cards and text leaves', () => {
   const { ui, reader, nodes, walk } = sharedGuest();
   const guide = { id: 'demo', title: 'Demo', section: 'water', summary: 'Lead {emergency}',
@@ -316,4 +373,39 @@ for (const topic of ['guides', 'downloads']) {
       if (topic === 'guides') assert.equal(walk(reader).find(n => n.tag === 'details').open, true);
     });
   }
+}
+
+for (const [language, label] of [['en', 'Built-in guides'], ['es', 'Guías incluidas']]) {
+  test(language + ' / empty maps lead to built-in guides without losing the map status or retry', () => {
+    const { ui, walk } = sharedGuest();
+    ui.language = language;
+    ui.TEXT[language] = { ...require('../src/locales/common.' + language), ...require('../src/locales/guest.' + language) };
+    const follow = link => {
+      ui.location.hash = link.href;
+      const route = ui.readRoute();
+      return route.name === 'view' ? ui.topicView(route.value) : ui.guideView(route.value);
+    };
+    for (const [storage, status] of [['none', 'nocard'], ['error', 'storage'], ['ok', 'none']]) {
+      ui.known.catalog.content.storage = storage;
+      const maps = walk(ui.topicView('maps').parts);
+      assert.ok(maps.some(n => n['data-state'] === status));
+      assert.equal(maps.some(n => n['data-testid'] === 'maps-retry'), storage === 'error');
+      const link = maps.find(n => n.tag === 'a' && n.href === '#view=guides');
+      assert.equal(link?.text, label);
+      ui.known.guidesProblem = true;
+      const failed = walk(follow(link).parts);
+      assert.ok(failed.some(n => n.role === 'alert'));
+      assert.ok(failed.some(n => n.href === 'offline.html'));
+      assert.ok(!failed.some(n => n.tag === 'h2' && n.text === label));
+      ui.known.guidesProblem = null;
+      ui.known.guides[language] = { guides: [{ id: 'demo', section: 'water', title: 'Fixture', summary: 'Demo',
+        blocks: [{ type: 'text', text: 'Local fixture' }], sources: [] }] };
+      const list = walk(follow(link).parts);
+      assert.ok(list.some(n => n.tag === 'h2' && n.text === label));
+      assert.ok(list.some(n => n.tag === 'summary'));
+      const guide = follow(list.find(n => n.href === '#guide=demo'));
+      assert.ok(walk(guide.parts).some(n => n.text === 'Local fixture'));
+      delete ui.known.guides[language];
+    }
+  });
 }

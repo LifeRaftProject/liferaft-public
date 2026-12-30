@@ -13,7 +13,8 @@ function looksLikeManifest(one) {
   return Boolean(one && one.schema === 'liferaft.content-manifest/1' && typeof one.id === 'string' && typeof one.version === 'string' && one.title && typeof one.title.en === 'string' &&
     one.compatibility && Array.isArray(one.compatibility.products) && typeof one.index === 'string' && one.index &&
     Array.isArray(one.files) && one.files.length <= 256 && one.files.every(function (file) {
-      return file && typeof file.path === 'string' && file.path && Number.isInteger(file.size) && file.size >= 1 && file.size <= 2147483647;
+      return file && typeof file.path === 'string' && file.path && Number.isInteger(file.size) && file.size >= 1 && file.size <= 2147483647 &&
+        typeof file.sha256 === 'string' && /^[0-9a-f]{64}$/.test(file.sha256);
     }) && one.files.some(function (file) { return file.path === one.index; }));
 }
 /* Read with FileReader, which older phones have. */
@@ -25,8 +26,33 @@ function bytesOf(blob) {
     reader.readAsArrayBuffer(blob);
   });
 }
+/* Optional early error detection. Local HTTP may lack Web Crypto. The Mini
+   still checks every staged file before activation, including resumed uploads. */
+function checkSmallPack(file, offset, manifest, current, selection) {
+  if (file.size > 2 * 1024 * 1024 || typeof crypto === 'undefined' || !crypto.subtle || !crypto.subtle.digest) { return manifest; }
+  function next(i) {
+    if (current && !current()) { return null; }
+    if (i === manifest.files.length) {
+      if (selection) { selection.checkedOnPhone = true; }
+      return manifest;
+    }
+    var entry = manifest.files[i], start = offset;
+    offset += entry.size;
+    return bytesOf(file.slice(start, offset)).then(function (bytes) {
+      if (bytes.byteLength !== entry.size) { throw t('upload.incomplete'); }
+      return crypto.subtle.digest('SHA-256', bytes);
+    }).then(function (digest) {
+      var bytes = new Uint8Array(digest), hex = '';
+      for (var j = 0; j < bytes.length; j++) { hex += ('0' + bytes[j].toString(16)).slice(-2); }
+      if (hex !== entry.sha256) { throw t('upload.not_pack'); }
+      return next(i + 1);
+    });
+  }
+  return next(0);
+}
+
 /* The start of the file says what it holds, and how long it must be. A problem is named by its text. */
-function readPack(file) {
+function readPack(file, current, selection) {
   function no(words) { throw words; }
   return bytesOf(file.slice(0, 16)).then(function (buffer) {
     var head = new DataView(buffer);
@@ -40,7 +66,7 @@ function readPack(file) {
       if (!looksLikeManifest(manifest)) { no(t('upload.not_pack')); }
       if (manifest.compatibility.products.indexOf('mini') === -1) { no(t('upload.other_product')); }
       if (16 + manifestLength + signatureLength + manifest.files.reduce(function (sum, one) { return sum + one.size; }, 0) !== file.size) { no(t('upload.incomplete')); }
-      return manifest;
+      return checkSmallPack(file, 16 + manifestLength + signatureLength, manifest, current, selection);
     });
   });
 }
@@ -355,6 +381,7 @@ function incomingParts() {
     var other = now && now.state === 'partial' && (now.id !== manifest.id || now.version !== manifest.version || now.total !== toSend.file.size);
     var there = owner.state.content.packages.filter(function (one) { return one.id === manifest.id; })[0];
     picked.textContent = [pick(manifest.title) + ' ' + manifest.version, formatBytes(toSend.file.size),
+      toSend.checkedOnPhone ? null : t('upload.unchecked'),
       other ? null : uploadBudget(toSend),
       there ? t('upload.updates', { version: there.version }) : null, other ? t('upload.replaces', { title: pick(now.title) }) : null].filter(Boolean).join(' · ');
     button.textContent = arrivedOf(toSend) ? t('upload.go_on') : t('upload.send');
@@ -371,7 +398,14 @@ function incomingParts() {
     picked.textContent = '';
     say(byId('upload-message'), '');
     if (!file) { return; }
-    readPack(file).then(function (manifest) { if (input.files[0] === file) { toSend = { file: file, manifest: manifest }; offer(); } }, function (words) { if (input.files[0] === file) { say(byId('upload-message'), typeof words === 'string' ? words : t('upload.not_pack'), 'bad'); } });
+    var generation = owner.pauseGeneration || 0;
+    function current() { return generation === (owner.pauseGeneration || 0) && input.files[0] === file; }
+    var selection = { file: file, checkedOnPhone: false };
+    readPack(file, current, selection).then(function (manifest) {
+      if (manifest && current()) { selection.manifest = manifest; toSend = selection; offer(); }
+    }, function (words) {
+      if (current()) { say(byId('upload-message'), typeof words === 'string' ? words : t('upload.not_pack'), 'bad'); }
+    });
   } } });
   offer();                                                     /* a file picked before a pause stays picked */
   parts.push(el('div', { 'class': 'field' }, [el('label', { 'for': 'upload-file', text: t('upload.choose') }), input]), picked, el('p', { 'class': 'row' }, button));
