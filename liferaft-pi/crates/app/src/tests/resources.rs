@@ -41,3 +41,34 @@ async fn prepare_resources_is_private_and_follows_local_changes() {
     assert_eq!(raft.hub.lock().saved.selection, selection);
     assert_eq!(std::fs::read(shelf).unwrap(), before);
 }
+
+#[tokio::test]
+async fn book_picker_is_an_owner_only_local_preview_with_no_change_to_sharing() {
+    let raft = raft(1);
+    let path = "/library/prepare?source=books";
+    assert!(closed(&raft.see(path, "").await));
+    assert_eq!(raft.get(path).await.status(), StatusCode::NOT_FOUND);
+    let (cookie, _) = raft.sign_in(PASSWORD).await.unwrap();
+    let saved = raft.hub.lock().saved.selection.clone();
+    let shelf = raft.dir.path().join("share/current/shelf.json");
+    let before = std::fs::read(&shelf).unwrap();
+    let menu = text(raft.see("/library/prepare", &cookie).await).await;
+    assert!(links(&menu).contains(&path.to_string()));
+    let response = raft.see(path, &cookie).await;
+    assert_eq!(response.status(), StatusCode::OK);
+    assert_eq!(response.headers()[header::CACHE_CONTROL], "no-store");
+    let page = text(response).await;
+    let asset = format!("{}/book-picker.js", crate::web::static_base());
+    assert!(page.contains(&asset) && page.contains("Nothing is imported or shared"));
+    assert_eq!(raft.get(&asset).await.status(), StatusCode::NOT_FOUND);
+    assert_eq!(raft.see(&asset, &cookie).await.status(), StatusCode::OK);
+    for label in ["Title or author", "Subject or shelf", "Language code", "Listed format", "Stop if unclear"] {
+        assert!(page.contains(label));
+    }
+    for link in ["/library/own", "/share", "/library/prepare?source=kiwix", "/library/prepare?source=kolibri"] {
+        assert!(links(&page).contains(&link.to_string()));
+    }
+    assert!(!page.contains("href=\"http") && !page.contains("src=\"http"));
+    assert_eq!(raft.hub.lock().saved.selection, saved);
+    assert_eq!(std::fs::read(shelf).unwrap(), before);
+}

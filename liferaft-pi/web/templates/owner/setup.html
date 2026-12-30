@@ -1,5 +1,16 @@
 {% extends "owner/base.html" %}
 {% block title %}Where this hub is{% endblock %}
+{% macro list_source(record) %}
+{% if record %}
+<p class="fine">Local postal list · {{ record.rows }} {% if record.rows == 1 %}entry{% else %}entries{% endif %} · Source date {% if record.date %}<time datetime="{{ record.date }}">{{ record.date }}</time>{% else %}unknown{% endif %}</p>
+<details><summary>Source and credits</summary>
+<p>Recorded source · <bdi>{{ record.source }}</bdi></p>
+{% if not record.date %}<p>Revision · <bdi>{{ record.revision }}</bdi></p>{% endif %}
+<p><bdi>{{ record.license }}</bdi> · <bdi>{{ record.attribution }}</bdi></p>
+<p class="fine">These details come from the matching local preparation record. Coverage may be incomplete.</p>
+</details>
+{% else %}<p class="fine">Local postal list · Source and date unknown. No matching preparation record was confirmed.</p>{% endif %}
+{% endmacro %}
 {% block main %}
 <h1 class="plate">{{ icon("settings") }}Where this hub is</h1>
 {% if step == 1 %}
@@ -33,7 +44,8 @@
 <p class="lead">Local list for {{ country_name }} · {% if prefix %}Matches starting with your entry{% else %}Exact matches{% endif %}</p>
 <p class="fine">Some lists only cover postal prefixes. Locations are approximate. A full code is never shortened automatically.</p>
 {% if note %}<p role="status">{{ note }} Street address lookup is unavailable. Try a ZIP, postal code or town.</p>{% else %}
-<p>Confirm a locality to review settings. Saving keeps the area label. The search and coordinates are discarded.</p>
+{{ list_source(choices[0].source) }}
+<p>Confirm a locality to review hub settings, or start a separate private map plan. Neither choice saves anything yet.</p>
 {% for choice in choices %}
 <form class="card narrow" action="/setup" method="post">
 <input type="hidden" name="key" value="{{ key }}">
@@ -47,7 +59,11 @@
 <p class="fine">The map bounds include this point. Check actual coverage before sharing.</p>
 {% else %}<p>No local map matched this point by its listed bounds.</p>{% endif %}
 <input type="hidden" name="area" value="{{ choice.reference }}">
-<button name="words" value="{{ choice.label }}" aria-describedby="label-{{ loop.index }} point-{{ loop.index }}">Confirm this area</button>
+<input type="hidden" name="words" value="{{ choice.label }}">
+<div class="buttons">
+<button aria-describedby="label-{{ loop.index }} point-{{ loop.index }}">Confirm this area</button>
+<button class="quiet" formaction="/setup/plans" name="action" value="center" aria-describedby="label-{{ loop.index }} point-{{ loop.index }}">Plan a separate area</button>
+</div>
 </form>
 {% endfor %}
 {% endif %}
@@ -70,6 +86,7 @@
 <input type="hidden" name="country" value="{{ country }}">
 <input type="hidden" name="words" value="{{ words }}">
 {% if area %}<input type="hidden" name="area" value="{{ area.reference }}">
+{{ list_source(area.source) }}
 {% if area.coarse %}<p>Approximate postal prefix only. This does not locate a street address.</p>{% endif %}
 <p>Approximate latitude and longitude · {{ area.point }}<br>Only the area label is saved. Map suggestions apply to this review only. <a href="/setup">Cancel and choose again</a></p>{% endif %}
 
@@ -97,6 +114,7 @@
 
 <section class="card narrow" id="offline">
 <h2>Offline content for {{ country_name }}</h2>
+<p class="fine">Guides and numbers apply at country level. Check local details separately. A postal match does not confirm local services or map coverage.</p>
 <p>Setup uses what’s on this hub. It won’t download or delete files.</p>
 <h3>Local library at last scan</h3>
 <p>Documents and books ({{ reading }}) · ZIM archives ({{ archives }}) · Street maps ({{ maps | length }}) · Curated Android apps ({{ apps }}){% if media %} · Audio and video ({{ media }}){% endif %}</p>

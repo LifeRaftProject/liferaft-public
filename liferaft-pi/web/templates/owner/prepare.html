@@ -6,11 +6,43 @@
 <h1>What do you want to add?</h1>
 <p class="lead">Choose a resource to see how to prepare it. Nothing downloads or changes when you look.</p>
 <ul class="rows">
+<li><a class="row" href="/library/prepare?source=books"><span><b>Books and textbooks</b><small>Search a saved Gutendex catalog page on this device</small></span></a></li>
 <li><a class="row" href="/library/prepare?source=maps"><span><b>Street maps</b><small>Plan an area and check local Protomaps files</small></span></a></li>
 <li><a class="row" href="/library/prepare?source=kiwix"><span><b>Offline websites</b><small>Prepare a Kiwix ZIM archive</small></span></a></li>
 <li><a class="row" href="/library/prepare?source=kolibri"><span><b>Lessons</b><small>Use Kolibri on a separate installation</small></span></a></li>
 <li><a class="row" href="/library/prepare?source=notes"><span><b>Your notes</b><small>Bring a PDF copy to the hub</small></span></a></li>
 </ul>
+{% elif source == "books" %}
+<h1>Books and textbooks</h1>
+<p class="lead">Explore one saved Gutendex JSON page. The page and your filters stay in this browser. Nothing is imported or shared.</p>
+<p>Choose a trusted catalog page with up to 32 records (4 MiB maximum). The catalog’s US public domain flag is a starting point. Only text records with this flag appear here. Rights in your location, file integrity, size and offline availability remain unverified.</p>
+<details><summary>Where to start</summary>
+<p>Use one local JSON response from the Gutendex books catalog for Project Gutenberg. Ask your librarian for a saved page if needed. A weekly CSV or book file will not work here. Try a subject such as arithmetic, then open a title to check its edition number. Headings cannot establish grade level or suitability.</p>
+</details>
+<div id="book-picker" hidden>
+<label>Local catalog page<input type="file" accept=".json,application/json" id="book-file" autocomplete="off"></label>
+<button type="button" class="quiet" id="book-clear">Clear catalog and filters</button>
+<fieldset id="book-filters" hidden>
+<legend>Filter this page</legend>
+<label>Title or author<input id="book-title" type="search" maxlength="120" autocomplete="off" spellcheck="false"></label>
+<label>Subject or shelf<input id="book-subject" type="search" maxlength="120" placeholder="Try education or geography" autocomplete="off" spellcheck="false"></label>
+<label>Language code<select id="book-lang"></select></label>
+<label>Listed format<select id="book-format"><option value="">All formats</option><option value="PDF">PDF</option><option value="EPUB">EPUB</option></select></label>
+<button type="button" class="quiet" id="book-reset">Reset filters</button>
+</fieldset>
+<p role="status" id="book-status"></p>
+<div id="book-results"></div>
+</div>
+<p id="book-fallback">Catalog filtering needs JavaScript and local file reading. You can still prepare a book manually below.</p>
+<script src="{{ static }}/book-picker.js" defer></script>
+<h2>Prepare one edition</h2>
+<ol>
+<li>Confirm the exact edition and translation against the publisher’s record. Check the local public domain status or explicit permission to redistribute, including images. Keep credits and license terms. Stop if unclear or protected.</li>
+<li>Obtain a permitted PDF or EPUB separately. Check the size and any publisher SHA-256. Stop on a mismatch. Without a checksum the copy remains unverified.</li>
+<li><a href="/library/own">Check space and add privately</a>. Open the local copy offline. A catalog entry cannot tell you which edition is on the hub.</li>
+<li>To share, review <a href="/share">What Guests See</a>, save your choices and test the book on guest Wi-Fi without internet.</li>
+</ol>
+<p>For other learning materials, see <a href="/library/prepare?source=kiwix">Kiwix archives</a> or <a href="/library/prepare?source=kolibri">Kolibri lessons</a>.</p>
 {% elif source == "kolibri" %}
 <h1>Kolibri lessons</h1>
 <p>Open Kolibri separately. This hub cannot import or update a Kolibri channel.</p>

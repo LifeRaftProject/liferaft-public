@@ -136,7 +136,7 @@ function packageDetails(one) {
   if (review) { parts.push(review); }
   var languages = languagesOf(known.items);
   var maps = mapsOf(known.items);
-  var kinds = ['guide', 'article', 'document', 'download'].map(function (kind) {
+  var kinds = ['guide', 'article', 'map', 'document', 'download'].map(function (kind) {
     var count = known.items.filter(function (item) { return item.kind === kind; }).length;
     return count ? t('kind.' + kind + (count === 1 ? '.one' : '.many'), { n: formatNumber(count) }) : null;
   }).filter(Boolean);
