@@ -39,6 +39,7 @@ function renderPage(route) {
   var back = view.topic ? { href: '#view=' + view.topic, text: t('topic.' + view.topic) } : { href: '#', text: t('home') };
   var place = byId('page');
   place.setAttribute('data-item-state', view.itemState || '');
+  place.setAttribute('data-item-expiry', view.itemExpiry || '');
   add(clear(place), [
     el('nav', { 'class': 'back no-print', 'aria-label': t('back') }, [
       el('a', { 'class': 'btn quiet', href: back.href, 'data-testid': 'back-btn', on: { click: goBack } }, [icon('back'), back.text]),
@@ -273,8 +274,9 @@ function onChange(what) {
 }
 function updateItem(value) {
   var place = byId('page'), shownState = place.getAttribute('data-item-state');
-  var next = itemAvailability(value).state;
-  if (shownState === next) { return; }
+  var availability = itemAvailability(value), next = availability.state;
+  // A withdrawn item and an expired one are both missing, with different explanations.
+  if (shownState === next && place.getAttribute('data-item-expiry') === (availability.expired || '')) { return; }
   /* Keep an open reader through uncertainty. A file link still needs the
      card, so show the retry view when its listing cannot be confirmed. */
   if (shownState === 'ready' && next !== 'missing' && !place.querySelector('[data-package-file]')) { return; }

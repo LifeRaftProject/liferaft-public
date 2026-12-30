@@ -28,6 +28,14 @@ Open a result to check its source, license and size. **Keep a copy** also lists 
 
 **Pack authors.** Give the collection a recognizable title and each edition a title, source, license, verification date and useful keywords. Use `download` for `.epub` and `document` for browser-readable `.pdf` or `.txt`. Use lowercase extensions. Include `mini` in the [manifest](../../liferaft-shared/schemas/content-manifest.json) compatibility list and check any minimum Mini version. The [index](../../liferaft-shared/schemas/content-index.json) allows up to 200 items. The firmware limits the card library to 32 packages, with up to 256 listed files and a 96 KiB manifest per package. Uploads reserve the smaller of 16 MiB or one sixteenth of card capacity. These ceilings do not guarantee that a pack fits.
 
+## Sharing local preparedness files
+
+On a card-capable Mini, use a reviewed Mini package and the existing owner **Content** controls. Keep static preparedness instructions and contact directories separate from dated reports. Mark a directory as a reference in its title and include the area, source and review date in the file. A listing does not establish proximity, safe access or open beds.
+
+For a past observation, put the observation time, time zone and area in the file itself. In the index, use `source.date` for the source date, `verified` for the review date and `expires` for the last calendar day to list the item. The guest page compares UTC dates using the Mini clock or the phone clock when unavailable. These fields cannot enforce an hourly cutoff or update copies already saved. Keep live alerts and current shelter availability out of these packs.
+
+Review permission before publishing. Check the guest preview and a saved copy offline. The built-in guides need no card.
+
 ## Building and testing the pages
 
 | Folder | What it is |

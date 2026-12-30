@@ -72,3 +72,36 @@ for (const language of ['en', 'es']) {
     assert.doesNotMatch(refused, /delete|borre/i);
   });
 }
+
+test('A reserve shortfall stays visible after the phone checks a package', () => {
+  const card = 256 * MiB - 1;
+  const exact = 16 * MiB - 1 + 1000;
+  assert.match(preview(exact, card, null, 'ok', 'en', true), /1000 B available/);
+  const short = preview(exact - 1, card, null, 'ok', 'en', true);
+  assert.match(short, /1 B more/);
+  assert.match(short, /choose a smaller package/);
+});
+
+test('A loose document, wrong product and incomplete Mini package give distinct guidance', async () => {
+  const labels = require('../src/locales/admin.en.json');
+  const ui = vm.createContext({ TextDecoder, t: key => labels[key] });
+  vm.runInContext(source, ui);
+  ui.bytesOf = async bytes => Uint8Array.from(bytes).buffer;
+  const pack = product => {
+    const metadata = Buffer.from(JSON.stringify({
+      schema: 'liferaft.content-manifest/1', id: 'town', version: '1.0.0', title: {en: 'Town'},
+      compatibility: {products: [product]}, index: 'index.json',
+      files: [{path:'index.json', size:10, sha256:'0'.repeat(64)}]
+    }));
+    const header = Buffer.alloc(16);
+    header.write('LRPACK01');
+    header.writeUInt32LE(metadata.length, 8);
+    const data = Buffer.concat([header, metadata]);
+    return {size:data.length, slice:(a,b) => data.subarray(a,b)};
+  };
+  for (const [file, key] of [[Buffer.from('%PDF-fictional'), 'upload.not_pack'],
+    [pack('hub'), 'upload.other_product'], [pack('mini'), 'upload.incomplete']]) {
+    assert.ok(labels[key]);
+    await assert.rejects(ui.readPack(file), error => error === labels[key]);
+  }
+});

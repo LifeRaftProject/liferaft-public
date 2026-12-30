@@ -128,13 +128,33 @@ function allNotes() {
   return page(null);
 }
 
+/* Filter only the owner rows already on screen. Leave the draft and the full copy alone. */
+function filterPlanNotes() {
+  var query = byId('note-filter').value.trim().toLowerCase();
+  var rows = byId('note-items').querySelectorAll('[data-note]');
+  var matches = 0;
+  Array.prototype.forEach.call(rows, function (row) {
+    row.hidden = row.querySelector('.notice-text').textContent.toLowerCase().indexOf(query) === -1;
+    if (!row.hidden) { matches += 1; }
+  });
+  byId('note-reset').hidden = !query;
+  byId('note-matches').textContent = !query ? '' : matches ?
+    t('plan.notes.matches', { count: formatNumber(matches), total: formatNumber(rows.length) }) : t('plan.notes.no_match');
+}
+
 var noteRound = 0;
 function loadNotes() {
   noteRound += 1;
   var mine = noteRound;
   return allNotes().then(function (list) {
     if (mine !== noteRound || !byId('note-items')) { return; }
+    if (!list.length && (document.activeElement === byId('note-filter') || document.activeElement === byId('note-reset'))) {
+      byId('note-text').focus();
+    }
+    byId('note-filters').hidden = !list.length;
+    if (!list.length) { byId('note-filter').value = ''; }
     add(clear(byId('note-items')), list.length ? list.map(noteRow) : [el('p', { text: t('plan.notes.none') })]);
+    filterPlanNotes();
   }, function (problem) {
     if (mine !== noteRound) { return; }
     var loading = byId('note-loading');
@@ -195,6 +215,17 @@ function notesCard() {
     ]),
     ask,
     el('p', { 'class': 'hint', text: t('plan.notes.kept') }),
+    el('div', { id: 'note-filters', hidden: true }, [
+      field({ id: 'note-filter', type: 'search', label: t('plan.notes.filter'), hint: t('plan.notes.scope'),
+        attrs: { autocomplete: 'off', spellcheck: 'false', 'aria-controls': 'note-items', on: { input: filterPlanNotes } } }),
+      el('button', { type: 'button', 'class': 'btn quiet', id: 'note-reset', hidden: true, text: t('plan.notes.reset'), on: { click: function () {
+        var input = byId('note-filter');
+        input.value = '';
+        input.focus();
+        filterPlanNotes();
+      } } }),
+      el('p', { 'class': 'hint', id: 'note-matches', role: 'status' })
+    ]),
     el('div', { 'class': 'rows', id: 'note-items' }, el('p', { id: 'note-loading', text: t('loading') }))
   ]);
 }

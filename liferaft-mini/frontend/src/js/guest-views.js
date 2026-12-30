@@ -255,12 +255,16 @@ function missingView() { return { title: t('missing.title'), parts: [el('p', { '
 /* ---- Published items ---- */
 function itemCard(found) { return packageItemCard(found, false); }
 
-function mapDrawingLabel(map) {
-  var day = map && map.drawn;
+function packageDay(day) {
   if (typeof day !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(day)) { return ''; }
   var date = new Date(day + 'T00:00:00Z');
   if (isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== day) { return ''; }
-  return t('map.drawn', { day: formatDay(day) });
+  return formatDay(day);
+}
+
+function mapDrawingLabel(map) {
+  var day = packageDay(map && map.drawn);
+  return day ? t('map.drawn', { day: day }) : '';
 }
 
 function packageItemCard(found, showPackage) {
@@ -281,13 +285,14 @@ function packageItemCard(found, showPackage) {
 function itemFacts(found) {
   var item = found.item;
   var source = item.source;
+  var expiry = packageDay(item.expires);
   return el('section', { 'class': 'sources' }, [
     el('h2', { text: t('item.facts') }),
     el('dl', { 'class': 'facts' }, [
       el('dt', { text: t('item.source') }), el('dd', {}, source.url ? el('a', { href: source.url, rel: 'noopener noreferrer', target: '_blank', text: source.name }) : source.name),
       source.date ? el('dt', { text: t('item.dated') }) : null, source.date ? el('dd', { text: formatDay(source.date) }) : null,
       el('dt', { text: t('item.verified') }), el('dd', { text: formatDay(item.verified) }),
-      item.expires ? el('dt', { text: t('item.expires') }) : null, item.expires ? el('dd', { text: formatDay(item.expires) }) : null,
+      expiry ? el('dt', { text: t('item.expires') }) : null, expiry ? el('dd', { text: expiry }) : null,
       el('dt', { text: t('item.license') }), el('dd', { text: item.license }),
       el('dt', { text: t('item.package') }), el('dd', { text: pick(found.entry.title) + ' ' + found.entry.version }),
       el('dt', { text: t('item.signature') }), el('dd', { text: found.entry.signed ? t('item.signed') : t('item.unsigned') })
@@ -319,7 +324,11 @@ function itemAvailability(value) {
   var entry = known.catalog.packages.filter(function (one) { return one.id === parts[0]; })[0];
   if (!entry) { return { state: 'missing' }; }
   state = discoveryIndexState(entry);
-  return { state: state === 'ready' ? 'missing' : state };
+  if (state !== 'ready') { return { state: state }; }
+  // findItem already excluded expired entries. Only explain a matching published record.
+  var items = known.packages[packageKey(entry)].items || [];
+  var expired = items.filter(function (item) { return item.id === parts[1] && item.expires; })[0];
+  return { state: 'missing', expired: expired && packageDay(expired.expires) };
 }
 
 function itemView(value) {
@@ -327,6 +336,11 @@ function itemView(value) {
   var found = availability.found;
   if (!found) {
     if (availability.state === 'missing') {
+      if (availability.expired) {
+        return { title: t('item.expired'), itemState: 'missing', itemExpiry: availability.expired, parts: [
+          el('p', { 'class': 'card', text: t('item.expired.text', { day: availability.expired }) })
+        ] };
+      }
       var missing = missingView(); missing.itemState = 'missing';
       if (!availability.invalid) { missing.parts = [el('p', { 'class': 'card', text: t('item.absent.text') })]; }
       return missing;
@@ -349,6 +363,7 @@ function itemView(value) {
   else {
     var download = item.kind === 'download';
     body = el('div', { 'class': 'card' }, [
+      item.section === 'shelter' || item.expires ? el('p', { 'class': 'hint', text: t('item.offline_reference') }) : null,
       el('a', { 'class': 'btn', href: address, 'data-package-file': true, download: download ? file.path.split('/').pop() : null, text: (download ? t('item.save') : t('item.read')) + ' (' + formatBytes(file.size) + ')' }),
       item.kind === 'article' ? el('p', { 'class': 'hint', text: t('item.leaves') }) : null
     ]);
@@ -655,7 +670,18 @@ function bookmarkView() {
         el('h2', { text: t('bookmark.problems') }),
         el('ul', { 'class': 'list' }, ['1', '2', '3', '4'].map(function (n) { return el('li', { text: t('bookmark.problem' + n) }); })),
         el('h2', { text: t('how.title') }),
-        el('ul', { 'class': 'list', id: 'how' }, [t('how.what'), t('how.internet'), t('how.notices'), t('how.back'), t('how.leave')].map(function (words) { return el('li', { text: words }); }))
+        el('ul', { 'class': 'list', id: 'how' }, [t('how.what'), t('how.internet'), t('how.notices'), t('how.back'), t('how.leave')].map(function (words) { return el('li', { text: words }); })),
+        el('h3', { text: t('how.guest') }),
+        el('p', { text: t('how.files') }),
+        el('p', { 'class': 'row' }, [
+          el('a', { 'class': 'btn quiet', href: '#view=first_aid', text: t('topic.first_aid') }),
+          el('a', { 'class': 'btn quiet', href: '#view=downloads', text: t('topic.downloads') })
+        ]),
+        el('details', {}, [
+          el('summary', { text: t('how.owner') }),
+          el('p', { text: t('how.packs') }),
+          el('p', { text: t('how.larger') })
+        ])
       ])
     ]
   };

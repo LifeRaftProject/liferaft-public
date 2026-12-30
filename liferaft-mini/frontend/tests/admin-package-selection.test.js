@@ -16,14 +16,14 @@ function pack(edit) {
   return new Blob([header, json, ...manifest.files.map(file => files[file.path].body)]);
 }
 
-function chooser() {
+function chooser(t = key => key) {
   const nodes = { 'upload-message': {} };
   const ui = vm.createContext({
     owner: { state: { content: { incoming: null, packages: [] } } },
     FileReader: class {
       async readAsArrayBuffer(blob) { this.result = await blob.arrayBuffer(); this.onload(); }
     },
-    TextDecoder, t: key => key, pick: title => title.en, formatBytes: String,
+    TextDecoder, t, pick: title => title.en, formatBytes: String,
     el(tag, attrs) { if (attrs.id) nodes[attrs.id] = attrs; return attrs; },
     byId: id => nodes[id], say(node, text) { node.textContent = text; }
   });
@@ -60,3 +60,18 @@ test('Content preserves product and truncation diagnostics', async () => {
   assert.deepEqual(await select(pack(manifest => { manifest.compatibility.products = ['pi']; })), [true, 'upload.other_product', undefined]);
   assert.deepEqual(await select(pack().slice(0, -1)), [true, 'upload.incomplete', undefined]);
 });
+
+for (const [language, message] of [
+  ['en', 'Choose a valid Mini .lrpack package file from a trusted source. Loose files and ZIP archives cannot be sent here.'],
+  ['es', 'Elija un archivo de paquete .lrpack válido para la Mini de una fuente de confianza. Aquí no se admiten archivos sueltos ni ZIP.']
+]) {
+  test(language + ' / Content rejects junk.lrpack with package file guidance and disables Send', async () => {
+    const labels = require('../src/locales/admin.' + language + '.json');
+    const select = chooser(key => labels[key] || key);
+    const good = pack();
+    assert.deepEqual(await select(good), [false, '', good]);
+    const junk = new File(['this is not a package'], 'junk.lrpack');
+    assert.deepEqual(await select(junk), [true, message, undefined]);
+    assert.deepEqual(await select(good), [false, '', good]);
+  });
+}

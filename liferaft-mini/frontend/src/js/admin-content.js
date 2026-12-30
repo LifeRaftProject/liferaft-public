@@ -79,7 +79,7 @@ function readingReview(one, items) {
     if (item.kind !== 'document' && item.kind !== 'download') { return; }
     var files = [];
     Object.keys(item.files || {}).forEach(function (code) {
-      var file = item.files[code], match = /\.(epub|pdf|txt)$/.exec(file.path);
+      var file = item.files[code], match = /\.(epub|pdf|txt)$/i.exec(file.path);
       if (!match) { return; }
       var format = match[1].toUpperCase();
       if (formats.indexOf(format) < 0) { formats.push(format); }

@@ -33,6 +33,12 @@ for (const language of ['en', 'es']) {
     ui.packageLists[packages[0].manifest_sha256] = { items: [item, { ...item, kind: 'article', files: { any: file('html', 100) } }] };
     ui.packageLists[packages[1].manifest_sha256] = { items: [{ ...item, kind: 'document', title: { en: 'Aspen' }, files: { any: file('txt', 890) } }] };
     const review = row => walk(row).find(n => n.tag === 'details');
+    const mixed = { ...item, files: { en: file('EPUB', 123), es: file('PdF', 456), any: file('TxT', 789) } };
+    const preview = ui.readingReview(packages[0], [mixed]);
+    assert.ok(preview);
+    assert.match(text(preview), /EPUB, PDF, TXT/);
+    assert.equal(mixed.files.es.path, 'internal-name.PdF');
+    assert.equal(ui.readingReview(packages[0], [{ ...item, files: { any: file('PDF.zip', 123) } }]), null);
     const rows = ui.packageRows();
     for (const [i, row] of rows.entries()) {
       const detail = review(row);
