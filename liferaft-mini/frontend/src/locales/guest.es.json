@@ -36,6 +36,7 @@
   "reading.any": "Sin filtro",
   "reading.unavailable": "Colección no disponible",
   "reading.clear": "Quitar filtros",
+  "reading.reset": "Abra «{filters}» y elija «{clear}» para buscar sin filtros.",
   "reading.none": "Ningún archivo de lectura consultado hasta ahora coincide con estos filtros y términos de búsqueda.",
   "search.retry": "Volver a consultar el contenido publicado",
   "search.tool": "Herramienta",

@@ -36,6 +36,7 @@
   "reading.any": "Any",
   "reading.unavailable": "Collection unavailable",
   "reading.clear": "Clear filters",
+  "reading.reset": "Open “{filters}” and choose “{clear}” to search without filters.",
   "reading.none": "No reading file checked so far matches these filters and search terms.",
   "search.retry": "Check published content again",
   "search.tool": "Tool",
