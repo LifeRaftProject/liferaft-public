@@ -298,7 +298,7 @@ function discoveryIndexState(entry) {
 
 function itemAvailability(value) {
   var parts = value.split('/');
-  if (!parts[0] || !parts[1]) { return { state: 'missing', invalid: true }; }
+  if (parts.length !== 2 || !parts[0] || !parts[1]) { return { state: 'missing', invalid: true }; }
   var found = findItem(parts[0], parts[1]);
   if (found) { return { state: 'ready', found: found }; }
   var state = discoveryCatalogState();

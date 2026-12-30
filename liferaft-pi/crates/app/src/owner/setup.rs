@@ -195,9 +195,17 @@ async fn details(owner: &Owner, who: &SignedIn, said: &Said, problems: Vec<Strin
     };
     let mut groups = Vec::new();
     let (mut total, mut shared, mut bytes) = (0, 0, 0);
+    let (mut reading, mut archives, mut apps, mut media) = (0, 0, 0, 0);
     for group in Group::ALL {
         let (mut count, mut on, mut size) = (0, 0, 0);
-        for i in library.catalog.iter().filter(|i| i.kind != Kind::Map && i.group == group) {
+        for i in library.catalog.iter().filter(|i| i.group == group) {
+            match i.kind {
+                Kind::Book if super::media::of(i).is_some() => media += 1,
+                Kind::Document | Kind::Book => reading += 1,
+                Kind::Archive => archives += 1,
+                Kind::App => apps += 1,
+                Kind::Map => continue,
+            }
             count += 1;
             on += usize::from(selected.contains(&i.key));
             size += i.bytes;
@@ -260,7 +268,10 @@ async fn details(owner: &Owner, who: &SignedIn, said: &Said, problems: Vec<Strin
         total,
         shared,
         size => web::size(bytes),
-        archives => library.catalog.iter().any(|i| i.kind == Kind::Archive),
+        reading,
+        archives,
+        apps,
+        media,
         check => Serde(owner.library_finding()),
         chosen_band => said.band.as_str(),
         usual_bands,

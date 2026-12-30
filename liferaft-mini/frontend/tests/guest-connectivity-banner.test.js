@@ -521,3 +521,48 @@ for (const target of ['shortcut', 'retry button', 'offline link']) {
     assert.ok(!controls().some(n => n.tag === 'button'));
   });
 }
+
+for (const outcome of ['loaded', 'offline', 'moved']) {
+  test('direct guide retry keeps keyboard focus through loading and ' + outcome, async () => {
+    const { ui, reader, walk, nodes } = sharedGuest();
+    const el = ui.el;
+    const outside = el('input');
+    reader.contains = element => walk(reader).includes(element);
+    reader.setAttribute = (key, value) => { reader[key] = value; };
+    Object.assign(ui, {
+      CONFIG: { guides: { en: 'fixture' } }, language: 'en',
+      el(...args) {
+        const node = el(...args);
+        node.focus = () => { ui.document.activeElement = node; };
+        return node;
+      },
+      clear(node) {
+        if (walk(node).includes(ui.document.activeElement)) ui.document.activeElement = null;
+        node.children = [];
+        return node;
+      },
+      render() {
+        ui.renderPage(ui.readRoute());
+        nodes['page-title'] = walk(reader).find(n => n.id === 'page-title');
+      },
+      async call() {
+        if (outcome === 'offline') throw { kind: 'offline' };
+        return { guides: [{ id: 'demo', title: 'Fixture', section: 'water', summary: 'Demo', blocks: [], sources: [] }] };
+      }
+    });
+    ui.known.catalog = null;
+    ui.known.state = 'none';
+    ui.known.guidesProblem = { kind: 'offline' };
+    ui.changeListeners.push(ui.onChange);
+    ui.render();
+    const retry = walk(reader).find(n => n.tag === 'button');
+    retry.focus();
+    retry.on.click();
+    assert.equal(ui.document.activeElement, nodes['page-title']);
+    if (outcome === 'moved') ui.document.activeElement = outside;
+    await ui.guideRequests.en;
+    assert.equal(ui.document.activeElement, outcome === 'moved' ? outside : nodes['page-title']);
+    if (outcome === 'offline') assert.ok(walk(reader).some(n => n.role === 'alert'));
+    else assert.equal(nodes['page-title'].text, 'Fixture');
+  });
+}

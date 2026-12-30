@@ -159,3 +159,46 @@ for (const storage of ['none', 'error']) {
     assert.equal(link().href, initial.href);
   });
 }
+
+for (const kind of ['download', 'map']) {
+  test(kind + ' bookmark with an extra segment never opens the matching prefix', () => {
+    const { ui, page, find } = open(kind);
+    const valid = ui.location.hash;
+    for (const suffix of ['/old-copy', '%2Fold-copy']) {
+      ui.location.hash = valid + suffix;
+      ui.render();
+      assert.equal(page['data-item-state'], 'missing');
+      assert.ok(find(n => n.text === 'missing.text'));
+      assert.equal(find(n => n['data-package-file'] || n.tag === 'img'), undefined);
+      assert.equal(find(n => n['data-testid'] === 'item-retry'), undefined);
+    }
+    ui.location.hash = valid.replace('/', '%2F');
+    ui.render();
+    assert.equal(page['data-item-state'], 'ready');
+    assert.ok(find(n => kind === 'map' ? n.tag === 'img' : n['data-package-file']));
+  });
+}
+
+for (const language of ['en', 'es']) {
+  test(language + ' / valid bookmark distinguishes uncertain storage from confirmed withdrawal', () => {
+    const { ui, page, find, catalog, update } = open('download', language);
+    const labels = require('../src/locales/guest.' + language + '.json');
+    const link = () => find(n => n['data-package-file']);
+    link().focus();
+    ui.known.catalog = { ...catalog, content: { storage: 'none' }, packages: [] };
+    update();
+    assert.equal(page['data-item-state'], 'unavailable');
+    assert.ok(find(n => n.role === 'alert' && n.text === labels['item.unavailable.text']));
+    assert.equal(link(), undefined);
+    const retry = find(n => n['data-testid'] === 'item-retry');
+    assert.equal(retry.on.click, ui.refresh);
+    retry.focus();
+    ui.known.catalog = { ...catalog, packages: [] };
+    update();
+    assert.equal(page['data-item-state'], 'missing');
+    assert.ok(find(n => n.text === labels['item.absent.text']));
+    assert.equal(link(), undefined);
+    assert.equal(find(n => n['data-testid'] === 'item-retry'), undefined);
+    assert.equal(ui.document.activeElement.id, 'page-title');
+  });
+}

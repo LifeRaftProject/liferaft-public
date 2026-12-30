@@ -32,9 +32,15 @@ The picture alone does not prove interactive rendering works.
    version, data date if available and required credits. Check permission for
    offline use and guest sharing. Terrain imagery is incompatible.
 2. For a small area use the [PMTiles command-line tool](https://docs.protomaps.com/pmtiles/cli#extract).
-   Replace the placeholders below with a permitted archive URL and the region's
-   bounding coordinates in decimal degrees, west, south, east, north. Run in
-   a separate working folder. Smaller areas reduce storage needs.
+   For `ARCHIVE_URL`, use the direct URL of the permitted vector `.pmtiles`
+   build, not the downloads page. `pmtiles extract` copies existing tiles
+   for your area. It cannot turn [Geofabrik raw OSM data or Natural Earth
+   maps](REGIONAL_RESOURCE_SOURCES.md#candidate-sources) into street tiles.
+   Building compatible vector layers from raw data requires separate tools.
+   If you already have a compatible regional PMTiles file, skip extraction
+   and replace `region.pmtiles` in the checks below with its filename.
+   For extraction, enter the bounding box in decimal degrees, **west, south,
+   east, north**. Use a separate working folder. A smaller area saves space.
 3. Never bulk-download or prefetch public OpenStreetMap tiles for offline use.
    Follow the [tile usage policy](https://operations.osmfoundation.org/policies/tiles/).
    The Protomaps basemap is an ODbL Produced Work. Keep visible credit to

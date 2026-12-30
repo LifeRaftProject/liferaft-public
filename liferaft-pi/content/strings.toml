@@ -223,7 +223,7 @@ apps_forget = { en = "The app can't connect: forget the radio in your phone's Bl
 books_title = { en = "Books and Wikipedia", es = "Libros y Wikipedia" }
 books_lead = { en = "These are large, so read them here while you are connected. The first one can take a few seconds to open.", es = "Son archivos grandes. Léalos aquí mientras esté conectado. El primero puede tardar unos segundos en abrirse." }
 books_health = { en = "Wikipedia is not medical advice. For injuries, use the guides on the home page.", es = "Wikipedia no es un consejo médico. Para heridas, use las guías de la página de inicio." }
-books_off = { en = "The book reader isn't running right now.", es = "El lector de libros no está funcionando en este momento." }
+books_off = { en = "Archives without a link cannot be opened here. Ask whoever runs this Wi-Fi to check the reader.", es = "Los archivos sin enlace no se pueden abrir aquí. Pida a quien administra esta red Wi-Fi que revise el lector." }
 books_opening = { en = "The books are being opened", es = "Se están abriendo los libros" }
 books_opening_note = { en = "This takes a moment when nobody has read for a while. This page goes on by itself.", es = "Tarda un momento cuando nadie ha leído en un rato. Esta página continúa sola." }
 books_stuck = { en = "The books can't be opened right now", es = "Los libros no se pueden abrir en este momento" }

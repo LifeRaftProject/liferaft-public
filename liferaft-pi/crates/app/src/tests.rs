@@ -2893,6 +2893,61 @@ fn everything_in(folder: &Path) -> Vec<String> {
 }
 
 #[tokio::test]
+async fn guest_books_explains_only_the_files_on_the_guest_shelf() {
+    let raft = raft(1);
+    let (cookie, key) = raft.sign_in(PASSWORD).await.unwrap();
+    let mut zim = vec![7; 9000];
+    zim[..4].copy_from_slice(b"ZIM\x04");
+    zim[72..80].copy_from_slice(&(9000u64 - 16).to_le_bytes());
+    for file in [("atlas.zim", &zim[..]), ("shore.pdf", b"%PDF-1.7 Shore")] {
+        let response = raft.upload_named("/library/own", &cookie, &[("key", &key)], file).await;
+        assert_eq!(location(&response), "/library/own?done=own-added");
+    }
+    let original = raft.hub.lock().saved.selection.clone();
+    for (lang, empty, lead, warning) in [
+        ("en", "Nothing from this list", "These are large", "Archives without a link"),
+        ("es", "Ahora no hay nada", "Son archivos grandes", "Los archivos sin enlace"),
+    ] {
+        let page = raft.page(&format!("/{lang}/books")).await;
+        assert!(page.contains(empty));
+        assert!(!page.contains(lead) && !page.contains(warning));
+        assert!(links(&page).contains(&format!("/{lang}/guides")));
+        assert!(!page.contains("atlas") && !page.contains("shore"));
+    }
+    assert_eq!(raft.hub.lock().saved.selection, original);
+
+    raft.share_also("archive-atlas", &cookie, &key).await;
+    let page = raft.page("/en/books").await;
+    assert!(page.contains("Archives without a link") && !page.contains("These are large"));
+    assert!(!page.contains("/viewer") && !page.contains("Nothing from this list"));
+    assert!(links(&page).contains(&"/en/guides".to_string()));
+
+    // A configured address offers a link. No reader is started or contacted.
+    let share = raft.dir.path().join("share");
+    let guest = Guest::new(Texts::by(&share, town).unwrap(), share, "192.168.50.1".into());
+    let side = Side {
+        names: vec!["192.168.50.1".into()],
+        home: "http://192.168.50.1/".into(),
+        books: Some("http://books.invalid".into()),
+    };
+    let request = Request::get("/en/books").header("host", "192.168.50.1").body(Body::empty()).unwrap();
+    let linked = text(guest::router(Arc::new(guest), Arc::new(side)).oneshot(request).await.unwrap()).await;
+    assert!(links(&linked).contains(&"http://books.invalid/viewer#atlas".to_string()));
+    assert!(!linked.contains("Archives without a link"));
+
+    raft.share_also("own-shore", &cookie, &key).await;
+    let mixed = raft.page("/es/books").await;
+    assert!(mixed.contains("Los archivos sin enlace"));
+    assert!(links(&mixed).contains(&"/es/doc/own-shore".to_string()));
+
+    raft.hub.publish(["own-shore".into()].into()).unwrap();
+    let pdf = raft.page("/en/books").await;
+    assert!(links(&pdf).contains(&"/en/doc/own-shore".to_string()));
+    assert!(!pdf.contains("Archives without a link") && !pdf.contains("The book reader"));
+    assert_eq!(raft.hub.lock().saved.selection, ["own-shore".into()].into());
+}
+
+#[tokio::test]
 async fn an_archive_comes_in_pieces() {
     let raft = raft(1);
     let (cookie, key) = raft.sign_in(PASSWORD).await.unwrap();
