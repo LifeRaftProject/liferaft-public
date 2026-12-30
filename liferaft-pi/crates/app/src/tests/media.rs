@@ -130,3 +130,68 @@ async fn lesson_inventory_survives_paused_playback_without_offering_a_player() {
     assert!(!guest.contains("Shapes") && !guest.contains("Check a lesson offline"));
     assert_eq!(snapshot(), before);
 }
+
+#[tokio::test]
+async fn owner_sees_scanned_media_separately_from_new_file_space() {
+    use liferaft_core::own::About;
+    let raft = raft(1);
+    let (cookie, _) = raft.sign_in(PASSWORD).await.unwrap();
+    let page = async || {
+        let response = raft.see("/media", &cookie).await;
+        assert_eq!(response.status(), StatusCode::OK);
+        assert_eq!(response.headers()[header::CACHE_CONTROL], "no-store");
+        text(response).await
+    };
+    assert!(page().await.contains("Library media · 0 bytes"));
+    let folder = raft.dir.path().join("own");
+    std::fs::create_dir_all(&folder).unwrap();
+    raft.hub
+        .change_own(|own| {
+            for (name, count) in [("Unit.mp4", 2400), ("Story.mp3", 1100), ("Text.pdf", 600)] {
+                std::fs::write(folder.join(name), vec![0; count]).unwrap();
+                own.describe(name, About::new(name, "en", name, 1))?;
+            }
+            Ok(())
+        })
+        .unwrap();
+    let html = page().await;
+    assert!(html.contains("Library media · 3500 bytes"));
+    assert!(html.contains("excluding USB") && html.contains("href=\"/library/own\""));
+    let free = raft.hub.room();
+    assert!(html.contains("Room for new files") && html.contains("after the 1.0 GB reserve"));
+    if free <= liferaft_core::own::HEADROOM {
+        assert!(html.contains("Room for new files · 0 bytes") && html.contains("Review saved files"));
+    }
+    assert_eq!(html.contains("Add a file to the memory card"), free > liferaft_core::own::HEADROOM);
+    let guest = raft.page("/en/media").await;
+    assert!(!guest.contains("Room for new files") && !guest.contains("Unit.mp4"));
+}
+
+#[tokio::test]
+async fn missing_media_directory_never_borrows_state_space() {
+    let raft = raft(1);
+    let (cookie, _) = raft.sign_in(PASSWORD).await.unwrap();
+    let page = async || text(raft.see("/media", &cookie).await).await;
+    let folder = raft.dir.path().join("own");
+    std::fs::create_dir_all(&folder).unwrap();
+    let parked = raft.dir.path().join("parked");
+    let before = page().await;
+    std::fs::rename(&folder, &parked).unwrap();
+    let fallback = raft.hub.room();
+    let missing = page().await;
+    assert!(!folder.exists());
+    std::fs::write(&folder, b"fixture").unwrap();
+    let wrong_kind = text(raft.see("/library/own", &cookie).await).await;
+    std::fs::rename(&folder, raft.dir.path().join("inert")).unwrap();
+    std::fs::rename(&parked, &folder).unwrap();
+    let restored = page().await;
+    assert!(missing.contains("No free space confirmed"), "state fallback: {fallback} bytes");
+    assert!(!missing.contains("Room for new files") && !missing.contains("Add a file to the memory card"));
+    assert!(missing.contains("Check file storage"));
+    assert!(wrong_kind.contains("No free space confirmed") && !wrong_kind.contains("Room for new files"));
+    assert!(text(raft.see("/library/own", &cookie).await).await.contains("Room for new files"));
+    for html in [before, restored] {
+        assert!(html.contains("Room for new files"));
+        assert_eq!(html.contains("Add a file to the memory card"), fallback > liferaft_core::own::HEADROOM);
+    }
+}

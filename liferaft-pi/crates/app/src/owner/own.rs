@@ -46,6 +46,40 @@ fn now() -> i64 {
     jiff::Timestamp::now().as_second()
 }
 
+// Display only. Bind the measurement to the actual owner directory, never
+// the state volume that the upload guard may use as a fallback.
+pub(super) fn available(folder: &std::path::Path) -> Option<u64> {
+    use rustix::fs::{Mode, OFlags, fstatvfs, open};
+    let flags = OFlags::RDONLY | OFlags::DIRECTORY | OFlags::NOFOLLOW | OFlags::CLOEXEC;
+    let dir = open(folder, flags, Mode::empty()).ok()?;
+    let stat = fstatvfs(&dir).ok()?;
+    stat.f_bavail.checked_mul(stat.f_frsize)
+}
+
+// The general size formatter rounds even zero up to 1 KB. Keep small
+// amounts exact and make larger rounded figures explicit.
+pub(super) fn space_label(bytes: u64) -> String {
+    match bytes {
+        1 => "1 byte".into(),
+        0..=99_999 => format!("{bytes} bytes"),
+        _ => format!("about {}", web::size(bytes)),
+    }
+}
+
+#[cfg(test)]
+#[test]
+fn small_file_budgets_never_round_up_to_one_kilobyte() {
+    for (free, expected) in [
+        (0, "0 bytes"),
+        (HEADROOM, "0 bytes"),
+        (HEADROOM + 1, "1 byte"),
+        (HEADROOM + 999, "999 bytes"),
+        (HEADROOM + 2_000_000, "about 2.0 MB"),
+    ] {
+        assert_eq!(space_label(free.saturating_sub(HEADROOM)), expected);
+    }
+}
+
 async fn page(State(owner): App, axum::Extension(who): Who, Query(q): Query<Fields>) -> Response {
     let look = |hub: &Hub| {
         let (library, selection) = (hub.library(), hub.lock().saved.selection.clone());
@@ -68,10 +102,11 @@ async fn page(State(owner): App, axum::Extension(who): Who, Query(q): Query<Fiel
             context! { id => c.id, name => c.name, checksum => c.expected.is_some(), have => web::size(c.have), size => web::size(c.size) }
         };
         let own = hub.own().ok_or(Refused::Save)?;
+        let free = available(own.folder());
         Ok(context! {
             files => library.catalog.iter().filter(|i| i.group == Group::Added).map(file).collect::<Vec<_>>(),
             coming => own.unfinished().into_iter().map(coming).collect::<Vec<_>>(),
-            room => web::size(hub.room().saturating_sub(HEADROOM)),
+            room => free.map(|n| space_label(n.saturating_sub(HEADROOM))),
         })
     };
     let there = with_hub(&owner, look).await;

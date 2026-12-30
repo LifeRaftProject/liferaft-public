@@ -3317,6 +3317,36 @@ async fn guests_hear_that_the_battery_is_low() {
 }
 
 #[tokio::test]
+async fn file_check_distinguishes_a_local_baseline_from_offline_use() {
+    let raft = raft(1);
+    let url = "/library/check";
+    assert!(closed(&raft.see(url, "").await));
+    assert_eq!(raft.get(url).await.status(), StatusCode::NOT_FOUND);
+    let (cookie, _) = raft.sign_in(PASSWORD).await.unwrap();
+    let page = async || {
+        let response = raft.see(url, &cookie).await;
+        assert_eq!(response.status(), StatusCode::OK);
+        assert_eq!(response.headers()[header::CACHE_CONTROL], "no-store");
+        text(response).await
+    };
+    let initial = page().await;
+    assert!(initial.contains("records a local checksum") && !initial.contains("Try the files offline"));
+    assert!(raft.hub.look_at_the_library(false).is_empty());
+    let checked = page().await;
+    assert!(checked.contains("No damage detected in 16 files. Last checked"));
+    assert!(checked.contains("cannot verify the publisher") && checked.contains("Try the files offline"));
+    for path in ["/library", "/library/prepare?source=kiwix", "/media"] {
+        assert!(links(&checked).contains(&path.to_owned()));
+    }
+    assert!(!raft.hub.check.ledger().note("documents/cert-en.pdf", None, 1_798_000_000));
+    let damaged = page().await;
+    assert!(damaged.contains("has damaged 1 file") && !damaged.contains("Try the files offline"));
+    raft.hub.check.ask();
+    let waiting = page().await;
+    assert!(waiting.contains("The hub is reading every file") && !waiting.contains("Try the files offline"));
+}
+
+#[tokio::test]
 async fn files_that_the_card_has_damaged_are_put_right_or_named() {
     let raft = raft(1);
     let (cookie, key) = raft.sign_in(PASSWORD).await.unwrap();
@@ -3324,7 +3354,7 @@ async fn files_that_the_card_has_damaged_are_put_right_or_named() {
     assert!(see("/library/check").await.contains("hasn't read the files yet"));
     assert!(raft.hub.look_at_the_library(false).is_empty());
     let page = see("/library/check").await;
-    assert!(page.contains("All 16 files are as they should be. Last checked"), "{page}");
+    assert!(page.contains("No damage detected in 16 files. Last checked"), "{page}");
     assert!(see("/library").await.contains("All 16 files are as they should be"));
     assert!(!see("/").await.contains("files are as they should be"));
 
