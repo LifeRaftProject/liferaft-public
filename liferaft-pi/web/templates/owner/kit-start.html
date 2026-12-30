@@ -11,5 +11,12 @@
 <button class="quiet" name="include" value="books">Skip areas</button></div>
 </form>
 <p class="fine">Up to 96 resources are shown. The reserve is the hub’s upload safety margin. Other reservations and update costs are unknown. Test each edition offline.</p>
+<details>
+<summary>Compare Kiwix editions from a saved catalog</summary>
+<p>On a computer with the Life Raft source, Python 3 and Expat 2.6 or newer, run this from liferaft-pi with one saved Kiwix OPDS XML page (up to 256 KiB and 64 entries).</p>
+<p><code>python3 tools/kiwix_metadata.py --topic puzzles --language eng --max-mib 500 --since 2025-01 &lt; catalog.xml</code></p>
+<p>Omit any filter to widen the search. Size and edition month come from the listing. This cannot verify the file or tell you whether it is installed. Nothing is downloaded or shared.</p>
+<p><a href="/library/prepare?source=kiwix">Check the last library scan and test a ZIM</a></p>
+</details>
 <p><a href="/setup/plans">Private map plans</a> · <a href="/library">Library</a></p>
 {% endblock %}

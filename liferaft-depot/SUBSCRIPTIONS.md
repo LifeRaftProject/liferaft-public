@@ -63,3 +63,25 @@ approved IDs. A subscription cannot substitute for either. Run
 `node --test liferaft-depot/subscription-plan.test.js` for synthetic decisions
 and local transfer readback. The index receipt is simulated. No real archive,
 course reader, connectivity or publication is exercised.
+
+## Reviewing one subscription
+
+Call `review(now)` on the private planner with trusted UTC milliseconds.
+This reads the last decision without starting a check or changing the clock.
+Use the selected subscription for context. Different selections can have
+the same provider and edition.
+
+- Show `privateVersion` as the retained private reference. Installation,
+  reader availability and guest access are separate checks.
+- Show `sourceVersion` only alongside `sourceObservedAt`. A match is as of
+  that observation. A first candidate or newer revision still needs local
+  verification. The version label alone does not order editions.
+- For `due`, request a fresh check through the owner process. For
+  `check-failed`, keep the private copy and review the retry time. For
+  `unknown`, inspect the last planner decision in `state`. A restored
+  planner starts off. An elapsed stage deadline invalidates the comparison
+  even before the next planning call records the timeout.
+- Use `nextCheckAt` for the planned check or retry and `stageDeadline` for
+  the pending attempt. Neither field proves a check ran. The retained
+  observation time describes that copy's metadata. There is no durable
+  last-attempt timestamp.

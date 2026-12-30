@@ -58,6 +58,10 @@ async fn book_picker_is_an_owner_only_local_preview_with_no_change_to_sharing() 
     assert_eq!(response.status(), StatusCode::OK);
     assert_eq!(response.headers()[header::CACHE_CONTROL], "no-store");
     let page = text(response).await;
+    assert!(page.contains("node liferaft-depot/preview-books.js --topic education --language en &lt; pg_catalog.csv"));
+    assert!(page.contains("12 MiB compressed, 48 MiB unpacked and 150,000 records"));
+    assert!(page.contains("CSV rights and formats are unknown") && page.contains("Shell history can retain"));
+    assert!(page.contains("All words must match within each field"));
     let asset = format!("{}/book-picker.js", crate::web::static_base());
     assert!(page.contains(&asset) && page.contains("Nothing is imported or shared"));
     assert_eq!(raft.get(&asset).await.status(), StatusCode::NOT_FOUND);

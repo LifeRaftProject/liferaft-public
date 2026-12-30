@@ -17,13 +17,21 @@
 <p class="lead">Explore one saved Gutendex JSON page. The page and your filters stay in this browser. Nothing is imported or shared.</p>
 <p>Choose a trusted catalog page with up to 32 records (4 MiB maximum). The catalog’s US public domain flag is a starting point. Only text records with this flag appear here. Rights in your location, file integrity, size and offline availability remain unverified.</p>
 <details><summary>Where to start</summary>
-<p>Use one local JSON response from the Gutendex books catalog for Project Gutenberg. Ask your librarian for a saved page if needed. A weekly CSV or book file will not work here. Try a subject such as arithmetic, then open a title to check its edition number. Headings cannot establish grade level or suitability.</p>
+<p>Use one local JSON response from the Gutendex books catalog for Project Gutenberg. Ask your librarian for a saved page if needed. The picker reads JSON only. Try a subject such as arithmetic, then open a title to check its edition number. Headings cannot establish grade level or suitability.</p>
+</details>
+<details id="book-csv"><summary>Search a weekly Project Gutenberg CSV on a computer</summary>
+<p>Use the local Depot tool with Node.js 24 in a shell that supports input redirection. From the Life Raft project folder, with your saved catalog in that folder, try this example for English education titles.</p>
+<p><code>node liferaft-depot/preview-books.js --topic education --language en &lt; pg_catalog.csv</code></p>
+<p>For a compressed copy use <code>pg_catalog.csv.gz</code>. Limits are 12 MiB compressed, 48 MiB unpacked and 150,000 records. Results show 25 per page.</p>
+<p>Before the <code>&lt;</code>, add <code>--page 2</code> for the next page or <code>--search "arithmetic"</code> for words in titles, contributors or headings. Remove the topic or language filter to broaden results. Shell history can retain search terms.</p>
+<p>CSV rights and formats are unknown. Check the edition number, permissions and actual file separately. A match does not mean a book is available offline.</p>
 </details>
 <div id="book-picker" hidden>
 <label>Local catalog page<input type="file" accept=".json,application/json" id="book-file" autocomplete="off"></label>
 <button type="button" class="quiet" id="book-clear">Clear catalog and filters</button>
 <fieldset id="book-filters" hidden>
 <legend>Filter this page</legend>
+<p class="fine">All words must match within each field, in any order. Narrow the list by language or format.</p>
 <label>Title or author<input id="book-title" type="search" maxlength="120" autocomplete="off" spellcheck="false"></label>
 <label>Subject or shelf<input id="book-subject" type="search" maxlength="120" placeholder="Try education or geography" autocomplete="off" spellcheck="false"></label>
 <label>Language code<select id="book-lang"></select></label>

@@ -19,7 +19,11 @@ async fn kit_snapshot_checks_saved_links_and_keeps_the_draft_private() {
     assert!(links(&text(raft.see("/library", &cookie).await).await).contains(&url.to_owned()));
     let start = raft.see(url, &cookie).await;
     assert_eq!(start.headers()[header::CACHE_CONTROL], "no-store");
-    assert!(text(start).await.contains("Check maps and start"));
+    let start = text(start).await;
+    assert!(start.contains("Check maps and start"));
+    assert!(start.contains("kiwix_metadata.py --topic puzzles --language eng --max-mib 500 --since 2025-01 &lt; catalog.xml"));
+    assert!(start.contains("cannot verify the file"));
+    assert!(links(&start).contains(&"/library/prepare?source=kiwix".to_owned()));
     let k = ("key", key.as_str());
     let all = ("include", "all");
     for fields in [vec![all], vec![("key", "wrong"), all], vec![k, all, all], vec![k, ("include", "other")]] {

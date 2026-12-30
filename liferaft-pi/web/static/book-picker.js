@@ -56,12 +56,20 @@
   }
   let catalog, generation = 0;
   const normalize = s => s.trim().normalize("NFC").toLowerCase();
+  function matchesAll(input) {
+    const terms = normalize(input).split(/\s+/).filter(Boolean);
+    return values => {
+      if (!terms.length) return true;
+      const text = normalize(values.join(" "));
+      return terms.every(term => text.includes(term));
+    };
+  }
   function render() {
     if (!catalog) return;
-    const query = normalize(title.value), topic = normalize(subject.value);
+    const query = matchesAll(title.value), topic = matchesAll(subject.value);
     const hits = catalog.books.filter(b =>
-      [b.title, ...b.authors].some(s => normalize(s).includes(query)) &&
-      (!topic || b.topics.some(s => normalize(s).includes(topic))) &&
+      query([b.title, ...b.authors]) &&
+      topic(b.topics) &&
       (!lang.value || b.languages.includes(lang.value)) &&
       (!format.value || b.formats.has(format.value)));
     results.replaceChildren();
@@ -99,6 +107,11 @@
     const source = file.files[0];
     clear();
     if (!source) return;
+    if (/\.csv(?:\.gz)?$/i.test(source.name)) {
+      byId("csv").open = true;
+      status.textContent = "CSV stays on your device. See the computer instructions above for a local search.";
+      return;
+    }
     const turn = generation;
     try {
       check(source.size > 0 && source.size <= 4 * 1024 * 1024);
