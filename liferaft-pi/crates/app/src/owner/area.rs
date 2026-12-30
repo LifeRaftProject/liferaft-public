@@ -11,6 +11,9 @@ use std::fs::File;
 use std::io::{ErrorKind, Read};
 use std::path::Path;
 
+#[path = "area_source.rs"]
+mod source;
+
 // One current result set per signed-in browser, bounded even across sign-outs.
 // Eviction asks for a fresh search. Store no queries, locations or form keys.
 #[derive(Default)]
@@ -67,19 +70,22 @@ pub(super) struct Choice {
     pub point: Spot,
     pub coarse: bool,
     pub reference: String,
+    pub source: Option<source::Source>,
 }
 
 // A form revision, not a credential. The authenticated setup handlers still
 // check the session and form key. Never carry a query or trust client coordinates.
 fn find(
-    list: &str,
+    path: &Path,
     code: &str,
     key: &str,
     query: &str,
     prefix: bool,
     row_number: Option<usize>,
 ) -> Result<Vec<Choice>, &'static str> {
+    let list = read(path)?;
     let revision = Sha256::digest(list.as_bytes());
+    let source = source::matched(path, code, &list, revision.as_slice());
     let postal = |s: &str| s.split_whitespace().collect::<String>().to_ascii_uppercase();
     let zip = postal(query);
     let name = query.to_lowercase();
@@ -118,6 +124,7 @@ fn find(
             }
             let mark = Sha256::new()
                 .chain_update(revision.as_slice())
+                .chain_update(source.as_ref().map_or(&[][..], |s| s.mark.as_slice()))
                 .chain_update(code)
                 .chain_update(key)
                 .chain_update(index.to_string())
@@ -126,7 +133,7 @@ fn find(
             let coarse = code == "CA"
                 && matches!(postal(area).as_bytes(), [a, b, c]
                 if a.is_ascii_alphabetic() && b.is_ascii_digit() && c.is_ascii_alphabetic());
-            found.push(Choice { label, point, reference, coarse });
+            found.push(Choice { label, point, reference, coarse, source: source.clone() });
         }
     }
     Ok(found)
@@ -149,7 +156,7 @@ pub(super) async fn confirm(
     let generation = latest.current(who).ok_or(())?;
     let key = format!("{}:{generation}:", who.form_key);
     let candidate = tokio::task::spawn_blocking(move || {
-        find(&read(&path).ok()?, country.code, &key, "", false, Some(index)).ok()?.pop()
+        find(&path, country.code, &key, "", false, Some(index)).ok()?.pop()
     })
     .await
     .map_err(|_| ())?
@@ -194,7 +201,7 @@ pub(super) async fn review(
         if prefix && query.chars().filter(|c| c.is_alphanumeric()).take(3).count() < 3 {
             return Err("Type at least three letters or digits to check the beginning.");
         }
-        let found = find(&read(&path)?, country.code, &key, &query, prefix, None)?;
+        let found = find(&path, country.code, &key, &query, prefix, None)?;
         if found.is_empty() {
             return Err(if prefix {
                 "No prefix match in the local area list."
@@ -212,13 +219,13 @@ pub(super) async fn review(
         }
         Ok(found
             .into_iter()
-            .map(|Choice { label, point, reference, coarse }| {
+            .map(|Choice { label, point, reference, coarse, source }| {
                 let nearby: Vec<_> = maps
                     .iter()
                     .filter(|(_, bounds)| includes(*bounds, point))
                     .map(|(file, _)| file.to_string())
                     .collect();
-                context! { label, reference, coarse, point => format!("{:.4}, {:.4}", point.lat, point.lon), nearby }
+                context! { label, reference, coarse, source => source.as_ref().map(|s| s.view()), point => format!("{:.4}, {:.4}", point.lat, point.lon), nearby }
             })
             .collect::<Vec<Value>>())
     })
@@ -247,7 +254,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("areas-US.tsv");
         let find =
-            |path: &Path, country: &str, query: &str| super::find(&read(path)?, country, "test", query, false, None);
+            |path: &Path, country: &str, query: &str| super::find(path, country, "test", query, false, None);
         let row = |name: &str| format!("US\t00000\t{name}\tWest Reach\tWR\t\t\t\t\t44.6\t-32.3\t4\n");
         std::fs::write(&path, row("Cove").repeat(3)).unwrap();
         assert_eq!(find(&path, "US", "00000").unwrap().len(), 1);

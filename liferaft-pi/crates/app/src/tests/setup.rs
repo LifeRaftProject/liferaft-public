@@ -1159,3 +1159,64 @@ async fn plan_bridge_preserves_legacy_and_keeps_identified_areas_private() {
     }
     assert_eq!(before(), other);
 }
+
+#[tokio::test]
+async fn area_source_receipt_follows_the_active_list_and_a_separate_draft_stays_private() {
+    use sha2::{Digest, Sha256};
+    let raft = new_hub();
+    let (cookie, key) = raft.sign_in(PASSWORD).await.unwrap();
+    let k = ("key", key.as_str());
+    let country = ("country", "DE");
+    let root = raft.dir.path();
+    let state = root.join("state");
+    let snapshot = || (std::fs::read(state.join("hub.json")).unwrap(), std::fs::read_link(root.join("share/current")).unwrap());
+    let before = snapshot();
+    let row = "DE\t00000\tSilent Lake\tWest Reach\tWR\t\t\t\t\t44.61\t-32.34\t4\n";
+    std::fs::write(state.join("areas-DE.tsv"), row).unwrap();
+    let sha = liferaft_core::hex(&Sha256::digest(row.as_bytes()));
+    let path = state.join(format!("areas-DE-{sha}.json"));
+    let mut receipt = serde_json::json!({
+        "country":"DE", "format":"postal-tsv-12-v1", "sha256":sha, "bytes":row.len(), "rows":1,
+        "source":"Fixture <em>Source</em>", "revision":"2024-02-29", "license":"Fixture license",
+        "attribution":"Fixture credit"
+    });
+    let query = async || text(raft.send("/setup", &cookie, &[k, country, ("lookup", "00000")]).await).await;
+    assert!(query().await.contains("Source and date unknown"));
+    for (field, wrong) in [
+        ("country", serde_json::json!("CA")),
+        ("sha256", serde_json::json!("0".repeat(64))),
+        ("bytes", serde_json::json!(row.len() + 1)),
+        ("rows", serde_json::json!(2)),
+        ("source", serde_json::json!("bad\nsource")),
+    ] {
+        let mut bad = receipt.clone();
+        bad[field] = wrong;
+        std::fs::write(&path, bad.to_string()).unwrap();
+        let page = query().await;
+        assert!(page.contains("Source and date unknown") && !page.contains("Fixture credit"));
+    }
+    std::fs::write(&path, receipt.to_string()).unwrap();
+    let choices = query().await;
+    assert!(choices.contains("formaction=\"/setup/plans\"") && choices.contains("Plan a separate area"));
+    let area = choices.split_once("name=\"area\" value=\"").unwrap().1.split('"').next().unwrap();
+    let fields = [k, country, ("language", "en"), ("area", area), ("words", "Silent Lake, West Reach"), ("action", "center")];
+    let review = text(raft.send("/setup", &cookie, &fields[..5]).await).await;
+    for page in [&choices, &review] {
+        assert!(page.contains("datetime=\"2024-02-29\"") && page.contains("Fixture credit"));
+        assert!(page.contains("Fixture &lt;em&gt;") && !page.contains("<em>Source") && !page.contains(&sha));
+    }
+    let draft = text(raft.send("/setup/plans", &cookie, &fields).await).await;
+    assert!(draft.contains("New private draft") && draft.contains("44.6100, -32.3400"));
+    assert!(!draft.contains("Silent Lake"));
+    assert!(see(&raft, "/setup/plans", &cookie).await.contains("Find another area"));
+    receipt["revision"] = serde_json::json!("Edition B");
+    std::fs::write(&path, receipt.to_string()).unwrap();
+    assert_eq!(location(&raft.send("/setup/plans", &cookie, &fields).await), "/setup?problem=area");
+    assert_eq!(location(&raft.send("/setup", &cookie, &fields[..5]).await), "/setup?problem=area");
+    let page = query().await;
+    assert!(page.contains("Source date unknown") && page.contains("Edition B"));
+    assert_eq!(snapshot(), before);
+    assert!(!state.join("area-plans.json").exists());
+    let guest = raft.page("/en/").await;
+    assert!(!guest.contains("Fixture credit") && !guest.contains("Silent Lake"));
+}

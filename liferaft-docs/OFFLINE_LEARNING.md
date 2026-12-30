@@ -10,6 +10,23 @@ selects no optional library items for guests by default. Older previews
 may have shared everything. Saved choices can persist. Review **What Guests See**.
 Keep real files out of the demo, even if cleared for sharing.
 
+## One family activity, three ways to try it
+
+Can you show why two quarters equal one half? Choose one way to
+explore the question together. Try it without internet.
+
+- **Downloaded book.** Open the PDF or EPUB in a compatible reader.
+  Find the picture and compare two equal-sized fraction bars.
+- **Offline course collection.** In the course’s own player, open
+  the saved lesson. Try a question and check that feedback appears.
+- **Interactive simulation.** Choose a simulation that supports offline
+  use. In its supported browser or player, change the number of shaded
+  parts and check that the picture responds.
+
+These are examples. A book file alone won’t install a course player
+or simulation. Check permission to copy each resource and separate
+permission to share it. Keep the required credits.
+
 ## Find a book by subject or genre
 
 The Full Hub accepts local files. A built-in catalog downloader and filters

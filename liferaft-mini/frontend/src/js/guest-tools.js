@@ -127,6 +127,7 @@ function lineGame() {
     cells[place] = turnOf;
     button.textContent = turnOf;
     button.setAttribute('aria-label', t('game.line.taken', { n: place + 1, player: turnOf }));
+    button.setAttribute('aria-disabled', 'true');
     var won = LINES.some(function (line) { return line.every(function (at) { return cells[at] === turnOf; }); });
     if (won) {
       Array.prototype.forEach.call(board.children, function (cell, at) {

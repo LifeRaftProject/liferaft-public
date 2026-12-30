@@ -4,6 +4,7 @@
 <p><bdi>{{ p.name }}</bdi> · {{ p.radius }} {{ p.unit }} radius<br>Center {{ p.center }}</p>
 <p>Approximate bounding rectangle<br>{{ p.extent }}{% if p.wraps %}<br>Crosses the international date line.{% endif %}{% if p.clipped %}<br>Part of this area extends beyond the supported map latitude.{% endif %}</p>
 {% if p.matches %}<p>Local map bounds include the center</p>
+<p class="fine">Map source dates unknown. Check the build date for each file separately.</p>
 <ul>{% for m in p.matches %}<li><bdi>{{ m.file }}</bdi> · {{ m.size }} for the whole file. {{ m.note }}</li>{% endfor %}</ul>
 <p class="fine">Check streets and the edges of the area offline. File bounds cannot confirm coverage.</p>
 {% else %}<p>No readable local map matched the center. Ask the Hub maintainer to check the prepared map and place index.</p>{% endif %}
@@ -64,6 +65,7 @@ Gzip directory and gzip MVT tiles. Include the build date, credits, license, byt
 {% else %}
 {% if action == "clone" %}<p>Give this copy a new name. It starts without a linked file or jurisdiction.</p>{% endif %}
 <h2>{% if action == "clone" %}Copy area{% elif item %}Edit plan{% else %}New area{% endif %}</h2>
+{% if action == "center" %}<p>New private draft. Check the approximate center and give this area a distinct name. Saving keeps this center and radius without changing your hub location or other plans.</p>{% endif %}
 {% if item and item.link %}<p>Changing center, radius or units clears the link. The map file stays in the Library.</p>{% endif %}
 <label>Plan name<input name="name" value="{{ item.name if item else '' }}" required maxlength="80" placeholder="North trail"></label>
 <label>Center · latitude, longitude<input name="center" value="{{ item.center if item else (seed or '') }}" required maxlength="60" placeholder="44.6125, -32.3456"></label>
@@ -79,6 +81,7 @@ Gzip directory and gzip MVT tiles. Include the build date, credits, license, byt
 {% if count %}<p>Linked content · {{ count }} distinct checksums · {{ total }} bytes at last checks.</p>
 <p class="fine">Identical content counts once across plans. This is not a measure of current disk usage.</p>{% endif %}
 <h2>Saved plans ({{ plans|length }})</h2>
+{% if can_lookup %}<p><a href="/setup">Find another area by postal code or locality</a>. Choose “Plan a separate area” on the matching result.</p>{% endif %}
 {% if legacy %}
 <p class="fine">Stable area IDs are unavailable in this storage format. You can still edit plans and link local maps.</p>
 {% endif %}

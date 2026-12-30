@@ -47,6 +47,7 @@ async fn prepare(State(owner): App, axum::Extension(who): Who, Query(q): Query<F
     let source = match q.get("source").map(String::as_str) {
         Some("maps") => "maps",
         Some("kiwix") => "kiwix",
+        Some("books") => "books",
         Some("notes") => "notes",
         Some("kolibri") => "kolibri",
         _ => "",
@@ -331,7 +332,7 @@ async fn details(owner: &Owner, who: &SignedIn, said: &Said, problems: Vec<Strin
         country_name => said.country.name,
         words => said.words.as_str(),
         area => said.area.as_ref().map(|a| context! {
-            reference => &a.reference, coarse => a.coarse, point => format!("{:.4}, {:.4}", a.point.lat, a.point.lon),
+            reference => &a.reference, source => a.source.as_ref().map(|s| s.view()), coarse => a.coarse, point => format!("{:.4}, {:.4}", a.point.lat, a.point.lon),
         }),
         zone => said.zone.as_str(),
         near,

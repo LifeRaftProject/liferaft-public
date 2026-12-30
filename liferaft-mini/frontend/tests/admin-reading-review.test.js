@@ -135,7 +135,9 @@ for (const order of ['index first', 'scan first']) {
       const requests = [], nodes = { 'content-message': { id: 'content-message' }, scan: {} };
       const list = { querySelector: () => nodes.details };
       Object.assign(nodes, { 'package-list': list, details: {}, 'storage-summary': {} });
-      const ui = vm.createContext({
+      const ui = vm.createContext({ window: {}, document: {} });
+      vm.runInContext(fs.readFileSync(path.join(__dirname, '../src/js/base.js'), 'utf8'), ui);
+      Object.assign(ui, {
         PANELS: {}, owner: { tab: 'content', pauseGeneration: 0, state: {
           device: { capabilities: { card: 'yes' } }, content: { packages: [pack] }
         } },

@@ -419,7 +419,7 @@ async fn show(
                 .and_then(|s| s.health.storage)
                 .filter(|(free, total)| *total > 0 && free <= total)
                 .map(|(free, _)| web::size(free));
-            context! {free,..more}
+            context! {can_lookup=>super::asks(owner),free,..more}
         }
         Err(problem) => context! {problem},
     };
