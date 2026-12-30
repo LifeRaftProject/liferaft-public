@@ -51,3 +51,14 @@ test('normal browsing and unknown bookmarks keep catalog order', async () => {
 test('an already failed bookmark still gives unread indexes a turn', async () => {
   assert.equal(await run('#item=example-town/town-map', true), 20000);
 });
+
+for (const value of ['example-town', 'example-town/', 'example-town//town-map',
+  'example-town/town-map/old', 'example-town%2Ftown-map%2Fold']) {
+  test('an invalid item path does not promote a package: ' + value, async () => {
+    assert.equal(await run('#item=' + value), 20000);
+  });
+}
+
+test('an exact item path keeps priority with a literal separator', async () => {
+  assert.equal(await run('#item=example-town/town-map'), 0);
+});

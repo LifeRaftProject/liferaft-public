@@ -5,6 +5,14 @@ Save the file locally while connected to the internet and check its source
 and [sharing terms](LICENSING_AND_REDISTRIBUTION.md). Picking a region or
 catalog entry does not download it.
 
+**Can I sign in as the owner on guest Wi-Fi?** No. On a Mini,
+[owner mode replaces the guest hotspot](SECURITY_MODEL.md#two-networks-that-never-run-together).
+Wait until it is safe to interrupt guest access.
+
+In your device’s Wi-Fi settings, join your Mini’s owner network or your
+Full Hub’s private network. Open `http://liferaft/` in a new browser tab.
+If you still see the guest page, check the network before signing in.
+
 ## Full Hub where owner uploads are available
 
 Use a configured Hub with the owner controls below. If they are missing,

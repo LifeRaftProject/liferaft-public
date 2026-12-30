@@ -81,13 +81,20 @@ discards the search and coordinates.
 
 ### Prepare an optional local area list
 
-This source includes a [reader](crates/app/src/owner/area.rs). It supplies
-no postal dataset or installer for it. Have the Hub maintainer prepare
-`areas-CC.tsv` in the private state directory (default
+The Hub maintainer can [check and prepare one country’s postal list](tools/POSTAL_AREAS.md)
+offline on Linux. No dataset or device installer is included. Activation
+writes only to the chosen folder. For the [Hub reader](crates/app/src/owner/area.rs)
+to use the list, the maintainer must put the verified `areas-CC.tsv`
+in the Hub’s private state directory (default
 `/var/lib/liferaft/state`, or `state` under `--data`). Replace `CC` with the
 selected uppercase country code, for example `areas-US.tsv`. Keep this
 file out of the guest library. Record the trusted source, revision and
 coverage. Check that the license permits your use and keep required credits.
+
+Coverage varies by extract. The US and German samples excluded some rows.
+The Canadian sample used postal prefixes only. A full code can therefore
+return no match. Try the listed prefix or town and check the approximate
+result before choosing **Confirm this area**. Street addresses are unsupported.
 
 Use a nonempty regular UTF-8 file, no symlink, up to 16 MiB. Each row
 must fit in 2,048 bytes. Use GeoNames postal format without a header,

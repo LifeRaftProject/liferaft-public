@@ -255,11 +255,24 @@ function missingView() { return { title: t('missing.title'), parts: [el('p', { '
 /* ---- Published items ---- */
 function itemCard(found) { return packageItemCard(found, false); }
 
+function mapDrawingLabel(map) {
+  var day = map && map.drawn;
+  if (typeof day !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(day)) { return ''; }
+  var date = new Date(day + 'T00:00:00Z');
+  if (isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== day) { return ''; }
+  return t('map.drawn', { day: formatDay(day) });
+}
+
 function packageItemCard(found, showPackage) {
   var item = found.item;
   var file = itemFile(item);
   var about = [t('item.' + item.kind), file && item.kind !== 'guide' ? formatBytes(file.size) : null].filter(Boolean).join(' · ');
   if (showPackage) { about += ' · ' + packageListingLabel(found); }
+  if (showPackage && item.kind === 'map') {
+    var drawn = mapDrawingLabel(item.map);
+    if (drawn) { about += ' · ' + drawn; }
+    if (typeof item.license === 'string' && item.license) { about += ' · ' + t('item.license') + ' ' + item.license; }
+  }
   return linkCard('#item=' + found.entry.id + '/' + item.id, pick(item.title), pick(item.summary), { map: 'map', download: 'download', document: 'guide' }[item.kind] || 'book', about, {
     title: pickLanguage(item.title), summary: pickLanguage(item.summary)
   });
@@ -297,8 +310,8 @@ function discoveryIndexState(entry) {
 }
 
 function itemAvailability(value) {
-  var parts = value.split('/');
-  if (parts.length !== 2 || !parts[0] || !parts[1]) { return { state: 'missing', invalid: true }; }
+  var parts = itemRouteParts(value);
+  if (!parts) { return { state: 'missing', invalid: true }; }
   var found = findItem(parts[0], parts[1]);
   if (found) { return { state: 'ready', found: found }; }
   var state = discoveryCatalogState();
@@ -474,7 +487,7 @@ function mapViewer(item, address) {
   return el('div', {}, [
     el('div', { 'class': 'row no-print' }, [into, out, whole, printMap]),
     status, frame,
-    map ? el('p', { 'class': 'hint', text: [pick(map.area), map.scale, t('map.north.' + map.north), t('map.drawn', { day: formatDay(map.drawn) })].filter(Boolean).join(' · ') }) : null,
+    map ? el('p', { 'class': 'hint', text: [pick(map.area), map.scale, t('map.north.' + map.north), mapDrawingLabel(map)].filter(Boolean).join(' · ') }) : null,
     places
   ]);
 }
