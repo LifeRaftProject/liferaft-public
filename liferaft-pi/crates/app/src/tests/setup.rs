@@ -209,8 +209,14 @@ async fn map_review_explains_recovery_without_selecting_a_private_map() {
     assert!(review().await.contains("Place index missing"));
     std::fs::write(&index, "Life Raft places 1\n").unwrap();
     assert!(review().await.contains("No places indexed"));
-    std::fs::write(&index, "broken").unwrap();
-    assert!(review().await.contains("Cannot read the place index"));
+    for damaged in ["broken", "Life Raft places 1\nunfinished\n", "Life Raft places 1\n\n"] {
+        std::fs::write(&index, damaged).unwrap();
+        let page = review().await;
+        assert!(page.contains("Cannot read the place index"));
+        assert!(!page.contains("Place index detected"));
+        assert_eq!(current(), before);
+        assert_eq!(raft.get("/file/water-en").await.status(), StatusCode::OK);
+    }
     std::fs::write(&index, PLACES).unwrap();
     std::fs::File::open(&index).unwrap().set_modified(std::time::UNIX_EPOCH).unwrap();
     assert!(review().await.contains("Place index is older than the map"));

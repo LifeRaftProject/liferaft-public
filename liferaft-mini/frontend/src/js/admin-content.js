@@ -144,10 +144,12 @@ function contentCardCapability() {
 
 PANELS.content = function () {
   var state = owner.state;
-  var core = card(t('content.core'), [facts([[t('fact.version'), state.content.core_version], [t('content.checked'), formatDay(state.content.core_verified)]])]);
+  var details = [facts([[t('fact.version'), state.content.core_version], [t('content.checked'), formatDay(state.content.core_verified)]])];
   var capability = contentCardCapability();
   if (capability === 'no') {
-    return [core, card(t('part.card'), storageSummary().concat(packageRows()))];
+    details.push(el('a', { 'class': 'btn quiet', href: CONFIG.pages.guest + '#view=guides', target: '_blank',
+      rel: 'noopener noreferrer', text: t('guest_page') + ' · ' + t('content.core') }));
+    return [card(t('content.core'), details), card(t('part.card'), storageSummary().concat(packageRows()))];
   }
   /* Retry failed lists once when the panel opens, never in the read loop. */
   Object.keys(packageLists).forEach(function (key) {
@@ -162,7 +164,7 @@ PANELS.content = function () {
   showCardScanNotice(uploadPlace);
   setTimeout(readLists, 0);   /* after the panel is on the page */
   return [
-    core,
+    card(t('content.core'), details),
     card(capability === 'unverified' ? t('part.card') : t('content.storage'), [el('div', { id: 'storage-summary' }, storageSummary())]),
     card(t('upload.title'), [el('div', { id: 'incoming' }, incomingParts()), uploadPlace]),
     checkMessage, retry,

@@ -409,3 +409,66 @@ for (const [language, label] of [['en', 'Built-in guides'], ['es', 'Guías inclu
     }
   });
 }
+
+for (const selected of ['en', 'es']) {
+  test('paused guide on reconnect / ' + (selected === 'en' ? 'background preload keeps the drawing' : 'selected document replaces fallback'), async () => {
+    const { ui, reader, walk } = sharedGuest();
+    const fixture = id => ({ language: id, guides: [{ id: 'demo', section: 'water', title: 'Demo ' + id,
+      summary: 'Fixture', sources: [], blocks: [{ type: 'steps', items: ['Step ' + id],
+        pictures: [{ id: 'dot', alt: 'Dot ' + id }] }] }] });
+    let online = false, release;
+    const delayed = new Promise(resolve => { release = resolve; });
+    ui.TEXT.es = require('../src/locales/guest.es.json');
+    ui.known.receivedAt = Date.now();
+    Object.assign(ui, {
+      language: selected, CONFIG: { guides: { en: 'en', es: 'es' }, pictures: { dot: '<animate/>' } },
+      clearTimeout() {}, setTimeout() {}, clear(node) { node.children = []; return node; },
+      render() { ui.renderPage(ui.readRoute()); },
+      DOMParser: class { parseFromString() { return { documentElement: {} }; } },
+      call(method, path) {
+        assert.equal(method, 'GET');
+        if (path === 'en') return Promise.resolve(fixture('en'));
+        if (!online && (path === ui.CATALOG || selected === 'es')) return Promise.reject({ kind: 'offline' });
+        return path === ui.CATALOG ? Promise.resolve(ui.known.catalog) : delayed;
+      }
+    });
+    // Each import gets its own clock so replacing a paused drawing is observable.
+    ui.document.importNode = () => Object.assign(ui.el('svg'), {
+      setAttribute(key, value) { this[key] = value; }, querySelector() { return true; },
+      pauseAnimations() { this.paused = true; }, animationsPaused() { return !!this.paused; },
+      unpauseAnimations() { this.paused = false; }
+    });
+    reader.setAttribute = (name, value) => { reader[name] = value; };
+    ui.changeListeners.push(ui.onChange);
+    if (selected === 'es') await ui.loadGuides('es');
+    await ui.loadGuides('en');
+    if (selected === 'en') ui.loadGuides('es');
+    const figure = () => walk(reader).find(n => n.tag === 'figure');
+    const [svg, button] = figure().children;
+    button.on.click();
+    assert.ok(svg.animationsPaused());
+    assert.equal(button.textContent, ui.t('guide.picture.play'));
+    await ui.refresh();
+    assert.equal(ui.known.state, 'saved');
+    online = true;
+    await ui.refresh();
+    assert.equal(ui.known.state, 'live');
+    assert.equal(figure().children[0], svg);
+    release(fixture('es'));
+    await ui.guideRequests.es;
+    assert.equal(ui.known.guides.es.language, 'es');
+    assert.ok(walk(reader).some(n => n.tag === 'li' && n.text === 'Step ' + selected));
+    const [current, control] = figure().children;
+    assert.equal(current['aria-label'], 'Dot ' + selected);
+    if (selected === 'es') {
+      assert.notEqual(current, svg);
+    } else {
+      assert.equal(current, svg);
+      assert.equal(control, button);
+      assert.ok(current.animationsPaused());
+      control.on.click();
+      assert.ok(!current.animationsPaused());
+      assert.equal(control.textContent, ui.t('guide.picture.pause'));
+    }
+  });
+}
