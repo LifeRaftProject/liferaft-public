@@ -30,6 +30,12 @@ does not confirm that files are private. [Read the guest visibility warning](lif
 
 ### Host or manage a network
 
+**Windows packages** — The Desktop ZIP and the complete Mini Installer folder are separate.
+For either product, we recommend a Windows release that still receives security updates.
+Standard [Windows 10 support](https://learn.microsoft.com/en-us/windows/release-health/release-information/) ended on October 14, 2025.
+Long-term servicing editions have separate schedules. PCs enrolled in Extended Security Updates may still receive updates.
+[Windows 11 Home and Pro](https://learn.microsoft.com/en-us/lifecycle/products/windows-11-home-and-pro) support dates vary by version.
+
 | Product | Requirements | Details & setup | Download or status |
 | --- | --- | --- | --- |
 | Desktop | Windows x64 | [Windows host or manager](#desktop-for-windows) | [Download Desktop ZIP](https://github.com/LifeRaftProject/liferaft-public/releases/tag/desktop-v0.1.0-alpha.1) |
