@@ -17,12 +17,15 @@ Every hub and Mini works on its own. Command is never required.
 
 ## Explore Life Raft
 
-Try the [interactive browser demo](https://liferaft.page/demo/) to see the guest and owner experiences before choosing hardware. The screenshots below show the website simulator with fictional example content, not deployed devices.
+Try the [interactive browser demo](https://liferaft.page/demo/) to see the guest and owner experiences before choosing hardware.
 
-| Full Hub: reading a book | Full Hub: offline map example |
+- **Full Hub:** [prepare offline street maps](liferaft-docs/OFFLINE_STREET_MAPS.md) and [load books and learning resources](liferaft-docs/OFFLINE_LEARNING.md).
+- **LoRa and Heltec:** see [Life Raft and mesh radio](https://liferaft.page/mesh/) for the direct LoRa bench trial on V3-style boards, experimental installation requirements and separate companion-radio integrations. The standard Mini release does not include that experimental radio build.
+
+The two examples below show the website simulator with fictional content, not deployed devices.
+
+| Mini: guest information | Command: optional management |
 | --- | --- |
-| ![Simulator showing a fictional sample book reader](liferaft-docs/images/readme/full-hub-book.png) | ![Simulator showing a fictional local map](liferaft-docs/images/readme/full-hub-map.png) |
-| **Mini: guest information** | **Command: optional management** |
 | ![Mini simulator showing guest search and sample notices](liferaft-docs/images/readme/mini-guest.png) | ![Command simulator showing a fictional fleet](liferaft-docs/images/readme/command-practice.png) |
 
 [Compare editions](liferaft-docs/EDITION_COMPARISON.md) · [User guides](https://liferaft.page/docs/) · [Published releases](https://github.com/LifeRaftProject/liferaft-public/releases).
