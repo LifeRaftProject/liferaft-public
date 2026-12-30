@@ -6,6 +6,7 @@
  */
 'use strict';
 const fs = require('node:fs'), path = require('node:path'), os = require('node:os'), http = require('node:http'), { spawn, spawnSync } = require('node:child_process');
+const { inventory, checkCopy, packVerified } = require('./verify-installer-zip');
 const { sha, HOME, open } = require('../lib/tools'), firmware = require('../lib/firmware');
 const HERE = path.join(__dirname, '..'), ROOT = path.join(HERE, '..'), at = process.argv.indexOf('--out');
 const which = process.argv.indexOf('--firmware'), pack = firmware.load(which > 0 ? process.argv[which + 1] : path.join(HOME, 'installer', 'firmware'));
@@ -55,10 +56,12 @@ words.push('c4n'); fs.writeFileSync(canary, 'the c4n is here'); if (search([cana
 fs.writeFileSync(canary, 'xc4nx'); if (search([canary]).length) throw Error('the search for short private words finds parts of words'); words.pop(); fs.rmSync(canary);
 const hits = search(walk(out)); if (hits.length) throw Error('private data in the package:\n' + hits.join('\n'));
 fs.writeFileSync(path.join(out, 'SHA256SUMS.txt'), walk(out).map((f) => `${sha(fs.readFileSync(f))}  ${path.relative(out, f).replaceAll('\\', '/')}`).join('\n') + '\n');
+const expected = inventory(out);
 
 /* Start it the way another PC would: another folder, no developer tools on the path. */
 (async () => {
   const work = fs.mkdtempSync(path.join(os.tmpdir(), 'Life Raft test ')), copy = path.join(work, 'copy'); fs.cpSync(out, copy, { recursive: true });
+  checkCopy(copy, expected);
   const p = spawn('cmd.exe', ['/d', '/c', 'Install Life Raft.cmd'], { cwd: copy, windowsHide: true, env: { SystemRoot: process.env.SystemRoot, PATH: path.join(process.env.SystemRoot, 'System32'), TEMP: work, TMP: work, LOCALAPPDATA: path.join(work, 'local'), USERPROFILE: work, LR_NO_BROWSER: '1' } });
   let text = ''; p.stdout.on('data', (b) => { text += b; }); p.stderr.on('data', (b) => { text += b; });
   try {
@@ -67,7 +70,6 @@ fs.writeFileSync(path.join(out, 'SHA256SUMS.txt'), walk(out).map((f) => `${sha(f
     const ask = async (n) => (await fetch(`${m[1]}/api/${n}`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Life-Raft-Key': m[2] }, body: '{}' })).json();
     const about = await ask('about'), ports = await ask('ports'); if (about.installer !== VERSION || about.version !== pack.version || about.boards.length !== pack.boards.length || !Array.isArray(ports.ports)) throw Error('the started package gives wrong answers');
   } finally { spawnSync('taskkill', ['/pid', String(p.pid), '/t', '/f'], { windowsHide: true }); await new Promise((r) => setTimeout(r, 500)); fs.rmSync(work, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 }); }
-  const zip = out + '.zip'; fs.rmSync(zip, { force: true });
-  const z = spawnSync(path.join(process.env.SystemRoot, 'System32', 'tar.exe'), ['-a', '-cf', zip, '-C', base, name], { windowsHide: true }); if (z.status !== 0) throw Error('the ZIP file could not be made');
+  const zip = packVerified(base, name, expected);
   console.log(`${name}, with Life Raft Mini ${pack.version}\n${walk(out).length} files, no private data found, starts without developer tools\n${zip}\n${fs.statSync(zip).size} bytes, SHA-256 ${sha(fs.readFileSync(zip))}`);
 })().catch((e) => { console.error(e.message); process.exitCode = 1; });

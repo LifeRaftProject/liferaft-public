@@ -8,7 +8,11 @@
 <p>The hub can't use its memory card for this right now. <a href="/library/own">Try again</a>, or look at the <a href="/hub">hub's condition</a>.</p>
 {% else %}
 <p class="lead">Add guides, books and whole archives. To share a private file, select it in <a href="/share">What Guests See</a> and choose <b>Save what guests see</b>. Check the actual guest page to confirm access.</p>
-{% if files %}<ul class="entries">
+{% if files %}
+<p><a href="#add-files">{% if coming %}Review unfinished uploads or add a file{% else %}Jump to Add a file{% endif %}</a></p>
+<h2 id="stored-files">Saved files</h2>
+<p class="fine">Use Find in Page to locate a stored filename. Compare the size below the title before editing.</p>
+<ul class="entries">
 {% for f in files %}<li>{% if f.href %}<a href="{{ f.href }}" aria-describedby="stored-{{ loop.index }}"><b><bdi>{{ f.title }}</bdi></b></a>{% else %}<b><bdi>{{ f.title }}</bdi></b>{% endif %}<br>
 <bdi>{{ f.native }}</bdi>, {{ f.kind }}, {{ f.size }}, {% if f.shared %}selected for guests{% else %}private{% endif %}
 <p class="fine" id="stored-{{ loop.index }}">Stored file · <bdi>{{ f.file }}</bdi> · {{ f.bytes }} {% if f.bytes == 1 %}byte{% else %}bytes{% endif %} at last scan</p>
@@ -29,6 +33,7 @@
 <p class="fine">Check guest access after removal. Previously downloaded copies remain on other devices.</p>
 <button class="quiet">Remove it</button></form></details></li>
 {% endfor %}</ul>{% endif %}
+<div id="add-files">
 {% for c in coming %}
 <div class="flash"><p><b><bdi>{{ c.name }}</bdi></b> isn't complete: {{ c.have }} of {{ c.size }} is here.</p>
 <p><strong>Resume only with the original file.</strong> A matching name and size cannot confirm the contents. Choose the original file below{% if c.checksum %} and enter the same SHA-256{% else %} and leave SHA-256 blank{% endif %} to continue. If unsure, choose <b>Forget it</b> to discard this partial upload and start over.</p>
@@ -45,6 +50,7 @@
 <button>Add it</button>
 <div data-sending hidden><p><progress max="100" value="0" aria-label="Upload progress"></progress></p><p><b></b></p><p class="fine">Keep this page open until it is done. If the Wi-Fi breaks off, it goes on by itself.</p></div>
 </form>
+</div>
 <h2>What works</h2>
 <dl class="facts">
 <dt>PDF</dt><dd>Check that the file opens without internet access in a browser or PDF reader on the phone you plan to use.</dd>
@@ -52,7 +58,7 @@
 <dt>ZIM</dt><dd>For whole websites, such as Wikipedia. Guests need the hub’s Kiwix reader to open them in a browser. Get them from library.kiwix.org while you have internet.</dd>
 <dt>Music and videos</dt><dd>Use MP3, M4A or M4B without copy protection. For video, use MP4 with H.264 and AAC, up to 1080p. The hub never converts a file. Play them on the <a href="/media">Music and videos</a> page.</dd>
 </dl>
-<p>There is room for {{ room }} more. The search finds these files by their titles, not by what is in them.</p>
+<p>There is room for {{ room }} more. Try a title in <a href="/library">Library search</a>. Browse the file list for ZIM archives.</p>
 <p class="fine">Library files are excluded from the settings backup. Keep the originals and check your spare card. Share only what you may pass on.</p>
 {% endif %}
 <script src="{{ static }}/owner.js" defer></script>
