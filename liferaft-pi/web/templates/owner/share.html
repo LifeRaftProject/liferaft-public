@@ -2,7 +2,7 @@
 {% block title %}What Guests See{% endblock %}
 {% block main %}
 <h1 class="plate">{{ icon("share") }}What guests can see</h1>
-<p class="lead">Only what you tick here reaches the guest page. Everything else — your vault, private notebook, and messages — stays completely isolated, even if you forget about it.</p>
+<p class="lead">Tick only what you want guests to see, then save. Preview opens the current guest page without applying unsaved choices. Test files offline on the guest device.</p>
 {% if pending %}<p class="lead"><strong>{{ pending }} previous choice{% if pending != 1 %}s{% endif %} awaiting review.</strong> A file was unavailable or an app needs a new review. Check the current file and tick it again to share it.</p>{% endif %}
 <form method="post" action="/share" id="share">
 <input type="hidden" name="key" value="{{ key }}">
@@ -22,7 +22,7 @@
 {% for g in groups %}
 <details{% if loop.first %} open{% endif %} data-group data-label="{{ g.label }}">
 <summary><b>{{ g.name }}</b> <span data-tally>{{ g.full }} fully ticked · {{ g.partial }} partial of {{ g.total }} {{ g.label }}</span></summary>
-{% if g.apps %}<p>Check the app version and permission to share. An update or a different copy needs your approval again.</p>{% endif %}
+{% if g.apps %}<p>These Android apps are downloads. Sharing does not install them. Check the app version and permission to share. An update or a different copy needs your approval again.</p>{% endif %}
 <p class="buttons small" hidden data-all><button type="button" class="quiet" data-set="1">Tick eligible choices</button> <button type="button" class="quiet" data-set="">Untick choices</button></p>
 <ul class="picklist">
 {% for d in g.docs %}

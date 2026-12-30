@@ -6,6 +6,26 @@ use std::collections::BTreeMap;
 
 type Palette = BTreeMap<String, [f64; 3]>;
 
+#[tokio::test]
+async fn share_preview_explains_guest_requirements_without_changing_the_shelf() {
+    let raft = raft(1);
+    let url = "/share";
+    assert!(closed(&raft.see(url, "").await));
+    assert_eq!(raft.get(url).await.status(), StatusCode::NOT_FOUND);
+    let (cookie, _) = raft.sign_in(PASSWORD).await.unwrap();
+    let snapshot = || {
+        (raft.hub.lock().saved.selection.clone(), std::fs::read(raft.dir.path().join("share/current/shelf.json")).unwrap())
+    };
+    let before = snapshot();
+    let response = raft.see(url, &cookie).await;
+    assert_eq!(response.headers()[header::CACHE_CONTROL], "no-store");
+    let page = text(response).await;
+    assert!(page.contains("without applying unsaved choices") && page.contains("Preview guest page"));
+    assert!(page.contains("Sharing does not install them") && page.contains(" · revision "));
+    assert!(page.contains("value=\"water-en\" data-language=\"en\"") && page.contains("Save what guests see"));
+    assert_eq!(snapshot(), before);
+}
+
 /// The palettes in one of the style sheets, in their order.
 fn palettes(file: &str) -> Vec<Palette> {
     let css = std::str::from_utf8(crate::web::built_in(file).unwrap()).unwrap();
