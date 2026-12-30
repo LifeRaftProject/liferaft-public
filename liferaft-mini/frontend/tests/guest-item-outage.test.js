@@ -160,6 +160,55 @@ for (const storage of ['none', 'error']) {
   });
 }
 
+for (const mismatch of ['package', 'version']) {
+  test('replacement with a mismatched index ' + mismatch + ' removes the old file until Retry succeeds', async () => {
+    const { ui, page, find, catalog, update } = open('download');
+    const link = () => find(n => n['data-package-file']);
+    const original = catalog.packages[0];
+    const next = { ...original, manifest_sha256: 'a'.repeat(64) };
+    assert.notEqual(next.manifest_sha256, original.manifest_sha256);
+    const index = JSON.parse(town.files[next.index].body);
+    const corrected = index.items.find(item => item.kind === 'download');
+    corrected.files.any.path = 'files/replacement.txt';
+    const wrong = { ...index, [mismatch]: mismatch === 'package' ? 'other-shelf' : '9.9.9' };
+    Object.assign(ui, {
+      LRSchema: require('../../../liferaft-shared/js/schema.js'),
+      SCHEMAS: require('../../../liferaft-shared/js/load-schemas.js').readAll(),
+      keep: { set() {} }, setTimeout() {}, clearTimeout() {}
+    });
+    vm.runInContext(fs.readFileSync(path.join(__dirname, '../src/js/client.js'), 'utf8'), ui);
+    assert.ok(ui.checker.isValid('content-index.json', wrong));
+    const reads = [];
+    ui.call = async (method, url, options) => {
+      assert.equal(method, 'GET');
+      if (url === ui.CATALOG) return { ...catalog, packages: [next] };
+      assert.equal(url, ui.contentPath(next.id, next.index));
+      const answer = await new Promise(resolve => reads.push(resolve));
+      return ui.readAnswer(200, JSON.stringify(answer), options.answer);
+    };
+    ui.changeListeners.push(update);
+    link().focus();
+    await ui.refresh();
+    assert.equal(page['data-item-state'], 'loading');
+    assert.equal(link(), undefined);
+    reads[0](wrong);
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(page['data-item-state'], 'unavailable');
+    assert.equal(ui.known.packages[ui.packageKey(next)].problem.kind, 'invalid');
+    assert.equal(link(), undefined);
+    const retry = find(n => n['data-testid'] === 'item-retry');
+    retry.focus();
+    await retry.on.click();
+    assert.equal(link(), undefined);
+    assert.equal(reads.length, 2);
+    reads[1](index);
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(page['data-item-state'], 'ready');
+    assert.equal(link().href, 'content/example-town/files/replacement.txt');
+    assert.equal(find(n => n['data-testid'] === 'item-retry'), undefined);
+  });
+}
+
 for (const kind of ['download', 'map']) {
   test(kind + ' bookmark with an extra segment never opens the matching prefix', () => {
     const { ui, page, find } = open(kind);
@@ -200,5 +249,34 @@ for (const language of ['en', 'es']) {
     assert.equal(link(), undefined);
     assert.equal(find(n => n['data-testid'] === 'item-retry'), undefined);
     assert.equal(ui.document.activeElement.id, 'page-title');
+  });
+}
+
+for (const language of ['en', 'es']) {
+  test(language + ' / an expired bookmark follows the listed date and authoritative withdrawal', () => {
+    const { ui, page, find, item, catalog, update } = open('download', language);
+    const labels = require('../src/locales/guest.' + language);
+    ui.currentTime = () => Date.UTC(2025, 0, 1) / 1000;
+    ui.t = (key, values) => (labels[key] || key).replace(/\{day\}/g, () => values.day);
+    item.expires = '2024-01-02';
+    update();
+    assert.equal(page['data-item-state'], 'missing');
+    const expired = find(n => n.id === 'page-title');
+    assert.equal(expired.text, labels['item.expired']);
+    update();
+    assert.equal(find(n => n.id === 'page-title'), expired);
+    item.expires = '2024-02-03';
+    update();
+    assert.ok(find(n => n.text?.includes('2024-02-03')));
+    assert.ok(!find(n => n.text?.includes('2024-01-02')));
+    ui.known.catalog = { ...catalog, packages: [] };
+    update();
+    assert.equal(page['data-item-state'], 'missing');
+    assert.equal(find(n => n.id === 'page-title').text, labels['missing.title']);
+    assert.ok(find(n => n.text === labels['item.absent.text']));
+    assert.ok(!find(n => n.text?.includes('2024-02-03') || n['data-package-file']));
+    ui.known.catalog = catalog;
+    update();
+    assert.equal(find(n => n.id === 'page-title').text, labels['item.expired']);
   });
 }

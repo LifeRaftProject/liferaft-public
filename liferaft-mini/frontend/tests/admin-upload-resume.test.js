@@ -657,6 +657,44 @@ for (const language of ['en', 'es']) {
   });
 }
 
+for (const outcome of ['ok', 'none', 'refused']) {
+  test('explicit discard affects only the staged upload: ' + outcome, async () => {
+    const f = panelFixture(400);
+    const ui = f.context, selected = ui.toSend;
+    const published = { ...installed, state: 'public' };
+    f.content.packages = [published];
+    f.redraw();
+    assert.deepEqual(f.requests, []);
+    f.find('upload-discard').on.click();
+    assert.equal(f.find('upload-message').textContent, 'working');
+    assert.equal(ui.arrivedOf(selected), 400);
+    if (outcome === 'refused') {
+      f.pending[0].reject({ kind: 'refused', code: 'storage' });
+    } else {
+      f.pending[0].resolve({
+        status: { storage: { state: outcome } },
+        content: { incoming: null, packages: outcome === 'ok' ? [published] : [] }
+      });
+    }
+    await settle();
+    assert.deepEqual(f.requests, [['DELETE', 'incoming']]);
+    assert.equal(f.pieces.length, 0);
+    assert.equal(ui.toSend, selected);
+    assert.equal(published.state, 'public');
+    if (outcome === 'refused') {
+      assert.equal(f.find('upload-message').role, 'alert');
+      assert.equal(ui.arrivedOf(selected), 400);
+      assert.ok(f.find('upload-discard'));
+    } else {
+      assert.equal(ui.arrivedOf(selected), 0);
+      assert.equal(f.find('upload-discard'), null);
+      // An absent card cannot prove physical removal of the staged bytes.
+      assert.equal(f.find('upload-message').textContent, '');
+      if (outcome === 'ok') assert.equal(ui.owner.state.content.packages[0], published);
+    }
+  });
+}
+
 for (const action of ['scan', 'upload-discard']) {
   for (const late of ['success', 'not_signed_in']) {
     test(action + ' supersedes an outstanding pause before ' + late, async () => {

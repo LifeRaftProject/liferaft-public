@@ -280,7 +280,7 @@ function searchEntries(collections) {
     // Index only the format of the file this guest would open, never the path or contents.
     if (found.item.kind === 'document' || found.item.kind === 'download') {
       var file = found.item.files && itemFile(found.item);
-      format = file && /\.(epub|pdf|txt)$/.exec(file.path);
+      format = file && /\.(epub|pdf|txt)$/i.exec(file.path);
       if (format) {
         label = format[1].toUpperCase() + ' · ' + label;
         words.push(label);
@@ -296,7 +296,7 @@ function searchEntries(collections) {
     }
     out.push({
       href: '#item=' + found.entry.id + '/' + found.item.id, title: pick(found.item.title), summary: pick(found.item.summary),
-      words: words.join(' '), text: '', kind: label, format: format && format[1], collection: found.entry.id
+      words: words.join(' '), text: '', kind: label, format: format && format[1].toLowerCase(), collection: found.entry.id
     });
   });
   currentNotices().forEach(function (notice) {

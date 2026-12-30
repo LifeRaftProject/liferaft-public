@@ -38,10 +38,36 @@ for (const language of ['en', 'es']) {
     const detail = walk(ui.itemView(links[0].href.slice(6)).parts);
     assert.ok(detail.some(n => n.download === book.files[language].path && n.href === 'content/' + entry.id + '/' + n.download));
     assert.equal(ui.search('TXT')[0].href, '#item=fictional-shelf/plain');
+    const original = book.files[language].path;
+    book.files[language].path = original.replace(/\.[^.]+$/, language === 'en' ? '.EPUB' : '.PdF');
+    assert.equal(ui.search(query)[0]?.href, '#item=fictional-shelf/river');
+    const strict = { format: ext, collection: entry.id };
+    assert.equal(ui.search(collection, strict)[0]?.href, links[0].href);
+    assert.equal(ui.search('fictionalchapter').length, 0);
+    plain.files.any.path = 'river.TxT';
+    assert.equal(ui.search(collection, { ...strict, format: 'txt' })[0]?.href, '#item=fictional-shelf/plain');
+    const mixed = walk(ui.itemView(links[0].href.slice(6)).parts);
+    assert.ok(mixed.some(n => n.download === book.files[language].path && n.href === 'content/' + entry.id + '/' + n.download));
+    book.files[language].path = original;
     book.expires = '2000-01-01';
     assert.equal(ui.search(ext).length, 0);
     ui.known.catalog.packages = [];
     assert.equal(ui.search(collection).length, 0);
+    // A replacement shelf can restore the same title with a new edition and format.
+    const next = { ...entry, version: '2.0.0' };
+    const replacement = language === 'en' ? 'pdf' : 'epub';
+    const newPath = 'replacement.' + replacement;
+    const updated = { ...book, version: next.version, files: { [language]: file(newPath) } };
+    delete updated.expires;
+    ui.known.catalog.packages = [next];
+    assert.equal(ui.search(ext).length, 0);
+    ui.known.packages[ui.packageKey(next)] = { items: [updated] };
+    assert.equal(ui.search(ext).length, 0);
+    assert.equal(ui.search(replacement)[0]?.href, '#item=fictional-shelf/river');
+    assert.equal(ui.search(collection, strict).length, 0);
+    assert.equal(ui.search(collection, { ...strict, format: replacement })[0]?.href, links[0].href);
+    const restored = walk(ui.itemView('fictional-shelf/river').parts);
+    assert.ok(restored.some(n => n.href === 'content/' + next.id + '/' + newPath && n.download === newPath));
   });
 }
 
