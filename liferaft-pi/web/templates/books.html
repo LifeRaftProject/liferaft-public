@@ -4,8 +4,12 @@
 {% block title %}{{ t.books_title }}{% endblock %}
 {% block main %}
 <h1 class="plate">{{ icon("books") }}{{ t.books_title }}</h1>
-<p class="lead">{{ t.books_lead }} {{ t.books_health }}</p>
-{% if not reader %}<p>{{ t.books_off }}</p>{% endif %}
+{% set has_archives = archives or own_archives %}
+{% if has_archives %}
+<p class="lead">{{ t.books_lead if reader else t.books_off }} {{ t.books_health }}</p>
+{% elif not books and not own_books %}
+<p class="lead">{{ t.guides_empty }}</p>
+{% endif %}
 {% if archives or books %}<ul class="rows">
 {% for b in archives %}{{ archive(b) }}{% endfor %}
 {% for b in books %}{{ doc_row(b, lang) }}{% endfor %}
@@ -17,5 +21,8 @@
 {% for b in own_archives %}{{ archive(b) }}{% endfor %}
 {% for b in own_books %}{{ doc_row(b, lang) }}{% endfor %}
 </ul>
-{% elif not archives and not books %}<p>{{ t.guides_empty }}</p>{% endif %}
+{% endif %}
+{% if not books and not own_books and not (reader and has_archives) %}
+<p class="buttons"><a class="button" href="/{{ lang }}/guides">{{ t.all_guides }}</a></p>
+{% endif %}
 {% endblock %}

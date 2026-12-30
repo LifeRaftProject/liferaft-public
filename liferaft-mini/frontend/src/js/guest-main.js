@@ -259,7 +259,13 @@ function onChange(what) {
     return;
   }
   var needsGuides = route.name === 'guide' || (route.name === 'view' && GUIDE_SECTIONS.indexOf(route.value) !== -1);
-  if (what === 'guides' && needsGuides) { render(false); return; }
+  if (what === 'guides' && needsGuides) {
+    var reader = byId('page');
+    var focus = route.name === 'guide' && document.activeElement && discoveryFocus(reader);
+    render(false);
+    if (focus) { restoreDiscoveryFocus(reader, focus); }
+    return;
+  }
   if (route.name === 'view' && (needsGuides || route.value === 'downloads') &&
       (what === 'catalog' || what === 'packages')) { updateTopicPackages(route.value); return; }
   if (what === 'catalog' && route.value === 'notices') { render(false); }

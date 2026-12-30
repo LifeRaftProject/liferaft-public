@@ -85,6 +85,7 @@ export const ES = {
   "Action": "Acción",
   "Collection": "Colección",
   "Version": "Versión",
+  "The device did not report support for copying collections at its last check-in.": "En su última comunicación, el dispositivo no indicó que pudiera copiar colecciones.",
   "Next check-in expected {when}. The device can receive the request only if it checks in before the request expires.": "Próxima comunicación prevista {when}. El dispositivo solo puede recibir la solicitud si se comunica antes de que venza.",
   "If you send this request, it expires in {n} hours. The device must check in before then.": "Si envías esta solicitud, vence en {n} horas. El dispositivo debe comunicarse antes de ese plazo.",
   "Not possible": "No es posible",

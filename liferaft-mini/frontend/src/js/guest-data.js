@@ -176,8 +176,12 @@ function loadPackages(mine) {
   var waiting = known.catalog.packages.filter(function (entry) { return !known.packages[packageKey(entry)] || known.packages[packageKey(entry)].problem; });
   /* A refresh can interrupt the queue after several timeouts. Try unread
      indexes first, then the oldest failures, without changing display order. */
+  var route = typeof readRoute === 'function' && readRoute();
+  var requested = route && route.name === 'item' && route.value.split('/')[0];
   function lastFailure(entry) {
     var loaded = known.packages[packageKey(entry)];
+    /* Open a bookmarked item first once. Failed reads return to the usual queue. */
+    if (!loaded && entry.id === requested) { return -1; }
     return loaded && loaded.failedGeneration || 0;
   }
   waiting.sort(function (a, b) { return lastFailure(a) - lastFailure(b); });

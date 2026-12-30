@@ -443,3 +443,34 @@ fn queued_share_cannot_undo_a_completed_setup() {
     assert_eq!(location(&saved), "/share?done=shared");
     assert_eq!(raft.hub.lock().saved.selection, ["water-en".into()].into());
 }
+
+#[tokio::test]
+async fn setup_distinguishes_catalog_counts_from_saved_sharing() {
+    let raft = new_hub();
+    let (cookie, key) = raft.sign_in(PASSWORD).await.unwrap();
+    let k = ("key", key.as_str());
+    raft.hub.publish(["water-en".into()].into()).unwrap();
+    let review = async || text(raft.send("/setup", &cookie, &[k, ("country", "US")]).await).await;
+    let before = review().await;
+    assert!(!before.contains("A fresh source preview shares all"));
+    assert!(before.contains("Documents and books (6)") && before.contains("Street maps (1)"));
+    assert!(before.contains("ZIM archives (0)") && before.contains("Curated Android apps (2)"));
+    assert!(links(&before).contains(&"/library/own".to_string()));
+
+    let mut zim = vec![7; 9000];
+    zim[..4].copy_from_slice(b"ZIM\x04");
+    zim[72..80].copy_from_slice(&(9000u64 - 16).to_le_bytes());
+    for file in [("lake.pdf", &b"%PDF-1.7 Lake"[..]), ("waves.mp3", b"ID3 waves"), ("bay.zim", &zim)] {
+        let added = raft.upload_named("/library/own", &cookie, &[k], file).await;
+        assert_eq!(location(&added), "/library/own?done=own-added");
+    }
+    let shelf = || std::fs::read_link(raft.dir.path().join("share/current")).unwrap();
+    let saved = shelf();
+    let page = review().await;
+    assert!(page.contains("Documents and books (7)") && page.contains("ZIM archives (1)"));
+    assert!(page.contains("Audio and video (1)") && page.contains("1 of 11 selected for guests"));
+    assert!(page.contains("open an article") && page.contains("Existing previews keep their saved choices"));
+    assert_eq!(raft.hub.lock().saved.selection, ["water-en".into()].into());
+    assert_eq!(shelf(), saved);
+    assert_eq!(raft.get("/file/own-lake").await.status(), StatusCode::NOT_FOUND);
+}

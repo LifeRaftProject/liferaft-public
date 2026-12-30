@@ -14,6 +14,12 @@ Use empty folders or fictional samples only. A fresh preview from this
 source selects no optional library items for guests by default. Older
 choices can persist. Review **What Guests See**.
 
+Before uploading, keep a private record from the publisher’s page for
+that exact edition. Save its URL, filename, date, byte count and any
+published SHA-256. Check the license and credits for the file and its
+included media. The upload form does not record these terms. If guest
+sharing rights are unclear, leave the file unshared.
+
 1. On a running Pi, join the Hub’s private Wi-Fi and open its [dashboard](../liferaft-pi/README.md#open-it).
    If you see the guest home page, check which Wi-Fi you joined.
 2. Choose **Library** → **Add your own files** (or **Your own files**).
@@ -37,6 +43,19 @@ choices can persist. Review **What Guests See**.
 Prepare real maps in a separate Pi build workspace. Never run the demo
 there. Changing the library setting still leaves the demo reading
 `library/maps`. The dashboard file picker cannot import street maps. **Open street map** views an existing map.
+
+### If the Hub cannot confirm a checksum
+
+Keep the file unshared. A full progress bar can still mean **Checking the file**.
+
+- **The file did not match the supplied SHA-256.** Stop. Check the edition
+  and [compare the local copy](MANUAL_RESOURCE_PREPARATION.md#check-the-copy)
+  with the publisher’s values before starting again. Never clear the
+  checksum to get past a mismatch.
+- **The hub could not finish checking the file.** Retry with the original
+  file and the same checksum.
+- **Checksum not confirmed.** Check **Your own files** before uploading
+  again. Treat any listed copy as unverified until you can confirm it.
 
 ### Before a trip, check what guests can open
 

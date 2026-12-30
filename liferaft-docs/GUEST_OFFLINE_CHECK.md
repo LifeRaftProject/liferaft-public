@@ -28,11 +28,18 @@ use later. These checks need no owner sign-in.
 ## Check shared extras
 
 - [ ] **Full Hub book.** Open **Books and Wikipedia** and choose the
-  book the host named. For a Kiwix book, open an article, follow a link
+  book the host named. **Search the guides** does not search Kiwix
+  archives. For a Kiwix book, open an article, follow a link
   inside the book and check any pictures you need. If the reader is
   starting, allow the page to refresh. If the title has no link or the
   reader stays unavailable, use **Back to the guides** when offered and
   tell the host which book failed.
+- [ ] **Full Hub audio or video.** Stay on the Hub’s Wi-Fi. Open **Music
+  and videos** and choose a shared title under **Music and audiobooks**
+  or **Videos**. You can also try a title word in **Search the guides**.
+  Start playback and check that the time advances and you can hear or
+  see the content. If too many phones are playing, retry in a few minutes.
+  If the Hub is saving power, use the guides and check playback later.
 - [ ] **Full Hub street map.** Open **Maps**. If you see **Street map**,
   move the map with two fingers on a phone and zoom in. Under **Find a
   street, a place or a town**, enter a known street and choose **Search**.

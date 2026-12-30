@@ -28,7 +28,10 @@ async function request(devices, type, fixed) {
     for (const k of ['title_es', 'message_es']) if (params[k] === '') delete params[k]
   }
   const { targets } = await post('actions/preview', { device_ids: devices, type, params }), can = targets.filter(x => x.possible)
-  const list = h('div', {}, targets.map(x => line([h('strong', {}, x.name), h('div', { class: 'muted' }, x.possible ? x.contact === 'online' ? t('Next check-in expected {when}. The device can receive the request only if it checks in before the request expires.', { when: ago(x.expected) }) : t('If you send this request, it expires in {n} hours. The device must check in before then.', { n: a.types[type].hours }) : word('why.' + x.why))], badge(x.possible ? x.contact : 'unknown', x.possible ? undefined : t('Not possible')))))
+  const reason = x => type === 'sync_content' && x.why === 'not_supported'
+    ? [word(x.contact), ' · ', t('The device did not report support for copying collections at its last check-in.')]
+    : word('why.' + x.why)
+  const list = h('div', {}, targets.map(x => line([h('strong', {}, x.name), h('div', { class: 'muted' }, x.possible ? x.contact === 'online' ? t('Next check-in expected {when}. The device can receive the request only if it checks in before the request expires.', { when: ago(x.expected) }) : t('If you send this request, it expires in {n} hours. The device must check in before then.', { n: a.types[type].hours }) : reason(x))], badge(x.possible ? x.contact : 'unknown', x.possible ? undefined : t('Not possible')))))
   if (!can.length) return tell(word('action.' + type), list)
   const ok = await ask({ title: word('action.' + type), intro: h('div', { class: 'stack' }, a.types[type].risk && note(word('risk.' + type), 'warn'), list, h('p', {}, t('It only counts as done when the device says so.'))), ok: t('Ask {n} devices', { n: can.length }), danger: a.types[type].risk }, () => post('actions/queue', { device_ids: can.map(x => x.device_id), type, params }))
   if (ok) done(t('It is waiting for the device.'))
