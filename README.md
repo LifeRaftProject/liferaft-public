@@ -26,6 +26,12 @@ Try the [interactive browser demo](https://liferaft.page/demo/) to see the guest
 
 ![Full Hub source preview showing a fictional three-page book in the offline text reader](liferaft-docs/images/readme/full-hub-reader-preview.jpg)
 
+**Full Hub: offline street maps** — actual local source preview of Utrecht using the built-in map-picture fallback, not a deployed device or interactive-renderer validation. The map shows a local place-search result and zoom and movement controls.
+
+![Full Hub native offline map picture of Utrecht with street names, a Domplein search result, map scale and navigation controls](liferaft-docs/images/readme/full-hub-street-map-preview.jpg)
+
+Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL 1.0; regional extract from [Protomaps](https://protomaps.com/).
+
 The two examples below show the website simulator with fictional content, not deployed devices.
 
 | Mini: guest information | Command: optional management |
