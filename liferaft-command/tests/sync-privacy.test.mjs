@@ -35,6 +35,7 @@ test('operator collection sync keeps the file private', async t => {
   writeFileSync(join(dirs.content, path), data)
   store.run('INSERT INTO files(id,path,bytes,mtime,sha256,kind,origin,added) VALUES(?,?,?,?,?,?,?,?)',
     id, path, data.length, 1, sha256, 'other', origin, now())
+  store.run('INSERT INTO file_provenance(file_id,origin,path,sha256,bytes) SELECT id,origin,path,sha256,bytes FROM files WHERE id=?', id)
   store.run('INSERT INTO devices(id,name,seen,next_at,status) VALUES(?,?,?,?,?)',
     target, 'Fictional target', now(), now() + 60000, JSON.stringify({ battery: {}, supports: ['sync_content'] }))
   function call(actor, name, body, context = {}) {

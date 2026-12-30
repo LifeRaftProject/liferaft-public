@@ -34,6 +34,7 @@ test('missing content retains its sharing decision when the original bytes retur
     store.run(`INSERT INTO files(id,path,bytes,mtime,sha256,kind,added,public,license,expires)
       VALUES(?,?,?,?,?,?,?,?,?,?)`, id, origin + '/' + flag + '.txt', bytes.length, now(), digest,
       'document', now(), flag, 'Fixture edition', now() - 1)
+    store.run('INSERT INTO file_provenance(file_id,origin,path,sha256,bytes) SELECT id,origin,path,sha256,bytes FROM files WHERE id=?', id)
     store.run('INSERT INTO profile_files VALUES(?,?)', profile, id)
   }
   async function check(missing) {

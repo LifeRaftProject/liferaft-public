@@ -3,7 +3,9 @@ import { randomBytes, randomUUID, scryptSync, createCipheriv, createDecipheriv, 
 import { DatabaseSync } from 'node:sqlite'
 import { existsSync, mkdirSync, readFileSync, writeFileSync, rmSync, statSync, statfsSync, renameSync, openSync, fsyncSync, closeSync } from 'node:fs'
 import { join } from 'node:path'
-import { refuse } from './check.mjs'
+import { refuse, text } from './check.mjs'
+import { may, RECENT } from './accounts.mjs'
+import { selection, fileInfo, snapshotFile } from './supplies.mjs'
 
 const MAGIC = Buffer.from('LRCB1\n')
 const stretch = (phrase, salt) => scryptSync(phrase.normalize('NFC'), salt, 32, { N: 131072, r: 8, p: 1, maxmem: 256 * 2 ** 20 })
@@ -81,13 +83,34 @@ const FERRET_STALE_MS = 7 * 86400000
 
 function parseOptionalTime(v) {
   if (v === null || v === undefined || v === '') return null
-  if (typeof v === 'number' && Number.isFinite(v) && v > 0) return Math.trunc(v < 1e11 ? v * 1000 : v)
-  if (typeof v === 'string') { const ms = Date.parse(v); if (Number.isFinite(ms) && ms > 0) return ms }
+  if (typeof v === 'number' && Number.isSafeInteger(v) && v > 0 && v <= 8640000000000000)
+    return v < 1e11 ? v * 1000 : v
+  if (typeof v === 'string') {
+    // Date.parse alone can roll an impossible day or 24:00 into the next month.
+    const parts = /^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}):(\d{2}):(\d{2})(?:\.\d+)?(?:Z|[+-](\d{2}):(\d{2})))?$/.exec(v)
+    if (parts) {
+      const [, year, month, day, hour = 0, minute = 0, second = 0, zone = 0, offset = 0] = parts
+      const last = new Date(Date.UTC(+year, +month, 0)).getUTCDate()
+      if (+month >= 1 && +month <= 12 && +day >= 1 && +day <= last && +hour < 24 && +minute < 60 &&
+          +second < 60 && +offset < 60 && +zone * 60 + +offset <= 840) {
+        const ms = Date.parse(v)
+        if (Number.isSafeInteger(ms) && ms > 0) return ms
+      }
+    }
+  }
   refuse(409, 'answer_not_understood')
 }
 
+// Local evidence of the most recent import, never an export grant. Bind the
+// original provider values, not any local edits retained by conflict handling.
+const fingerprint = fields => createHash('sha256').update(JSON.stringify(fields)).digest('hex')
+const scope = (c, snap) => fingerprint(['ferret-membership/1', c.source, c.revision, c.categories,
+  snap.digest, snap.provider_at, snap.imported_at, snap.count])
+const member = (batch, id, external, item, expires) => fingerprint([batch, id, external,
+  item.name, item.category, item.quantity, item.unit, expires])
+
 // Home Assistant is only read, and only the things that were chosen. Ferret is a file that somebody put in the import folder.
-export function integrations(store, now, keys, dirs, fetcher = fetch) {
+export function integrations(store, now, keys, dirs, fetcher = fetch, privateOwner = null) {
   const { get, run, tx } = store
   const row = id => get('SELECT * FROM integrations WHERE id=?', id) ?? { id, enabled: 0, config: '{}', secret: null, tested: null, result: '' }
   const ferretFile = () => join(dirs.import, 'ferret', 'inventory.json')
@@ -128,11 +151,7 @@ export function integrations(store, now, keys, dirs, fetcher = fetch) {
     return out
   }
   function readFerretSnapshot(c) {
-    const file = ferretFile()
-    if (!existsSync(file)) refuse(409, 'snapshot_missing')
-    const st = statSync(file)
-    if (st.size > 5 * 2 ** 20) refuse(409, 'answer_too_large')
-    let j; try { j = JSON.parse(readFileSync(file, 'utf8')) } catch { refuse(409, 'answer_not_understood') }
+    const { data: j, digest } = snapshotFile(ferretFile())
     if (!Array.isArray(j?.items) || j.items.length > 5000) refuse(409, 'answer_not_understood')
     // The database uses a single external key, independent of category or JSON ID type.
     // Validate the whole snapshot before filtering or changing the last good inventory.
@@ -140,38 +159,99 @@ export function integrations(store, now, keys, dirs, fetcher = fetch) {
     for (const i of j.items) {
       if (!i || !(typeof i.id === 'string' || Number.isSafeInteger(i.id)) ||
           typeof i.name !== 'string' || !i.name.trim() || !Number.isFinite(i.quantity) || i.quantity < 0) refuse(409, 'answer_not_understood')
+      if (['category', 'unit', 'location'].some(k => i[k] != null && typeof i[k] !== 'string')) refuse(409, 'answer_not_understood')
+      if (c.revision !== 'legacy' && (!text(1, 80)(i.name) || i.quantity > 1e9 ||
+          (i.category != null && !text(1, 40)(i.category)) || (i.unit != null && !text(0, 20)(i.unit)))) refuse(409, 'answer_not_understood')
       const id = String(i.id)
-      if (!id.trim() || id.length > 80 || identities.has(id)) refuse(409, 'answer_not_understood')
+      if (!text(1, 80)(id) || identities.has(id)) refuse(409, 'answer_not_understood')
       identities.add(id)
     }
-    const exportedAt = parseOptionalTime(j.exported_at ?? j.generated_at ?? null) ?? Math.trunc(st.mtimeMs)
+    const stamp = j.exported_at ?? j.generated_at ?? null
+    const parsed = parseOptionalTime(stamp)
+    const exportedAt = typeof stamp === 'string' && stamp.length === 10 ? null : parsed
     const wanted = Array.isArray(c?.categories) && c.categories.length ? new Set(c.categories.map(x => String(x).trim().toLowerCase()).filter(Boolean)) : null
     const items = j.items.map(i => ({
-      ...i,
+      id: i.id, name: i.name.trim().slice(0, 80), quantity: i.quantity, unit: (i.unit ?? '').slice(0, 20),
+      location: c.revision === 'legacy' ? i.location : '',
       category: String(i.category ?? 'other').trim().slice(0, 40) || 'other',
       expires_ms: parseOptionalTime(i.expires ?? i.expires_at ?? i.good_until ?? null)
     })).filter(i => !wanted || wanted.has(i.category.toLowerCase()))
-    return { items, total_in_file: j.items.length, snapshot_at: exportedAt }
+    return { items, digest, total_in_file: j.items.length, snapshot_at: exportedAt }
+  }
+  // Session objects are private to the HTTP host. One outstanding preview per
+  // session, retired on a new preview, sign-out, process restart or attempted use.
+  const reviews = new WeakMap()
+  const supplies = () => selection(row('ferret'))
+  function current(revision) {
+    const c = supplies()
+    if (c.source !== 'ferret') refuse(409, 'integration_off')
+    if (c.revision !== (revision ?? 'legacy')) refuse(409, 'supplies_changed')
+    return c
+  }
+  const stale = (at, t) => !Number.isSafeInteger(at) || !Number.isSafeInteger(t) || t < at ? null : t - at > FERRET_STALE_MS
+  function freshness(snap, t) {
+    const at = snap.snapshot_at
+    if (!Number.isSafeInteger(at) || !Number.isSafeInteger(t) || t <= 0) return 'unknown'
+    if (at > t) return 'future'
+    if (stale(at, t)) return 'old'
+    const prior = store.setting('ferret_snapshot', null)
+    if (prior?.provider_at > at) return 'older'
+    if (prior?.provider_at === at && prior.digest !== snap.digest) return 'changed'
+    return 'recent'
+  }
+  function recordRead(id, status) {
+    run('UPDATE integrations SET tested=?, result=? WHERE id=?', now(), status === 'recent' ? 'good' : 'snapshot_' + status, id)
   }
   return {
+    supplies,
+    // Only a host with independent, current owner identity and session checks
+    // can ask. Command has no such binding today. No route exposes this method.
+    matchesImportedSupply(id) {
+      const access = privateOwner?.(), s = access?.session, t = now()
+      if (!s || typeof access.ownerId !== 'string' || !access.ownerId || s.user !== access.ownerId ||
+          s.role !== 'admin' || !may(s, 'inventory.view') || !may(s, 'integrations.manage') || s.must_change ||
+          !Number.isSafeInteger(t) || !Number.isSafeInteger(s.auth) || s.auth <= 0 || t < s.auth || t - s.auth >= RECENT) return false
+      return tx(() => {
+        const c = supplies()
+        if (c.source !== 'ferret' || c.revision === 'legacy') return false
+        const snap = store.setting('ferret_snapshot', null)
+        if (!snap || snap.revision !== c.revision || stale(snap.provider_at, t) !== false ||
+            !Number.isSafeInteger(snap.imported_at) || snap.imported_at < snap.provider_at || snap.imported_at > t ||
+            !Number.isSafeInteger(snap.count) || snap.count < 1 || snap.count > 5000) return false
+        const proof = store.setting('ferret_membership', null)
+        if (!proof || !Array.isArray(proof.members) || proof.members.length !== snap.count ||
+            proof.batch !== scope(c, snap) || fingerprint(proof) !== snap.membership) return false
+        const row = get('SELECT id, external, name, category, quantity, unit, expires, conflict, external_quantity FROM items WHERE id=?', id)
+        if (!row || row.external === null || row.conflict !== null || row.external_quantity !== row.quantity) return false
+        return proof.members.includes(member(proof.batch, row.id, row.external, row, row.expires))
+      })
+    },
     shown: id => {
-      const r = row(id), config = JSON.parse(r.config)
-      const extra = id === 'ferret' ? (() => {
-        const snap = store.setting('ferret_snapshot', null), file = ferretFile(), present = existsSync(file)
-        const fileAt = present ? Math.trunc(statSync(file).mtimeMs) : null
-        const at = snap?.at ?? fileAt
-        return {
-          file_present: present,
-          snapshot_at: at,
-          stale: at !== null ? now() - at > FERRET_STALE_MS : null,
-          imported_at: snap?.imported_at ?? null,
-          offline_items: get('SELECT count(*) n FROM items WHERE external IS NOT NULL').n
-        }
-      })() : {}
-      return { id, enabled: !!r.enabled, config, has_secret: !!r.secret, tested: r.tested, result: r.result, ...extra }
+      const r = row(id)
+      if (id !== 'ferret') return { id, enabled: !!r.enabled, config: JSON.parse(r.config), has_secret: !!r.secret, tested: r.tested, result: r.result }
+      const c = selection(r), enabled = c.source === 'ferret'
+      const base = { id, enabled, source: c.source, revision: c.revision, config: { categories: enabled ? c.categories : [] }, has_secret: false, tested: r.tested, result: r.result }
+      if (!enabled) return base
+      const snap = store.setting('ferret_snapshot', null), st = fileInfo(ferretFile())
+      const matches = snap?.revision === c.revision
+      return {
+        ...base, file_present: !!st, file_at: st ? Number(st.mtimeMs) : null,
+        snapshot_at: matches ? snap.at : null, imported_at: snap?.imported_at ?? null,
+        stale: matches ? stale(snap.at, now()) : null,
+        offline_items: get('SELECT count(*) n FROM items WHERE external IS NOT NULL').n
+      }
     },
     save(id, enabled, config, secret) {
       const old = row(id)
+      if (id === 'ferret') {
+        const previous = selection(old)
+        if ((config.revision ?? 'legacy') !== previous.revision) refuse(409, 'supplies_changed')
+        const next = config.source === undefined ? { categories: config.categories ?? [] }
+          : { source: config.source, categories: config.categories, revision: randomUUID() }
+        if (selection({ enabled: +enabled, config: JSON.stringify(next) }).revision === 'invalid') refuse(400, 'invalid_body')
+        run("INSERT INTO integrations(id,enabled,config) VALUES(?,?,?) ON CONFLICT(id) DO UPDATE SET enabled=excluded.enabled, config=excluded.config, tested=NULL, result=''", id, +enabled, JSON.stringify(next))
+        return this.shown(id)
+      }
       // A saved token belongs to one address. A new address needs it typed again.
       const moved = JSON.parse(old.config).url !== config.url
       const kept = secret === undefined ? moved ? null : old.secret : secret === '' ? null : keys.hide(secret)
@@ -180,51 +260,84 @@ export function integrations(store, now, keys, dirs, fetcher = fetch) {
       if (id === 'home_assistant') { homeSetup.abort(); homeSetup = new AbortController() }
       return this.shown(id)
     },
-    async read(id) {
-      const r = row(id), c = JSON.parse(r.config)
+    async read(id, revision, session) {
+      const r = row(id), c = id === 'ferret' ? current(revision) : JSON.parse(r.config)
       if (!r.enabled) refuse(409, 'integration_off')
       const signal = id === 'home_assistant' ? homeSetup.signal : null
       try {
-        const got = id === 'home_assistant' ? await states(c, keys.show(r.secret), signal) : this.snapshot(c)
+        const got = id === 'home_assistant' ? await states(c, keys.show(r.secret), signal) : this.snapshot(c.revision, session)
         requireCurrent(signal)
-        run("UPDATE integrations SET tested=?, result='good' WHERE id=?", now(), id)
+        if (id === 'ferret') recordRead(id, got.freshness)
+        else run("UPDATE integrations SET tested=?, result='good' WHERE id=?", now(), id)
         return got
       } catch (e) {
         requireCurrent(signal)
         run('UPDATE integrations SET tested=?, result=? WHERE id=?', now(), e.status ? e.message : 'local_error', id); throw e
       }
     },
-    snapshot(c) {
-      return readFerretSnapshot(c).items
+    snapshot(revision, session) {
+      reviews.delete(session)
+      const c = current(revision), snap = readFerretSnapshot(c)
+      const items = snap.items.slice(0, 50).map(({ name, quantity, unit, category, expires_ms }) =>
+        ({ name, quantity, unit, category, expires_ms }))
+      const at = now()
+      const result = { items, count: snap.items.length, snapshot_at: snap.snapshot_at, freshness: freshness(snap, at) }
+      if (revision !== 'legacy' && session?.user && session.role === 'admin' && !session.must_change) {
+        result.review = randomUUID()
+        reviews.set(session, { token: result.review, actor: session.user, freshness: result.freshness, config: fingerprint(c), digest: snap.digest, at })
+      }
+      return result
     },
     // Never overwrites a number that somebody changed here. Both numbers are kept until a person chooses.
-    async importItems() {
-      const r0 = row('ferret'), c = JSON.parse(r0.config)
-      if (!r0.enabled) refuse(409, 'integration_off')
-      let snap
+    async importItems(revision, session, review) {
+      const c = current(revision)
+      const pending = reviews.get(session)
+      const managed = c.revision !== 'legacy'
+      if (managed) {
+        if (!pending || pending.token !== review) refuse(409, 'preview_again')
+        reviews.delete(session)
+        if (session.role !== 'admin' || session.must_change || session.user !== pending.actor ||
+            pending.config !== fingerprint(c)) refuse(409, 'preview_again')
+      }
       try {
-        snap = readFerretSnapshot(c)
-        run("UPDATE integrations SET tested=?, result='good' WHERE id='ferret'", now())
+        const snap = readFerretSnapshot(c)
+        return tx(() => {
+          const active = current(c.revision)
+          if (JSON.stringify(active.categories) !== JSON.stringify(c.categories)) refuse(409, 'supplies_changed')
+          const t = now()
+          if (managed && (!Number.isSafeInteger(t) || !Number.isSafeInteger(pending.at) ||
+              t < pending.at || t - pending.at >= 300000 || pending.digest !== snap.digest)) refuse(409, 'preview_again')
+          const status = freshness(snap, t)
+          if (c.revision !== 'legacy' && status !== 'recent') refuse(409, status === 'changed' ? 'snapshot_changed' : 'snapshot_stale')
+          if (managed && pending.freshness !== 'recent') refuse(409, 'preview_again')
+          const list = snap.items, r = { added: 0, changed: 0, same: 0, conflicts: 0, snapshot_at: snap.snapshot_at, stale: stale(snap.snapshot_at, t) }
+          const receipt = { revision: c.revision, digest: snap.digest, provider_at: snap.snapshot_at, at: snap.snapshot_at, imported_at: t, count: list.length }
+          const proof = c.revision === 'legacy' ? null : { batch: scope(c, receipt), members: [] }
+          for (const i of list) {
+            const ext = String(i.id), old = get('SELECT * FROM items WHERE external=?', ext), exp = i.expires_ms
+            const id = old?.id ?? randomUUID()
+            if (proof) proof.members.push(member(proof.batch, id, ext, i, exp))
+            if (!old) { run('INSERT INTO items(id,name,category,location,quantity,unit,least,expires,changed,external,external_quantity) VALUES(?,?,?,?,?,?,?,?,?,?,?)', id, i.name.trim().slice(0, 80), i.category, String(i.location ?? '').slice(0, 80), i.quantity, String(i.unit ?? '').slice(0, 20), 0, exp, t, ext, i.quantity); r.added++ }
+            else if (i.quantity === old.external_quantity) {
+              if (exp !== null && old.expires !== exp) { run('UPDATE items SET expires=?, changed=? WHERE id=?', exp, t, old.id); r.changed++ }
+              else r.same++
+            }
+            else if (old.quantity === old.external_quantity) { run('UPDATE items SET quantity=?, external_quantity=?, expires=COALESCE(?,expires), conflict=NULL, changed=? WHERE id=?', i.quantity, i.quantity, exp, t, old.id); r.changed++ }
+            else if (old.quantity === i.quantity) { run('UPDATE items SET external_quantity=?, expires=COALESCE(?,expires), conflict=NULL WHERE id=?', i.quantity, exp, old.id); r.same++ }
+            else { run('UPDATE items SET conflict=? WHERE id=?', i.quantity, old.id); r.conflicts++ }
+          }
+          if (proof) {
+            receipt.membership = fingerprint(proof)
+            store.set('ferret_membership', proof)
+          }
+          store.set('ferret_snapshot', receipt)
+          recordRead('ferret', status)
+          return r
+        })
       } catch (e) {
-        run("UPDATE integrations SET tested=?, result=? WHERE id='ferret'", now(), e.status ? e.message : 'local_error')
+        if (supplies().revision === c.revision) run("UPDATE integrations SET tested=?, result=? WHERE id='ferret'", now(), e.status ? e.message : 'local_error')
         throw e
       }
-      const list = snap.items, t = now(), r = { added: 0, changed: 0, same: 0, conflicts: 0, snapshot_at: snap.snapshot_at, stale: t - snap.snapshot_at > FERRET_STALE_MS }
-      tx(() => {
-        for (const i of list) {
-          const ext = String(i.id), old = get('SELECT * FROM items WHERE external=?', ext), exp = i.expires_ms
-          if (!old) { run('INSERT INTO items(id,name,category,location,quantity,unit,least,expires,changed,external,external_quantity) VALUES(?,?,?,?,?,?,?,?,?,?,?)', randomUUID(), i.name.trim().slice(0, 80), i.category, String(i.location ?? '').slice(0, 80), i.quantity, String(i.unit ?? '').slice(0, 20), 0, exp, t, ext, i.quantity); r.added++ }
-          else if (i.quantity === old.external_quantity) {
-            if (exp !== null && old.expires !== exp) { run('UPDATE items SET expires=?, changed=? WHERE id=?', exp, t, old.id); r.changed++ }
-            else r.same++
-          }
-          else if (old.quantity === old.external_quantity) { run('UPDATE items SET quantity=?, external_quantity=?, expires=COALESCE(?,expires), conflict=NULL, changed=? WHERE id=?', i.quantity, i.quantity, exp, t, old.id); r.changed++ }
-          else if (old.quantity === i.quantity) { run('UPDATE items SET external_quantity=?, expires=COALESCE(?,expires), conflict=NULL WHERE id=?', i.quantity, exp, old.id); r.same++ }
-          else { run('UPDATE items SET conflict=? WHERE id=?', i.quantity, old.id); r.conflicts++ }
-        }
-        store.set('ferret_snapshot', { at: snap.snapshot_at, imported_at: t, count: list.length })
-      })
-      return r
     }
   }
 }

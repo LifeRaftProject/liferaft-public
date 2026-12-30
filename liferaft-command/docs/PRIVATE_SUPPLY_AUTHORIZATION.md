@@ -1,0 +1,25 @@
+# Private supplies review gate
+
+Design and offline acceptance test only. Command cannot currently authorize sending supplies. Keep the owner callback unset and the transfer disabled.
+
+## Existing boundaries
+
+- Command at public base 87bd47ac, server.mjs lines 106–124, creates an admin at setup and opens sessions after setup, login and recovery. src/store.mjs lines 93–97 converts the former owner row to an admin and removes the old row. The users table has no distinct owner role. Neither a name nor account order establishes ownership.
+- Other admins can change roles and reset another user's password in src/routes.mjs lines 190–204. A durable account ID alone cannot prove ongoing owner control. The ordinary session in src/accounts.mjs lines 42–53 also needs a trusted authentication method and authority generation before it can be used for this purpose.
+- server.mjs lines 92–101 and 127–139 check configured origin, session, CSRF, permissions and recent authentication. Preserve all checks. Do not treat an account recovery session as fresh ordinary sign-in for private selection.
+- src/fleet.mjs lines 46–47 check device scope. Lines 184–206 verify a claim and store the confirmed SHA-256 fingerprint of the device's encoded public key with the device ID and enrollment time. Recheck revocation separately. Enrollment does not establish a private inventory receiver. The Pi handler in liferaft-pi/crates/core/src/link.rs lines 369–378 handles status and optional restart.
+- The pending membership patch binds the current Ferret selection and file to exact imported rows. Match only nonconflicting rows still equal to their source. Manual and legacy stock require separate future review rules.
+
+## Preconditions for an implementation
+
+1. Add a separate owner binding through a reviewed local bootstrap or recovery ceremony under the host owner's control. For existing installations start unbound. Never pick the first or only admin automatically. Store an immutable account ID, installation identity and durable, monotonic authority generation. Password reset, recovery, ownership change, role or scope loss, disablement and account deletion must invalidate outstanding reviews and require independent rebinding as appropriate. Restoring an admin role must never revive a prior generation.
+2. Require a current, recently reauthenticated owner session through a trusted private entry point with verified transport. Resolve the session server-side and check its actual login method, current database role, exact origin, CSRF and recipient scope. Keep the owner binding and review nonce server-side. Reject missing proof. Never accept trust flags from form data.
+3. Read the committed recipient ID, Pi product, enrollment time and fingerprint. Require an explicit recipient confirmation and verify the enrolled key and recipient identity again before use. A future receiver must independently prove support, accept privately under its owner and keep its existing local inventory separate. There is no guest fallback.
+4. Show exactly the selected rows and provider observation time. Limit review to 256 distinct rows and 32 KiB. Permit only predefined categories, units and bounded quantities. Exclude names, locations, notes, external IDs and user details. Recheck the same revision, import digest and row membership at approval and consumption. Missing clocks, stale observations or conflicts require another review.
+5. Issue one unpredictable nonce for a specific owner session, generation, recipient and projection. On explicit confirmation, persist the nonce, recipient identity, binding digest and expiry in one transaction. Expire after five minutes or at the recent-authentication boundary, whichever comes first. Spend by conditional update inside a transaction that rechecks all prerequisites. Never cache sensitive payloads in request results, logs or ordinary package manifests. An uncertain commit requires reconciliation before another attempt.
+
+## What the test establishes
+
+The test uses the actual Command SQLite store, role predicates, device scope and pending membership implementation. It substitutes fictional host attestations, a fixed nonce and synthetic enrollment rows. Its private fixture table records only local approval and spend. A spent nonce stays spent on ordinary database reopen. This provides no rollback protection against restoring an older database. Require continuity evidence independent of the restored database or invalidate all pending approvals and rebind before resuming. No test proves live authentication, remote key possession, confidential transport, receipt, installation or guest visibility.
+
+Revalidate a private review on every fresh read, including within an existing session. A source switch or changed revision invalidates the previous review even if a label or quantity matches. No authorized listing, unknown time and stale evidence must not be rendered as zero. Zero is meaningful only for an explicitly reviewed, current row. Disabling future access cannot recall a copy already obtained. The test exercises only a local review and never authorizes guest sharing.
