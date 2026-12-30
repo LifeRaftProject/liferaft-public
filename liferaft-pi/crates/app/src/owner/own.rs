@@ -56,7 +56,7 @@ async fn page(State(owner): App, axum::Extension(who): Who, Query(q): Query<Fiel
                 language => &i.language,
                 native => doc_lang(&i.language).map_or("", |l| l.native),
                 kind => i.extension().to_ascii_uppercase(),
-                size => web::size(i.bytes),
+                size => web::size(i.bytes), bytes => i.bytes,
                 href => match super::media::of(i) {
                     Some(_) => Some(format!("/media#{}", i.key)),
                     None => (i.kind != Kind::Archive).then(|| format!("/file/{}", i.key)),

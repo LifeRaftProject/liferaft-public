@@ -174,3 +174,57 @@ async fn what_the_household_writes_never_reaches_a_guest() {
         assert!(!report.to_lowercase().contains(&secret.to_lowercase()), "the report says {secret}:\n{report}");
     }
 }
+
+#[tokio::test]
+async fn app_labels_follow_the_visible_catalog_and_guest_selection() {
+    fn sample(owner: Option<&Locale>) -> Result<Site, String> {
+        let mut content = town_texts(owner)?;
+        for app in &mut content.apps.list {
+            app.name = match app.id.as_str() {
+                "meshtastic" => "Quartz \"A\" & <B>".into(),
+                "meshcore" => "Willow & Birch".into(),
+                _ => continue,
+            };
+        }
+        Site::with(content)
+    }
+    let raft = raft_by(1, |dir| crate::radio::pretend::Pretend::nothing(&dir.join("radio")), Setup::without_updates, sample);
+    for name in ["Meshtastic-2.8.5.apk", "MeshCore-1.52.0.apk"] {
+        std::fs::write(raft.dir.path().join("apps").join(name), [0_u8; 1000]).unwrap();
+    }
+    raft.hub.change_own(|_| Ok(())).unwrap();
+    let (cookie, key) = raft.sign_in(PASSWORD).await.unwrap();
+    let first = "Quartz &quot;A&quot; &amp; &lt;B&gt;";
+    let second = "Willow &amp; Birch";
+    let check = |html: &str, action: &str, title: &str, family: &str| {
+        let visible = format!("{action} (1 KB)");
+        assert!(html.contains(&format!("<h2>{title}</h2>")));
+        let label = format!("aria-label=\"{visible} - {title}\"");
+        assert_eq!(html.matches(&label).count(), 1);
+        let button = format!("{label} class=\"button\" href=\"/file/app-{family}\">{visible}</a>");
+        assert!(html.contains(&button));
+        assert!(!html.contains("Quartz \"A\"") && !html.contains("<B>"));
+    };
+    assert!(closed(&raft.see("/radios/phone", "").await));
+    let owner = text(raft.see("/radios/phone", &cookie).await).await;
+    check(&owner, "Download for Android", first, "meshtastic");
+    check(&owner, "Download for Android", second, "meshcore");
+    for lang in ["en", "es"] {
+        assert_eq!(raft.get(&format!("/{lang}/apps")).await.status(), StatusCode::NOT_FOUND);
+    }
+    raft.share_also(&curated_key(&raft), &cookie, &key).await;
+    let languages = [("en", "Download for Android"), ("es", "Descargar para Android")];
+    for (lang, action) in languages {
+        let page = raft.page(&format!("/{lang}/apps")).await;
+        check(&page, action, first, "meshtastic");
+        assert!(!page.contains("Willow") && !page.contains("/file/app-meshcore"));
+    }
+    assert_eq!(raft.get("/file/app-meshcore").await.status(), StatusCode::NOT_FOUND);
+    let other = raft.hub.library().catalog.iter().find(|i| i.id == "meshcore").unwrap().key.clone();
+    raft.share_also(&other, &cookie, &key).await;
+    for (lang, action) in languages {
+        let page = raft.page(&format!("/{lang}/apps")).await;
+        check(&page, action, first, "meshtastic");
+        check(&page, action, second, "meshcore");
+    }
+}

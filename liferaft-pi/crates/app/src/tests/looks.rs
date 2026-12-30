@@ -104,3 +104,53 @@ async fn everybody_can_choose_how_the_pages_look() {
         assert_eq!(raft.get(&path).await.status(), StatusCode::OK, "{path}");
     }
 }
+
+#[tokio::test]
+async fn stored_names_distinguish_same_title_files_before_editing() {
+    use liferaft_core::own::About;
+    let raft = raft(1);
+    let (cookie, key) = raft.sign_in(PASSWORD).await.unwrap();
+    let page = "/library/own";
+    assert!(closed(&raft.see(page, "").await));
+    assert_eq!(raft.get(page).await.status(), StatusCode::NOT_FOUND);
+    let files = [("Volume A.pdf", b"%PDF-1.7 A"), ("Volume B.pdf", b"%PDF-1.7 B")];
+    let root = raft.dir.path();
+    let folder = root.join("own");
+    std::fs::create_dir_all(&folder).unwrap();
+    raft.hub.change_own(|own| {
+        for (name, bytes) in files {
+            std::fs::write(folder.join(name), bytes).unwrap();
+            own.describe(name, About::new("Workbook", "en", name, 1))?;
+        }
+        Ok(())
+    }).unwrap();
+    let current = || (raft.hub.lock().saved.selection.clone(), std::fs::read(root.join("share/current/shelf.json")).unwrap());
+    let before = current();
+    let view = async || {
+        let response = raft.see(page, &cookie).await;
+        assert_eq!(response.headers()[header::CACHE_CONTROL], "no-store");
+        text(response).await
+    };
+    let listing = view().await;
+    let entries = listing.split_once("<ul class=\"entries\">").unwrap().1.split_once("</ul>").unwrap().0;
+    assert_eq!(entries.matches("<bdi>Workbook</bdi>").count(), 2);
+    for (name, bytes) in files {
+        let row = entries.split("<li>").find(|r| r.contains(&format!("name=\"file\" value=\"{name}\""))).unwrap();
+        let visible = words(row.split_once("<details>").unwrap().0);
+        assert!(visible.contains(name), "missing visible stored name for {name}");
+        assert!(visible.contains(&format!("{} bytes", bytes.len())));
+        assert!(words(row.split_once("/library/own/remove").unwrap().1).contains(name));
+    }
+    let change = [("key", key.as_str()), ("file", files[1].0), ("title", "Workbook <second>"), ("language", "en")];
+    assert_eq!(location(&raft.send("/library/own/name", &cookie, &change).await), "/library/own?done=saved");
+    let edited = view().await;
+    assert!(edited.contains("Workbook &lt;second&gt;"));
+    let saved = liferaft_core::own::list(&folder);
+    assert_eq!(saved[files[0].0].title, "Workbook");
+    assert_eq!(saved[files[1].0].title, "Workbook <second>");
+    for (name, bytes) in files {
+        assert_eq!(std::fs::read(folder.join(name)).unwrap(), bytes);
+    }
+    assert_eq!(current(), before);
+    assert!(!raft.page("/en/books").await.contains("Workbook"));
+}

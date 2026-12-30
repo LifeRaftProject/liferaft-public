@@ -3203,7 +3203,7 @@ async fn an_archive_comes_in_pieces() {
     let page = words(&text(raft.see("/library/own", &cookie).await).await);
     assert!(page.contains("Español, ZIM, 9 KB, private") && !page.contains("isn't complete"), "{page}");
     assert!(page.contains("SHA-256 unverified") && !page.contains("Resume only with the original file."), "{page}");
-    assert!(!page.contains("Open an article to confirm it works."), "{page}");
+    assert!(!page.contains("If listed, try opening an article."), "{page}");
     assert!(page.contains("When importing a ZIM through this page, the hub checks its header and length."));
     let (status, twice) = told(raft.send("/library/own/begin", &cookie, &begin).await).await;
     assert!(status == 400 && twice["problem"].as_str().unwrap().contains("a file with that name already"), "{twice}");
@@ -3215,8 +3215,9 @@ async fn an_archive_comes_in_pieces() {
     assert!(!raft.page("/en/books").await.contains("Our wiki"));
     raft.share_also("archive-Our_wiki", &cookie, &key).await;
     let page = words(&text(raft.see("/library/own", &cookie).await).await);
-    assert!(page.contains("SHA-256 unverified") && page.contains("Open an article to confirm it works."), "{page}");
-    assert!(page.contains("no link on that guest page"));
+    assert!(page.contains("SHA-256 unverified") && page.contains("If listed, try opening an article."), "{page}");
+    assert!(page.contains("If there is no link, check guest sharing and the Kiwix reader."));
+    assert!(!page.contains("the reader is unavailable there"));
     let books = words(&raft.page("/en/books").await);
     assert!(books.contains("Added by whoever runs this Wi-Fi") && books.contains("Our wiki9 KB"), "{books}");
 }
@@ -3905,7 +3906,10 @@ async fn first_private_pdf_can_be_shared_and_withdrawn_without_erasing_it() {
     let check = async |shared: bool| {
         let owner = text(raft.see("/library/own", &cookie).await).await;
         let row = owner.split_once(title).unwrap().1.split_once("<details>").unwrap().0;
-        assert!(row.contains(if shared { ", shared with guests" } else { ", private" }), "{row}");
+        assert!(row.contains(if shared { ", selected for guests" } else { ", private" }), "{row}");
+        assert!(owner.contains("Check the actual guest page to confirm access."));
+        assert!(owner.contains("Check guest access after removal. Previously downloaded copies remain on other devices."));
+        assert!(!owner.contains("Guests lose it too"));
         assert_eq!(text(raft.see(file, &cookie).await).await.as_bytes(), pdf);
         for cold in [false, true] {
             let get = async |path: &str| {
