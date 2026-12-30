@@ -36,11 +36,17 @@ node liferaft-depot/preview-sources.js math < liferaft-depot/fixtures/source-pic
 node liferaft-depot/preview-sources.js --prepare 2 < liferaft-depot/fixtures/source-picker.input.json
 ```
 
-Two books have the same title. Check the date in the filename. Use the
-bracketed number from the **same unchanged list**. The second command prints
-instructions only. For a real book, replace the input path in both commands
-or go directly to the [Kiwix library](https://library.kiwix.org/).
-Confirm the exact edition, byte count and SHA-256 with the publisher.
+The commands print guidance only. Check the dates in the two math filenames.
+For another list, change the input path in both commands. Replace `2`
+with the bracketed number from your search on that unchanged list.
+Searching this sample for `Reading` returns only **[3]**,
+a Kolibri channel. Check the title and edition again before proceeding.
+
+**Rights review required for every item** includes permission to share
+the lesson and its media. **Expected SHA-256 (file unverified)** comes
+from the supplied list. Depot has not checked the file. For a real book,
+use the [Kiwix library](https://library.kiwix.org/) and confirm the exact
+edition, byte count and SHA-256 with the publisher.
 Save the authorized `.zim` separately while connected. A Kolibri channel
 requires [its own player](OFFLINE_LEARNING.md#practice-with-khan-academy-in-a-separate-player).
 
@@ -83,9 +89,11 @@ who supplied the original, grant sharing rights or prove offline usability.
 
 - **Book on a running Full Hub.** Open **Library → Add your own files**
   (or **Your own files**). Check the room shown. Under **File**, choose
-  the checked book and select **Add it**. Resume only with the identical
-  file. Check for **private**. In **What Guests See**, tick the book only
-  if approved, review all selections and
+  the checked book. Enter the trusted publisher checksum in **Expected
+  SHA-256 (optional)** if available, then select **Add it**. Resume only
+  with the original file and the same checksum, or leave it blank if
+  originally blank. Check for **private**. In **What Guests See**, tick
+  the book only if approved, review all selections and
   choose **Save what guests see**. In a fresh [guest session](GUEST_QUICK_START.md#which-address),
   open an article, follow an internal link and check the images you need.
 - **Map on a configured Full Hub.** The dashboard file picker cannot load

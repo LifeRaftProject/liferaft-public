@@ -185,7 +185,7 @@ function loadPackages(mine) {
     return before.then(function () {
       if (mine !== generation) { return null; }
       var key = packageKey(entry);
-      return call('GET', contentPath(entry.id, entry.index), { answer: 'content-index.json', timeout: 20000 }).then(function (index) {
+      return call('GET', contentPath(entry.id, entry.index), { answer: 'content-index.json', timeout: 20000, signal: running ? running.signal : null }).then(function (index) {
         if (mine !== generation) { return; }
         if (index.package !== entry.id || index.version !== entry.version) { throw new Problem('invalid', 200); }
         known.packages[key] = { items: index.items, problem: null };

@@ -316,7 +316,7 @@
   async function recover(d) {
     show('Recover access', about_device(d),
       box('', el('h2', null, 'I need the owner Wi-Fi password'), p('The Mini shows it over the cable. Nothing is erased.'), button('Show the owner Wi-Fi', () => wifi(d.port))),
-      box('', el('h2', null, 'I forgot my passphrase, but I have the recovery code'), p('Open the owner Wi-Fi, go to the sign-in page and choose "Use recovery code". Nothing is erased.')),
+      box('', el('h2', null, 'I forgot my passphrase, but I have the recovery code'), p('Join the owner Wi-Fi. On the Mini sign-in page, choose "I forgot the passphrase". Under "Use the recovery code", complete the form and choose "Set the new passphrase". Save the replacement code privately.')),
       d.running ? box('warn', el('h2', null, 'I lost both'), p('Nobody can read your passphrase, not even this installer. It can erase the owner and the settings, so that you set the Mini up again. The program, the guides and a memory card stay.'), button('Save a copy and continue', go(async () => {
         const plan = await work('Saving what is on the board', 'plan-forget', { device: d.device });
         sure('Erase the owner and the settings?', [p('Erased: passphrase, guest Wi-Fi name and password, notices, approvals and the log.'), p('A copy was saved just now. It needs the old passphrase, so it does not help with a lost one.')], `Yes, erase the settings of the Mini at ${d.port}.`, 'Erase settings', async () => {
