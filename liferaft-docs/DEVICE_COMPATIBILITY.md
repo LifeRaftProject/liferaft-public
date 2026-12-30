@@ -53,7 +53,15 @@ an installed app. Check actual room again after any build change.
 
 ## Relay
 
-| Device | Status |
-|---|---|
-| Heltec WiFi LoRa 32 V3, Meshtastic 2.7.26 | Recognized by a real hub. Sending not tested. |
-| Others with Meshtastic | Not tried |
+Check which device runs Life Raft and which carries radio messages.
+A USB connection alone cannot establish board or firmware compatibility.
+
+| Role | Hardware or software | What has been checked |
+| --- | --- | --- |
+| Mini hotspot | [Original ESP32 profile](#life-raft-mini) | Standard Classic Mini firmware excludes radios and display boards. The XIAO ESP32-S3 Sense uses a separate profile. |
+| Companion radio on a Full Hub | Heltec WiFi LoRa 32 V3 with Meshtastic 2.7.26 | A real Hub recognized it. Sending was not tested. |
+| Other Meshtastic companions | Other boards | Not tried here. |
+| Direct LoRa experiment | V3-style boards | See the [mesh radio bench trial](https://liferaft.page/mesh/) for experimental requirements. This separate build is outside the Classic Mini release. |
+
+The Heltec recognition result applies only to the listed Meshtastic setup.
+It does not establish MeshCore compatibility, radio range or message delivery.

@@ -20,7 +20,7 @@ Every hub and Mini works on its own. Command is never required.
 Try the [interactive browser demo](https://liferaft.page/demo/) to see the guest and owner experiences before choosing hardware.
 
 - **Full Hub:** [prepare offline street maps](liferaft-docs/OFFLINE_STREET_MAPS.md) and [load books and learning resources](liferaft-docs/OFFLINE_LEARNING.md).
-- **LoRa and Heltec:** see [Life Raft and mesh radio](https://liferaft.page/mesh/) for the direct LoRa bench trial on V3-style boards, experimental installation requirements and separate companion-radio integrations. The standard Mini release does not include that experimental radio build.
+- [LoRa and Heltec details](liferaft-docs/DEVICE_COMPATIBILITY.md#relay) — check the board and radio role before choosing firmware.
 
 **Full Hub: offline text reader** — actual local source preview with an original fictional sample book (not a deployed device).
 
@@ -38,7 +38,7 @@ The two examples below show the website simulator with fictional content, not de
 | --- | --- |
 | ![Mini simulator showing guest search and sample notices](liferaft-docs/images/readme/mini-guest.png) | ![Command simulator showing a fictional fleet](liferaft-docs/images/readme/command-practice.png) |
 
-[Compare editions](liferaft-docs/EDITION_COMPARISON.md) · [User guides](https://liferaft.page/docs/) · [Published releases](https://github.com/LifeRaftProject/liferaft-public/releases).
+[Compare editions](liferaft-docs/EDITION_COMPARISON.md) · [User guides](https://liferaft.page/docs/) · [Details & setup](INSTALL.md#choose-a-prerelease) · [GitHub releases and test builds](https://github.com/LifeRaftProject/liferaft-public/releases).
 
 ## Where to start
 
@@ -53,7 +53,9 @@ The two examples below show the website simulator with fictional content, not de
 
 ## State of the project
 
-This is development software. [Published prereleases](https://github.com/LifeRaftProject/liferaft-public/releases) include experimental Classic Mini firmware, an Android host test APK, a portable Windows desktop bundle and a Command container preview. The Full Hub remains a source preview: no bootable Pi card pack or signed Hub update package is listed. Check each release's requirements and limits before installing. Much of it has only been tried with test programs and emulators, not on real devices; the [hardware page](liferaft-docs/DEVICE_COMPATIBILITY.md) says which. Life Raft does not replace emergency services. Do not rely on a development build as your only source of important information.
+This is development software. **Android Host 0.3.0-alpha.5 · [Test build on hold](INSTALL.md#android-host).** Use fictional test files only.
+
+Other listed test builds include experimental Classic Mini firmware, a portable Windows desktop bundle and a Command container preview. The Full Hub remains a source preview: no bootable Pi card pack or signed Hub update package is listed. Check each release's requirements and limits before installing. Much of it has only been tried with test programs and emulators, not on real devices; the [hardware page](liferaft-docs/DEVICE_COMPATIBILITY.md) says which. Life Raft does not replace emergency services. Do not rely on a development build as your only source of important information.
 
 The hub's and the Mini's pages are in English and Spanish. Other languages are planned.
 

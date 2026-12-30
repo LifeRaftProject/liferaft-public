@@ -21,7 +21,11 @@ The table describes current documented features and limits, not fully qualified 
 
 ## Before you decide
 
-- Repurposing a phone or PC? The [Android 8+ test APK](https://github.com/LifeRaftProject/liferaft-public/releases/tag/android-v0.3.0-alpha.5) and [portable Windows x64 preview](https://github.com/LifeRaftProject/liferaft-public/releases/tag/desktop-v0.1.0-alpha.1) are separate prerelease options. Read their release notes: Android physical Wi-Fi pairing and transfers remain unverified; the Windows bundle has checksums but is not code-signed and does not include a bootable Pi card image.
+**Android Host 0.3.0-alpha.5 · Test build on hold.** Use fictional test files only.
+If a sharing change fails to save, stop guest hosting. Restarting alone
+does not confirm privacy. [Read the guest visibility warning](../liferaft-server/android/README.md#guest-visibility-in-android-host-030-alpha5).
+
+- Repurposing a PC? The [portable Windows x64 preview](https://github.com/LifeRaftProject/liferaft-public/releases/tag/desktop-v0.1.0-alpha.1) has checksums but is not code-signed and does not include a bootable Pi card image.
 - Need a small offline guide hotspot? Read the [Mini hardware profiles](DEVICE_COMPATIBILITY.md#life-raft-mini) and [content package format](CONTENT_FORMAT.md). Additional content does not work the same way on both profiles.
 - Need documents, archives, maps or media? Read the [Full Hub source preview](../liferaft-pi/README.md), [regional preparation](../liferaft-pi/README.md#prepare-regional-resources) and [candidate resource sources](REGIONAL_RESOURCE_SOURCES.md). Test a compatible local sample offline on the intended setup. The source preview is not a released bootable Pi card.
 - Need to look after several hubs? Read [Command's current status and limitations](../liferaft-command/README.md) and the [documented screen scope](../liferaft-command/docs/SCREENS.md). It is not required for a standalone Mini or hub. Do not assume released firmware supports check-in.
