@@ -31,6 +31,14 @@ for (const language of ['en', 'es']) {
       assert.ok(warning >= 0 && warning < nodes.findIndex(n => n['data-package-file']));
       assert.match(nodes[warning].text, language === 'en' ? /shelter.*open/ : /refugio.*abierto/);
       assert.equal(nodes.some(n => n.text === labels['item.expires']), item === report);
+      for (const [key, day] of [['item.dated', item.source.date], ['item.verified', item.verified], ['item.expires', item.expires]]) {
+        const terms = nodes.filter(n => n.tag === 'dt' && n.text === labels[key]);
+        assert.equal(terms.length, day ? 1 : 0, key);
+        if (!day) continue;
+        const value = nodes[nodes.indexOf(terms[0]) + 1];
+        assert.equal(value?.tag, 'dd', key);
+        assert.equal(value.text, ui.formatDay(day), key);
+      }
     }
     assert.ok(walk(view('report').parts).some(n => n.text === ui.formatDay(report.source.date)));
     ui.currentTime = () => Date.UTC(2024, 0, 7) / 1000;
