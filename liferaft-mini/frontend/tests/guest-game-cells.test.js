@@ -29,6 +29,11 @@ for (const language of ['en', 'es']) {
       const { place, reset, t } = board(language);
       const [status, grid] = place.children;
       const cells = grid.children;
+      for (const control of [reset, ...cells]) {
+        assert.equal(control.tag, 'button');
+        assert.equal(control.disabled, undefined);
+        assert.ok(control.tabindex === undefined || Number(control.tabindex) >= 0);
+      }
       for (const [turn, index] of moves.entries()) {
         const cell = cells[index];
         assert.notEqual(cell['aria-disabled'], 'true');
