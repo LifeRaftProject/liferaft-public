@@ -424,5 +424,20 @@ function incomingParts() {
 function fillIncoming() {
   var lower = byId('scan');
   if (lower) { lower.disabled = Boolean(cardScan || sending); }
-  if (byId('incoming')) { add(clear(byId('incoming')), incomingParts()); }
+  var panel = byId('incoming');
+  if (!panel) { return; }
+  var active = panel.ownerDocument && panel.ownerDocument.activeElement;
+  var restore = active && panel.contains(active);
+  add(clear(panel), incomingParts());
+  // Only follow a control removed by this redraw. An owner may have moved on.
+  if (!restore) { return; }
+  var next = byId('upload-pause') || byId('upload-checking');
+  if (!next && cardScan) { next = byId('upload-reconcile'); }
+  if (!next && (active.id === 'upload-file' || active.id === 'upload-discard')) { next = byId('upload-file'); }
+  if (!next) { next = byId('upload-added'); }
+  if (!next) { next = byId('upload-reconcile-scan') || (toSend ? byId('upload-send') : byId('upload-file')); }
+  if (next && !next.disabled) {
+    if (next.getAttribute('role') === 'status') { next.setAttribute('tabindex', '-1'); }
+    next.focus();
+  }
 }

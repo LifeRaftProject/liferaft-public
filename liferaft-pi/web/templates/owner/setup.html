@@ -3,6 +3,7 @@
 {% block main %}
 <h1 class="plate">{{ icon("settings") }}Where this hub is</h1>
 {% if step == 1 %}
+{% if area_changed %}<p class="flash bad" role="alert">This area could not be confirmed. Search again or enter a locality manually.</p>{% endif %}
 <p class="lead">Choose a country to review local settings, emergency numbers and offline content. You can change these later in Settings.</p>
 <form class="card narrow" method="post" action="/setup">
 <input type="hidden" name="key" value="{{ key }}">
@@ -15,11 +16,11 @@
 {% for c in countries %}<option value="{{ c.code }}"{% if c.code == country %} selected{% endif %}>{{ c.name }}</option>
 {% endfor %}</select></label>
 <label>ZIP, postal code or locality (optional)<input name="lookup" maxlength="120" autocomplete="off" spellcheck="false"></label>
-<p class="fine">Look up an exact match in a local area list. The hub does not save your search. Street address lookup is unavailable. Use a postal code or town instead.</p>
+<p class="fine">Next checks an exact match. For suggestions, enter at least three letters or digits and choose “Check beginning”. Searches stay on this hub and are not saved. Street address lookup is unavailable.</p>
 <details{% if words %} open{% endif %}><summary>Enter a locality manually</summary>
 <p class="fine">Leave the lookup blank to use this saved label. Do not enter a street address.</p>
 <label>Town, county or area (optional, only you see it)<input name="words" value="{{ words }}" maxlength="80" autocomplete="off"></label></details>
-<div class="buttons"><button>Next</button></div>
+<div class="buttons"><button>Next</button><button class="quiet" name="prefix" value="1">Check beginning</button></div>
 <p class="fine">This dashboard stays in English. The pages for guests are in English and Spanish.</p>
 </form>
 <form class="card narrow" method="post" action="/setup/later">
@@ -28,21 +29,24 @@
 <div class="buttons"><button class="quiet">Do this later</button></div>
 </form>
 {% elif step == 3 %}
-<p class="lead">Check your area in {{ country_name }}</p>
+<p class="lead">Local list for {{ country_name }} · {% if prefix %}Matches starting with your entry{% else %}Exact matches{% endif %}</p>
+<p class="fine">Some lists only cover postal prefixes. Locations are approximate. A full code is never shortened automatically.</p>
 {% if note %}<p role="status">{{ note }} Street address lookup is unavailable. Try a ZIP, postal code or town.</p>{% else %}
-<p>These are approximate locations. Confirm one to review settings. Saving keeps the area label. The search and coordinates are discarded.</p>
+<p>Confirm a locality to review settings. Saving keeps the area label. The search and coordinates are discarded.</p>
 {% for choice in choices %}
 <form class="card narrow" action="/setup" method="post">
 <input type="hidden" name="key" value="{{ key }}">
 <input type="hidden" name="country" value="{{ country }}">
 <input type="hidden" name="language" value="{{ language }}">
-<h2>{{ choice.label }}</h2>
-<p>Approximate latitude and longitude · {{ choice.point }}</p>
+<h2 id="label-{{ loop.index }}">{{ choice.label }}</h2>
+{% if choice.coarse %}<p>Approximate postal prefix only. This does not locate a street address.</p>{% endif %}
+<p id="point-{{ loop.index }}">Approximate latitude and longitude · {{ choice.point }}</p>
 {% if choice.nearby %}<p>Maps to check for this area</p>
 <ul>{% for file in choice.nearby %}<li><bdi>{{ file }}</bdi></li>{% endfor %}</ul>
 <p class="fine">The map bounds include this point. Check actual coverage before sharing.</p>
 {% else %}<p>No local map matched this point by its listed bounds.</p>{% endif %}
-<button name="words" value="{{ choice.label }}">Confirm this area</button>
+<input type="hidden" name="area" value="{{ choice.reference }}">
+<button name="words" value="{{ choice.label }}" aria-describedby="label-{{ loop.index }} point-{{ loop.index }}">Confirm this area</button>
 </form>
 {% endfor %}
 {% endif %}
@@ -64,6 +68,9 @@
 <input type="hidden" name="language" value="{{ language }}">
 <input type="hidden" name="country" value="{{ country }}">
 <input type="hidden" name="words" value="{{ words }}">
+{% if area %}<input type="hidden" name="area" value="{{ area.reference }}">
+{% if area.coarse %}<p>Approximate postal prefix only. This does not locate a street address.</p>{% endif %}
+<p>Approximate latitude and longitude · {{ area.point }}<br>Only the area label is saved. Map suggestions apply to this review only. <a href="/setup">Cancel and choose again</a></p>{% endif %}
 
 <section class="card narrow">
 <h2>Time and units</h2>
@@ -106,7 +113,7 @@
 {% endfor %}</fieldset>{% endif %}
 {% if maps %}<fieldset><legend>Street maps to share with guests</legend>
 <p class="fine">Changing country keeps your map choices. Saving shares checked maps with guests.</p>
-{% for m in maps %}<label class="pick"><input type="checkbox" name="map" value="{{ m.key }}"{% if m.on %} checked{% endif %}><span>{% if m.title %}<b>{{ m.title }}</b><br>{% endif %}<bdi>{{ m.file }}</bdi> ({{ m.size }}){% if m.review %} <b>Review before sharing</b>{% endif %}<br><small>{{ m.note }}</small></span></label>
+{% for m in maps %}<label class="pick"><input type="checkbox" name="map" value="{{ m.key }}"{% if m.on %} checked{% endif %}><span>{% if m.title %}<b>{{ m.title }}</b><br>{% endif %}<bdi>{{ m.file }}</bdi> ({{ m.size }}){% if m.review %} <b>Review before sharing</b>{% endif %}<br><small>{% if m.suggested %}<b>Suggested by bounds.</b> {% endif %}{{ m.note }}</small></span></label>
 {% endfor %}</fieldset>
 {% if preview_map %}<p><b>Coverage unverified.</b> Check your area and a familiar street before sharing. <a href="/map" target="_blank" rel="noopener">Open local maps (new tab)</a></p>{% endif %}
 {% else %}<p><b>No street maps on this hub.</b> Keep a separate map of your area until you install one.</p>{% endif %}
