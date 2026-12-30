@@ -212,7 +212,10 @@ let supply = ''
 async function inventory() {
   // Significant digits keep small nonzero quantities visible in rows, conflicts and print.
   const num = new Intl.NumberFormat(me.lang, { maximumSignificantDigits: 17 }).format
-  const { items } = await get('inventory'), m = can('inventory.edit'), now = clock(), soon = now + 60 * 86400000, low = i => i.least > 0 && i.quantity < i.least, list = items.filter(i => !supply || `${i.name} ${i.category} ${i.location}`.toLowerCase().includes(supply.toLowerCase()))
+  const { items, disabled } = await get('inventory')
+  if (disabled) return [head(t('Inventory'), t('Inventory is off. Saved supplies are kept.'),
+    can('integrations.manage') && button(t('Integrations'), () => go('integrations')))]
+  const m = can('inventory.edit'), now = clock(), soon = now + 60 * 86400000, low = i => i.least > 0 && i.quantity < i.least, list = items.filter(i => !supply || `${i.name} ${i.category} ${i.location}`.toLowerCase().includes(supply.toLowerCase()))
   const change = i => ask({ title: i?.name ?? t('New supply'), fields: [{ key: 'name', label: t('Name'), value: i?.name, max: 80 }, { key: 'category', label: t('Kind'), value: i?.category, max: 40, hint: t('For example water, food, medicine or tools') }, { key: 'location', label: t('Place'), value: i?.location, max: 80 }, { key: 'quantity', label: t('How much'), type: 'number', min: 0, step: 'any', value: i?.quantity ?? 1 }, { key: 'unit', label: t('Unit'), value: i?.unit, max: 20 }, { key: 'least', label: t('Never less than'), type: 'number', min: 0, step: 'any', value: i?.least ?? 0 }, { key: 'expires', label: t('Good until'), type: 'date', value: i?.expires ? new Date(i.expires).toISOString().slice(0, 10) : '' }, { key: 'notes', label: t('Notes'), type: 'area', value: i?.notes, max: 500 }] }, v => post('inventory/save', { ...(i ? { id: i.id } : {}), ...v })).then(r => r && done())
   const need = items.filter(i => low(i) || i.expires && i.expires < soon)
   return [head(t('Inventory'), t('Private. It is never sent to a device, a guest or a package.'), m && button(t('New supply'), () => change(), { main: true }), button(t('Print a shopping list'), () => print([h('h1', {}, t('Shopping list')), h('ul', {}, need.map(i => h('li', {}, `☐ ${i.name}${low(i) ? ` · ${num(shortfall(i))} ${i.unit}` : ` · ${t('Good until')} ${day(i.expires)}`}`)))]), { disabled: !need.length })),
@@ -251,9 +254,39 @@ async function powerPage() {
 }
 async function integrationsPage() {
   const { items } = await get('integrations'), ha = items.find(i => i.id === 'home_assistant'), fe = items.find(i => i.id === 'ferret'), state = i => line([i.tested ? t('Last read {when}', { when: when(i.tested) }) : t('Never read'), i.result && i.result !== 'good' && h('p', { class: 'error' }, word('e.' + i.result))], badge(i.enabled ? i.result === 'good' ? 'good' : i.result ? 'bad' : 'unknown' : 'unknown', i.enabled ? t('On') : t('Off')))
+  const sources = [['manual', t('Manual entry')], ['ferret', 'Ferret'], ['off', t('Off')]]
+  const choose = () => ask({
+    title: t('Inventory source'),
+    intro: t('Turning inventory off hides saved supplies without deleting them. Filters apply only to future imports.'),
+    fields: [
+      { key: 'source', type: 'select', label: t('Inventory source'), options: sources, value: fe.source },
+      { key: 'categories', type: 'area', label: t('Ferret categories, one per line'), value: fe.config.categories?.join('\n') },
+      { key: 'all', type: 'check', label: t('Import all Ferret categories instead of a list'), value: fe.enabled && !fe.config.categories?.length }
+    ]
+  }, v => post('integrations/supplies', {
+    source: v.source, revision: fe.revision, all: v.source !== 'ferret' || v.all,
+    categories: v.source === 'ferret' ? v.categories.split('\n').map(x => x.trim()).filter(Boolean) : []
+  })).then(r => r && done())
   return [head(t('Integrations'), t('Everything here is optional. Life Raft works the same without it.')),
     card('Home Assistant', h('p', {}, t('Command only reads the things you list. It can not switch anything. Use a token of a Home Assistant user without administrator rights.')), state(ha), facts([[t('Address'), ha.config.url ?? '–'], [t('Things it reads'), ha.config.entities?.join(', ') || '–'], [t('Token'), ha.has_secret ? t('Saved, never shown') : t('None')]]), h('div', { class: 'btn-row' }, button(t('Change'), () => ask({ title: 'Home Assistant', fields: [{ key: 'enabled', label: t('On'), type: 'check', value: ha.enabled }, { key: 'url', label: t('Address'), value: ha.config.url, hint: 'http://homeassistant.local:8123', max: 200 }, { key: 'entities', label: t('Things to read, one on each line'), type: 'area', hint: 'sensor.house_battery', value: ha.config.entities?.join('\n') }, { key: 'secret', label: t('Token'), type: 'password', hint: ha.has_secret ? t('Leave it empty to keep the saved one.') : null }] }, v => post('integrations/home', { enabled: v.enabled, url: v.url, entities: v.entities.split('\n').map(x => x.trim()).filter(Boolean), ...(v.secret ? { secret: v.secret } : {}) })).then(r => r && done())), button(t('Read it now'), async () => { const r = await post('integrations/read', { id: 'home_assistant' }); await tell('Home Assistant', r.items.map(x => line([h('strong', {}, x.name ?? x.entity), h('div', { class: 'muted' }, x.at ? when(x.at) : '')], x.state === null ? word('why.not_found') : `${x.state} ${x.unit}`))); show() }, { disabled: !ha.enabled }))),
-    card('Ferret', h('p', {}, t('Command reads the file import/ferret/inventory.json. It never changes anything in Ferret, and a number that you changed here is not overwritten.')), state(fe), facts([[t('Kind'), fe.config.categories?.length ? fe.config.categories.join(', ') : t('All kinds')], [t('Snapshot'), fe.snapshot_at ? [when(fe.snapshot_at), fe.stale && [' ', badge('attention', t('Old'))]] : t('never')], [t('Offline here'), t('{n} supplies', { n: fe.offline_items ?? 0 })]]), h('div', { class: 'btn-row' }, button(t('Change'), () => ask({ title: 'Ferret', fields: [{ key: 'enabled', label: t('On'), type: 'check', value: fe.enabled }, { key: 'categories', label: t('Kinds to import, one on each line (empty means all)'), type: 'area', hint: 'water\nfood\nmedicine', value: fe.config.categories?.join('\n') }] }, v => post('integrations/ferret', { enabled: v.enabled, categories: v.categories.split('\n').map(x => x.trim()).filter(Boolean) })).then(r => r && done())), button(t('Look first'), async () => { const r = await post('integrations/read', { id: 'ferret' }); await tell('Ferret', r.items.length ? r.items.map(x => line([h('strong', {}, x.name), h('div', { class: 'muted' }, [x.category, x.expires_ms && `${t('Good until')} ${day(x.expires_ms)}`].filter(Boolean).join(' · '))], `${num(x.quantity)} ${x.unit ?? ''}`.trim())) : empty(t('No supplies yet.'))); show() }, { disabled: !fe.enabled }), button(t('Read the file now'), async () => { const r = await post('integrations/import'); done(t('{a} new, {b} changed', { a: r.added, b: r.changed }) + (r.conflicts ? ` · ${t('{n} need your choice', { n: r.conflicts })}` : '')) }, { disabled: !fe.enabled }))),
+    card(t('Inventory'), line(t('Inventory source'), sources.find(([key]) => key === fe.source)?.[1]),
+      button(t('Change'), choose),
+      fe.enabled && [
+        h('p', {}, t('Command reads the file import/ferret/inventory.json. It never changes anything in Ferret, and a number that you changed here is not overwritten.')),
+        fe.revision !== 'legacy' && h('p', {}, t('Import requires an export time within the last seven days.')),
+        !fe.file_present && h('p', {}, word('e.snapshot_missing')),
+        state(fe),
+        facts([[t('Kind'), fe.config.categories?.join(', ') || t('All kinds')],
+          [t('Last imported export for this selection'), fe.snapshot_at ? [when(fe.snapshot_at), fe.stale && [' ', badge('attention', t('Old'))]] : '–'],
+          [t('Offline here'), t('{n} supplies', { n: fe.offline_items })]]),
+        h('div', { class: 'btn-row' },
+          button(t('Look first'), async () => { const r = await post('integrations/read', { id: 'ferret', revision: fe.revision })
+            const status = ['recent', 'old', 'older', 'future', 'changed'].includes(r.freshness) ? r.freshness : 'unknown'
+            await tell('Ferret', line(t('Provider export time'), r.snapshot_at ? when(r.snapshot_at) : '–'),
+              h('p', { class: status === 'recent' ? 'muted' : 'error' }, word('e.snapshot_' + status)),
+              r.items.length ? r.items.map(x => line([h('strong', {}, x.name), h('div', { class: 'muted' }, [x.category, x.expires_ms && `${t('Good until')} ${day(x.expires_ms)}`].filter(Boolean).join(' · '))], `${num(x.quantity)} ${x.unit ?? ''}`.trim())) : empty(t('No supplies yet.'))); show() }, { disabled: !fe.file_present }),
+          button(t('Read the file now'), async () => { const r = await post('integrations/import', { revision: fe.revision }); done(t('{a} new, {b} changed', { a: r.added, b: r.changed }) + (r.conflicts ? ` · ${t('{n} need your choice', { n: r.conflicts })}` : '')) }, { disabled: !fe.file_present }))
+      ]),
     card('Unraid', h('p', {}, t('Command can run on an Unraid server as a container. It does not control the server and needs no access to it.')))]
 }
 async function usersPage() {

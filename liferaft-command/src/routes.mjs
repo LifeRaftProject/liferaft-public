@@ -8,6 +8,7 @@ import { ROLES, may, weak } from './accounts.mjs'
 import { digest } from './content.mjs'
 import { diagnostics } from './system.mjs'
 import { refuse, text, name, id, whole, number, flag, one, orNull, maybe, list, any } from './check.mjs'
+import { categories, revision, source } from './supplies.mjs'
 
 const MIN = 60000, DAY = 86400000
 const phrase = text(12, 256), password = v => typeof v === 'string' && v.length <= 256
@@ -151,14 +152,18 @@ export function routes({ store, fleet, users, lib, saves, links, dirs, now, vers
   on('get packages/file', 'deployments.manage', { raw: true }, q => { const d = need(get('SELECT * FROM deployments WHERE id=? AND file IS NOT NULL', q.id), 'package_unavailable'); return { path: join(dirs.packages, d.file), name: `life-raft-${d.kind}.zip`, type: 'application/zip' } })
 
   // Supplies. Never sent to a device, and never to a guest.
-  on('get inventory', 'inventory.view', {}, () => ({ items: all('SELECT * FROM items ORDER BY category, name') }))
+  const disabled = () => links.supplies().source === 'off'
+  const requireInventory = () => { if (disabled()) refuse(409, 'integration_off') }
+  on('get inventory', 'inventory.view', {}, () => disabled() ? { disabled: true, items: [] } : ({ items: all('SELECT * FROM items ORDER BY category, name') }))
   on('inventory/save', 'inventory.edit', { shape: { id: maybe(id), name: text(1, 80), category: text(1, 40), location: text(0, 80), quantity: number(0, 1e9), unit: text(0, 20), least: number(0, 1e9), expires: orNull(whole(0, 4102444800000)), notes: text(0, 500) } }, (b, s) => {
+    requireInventory()
     const i = b.id ?? randomUUID(), v = [b.name.trim(), b.category.trim(), b.location.trim(), b.quantity, b.unit.trim(), b.least, b.expires, b.notes.trim(), now()]
     if (b.id) { if (!run('UPDATE items SET name=?,category=?,location=?,quantity=?,unit=?,least=?,expires=?,notes=?,changed=? WHERE id=?', ...v, i).changes) refuse(404, 'item_unavailable') } else run('INSERT INTO items(name,category,location,quantity,unit,least,expires,notes,changed,id) VALUES(?,?,?,?,?,?,?,?,?,?)', ...v, i)
     note(s, 'Supply saved', i); return { id: i }
   })
-  on('inventory/delete', 'inventory.edit', { shape: { id } }, (b, s) => { if (!run('DELETE FROM items WHERE id=?', b.id).changes) refuse(404, 'item_unavailable'); note(s, 'Supply deleted', b.id); return { deleted: true } })
+  on('inventory/delete', 'inventory.edit', { shape: { id } }, (b, s) => { requireInventory(); if (!run('DELETE FROM items WHERE id=?', b.id).changes) refuse(404, 'item_unavailable'); note(s, 'Supply deleted', b.id); return { deleted: true } })
   on('inventory/choose', 'inventory.edit', { shape: { id, keep: one('here', 'ferret') } }, (b, s) => {
+    requireInventory()
     const i = need(get('SELECT * FROM items WHERE id=? AND conflict IS NOT NULL', b.id), 'nothing_to_choose')
     run('UPDATE items SET quantity=?, external_quantity=?, conflict=NULL, changed=? WHERE id=?', b.keep === 'here' ? i.quantity : i.conflict, i.conflict, now(), b.id); note(s, 'Quantity chosen', b.id, b.keep); return { chosen: true }
   })
@@ -179,9 +184,17 @@ export function routes({ store, fleet, users, lib, saves, links, dirs, now, vers
   // Connections to other programs
   on('get integrations', 'integrations.manage', {}, () => ({ items: ['home_assistant', 'ferret'].map(i => links.shown(i)) }))
   on('integrations/home', 'integrations.manage', { shape: { enabled: flag, url: text(1, 200), entities: list(text(3, 90, /^[a-z_]+\.[a-z0-9_]{1,80}$/), 30), secret: maybe(text(0, 1000)) }, recent: true, secret: true }, (b, s) => { const r = links.save('home_assistant', b.enabled, { url: b.url, entities: b.entities }, b.secret); note(s, 'Home Assistant saved', '', b.enabled ? 'on' : 'off'); return r })
+  on('integrations/supplies', 'integrations.manage', { recent: true, shape: { source, revision, categories, all: flag } }, (b, s) => {
+    if (b.all !== (b.categories.length === 0)) refuse(400, 'supplies_categories')
+    const r = links.save('ferret', b.source === 'ferret', {
+      source: b.source, revision: b.revision, categories: b.source === 'ferret' ? [...new Set(b.categories.map(x => x.trim()))] : []
+    })
+    note(s, 'Supplies saved', '', b.source)
+    return r
+  })
   on('integrations/ferret', 'integrations.manage', { shape: { enabled: flag, categories: maybe(list(text(1, 40), 30)) }, recent: true }, (b, s) => { const categories = [...new Set((b.categories ?? []).map(x => x.trim()).filter(Boolean))]; const r = links.save('ferret', b.enabled, { categories }); note(s, 'Ferret saved', '', b.enabled ? 'on' : 'off'); return r })
-  on('integrations/read', 'integrations.manage', { shape: { id: one('home_assistant', 'ferret') }, wait: true, free: true }, async b => { const l = await links.read(b.id); return { items: l.slice(0, 50), count: l.length } })
-  on('integrations/import', 'integrations.manage', { shape: {}, wait: true }, async (b, s) => { const r = await links.importItems(); note(s, 'Ferret snapshot read', '', JSON.stringify(r)); return r })
+  on('integrations/read', 'integrations.manage', { shape: { id: one('home_assistant', 'ferret'), revision: maybe(revision) }, wait: true, free: true }, async b => { const l = await links.read(b.id, b.revision); return b.id === 'ferret' ? l : { items: l.slice(0, 50), count: l.length } })
+  on('integrations/import', 'integrations.manage', { shape: { revision: maybe(revision) }, wait: true }, async (b, s) => { const r = await links.importItems(b.revision); note(s, 'Ferret snapshot read', '', JSON.stringify(r)); return r })
 
   // People
   const person = u => need(get('SELECT * FROM users WHERE id=?', u), 'user_unavailable')
