@@ -24,6 +24,8 @@ cannot confirm that a route is safe or a shelter is open.
 
 ## Walk through the essentials
 
+Tick each row you review. Circle any gaps so you can choose one to fix.
+
 - [ ] **Water and food.** Check drinking water, food that needs no cooking
   and a way to open it. Include dietary needs.
 - [ ] **Light and power.** Find the flashlights, batteries and charging
