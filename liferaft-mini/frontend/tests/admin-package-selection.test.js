@@ -75,3 +75,41 @@ for (const [language, message] of [
     assert.deepEqual(await select(good), [false, '', good]);
   });
 }
+
+// Keep payload bytes and sizes constant while varying only the declared names.
+function namedPack(id, paths) {
+  const sha256 = require('node:crypto').createHash('sha256').update(Buffer.alloc(1)).digest('hex');
+  const files = ['index.json', ...paths].map(path => ({ path, size: 1, sha256 }));
+  const json = Buffer.from(JSON.stringify({
+    schema: 'liferaft.content-manifest/1', id, version: '1.0.0', title: { en: 'Fixture' },
+    publisher: 'Fixture', created: '2026-01-01', visibility: 'private', dependencies: [],
+    compatibility: { products: ['mini'], min_mini: '0.1.0' }, index: 'index.json', files
+  }));
+  const header = Buffer.alloc(16);
+  header.write('LRPACK01');
+  header.writeUInt32LE(json.length, 8);
+  return new Blob([header, json, Buffer.alloc(files.length)]);
+}
+
+for (const language of ['en', 'es']) {
+  for (const [id, paths] of [
+    ['-bad', []], ['Bad', []], ['a'.repeat(41), []],
+    ['town', ['a'.repeat(97)]], ['town', ['Manifest.JSON']], ['town', ['MANIFEST.SIG']],
+    ['town', ['Index.JSON']], ['town', ['Book.txt', 'Book.txt']],
+    ['town', ['Reading/A.TXT', 'reading/a.txt']], ['town', ['Maps./one.png']],
+    ['town', ['Reading//one.txt']], ['town', ['Book.']]
+  ]) {
+    test(language + ' / block incompatible names and recover: ' + [id, ...paths].join(', '), async () => {
+      const labels = require('../src/locales/admin.' + language);
+      const select = chooser(key => labels[key]);
+      const good = namedPack('a'.repeat(40), ['Reading/Guide.PdF', 'b'.repeat(96), 'Other/Guide.PdF']);
+      assert.deepEqual(await select(good), [false, '', good]);
+      const [disabled, message, retained] = await select(namedPack(id, paths));
+      assert.equal(disabled, true);
+      assert.equal(retained, undefined);
+      assert.equal(message, labels['upload.names']);
+      assert.match(message, language === 'en' ? /publisher.*corrected/ : /proveedor.*corregido/);
+      assert.deepEqual(await select(good), [false, '', good]);
+    });
+  }
+}

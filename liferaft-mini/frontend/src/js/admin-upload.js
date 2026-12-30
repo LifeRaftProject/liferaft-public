@@ -17,6 +17,22 @@ function looksLikeManifest(one) {
         typeof file.sha256 === 'string' && /^[0-9a-f]{64}$/.test(file.sha256);
     }) && one.files.some(function (file) { return file.path === one.index; }));
 }
+/* Match the Mini's package ID and card filename rules. Compare folded names
+   only for collisions. The index and payload paths retain their original case. */
+function miniPackNamesFit(manifest) {
+  if (!/^[a-z0-9][a-z0-9-]{0,39}$/.test(manifest.id)) { return false; }
+  var names = ['manifest.json', 'manifest.sig'];
+  return manifest.files.every(function (file) {
+    if (file.path.length > 96 || !file.path.split('/').every(function (part) {
+      return /^[A-Za-z0-9_-][A-Za-z0-9_.-]*$/.test(part) && part.slice(-1) !== '.';
+    })) { return false; }
+    var name = file.path.toLowerCase();
+    if (names.indexOf(name) !== -1) { return false; }
+    names.push(name);
+    return true;
+  });
+}
+
 /* Read with FileReader, which older phones have. */
 function bytesOf(blob) {
   return new Promise(function (resolve, reject) {
@@ -66,6 +82,7 @@ function readPack(file, current, selection) {
       if (!looksLikeManifest(manifest)) { no(t('upload.not_pack')); }
       if (manifest.compatibility.products.indexOf('mini') === -1) { no(t('upload.other_product')); }
       if (16 + manifestLength + signatureLength + manifest.files.reduce(function (sum, one) { return sum + one.size; }, 0) !== file.size) { no(t('upload.incomplete')); }
+      if (!miniPackNamesFit(manifest)) { no(t('upload.names')); }
       return checkSmallPack(file, 16 + manifestLength + signatureLength, manifest, current, selection);
     });
   });

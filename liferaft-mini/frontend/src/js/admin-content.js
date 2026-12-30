@@ -2,6 +2,7 @@
 
 var packageLists = {};   /* what each package holds, by the sha-256 of its manifest */
 var listsBusy = false;
+var queuedLists = null;
 
 function languageName(code) {
   try { return new Intl.DisplayNames([language], { type: 'language' }).of(code); } catch (e) { return code; }
@@ -13,7 +14,11 @@ function mapsOf(items) { return items.filter(function (item) { return item.kind 
 
 /* Lists are read one after another: the Mini reads them from the card. */
 function readLists() {
-  if (listsBusy || !owner.state || owner.tab !== 'content' || contentCardCapability() === 'no') { return; }
+  if (!owner.state || owner.tab !== 'content' || contentCardCapability() === 'no') { return; }
+  if (cardScan && cardScan.id === 'content-message') { return; }
+  if (listsBusy) { queuedLists = packageLists; return; }
+  var cache = packageLists;
+  queuedLists = null;
   var next = owner.state.content.packages.filter(function (one) { return one.state !== 'damaged' && !packageLists[one.manifest_sha256]; })[0];
   if (!next) { return; }
   listsBusy = true;
@@ -21,8 +26,13 @@ function readLists() {
     if (index.package !== next.id || index.version !== next.version) { throw new Problem('invalid', 200); }
     return { items: index.items };
   }).then(null, function () { return { problem: true }; }).then(function (known) {
-    packageLists[next.manifest_sha256] = known;
     listsBusy = false;
+    // A manual scan replaces the cache. Only resume if the new list requested a read.
+    if (cache !== packageLists) {
+      if (queuedLists === packageLists) { readLists(); }
+      return;
+    }
+    cache[next.manifest_sha256] = known;
     showList(next);
     readLists();
   });
@@ -48,15 +58,19 @@ function storageSummary() {
     if (storage.state === 'none') { return parts; }
   }
   parts.push(el('p', { text: t('storage.' + storage.state) }));
-  if (storage.state !== 'ok' || storage.total_bytes === null || storage.free_bytes === null) { return parts; }
+  if (storage.state !== 'ok') { return parts; }
+  /* The card scan and the free-space measurement can succeed independently. */
+  var measured = Number.isFinite(storage.total_bytes) && Number.isFinite(storage.free_bytes);
   var known = content.packages.filter(function (one) { return one.state !== 'damaged'; }).map(function (one) { return packageLists[one.manifest_sha256]; }).filter(function (list) { return list && !list.problem; });
   var items = everything(known.map(function (list) { return list.items; }));
   var languages = languagesOf(items);
   var maps = mapsOf(items);
-  parts.push(el('progress', { max: String(storage.total_bytes), value: String(storage.total_bytes - storage.free_bytes), 'aria-label': t('content.bar') }));
+  if (measured) {
+    parts.push(el('progress', { max: String(storage.total_bytes), value: String(storage.total_bytes - storage.free_bytes), 'aria-label': t('content.bar') }));
+  }
   parts.push(facts([
-    [t('content.free'), t('content.space', { free: formatBytes(storage.free_bytes), total: formatBytes(storage.total_bytes) })],
-    [t('content.used'), formatBytes(content.packages.reduce(function (sum, one) { return sum + one.size_bytes; }, 0))],
+    [t('content.free'), measured ? t('content.space', { free: formatBytes(storage.free_bytes), total: formatBytes(storage.total_bytes) }) : t('reason.unknown')],
+    [t('content.used'), content.unreadable ? t('reason.unknown') : formatBytes(content.packages.reduce(function (sum, one) { return sum + one.size_bytes; }, 0))],
     languages.length ? [t('content.all_languages'), languages.join(', ')] : null,
     maps.length ? [t('content.all_maps'), maps.join(', ')] : null
   ]));
@@ -176,8 +190,10 @@ function packageRows() {
   var list = owner.state.content.packages;
   if (!list.length) {
     var state = owner.state.status.storage.state;
-    if (capability === 'unverified' && state !== 'ok') { return [el('p', { text: t('content.unavailable') })]; }
-    return [el('p', { text: t(state === 'ok' ? 'content.empty' : 'storage.' + state) })];
+    var message = 'content.unavailable';
+    if (state === 'ok' && !owner.state.content.unreadable) { message = 'content.empty'; }
+    if (state !== 'ok' && capability !== 'unverified') { message = 'storage.' + state; }
+    return [el('p', { text: t(message) })];
   }
   return list.map(function (one) {
     var place = el('p', { 'class': 'message', hidden: true });

@@ -19,9 +19,11 @@ function shape(o, keys) {
 function parse(raw) {
   check(typeof raw === "string" && raw.length <= 131072);
   const s = JSON.parse(raw);
-  shape(s, ["version", "storage", "resources", "areas"]);
-  check(s.version === 1 && Array.isArray(s.resources) && s.resources.length <= 96 &&
+  const live = s?.version === 2;
+  shape(s, ["version", "storage", "resources", "areas", ...(live ? ["mapsIncluded"] : [])]);
+  check((s.version === 1 || live) && Array.isArray(s.resources) && s.resources.length <= 96 &&
     Array.isArray(s.areas) && s.areas.length <= 24);
+  if (live) check(typeof s.mapsIncluded === "boolean" && (s.mapsIncluded || !s.areas.length));
   const keys = ["capacity", "free", "reserve", "other"];
   shape(s.storage, keys);
   const { capacity, free } = s.storage;
@@ -29,12 +31,19 @@ function parse(raw) {
     (capacity > 0 && (free === null || free <= capacity))));
   const index = new Map();
   for (const r of s.resources) {
-    shape(r, ["id", "title", "provider", "goal", ...costs]);
+    shape(r, ["id", "title", "provider", "goal", ...costs, ...(live ? ["installed", "guest", "indexNote"] : [])]);
     check(typeof r.id === "string" && /^[a-z0-9_-]{1,64}$/.test(r.id) && !index.has(r.id) &&
       text(r.title, 120) && typeof r.provider === "string" && Object.hasOwn(providers, r.provider) &&
       typeof r.goal === "string" && Object.hasOwn(goals, r.goal) &&
       (r.goal === "maps") === (r.provider === "pmtiles") && costs.every(k => amount(r[k])));
     if (r.provider === "kolibri") check(costs.every(k => r[k] === null));
+    if (live) {
+      check(Number.isSafeInteger(r.installed) && r.installed > 0 && r.local === 0 && r.network === 0 &&
+        r.work === null && r.retention === null && ["selected", "outside", "review"].includes(r.guest));
+      if (r.provider === "pmtiles") check(s.mapsIncluded && r.installed <= 512 * 1024 * 1024 && text(r.indexNote, 140));
+      else check(r.indexNote === null && ((r.provider === "kiwix" && r.goal === "learn") ||
+        (r.provider === "local" && r.goal === "files")));
+    }
     index.set(r.id, r);
   }
   for (const area of s.areas) {
@@ -79,7 +88,9 @@ function budget(s, d) {
   const need = known.local + known.work + known.retention + sum([reserve, other]);
   const left = free === null ? null : BigInt(free) - need;
   const complete = !unknown && ![capacity, free, reserve, other].includes(null);
-  return { ...known, need, left, unknown, complete };
+  const installed = sum(rows.map(r => r.installed));
+  const display = k => missing || rows.some(r => r[k] === null) ? null : known[k];
+  return { ...known, need, left, unknown, complete, installed, display };
 }
 const bytes = n => n === null ? "Unknown" : BigInt(n).toLocaleString("en") + " B";
 function compact(n) {
@@ -114,14 +125,22 @@ function mount(root, s) {
       bar.value = Math.min(capacity, capacity - free + Number(b.need));
     }
     numbers.replaceChildren();
+    if (s.version === 2) numbers.append(el("p", "Selected files already on Hub · " + bytes(b.installed)),
+      el("p", "Each file entry counts once. Physical disk use may differ."));
     for (const [label, n] of [["Capacity", capacity], ["Free now", free], ["System reserve", reserve],
-      ["Other reservations", other], ["New files", b.local], ["Working space", b.work],
-      ["Extra space for the previous copy", b.retention], ["Network transfer", b.network], ["Known space needed", b.need],
+      ["Other reservations", other], ["New files", b.display("local")], ["Working space", b.display("work")],
+      ["Extra space for the previous copy", b.display("retention")], ["Network transfer", b.display("network")], ["Known space needed", b.need],
       [b.complete ? "Remaining after plan" : "Remaining after known costs", b.left]])
       numbers.append(el("p", label + " · " + bytes(n)));
     numbers.append(el("p", b.unknown ? b.unknown + " incomplete items. Totals include known amounts only." :
       "Network transfer is separate. Shared resources count once."));
   }
+  const guest = { selected: "Selected in Share", outside: "Outside guest selection", review: "Awaiting review in Share" };
+  const link = (box, title, href) => {
+    const a = el("a", title);
+    a.href = href;
+    box.append(a);
+  };
   function comparison(box, files) {
     const panel = el("dialog");
     const title = "Compare resource sources";
@@ -129,7 +148,9 @@ function mount(root, s) {
     content.append(el("p", "Compare each edition separately. Check its terms and the reader before copying."));
     for (const r of files) {
       const row = el("section", null, "kit-source");
-      row.append(el("bdi", r.title), el("p", providers[r.provider]),
+      row.append(el("bdi", r.title), el("p", providers[r.provider]));
+      if (s.version === 2) row.append(el("p", "On Hub · " + bytes(r.installed), "fine"));
+      row.append(
         el("p", "New space · " + bytes(r.local) + " · Network · " + bytes(r.network), "fine"),
         el("p", r.provider === "kiwix" ? "Check the archive date and open a page in the offline reader." :
           r.provider === "kolibri" ? "Channel listing only. Lessons require a separate compatible service." :
@@ -187,9 +208,16 @@ function mount(root, s) {
       for (const [id, label] of Object.entries(goals)) choice(box, "goals", id, label);
     } else if (d.step === 1) {
       const box = group(d.goals.includes("maps") ? "Suggested · Saved map areas" : "Saved map areas", s.areas.length ?
-        "Use one or more. A linked map still needs an offline coverage check." : "No saved areas. You can continue without maps.");
-      s.areas.forEach((a, i) => choice(box, "areas", i, a.name + " · " + a.radius + " " + a.unit +
-        (a.resource === null ? " · File needed" : " · Linked privately")));
+        "Select areas for this draft. Check coverage offline, including the edges." :
+        s.mapsIncluded === false ? "Area checks skipped. Restart planning to include saved areas." :
+        "No saved areas. You can continue without maps.");
+      if (s.mapsIncluded === false) link(box, "Restart planning", "/library/kit");
+      s.areas.forEach((a, i) => {
+        const map = s.resources.find(r => r.id === a.resource);
+        choice(box, "areas", i, a.name + " · " + a.radius + " " + a.unit +
+          (map ? " · " + map.title : " · No map linked"));
+        if (map?.indexNote) box.append(el("p", compact(BigInt(map.installed)) + " on Hub · " + map.indexNote, "fine"));
+      });
     } else if (d.step === 2) {
       const files = s.resources.filter(r => r.goal !== "maps");
       const box = group("Choose editions", files.length ? "Check copying rights and the exact edition before preparation." :
@@ -197,16 +225,32 @@ function mount(root, s) {
       if (files.length > 1) comparison(box, files);
       for (const r of files) {
         choice(box, "picks", r.id, (d.goals.includes(r.goal) ? "Suggested · " : "") + r.title);
-        box.append(el("p", providers[r.provider] + " · New space " + bytes(r.local), "fine"));
+        box.append(el("p", providers[r.provider] + (s.version === 2 ?
+          " · On Hub " + compact(BigInt(r.installed)) : " · New space " + bytes(r.local)), "fine"));
       }
     } else {
       const box = group("Private checklist", "Keep the last working copy until its replacement is verified, indexed and tested offline. Recheck rights if terms change.");
       if (!rows.length && !areas.length) box.append(el("p", "Nothing selected."));
-      for (const a of areas) box.append(el("p", a.name + " · " + a.radius + " " + a.unit +
-        (a.resource === null ? " · Find a map" : " · Check edges and place search")));
+      for (const a of areas) {
+        const map = rows.find(r => r.id === a.resource);
+        box.append(el("p", a.name + " · " + a.radius + " " + a.unit + " · " + (map ? map.title : "No map linked")));
+      }
+      if (areas.length) link(box, areas.some(a => a.resource === null) ? "Prepare a regional map" :
+        "Review map files and indexes", "/library/prepare?source=maps");
+      if (s.version === 2 && rows.length) box.append(el("p",
+        "Share choices are a snapshot. Test access from a guest device after sharing.", "fine"));
       for (const r of rows) {
-        box.append(el("bdi", r.title + " · " + providers[r.provider]), el("p",
-          r.provider === "kolibri" ? "Blocked until a compatible package exists." :
+        box.append(el("bdi", r.title + " · " + providers[r.provider]));
+        if (s.version === 2) {
+          box.append(el("p", "On Hub · " + bytes(r.installed), "fine"), el("p", guest[r.guest], "fine"));
+          if (r.provider === "pmtiles") {
+            box.append(el("p", "SHA-256 matches the saved link. The listed bounds include the selected centers.", "fine"),
+              el("p", r.indexNote, "fine"), el("p", "Coverage unverified. Check edges and zoom levels offline.", "fine"));
+          } else {
+            box.append(el("p", "File length matches the catalog. Contents and search unverified.", "fine"),
+              el("p", r.provider === "kiwix" ? "Open an article offline in the reader." : "Open the file offline.", "fine"));
+          }
+        } else box.append(el("p", r.provider === "kolibri" ? "Blocked until a compatible package exists." :
           "Offline use unverified · Network " + bytes(r.network) + " · New space " + bytes(r.local), "fine"));
       }
       const prefs = rows.filter(eligible);
@@ -215,6 +259,7 @@ function mount(root, s) {
         for (const r of prefs) choice(updates, "notices", r.id, r.title + " · " + providers[r.provider]);
       }
       page.append(el("p", "No space reserved. Review the source and approve each transfer separately. Guest sharing remains a separate decision."));
+      if (rows.length) link(page, "Review guest choices", "/share");
     }
     const nav = el("div", null, "buttons");
     if (d.step) nav.append(button("Back", d.step - 1));

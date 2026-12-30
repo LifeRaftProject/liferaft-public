@@ -162,3 +162,39 @@ for (const language of ['en', 'es']) {
     }
   });
 }
+
+for (const language of ['en', 'es']) {
+  test(language + ' / unknown card space does not hide scan results or imply an empty card', () => {
+    const { ui, labels } = content(language, 'yes', 'ok');
+    const { storage } = ui.owner.state.status;
+    const catalog = ui.owner.state.content;
+    ui.t = (key, args) => labels[key]?.replace(/\{(\w+)\}/g, (_, name) => args[name]);
+    ui.t2 = (key, n) => ui.t(key + (n === 1 ? '.one' : '.many'), { n });
+    ui.formatBytes = bytes => { assert.ok(Number.isFinite(bytes)); return bytes + ' B'; };
+    storage.total_bytes = storage.free_bytes = null;
+    for (const n of [1, 3]) {
+      catalog.unreadable = n;
+      const parts = ui.storageSummary();
+      assert.ok(parts.some(node => node.text === ui.t2('content.unreadable', n)));
+      assert.equal(parts.some(node => node.tag === 'progress'), false);
+      assert.equal(parts.flat().find(row => row[0] === labels['content.free'])[1], labels['reason.unknown']);
+      assert.equal(parts.flat().find(row => row[0] === labels['content.used'])[1], labels['reason.unknown']);
+      assert.equal(ui.packageRows()[0].text, labels['content.unavailable']);
+    }
+    storage.total_bytes = 100;
+    storage.free_bytes = 80;
+    assert.equal(ui.packageRows()[0].text, labels['content.unavailable']);
+    assert.ok(ui.storageSummary().some(node => node.tag === 'progress'));
+    storage.total_bytes = storage.free_bytes = null;
+    catalog.unreadable = 0;
+    assert.equal(ui.packageRows()[0].text, labels['content.empty']);
+    catalog.packages = [{ state: 'private', size_bytes: 41 }];
+    assert.equal(ui.storageSummary().flat().find(row => row[0] === labels['content.used'])[1], '41 B');
+    storage.total_bytes = 100;
+    storage.free_bytes = 0;
+    const measured = ui.storageSummary();
+    assert.equal(measured.find(node => node.tag === 'progress').value, '100');
+    assert.equal(measured.flat().find(row => row[0] === labels['content.free'])[1],
+      ui.t('content.space', { free: '0 B', total: '100 B' }));
+  });
+}

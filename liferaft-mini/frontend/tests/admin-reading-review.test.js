@@ -127,3 +127,58 @@ for (const language of ['en', 'es']) {
     assert.ok(!review(ui.packageRows()[1]));
   });
 }
+
+for (const order of ['index first', 'scan first']) {
+  for (const outcome of ['offline', 'success', 'scan failed']) {
+    test('manual card scan supersedes an older index read: ' + order + ', ' + outcome, async () => {
+      const pack = { id: 'fixture', version: '1.0.0', state: 'private', manifest_sha256: 'a'.repeat(64) };
+      const requests = [], nodes = { 'content-message': { id: 'content-message' }, scan: {} };
+      const list = { querySelector: () => nodes.details };
+      Object.assign(nodes, { 'package-list': list, details: {}, 'storage-summary': {} });
+      const ui = vm.createContext({
+        PANELS: {}, owner: { tab: 'content', pauseGeneration: 0, state: {
+          device: { capabilities: { card: 'yes' } }, content: { packages: [pack] }
+        } },
+        byId: id => nodes[id], formatDay: String, pick: title => title.en, explain: () => 'Offline',
+        el: (tag, attrs) => ({ tag, ...attrs }), t: (key, args) => args?.list || key, say(node, text) { node.text = text; },
+        clear(node) { node.children = []; return node; }, add(node, children) { node.children = children; },
+        send(method, path) {
+          return new Promise((resolve, reject) => requests.push({ method, path, resolve, reject }));
+        }
+      });
+      for (const name of ['admin-upload', 'admin-content']) {
+        vm.runInContext(fs.readFileSync(path.join(__dirname, '../src/js', name + '.js'), 'utf8'), ui);
+      }
+      ui.packageRows = ui.storageSummary = () => [];
+      const flush = () => new Promise(resolve => setImmediate(resolve));
+      const index = title => ({ package: pack.id, version: pack.version, items: [{ kind: 'map', languages: ['en'], title: { en: title }, license: 'Fixture' }] });
+      ui.readLists();
+      ui.scanContentCard();
+      ui.readLists(); // Panel redraw while the scan is pending.
+      const finishIndex = () => outcome === 'offline' ? requests[0].reject({ kind: 'offline' }) : requests[0].resolve(index('Earlier'));
+      const finishScan = () => outcome === 'scan failed' ? requests[1].reject({ kind: 'offline' }) : requests[1].resolve();
+      const [first, second] = order === 'index first' ? [finishIndex, finishScan] : [finishScan, finishIndex];
+      first();
+      await flush();
+      assert.equal(requests.length, 2);
+      assert.equal(ui.packageLists[pack.manifest_sha256], undefined);
+      second();
+      await flush();
+      if (outcome === 'scan failed') {
+        assert.equal(nodes['content-message'].text, 'Offline');
+        assert.equal(ui.packageLists[pack.manifest_sha256], undefined);
+        assert.equal(requests.length, 2);
+        return;
+      }
+      assert.deepEqual(requests.map(r => [r.method, r.path]), [
+        ['GET', 'package-index/fixture'], ['POST', 'packages/scan'], ['GET', 'package-index/fixture']
+      ]);
+      assert.equal(ui.packageLists[pack.manifest_sha256], undefined);
+      requests[2].resolve(index('Current'));
+      await flush();
+      assert.ok(nodes.details.children.some(node => node.text === 'Current'));
+      assert.equal(requests.length, 3);
+      assert.equal(pack.state, 'private');
+    });
+  }
+}

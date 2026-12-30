@@ -172,6 +172,7 @@
   "upload.updates": "Mismo ID de paquete que la versión {version} de la tarjeta. El envío puede reemplazar esa copia.",
   "upload.replaces": "Reemplaza el envío sin terminar de {title}",
   "upload.not_pack": "Elija un archivo de paquete .lrpack válido para la Mini de una fuente de confianza. Aquí no se admiten archivos sueltos ni ZIP.",
+  "upload.names": "La Mini no admite el identificador del paquete o alguno de los nombres de archivo. Pida al proveedor un archivo .lrpack corregido. Cambiar el nombre del paquete no lo soluciona.",
   "upload.other_product": "Este paquete no indica compatibilidad con la Mini. Pida al proveedor un archivo .lrpack para la Mini.",
   "upload.incomplete": "El archivo está incompleto. Consígalo otra vez.",
   "upload.full": "Revise el espacio en la tarjeta y el límite de paquetes. Compruebe los paquetes instalados antes de volver a intentarlo.",
