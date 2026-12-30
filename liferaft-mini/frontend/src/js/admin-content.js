@@ -166,7 +166,14 @@ PANELS.content = function () {
   return [
     card(t('content.core'), details),
     card(capability === 'unverified' ? t('part.card') : t('content.storage'), [el('div', { id: 'storage-summary' }, storageSummary())]),
-    card(t('upload.title'), [el('div', { id: 'incoming' }, incomingParts()), uploadPlace]),
+    card(t('upload.title'), [
+      el('details', {}, [
+        el('summary', { text: t('upload.source') }),
+        el('p', { text: t('upload.local') }),
+        el('p', { text: t('upload.planning') })
+      ]),
+      el('div', { id: 'incoming' }, incomingParts()), uploadPlace
+    ]),
     checkMessage, retry,
     card(t('content.card'), [
       el('p', { text: t('content.text') }), el('div', { id: 'package-list', 'class': 'rows' }, packageRows()), place,
