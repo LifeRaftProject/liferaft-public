@@ -504,6 +504,7 @@
   "plan.notes.matches": "Se muestran {count} de {total} notas.",
   "plan.notes.no_match": "No hay notas que coincidan.",
   "plan.notes.kept": "La Mini guarda las 24 notas más nuevas.",
+  "plan.copy.warning": "La copia incluye los suministros y todas las notas guardadas en un archivo de texto sin cifrar. Manténgalo privado.",
   "plan.save": "Guardar una copia",
   "plan.saved": "Se solicitó la descarga. Compruebe que el archivo de suministros y notas aparece en las descargas de su navegador. Manténgalo privado.",
   "plan.clear": "Borrar todas las notas",

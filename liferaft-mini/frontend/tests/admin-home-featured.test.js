@@ -145,3 +145,37 @@ test('home featured: retry success does not steal focus when the owner moved to 
  retry.focus();retry.events.click();f.get('home-name').focus();f.load();await settle();
  assert.equal(f.document.activeElement,f.get('home-name'));assert.equal(f.writes.length,0);
 });
+
+for (const lang of ['en', 'es']) {
+  test('home featured ' + lang + ': distinguish matching titles without publishing a package', async () => {
+    const f = fixture(lang);
+    const packages = f.c.owner.state.content.packages;
+    packages[0].version = '1.0.0';
+    packages.push({ ...packages[0], id: 'other' });
+    f.open();
+    const choices = () => f.labels(1).filter(([value]) => value.startsWith('package:'));
+    const before = choices();
+    assert.equal(before.length, 2);
+    assert.notEqual(before[0][1], before[1][1]);
+    for (const [value, label] of before) {
+      assert.ok(label.includes('[' + value.slice(8) + ']'));
+      assert.ok(label.includes('1.0.0'));
+      assert.ok(label.includes(packages[0].title[lang]));
+      assert.ok(label.includes(f.c.t('state.private')));
+    }
+    f.select(1).value = 'package:other';
+    f.select(1).focus();
+    packages[1] = { ...packages[1], version: '2.0.0' };
+    f.load();
+    await settle();
+    assert.ok(choices()[1][1].includes('2.0.0'));
+    assert.equal(f.document.activeElement, f.select(1));
+    assert.equal(f.select(1).value, 'package:other');
+    assert.equal(f.writes.length, 0);
+    f.get('home-form').events.submit({ preventDefault() {} });
+    await settle();
+    assert.deepEqual(f.writes.map(w => [w.method, w.route]), [['PUT', 'home']]);
+    assert.deepEqual(Array.from(f.writes[0].body.featured), ['guide:retired', 'package:other']);
+    assert.ok(packages.every(one => one.state === 'private'));
+  });
+}

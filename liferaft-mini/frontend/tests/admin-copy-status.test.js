@@ -66,6 +66,7 @@ for (const plan of [true, false]) {
       clearTimeout() {},
       call(method, url) {
         requests.push([method, url]);
+        if (url.endsWith('/notes-before/2')) return Promise.resolve({ notes: [], older: null });
         if (method === 'DELETE' || url.endsWith('/state')) return new Promise(() => {});
         return url.endsWith('/supplies') ? Promise.resolve({ supplies: [] }) : delayed;
       },
@@ -79,7 +80,7 @@ for (const plan of [true, false]) {
     if (plan) ui.savePlanCopy();
     else ui.exportBoard();
     return { ui, cleanup, labels, statuses, requests, clicks, signedOut, reject, redraw() { place = {}; },
-      finish() { resolve({ notes: [], messages: [], older: null }); } };
+      finish(older = null) { resolve({ notes: [], messages: [], older }); } };
   }
   for (const lang of ['en', 'es']) {
     test(script + ' shows a private warning after a delayed click exception (' + lang + ')', async () => {
@@ -92,6 +93,22 @@ for (const plan of [true, false]) {
       assert.deepEqual(h.statuses.slice(1), [[h.labels['backup.download_failed'], 'bad']]);
       assert.deepEqual(h.requests, (plan ? ['supplies', 'notes'] : ['messages']).map(key => ['GET', '/api/v1/admin/' + key]));
     });
+  }
+  if (plan) {
+    for (const change of ['current', 'panel', 'sign-out', 'new token', 'same-token login']) {
+      test('supplies copy reads older notes only for its original session and panel / ' + change, async () => {
+        const h = fixture('en');
+        if (change === 'panel') h.redraw();
+        if (change === 'sign-out') h.ui.signOut();
+        if (change === 'new token') h.ui.owner.token = 'replacement';
+        if (change === 'same-token login') h.ui.signedIn({ token: h.ui.owner.token, idle_seconds: 900 });
+        h.finish(2);
+        await new Promise(resolve => setImmediate(resolve));
+        const older = h.requests.filter(([, url]) => url.includes('/notes-before/'));
+        assert.deepEqual(older, change === 'current' ? [['GET', '/api/v1/admin/notes-before/2']] : []);
+        assert.equal(h.clicks.length, change === 'current' ? 1 : 0);
+      });
+    }
   }
   test(script + ' skips a stale copy after the panel is replaced', async () => {
     const h = fixture('en');

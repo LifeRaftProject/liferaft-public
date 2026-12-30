@@ -12,6 +12,12 @@ function panel() {
   const walk = node => node ? [node, ...node.children.flatMap(walk)] : [];
   const el = (tag, attrs, children) => ({
     tag, ...attrs, children: [].concat(children || []),
+    get firstChild() { return this.children[0]; },
+    getAttribute(key) { return this[key] ?? null; },
+    querySelectorAll(selector) {
+      const [, key] = selector.match(/^\[([\w-]+)\]$/);
+      return walk(this).filter(n => n[key] !== undefined);
+    },
     setAttribute(key, value) { this[key] = value; },
     focus() { document.activeElement = this; },
     get isConnected() { return walk(list).includes(this); },
@@ -114,4 +120,42 @@ test('Cancel never focuses Delete for a replacement with the same ID', async () 
   click(list.querySelector('[data-testid="confirm-no"]'));
   assert.equal(find('data-package')['data-state'], 'changed');
   assert.equal(ui.document.activeElement, title);
+});
+
+for (const [action, status] of [['publish', 'private'], ['withdraw', 'checking'], ['delete', 'private']]) {
+  test('a verification poll preserves focus on the same ' + action + ' action only', async () => {
+    const { ui, state, calls, replies, find, title, draft } = panel();
+    ui.owner.state = state(status);
+    ui.fillPackages();
+    const key = 'data-' + action;
+    const first = find(key);
+    first.focus();
+    ui.readCheckState();
+    replies.shift().resolve(state(status));
+    await settle();
+    assert.notEqual(first, find(key));
+    assert.equal(ui.document.activeElement, find(key));
+    const replacement = state(status);
+    replacement.content.packages[0].manifest_sha256 = 'b'.repeat(64);
+    ui.readCheckState();
+    replies.shift().resolve(replacement);
+    await settle();
+    assert.equal(ui.document.activeElement, title);
+    assert.equal(ui.toSend, draft);
+    assert.deepEqual(calls.map(c => c[0]), ['GET', 'GET']);
+  });
+}
+
+test('a completed publish never focuses Withdraw or steals outside focus', async () => {
+  for (const outside of [false, true]) {
+    const { ui, state, calls, replies, find, click, title } = panel();
+    click(find('data-publish'));
+    const field = ui.el('input');
+    if (outside) field.focus();
+    replies.shift().resolve(state('checking'));
+    await settle();
+    assert.ok(find('data-withdraw'));
+    assert.equal(ui.document.activeElement, outside ? field : title);
+    assert.deepEqual(calls.map(c => c[0]), ['PUT']);
+  }
 });

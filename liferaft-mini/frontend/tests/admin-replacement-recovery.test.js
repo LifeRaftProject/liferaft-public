@@ -80,12 +80,24 @@ for (const language of ['en', 'es']) {
           ui.fillIncoming();
           assert.equal(nodes['upload-send'].textContent, labels['upload.send']);
           ui.toSend.manifest.id = upload.id;
+          const storage = ui.owner.state.status.storage;
+          storage.total_bytes = 128 * 1024 * 1024;
+          storage.free_bytes = 8 * 1024 * 1024 - 1;
           ui.owner.state.content.incoming.received = 899;
           ui.fillIncoming();
           assert.equal(nodes['upload-send'].textContent, labels['upload.go_on']);
+          assert.ok(nodes['upload-chosen'].textContent.includes(ui.t('upload.short', { size: '2 B' })));
           assert.equal(nodes['upload-unfinished'].text, ui.t('upload.partial', { title: 'Replacement 2.0.0', ...ui.uploadAmounts(899, 900) }));
           ui.owner.state.content.incoming.received = upload.total;
           ui.fillIncoming();
+          assert.equal(nodes['upload-send'].textContent, labels['content.scan']);
+          // With nothing left to send, the action only checks the card.
+          const chosen = nodes['upload-chosen'].textContent;
+          assert.match(chosen, /Replacement 2\.0\.0/);
+          assert.ok(!chosen.includes(ui.t('upload.short', { size: '1 B' })), chosen);
+          storage.free_bytes += 1024;
+          ui.fillIncoming();
+          assert.equal(nodes['upload-chosen'].textContent, chosen);
           assert.equal(nodes['upload-send'].textContent, labels['content.scan']);
           assert.equal(requests.length, 2);
           nodes['upload-send'].on.click();

@@ -15,6 +15,16 @@ function reading(one, unit) {
 }
 function clockText(time) { return time.unix === null ? t('time.unknown') : formatTime(time.unix) + (time.quality === 'estimated' ? ' (' + t('quality.ESTIMATED') + ')' : ''); }
 
+function overviewCardStatus(state) {
+  var support = state.device.capabilities && state.device.capabilities.card;
+  var storage = state.status.storage.state;
+  if (support === 'no') { return t('storage.unsupported'); }
+  if (support === 'unverified') {
+    return t('storage.unverified') + (storage === 'none' ? '' : ' · ' + t('storage.' + storage));
+  }
+  return t('storage.' + storage);
+}
+
 /* Runs a request that has no form, and shows its result in place. */
 function press(place, work, good) {
   say(place, t('working'), 'busy');
@@ -34,7 +44,7 @@ var PANELS = {
       waiting.length ? el('p', { 'class': 'callout caution' }, el('a', { href: '#messages', text: waiting.join(' · ') })) : null,
       card(null, [facts([
         [t('fact.mini'), state.device.label], [t('fact.version'), state.device.firmware], [t('hotspot.name'), state.hotspot.ssid + ' (' + t('access.' + state.hotspot.access) + ')'],
-        [t('power.mode'), t('mode.' + state.power.mode)], [t('fact.battery'), reading(state.status.power.battery_percent, '%')], [t('fact.card'), t('storage.' + state.status.storage.state)],
+        [t('power.mode'), t('mode.' + state.power.mode)], [t('fact.battery'), reading(state.status.power.battery_percent, '%')], [t('fact.card'), overviewCardStatus(state)],
         [t('fact.time'), clockText(state.status.time)], [t('region.number'), state.region.emergency_number || t('region.unset')],
         [t('tab.notices'), formatNumber(state.announcements.length)], [t('fact.packages'), formatNumber(state.content.packages.filter(function (one) { return one.state === 'public'; }).length) + ' / ' + formatNumber(state.content.packages.length)]
       ])]),

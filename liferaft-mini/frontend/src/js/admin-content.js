@@ -143,6 +143,8 @@ function fillPackages() {
   }
   /* Polls replace the rows. Keep only reviews of the very same manifest. */
   var list = byId('package-list'), opened = [], focused = null;
+  var active = list.firstChild && document.activeElement;
+  var actionKey = active && active.getAttribute && active.getAttribute('data-package-focus');
   function reviews(visit) {
     if (list.firstChild) { Array.prototype.forEach.call(list.querySelectorAll('[data-review]'), visit); }
   }
@@ -158,7 +160,12 @@ function fillPackages() {
     if (opened.indexOf(key) !== -1) { detail.open = true; }
     if (key === focused) { target = detail.firstChild; }
   });
-  if (focused) { (target || byId('tab-title')).focus(); }
+  if (actionKey) {
+    Array.prototype.forEach.call(list.querySelectorAll('[data-package-focus]'), function (button) {
+      if (button.getAttribute('data-package-focus') === actionKey) { target = button; }
+    });
+  }
+  if (focused || actionKey) { (target || byId('tab-title')).focus(); }
   add(clear(byId('storage-summary')), storageSummary());
   readLists();
 }
@@ -184,10 +191,11 @@ function packageRows() {
         byId('content-message').focus();
       }, quietly);
     }
+    var focusKey = one.id + ':' + one.manifest_sha256;
     var packageName = pick(one.title) + ' ' + one.version + ' [' + one.id + ']';
-    var action = one.state === 'public' || one.state === 'checking' ? el('button', { type: 'button', 'class': 'btn quiet', 'data-withdraw': one.id, text: t('content.withdraw'), 'aria-label': t('content.withdraw') + ' ' + packageName, on: { click: function () { set('private'); } } })
-      : canPublishPackage(one) ? el('button', { type: 'button', 'class': 'btn', 'data-publish': one.id, text: t('content.publish'), 'aria-label': t('content.publish') + ' ' + packageName, on: { click: function () { set('public'); } } }) : null;
-    var removal = el('button', { type: 'button', 'class': 'btn quiet', 'data-delete': one.id, text: t('content.delete'), 'aria-label': t('content.delete') + ' ' + packageName, on: { click: function () {
+    var action = one.state === 'public' || one.state === 'checking' ? el('button', { type: 'button', 'class': 'btn quiet', 'data-withdraw': one.id, 'data-package-focus': 'withdraw:' + focusKey, text: t('content.withdraw'), 'aria-label': t('content.withdraw') + ' ' + packageName, on: { click: function () { set('private'); } } })
+      : canPublishPackage(one) ? el('button', { type: 'button', 'class': 'btn', 'data-publish': one.id, 'data-package-focus': 'publish:' + focusKey, text: t('content.publish'), 'aria-label': t('content.publish') + ' ' + packageName, on: { click: function () { set('public'); } } }) : null;
+    var removal = el('button', { type: 'button', 'class': 'btn quiet', 'data-delete': one.id, 'data-package-focus': 'delete:' + focusKey, text: t('content.delete'), 'aria-label': t('content.delete') + ' ' + packageName, on: { click: function () {
       askFirst(ask, t('content.delete_ask', { title: packageName, size: formatBytes(one.size_bytes) }), t('content.delete_yes'), remove, function () {
         /* Verification may have finished while this prompt held back the list redraw. */
         if (!ask.isConnected || !owner.state || owner.state.content.packages === list) { return; }
