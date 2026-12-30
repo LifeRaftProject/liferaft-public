@@ -10,3 +10,27 @@ test('unique planned entries and unconfigured IDs',()=>{
  a.equal(readiness('fictional-x',cap,{...d,id:'fictional-x'}),'unconfigured');
  a.equal(readiness('kiwix',cap,{...d,id:'other'}),'unconfigured');
 });
+test('missing or invalid capacity is unknown before comparing limits',()=>{
+ for(const field of ['ram_total','storage_free']){
+  const missing={...cap};
+  delete missing[field];
+  a.equal(readiness('kiwix',missing,d),'unknown',field);
+  for(const value of [undefined,null,NaN,Infinity,-Infinity,-1,'1000','',false,{},[]]){
+   a.equal(readiness('kiwix',{...cap,[field]:value},d),'unknown',field+' '+String(value));
+  }
+ }
+ a.equal(readiness('kiwix',{...cap,ram_total:0,storage_free:NaN},d),'unknown');
+});
+test('zero is measured and finite boundaries retain their meaning',()=>{
+ for(const field of ['ram_total','storage_free']){
+  for(const value of [0,499.5])a.equal(readiness('kiwix',{...cap,[field]:value},d),'resources');
+  for(const value of [500,500.5])a.equal(readiness('kiwix',{...cap,[field]:value},d),'review-required');
+ }
+});
+test('identity, platform and power still take precedence over missing capacity',()=>{
+ const missing={product:'pi',architecture:'arm64',power:'normal'};
+ a.equal(readiness('kiwix',missing,null),'unconfigured');
+ a.equal(readiness('kiwix',{...missing,product:'mini'},d),'unsupported');
+ a.equal(readiness('kiwix',{...missing,architecture:'other'},d),'unsupported');
+ a.equal(readiness('kiwix',{...missing,power:'emergency'},d),'power');
+});
