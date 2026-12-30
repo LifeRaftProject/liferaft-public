@@ -120,7 +120,18 @@ function packageRows() {
     var action = one.state === 'public' || one.state === 'checking' ? el('button', { type: 'button', 'class': 'btn quiet', 'data-withdraw': one.id, text: t('content.withdraw'), 'aria-label': t('content.withdraw') + ' ' + packageName, on: { click: function () { set('private'); } } })
       : canPublishPackage(one) ? el('button', { type: 'button', 'class': 'btn', 'data-publish': one.id, text: t('content.publish'), 'aria-label': t('content.publish') + ' ' + packageName, on: { click: function () { set('public'); } } }) : null;
     var removal = el('button', { type: 'button', 'class': 'btn quiet', 'data-delete': one.id, text: t('content.delete'), 'aria-label': t('content.delete') + ' ' + packageName, on: { click: function () {
-      askFirst(ask, t('content.delete_ask', { title: packageName, size: formatBytes(one.size_bytes) }), t('content.delete_yes'), remove);
+      askFirst(ask, t('content.delete_ask', { title: packageName, size: formatBytes(one.size_bytes) }), t('content.delete_yes'), remove, function () {
+        /* Verification may have finished while this prompt held back the list redraw. */
+        if (!ask.isConnected || !owner.state || owner.state.content.packages === list) { return; }
+        var rows = byId('package-list');
+        if (!rows || rows.querySelector('[role="alertdialog"]')) { return; }
+        fillPackages();
+        var same = owner.state.content.packages.some(function (entry) {
+          return entry.id === one.id && entry.manifest_sha256 === one.manifest_sha256;
+        });
+        var target = same && rows.querySelector('[data-delete="' + one.id + '"]');
+        (target || byId('tab-title')).focus();
+      });
     } } });
     return el('article', { 'class': 'package', 'data-package': one.id, 'data-state': one.state }, [
       el('h3', { text: packageName, lang: pickLanguage(one.title) }), el('p', {}, el('span', { 'class': 'tag state-' + one.state, text: t('state.' + one.state) + (one.state === 'checking' ? ' (' + one.checked_files + '/' + one.files + ')' : '') })),

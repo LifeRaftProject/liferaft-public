@@ -85,11 +85,15 @@ Check the [board profile](DEVICE_COMPATIBILITY.md) and [FAT32 package rules](CON
 The XIAO ESP32-S3 Sense profile has emulator evidence only. Built-in guides
 work without a card.
 
-**Do not start a memory-card write with the Windows Installer**, even if
-a write button appears. Card writing has not been qualified. Keep your
-original files on the PC. Selecting documents does not export a transferable
-Mini package. If a write is already in progress, keep the card connected
-until it finishes. Treat failed or uncertain results as unverified and do not retry.
+In the [current Windows Installer source](../liferaft-installer/README.md#mini-memory-cards),
+**Mini memory card availability** is information only. The Installer does
+not scan for cards, stage documents, write to a Mini card or export a
+transferable Mini package. Keep your original files on the PC.
+
+**Do not start a memory-card write with an older Installer**, even if it
+offers a write button. If a write is already in progress, keep the card
+connected until it finishes. Treat failed or uncertain results as unverified.
+Do not retry or publish that copy.
 
 - [ ] **Complete Mini package on a phone.** Save the compatible `.lrpack`
   before switching networks. Join the Mini's owner Wi-Fi. On the owner page,

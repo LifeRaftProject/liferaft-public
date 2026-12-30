@@ -183,7 +183,7 @@ function guestCard(access) {
 function printGuestCard() { document.body.classList.add('print-card'); window.print(); setTimeout(function () { document.body.classList.remove('print-card'); }, 500); }
 
 /* Asks before something that can't be taken back. No browser window, because small Wi-Fi windows block those. */
-function askFirst(place, text, yes, action) {
+function askFirst(place, text, yes, action, onCancel) {
   var launcher = document.activeElement;
   add(clear(place), el('div', { 'class': 'callout caution', role: 'alertdialog', 'aria-label': text }, [
     el('p', { text: text }),
@@ -191,6 +191,7 @@ function askFirst(place, text, yes, action) {
       el('button', { type: 'button', 'class': 'btn danger', 'data-testid': 'confirm-yes', text: yes, on: { click: function () { clear(place); action(); } } }),
       el('button', { type: 'button', 'class': 'btn quiet', 'data-testid': 'confirm-no', text: t('cancel'), on: { click: function () {
         clear(place);
+        if (onCancel) { onCancel(); }
         if (launcher && launcher.isConnected) { launcher.focus(); }
       } } })
     ])
