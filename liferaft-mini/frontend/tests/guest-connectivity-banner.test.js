@@ -711,3 +711,50 @@ for (const start of ['saved', 'storage']) {
     assert.deepEqual(requests, [['GET', ui.CATALOG]]);
   });
 }
+
+for (const language of ['en', 'es']) {
+  test(language + ' / empty maps keep the guide route focused through offline and incomplete checks', () => {
+    const { ui, nodes, walk } = sharedGuest();
+    ui.language = language;
+    ui.TEXT[language] = { ...require('../src/locales/common.' + language), ...require('../src/locales/guest.' + language) };
+    ui.location.hash = '#view=maps';
+    ui.known.guides[language] = { guides: [{ id: 'demo', section: 'guides', title: 'Fixture', summary: 'Demo' }] };
+    ui.call = () => assert.fail('navigation must not start a request');
+    const make = ui.el;
+    ui.el = (...args) => {
+      const node = make(...args);
+      node.focus = () => { ui.document.activeElement = node; };
+      return node;
+    };
+    nodes['page-title'] = ui.el('h1');
+    ui.clear = node => { node.children = []; return node; };
+    const list = nodes['maps-results'] = ui.topicView('maps').parts[0];
+    list.contains = node => walk(list).includes(node);
+    list.setAttribute = (key, value) => { list[key] = value; };
+    list.querySelectorAll = selector => {
+      assert.equal(selector, 'a[href]');
+      return walk(list).filter(n => n.href);
+    };
+    const link = () => walk(list).find(n => n.href === '#view=guides');
+    link().focus();
+    const catalog = ui.known.catalog;
+    const entry = { id: 'fixture', version: '1.0.0' };
+    for (const [state, status] of [['saved', 'saved'], ['loading', 'loading'], ['none', 'unreachable'], ['live', 'incomplete']]) {
+      ui.known.state = state;
+      ui.known.catalog = state === 'none' ? null : catalog;
+      if (state === 'live') {
+        catalog.content.storage = 'ok';
+        catalog.packages = [entry];
+        ui.known.packages[ui.packageKey(entry)] = { problem: true, items: [] };
+      }
+      ui.updateMaps();
+      assert.ok(walk(list).some(n => n['data-state'] === status));
+      assert.equal(walk(list).some(n => n['data-testid'] === 'maps-retry'), status !== 'loading');
+      assert.ok(!walk(list).some(n => n.href?.startsWith('#item=')));
+      assert.equal(link()?.text, ui.t('guide.builtin'));
+      assert.equal(ui.document.activeElement, link());
+    }
+    ui.location.hash = link().href;
+    assert.ok(walk(ui.topicView(ui.readRoute().value).parts).some(n => n.href === '#guide=demo'));
+  });
+}
