@@ -79,6 +79,11 @@ for(const lang of ['en','es']){
   assert.deepEqual(f.picks(),['','guide:retired','guide:retired','package:sample']);
   assert.ok(f.labels(0).some(([v,label])=>v==='guide:sample-guide'&&label.includes(lang==='en'?'Sample guide':'Guía de ejemplo')));
   assert.ok(f.labels(0).some(([v])=>v==='guide:retired'));assert.equal(f.document.activeElement,f.select(0));
+  const retired=f.labels(2).filter(([value])=>value==='guide:retired');
+  assert.equal(retired.length,1);
+  const fallback=retired[0][1].trim();
+  assert.ok(fallback && !/^(undefined|null)$/i.test(fallback));
+  assert.ok(!f.labels(2).some(([value,label])=>value==='' && label.trim()===fallback));
   assert.deepEqual(f.body().featured,['guide:retired','package:sample']);assert.equal(f.writes.length,0);
  });
  test(`home featured ${lang}: delayed initial response keeps selections, focus and four slots`,async()=>{
