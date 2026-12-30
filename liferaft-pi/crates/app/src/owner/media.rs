@@ -12,7 +12,7 @@ use axum::response::Response;
 use axum::routing::get;
 use liferaft_core::catalog::{Item, Kind};
 use liferaft_core::content::Group;
-use liferaft_core::own::Media;
+use liferaft_core::own::{HEADROOM, Media};
 use minijinja::{Value, context};
 use std::sync::{Arc, LazyLock};
 
@@ -62,7 +62,14 @@ async fn page(State(owner): App, axum::Extension(who): Who, Query(q): Query<Fiel
             .iter()
             .map(|(name, tracks)| context! { name, tracks => tracks.iter().map(track).collect::<Vec<_>>() })
             .collect();
-        context! { audio => list(Media::Audio), video => list(Media::Video), folders, more => drive.more }
+        let total = library.catalog.iter().filter(|i| of(i).is_some()).try_fold(0u64, |n, i| n.checked_add(i.bytes));
+        let free = hub.own().and_then(|own| super::own::available(own.folder()));
+        context! {
+            audio => list(Media::Audio), video => list(Media::Video), folders, more => drive.more,
+            media_total => total.map(super::own::space_label),
+            remaining => free.map(|n| super::own::space_label(n.saturating_sub(HEADROOM))),
+            reserve => web::size(HEADROOM), at_reserve => free.is_some_and(|n| n <= HEADROOM),
+        }
     };
     let empty = || context! { audio => (), video => (), folders => (), more => false };
     let found = tokio::task::spawn_blocking(look).await.unwrap_or_else(|_| empty());

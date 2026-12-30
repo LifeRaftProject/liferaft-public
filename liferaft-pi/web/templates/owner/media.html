@@ -5,6 +5,10 @@
 {% block main %}
 <h1 class="plate">{{ icon("media") }}Music and videos</h1>
 <p class="lead">Play local recordings or check what you have for a lesson. Library formats and sizes come from the last scan. Playback on a learner’s device is unverified.</p>
+<p>{% if media_total %}<b>Library media · {{ media_total }}</b> at last scan, excluding USB. {% endif %}
+{% if remaining %}Room for new files · {{ remaining }} after the {{ reserve }} reserve.
+{% else %}No free space confirmed. <a href="/library/own">Check file storage</a>.{% endif %}</p>
+{% if at_reserve %}<p>The hub needs the remaining space. <a href="/library/own">Review saved files</a> before adding more. Keep a separate copy of anything you need.</p>{% endif %}
 <details id="lessons"><summary><b>Check a lesson offline</b></summary>
 <ol>
 <li>Match each recording to the lesson and edition. Check the source, credits and permission to share each file. Keep any required license with your materials.</li>
@@ -25,7 +29,7 @@
 {% endif %}
 </div>
 {% if not quiet and not audio and not video and not folders %}<p>There is nothing to play yet.</p>{% endif %}
-<p class="buttons"><a class="button quiet" href="/library/own">Add a file to the memory card</a></p>
+{% if remaining and not at_reserve %}<p class="buttons"><a class="button quiet" href="/library/own">Add a file to the memory card</a></p>{% endif %}
 <h2>What works</h2>
 <dl class="facts">
 <dt>Sound</dt><dd>MP3, M4A and M4B, without copy protection.</dd>

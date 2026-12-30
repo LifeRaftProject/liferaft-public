@@ -28,6 +28,20 @@ function checkCopy(copy, expected) {
     throw Error('Installer smoke copy differs from the package folder');
 }
 
+// The caller takes responsibility for cleanup only after staging succeeds.
+function stageSmokeCopy(out, expected, tempRoot) {
+  const work = fs.mkdtempSync(path.join(tempRoot, 'Life Raft test '));
+  const copy = path.join(work, 'copy');
+  try {
+    fs.cpSync(out, copy, { recursive: true });
+    checkCopy(copy, expected);
+    return { work, copy };
+  } catch (error) {
+    fs.rmSync(work, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 });
+    throw error;
+  }
+}
+
 // Windows PowerShell and .NET read the builder's own ZIP without extracting it.
 // Names and paths are data on stdin, never interpolated into the command.
 const verify = String.raw`
@@ -107,4 +121,4 @@ function packVerified(base, name, expected) {
   }
 }
 
-module.exports = { inventory, checkCopy, checkZip, packVerified };
+module.exports = { inventory, checkCopy, stageSmokeCopy, checkZip, packVerified };

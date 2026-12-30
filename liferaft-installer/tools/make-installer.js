@@ -6,7 +6,7 @@
  */
 'use strict';
 const fs = require('node:fs'), path = require('node:path'), os = require('node:os'), http = require('node:http'), { spawn, spawnSync } = require('node:child_process');
-const { inventory, checkCopy, packVerified } = require('./verify-installer-zip');
+const { inventory, stageSmokeCopy, packVerified } = require('./verify-installer-zip');
 const { sha, HOME, open } = require('../lib/tools'), firmware = require('../lib/firmware');
 const HERE = path.join(__dirname, '..'), ROOT = path.join(HERE, '..'), at = process.argv.indexOf('--out');
 const which = process.argv.indexOf('--firmware'), pack = firmware.load(which > 0 ? process.argv[which + 1] : path.join(HOME, 'installer', 'firmware'));
@@ -60,8 +60,7 @@ const expected = inventory(out);
 
 /* Start it the way another PC would: another folder, no developer tools on the path. */
 (async () => {
-  const work = fs.mkdtempSync(path.join(os.tmpdir(), 'Life Raft test ')), copy = path.join(work, 'copy'); fs.cpSync(out, copy, { recursive: true });
-  checkCopy(copy, expected);
+  const { work, copy } = stageSmokeCopy(out, expected, os.tmpdir());
   const p = spawn('cmd.exe', ['/d', '/c', 'Install Life Raft.cmd'], { cwd: copy, windowsHide: true, env: { SystemRoot: process.env.SystemRoot, PATH: path.join(process.env.SystemRoot, 'System32'), TEMP: work, TMP: work, LOCALAPPDATA: path.join(work, 'local'), USERPROFILE: work, LR_NO_BROWSER: '1' } });
   let text = ''; p.stdout.on('data', (b) => { text += b; }); p.stderr.on('data', (b) => { text += b; });
   try {
