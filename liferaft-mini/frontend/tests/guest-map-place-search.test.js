@@ -48,3 +48,40 @@ test('Map place searches respect expiration and withdrawal', () => {
   guest.known.catalog.packages = [];
   assert.equal(guest.searchPresentation('Clinic').hits.length, 0);
 });
+
+for (const language of ['en', 'es']) {
+  test(language + ' / equally titled maps show their declared areas before opening', () => {
+    const { guest, item } = openCatalog();
+    const entry = guest.known.catalog.packages[0];
+    const other = structuredClone(item);
+    guest.known.catalog.region = { country: null, emergency_number: null };
+    const areas = [{ en: 'Juniper Basin', es: 'Cuenca Enebro' }, { en: 'Amber Ridge', es: 'Sierra Ámbar' }];
+    item.map.area = areas[0];
+    other.id = 'other-map';
+    other.map.area = areas[1];
+    guest.known.packages[guest.packageKey(entry)].items = [item, other];
+    const labels = require('../src/locales/guest.' + language);
+    Object.assign(guest, {
+      language, pick: value => value?.[language] || value?.en || '',
+      pickLanguage: value => value?.[language] ? language : 'en',
+      t: key => labels[key] || key, t2: key => key, icon: () => null, formatBytes: String,
+      el: (tag, attrs, children) => ({ tag, ...attrs, children: [].concat(children || []) })
+    });
+    const walk = nodes => nodes.flatMap(n => n ? [n, ...walk(n.children)] : []);
+    const links = nodes => walk(nodes).filter(n => n.href?.startsWith('#item='));
+    const text = link => walk([link]).map(n => n.text).filter(Boolean).join(' ');
+    const query = language === 'en' ? 'Clinic' : 'Clínica';
+    for (const parts of [guest.mapsView().parts, guest.searchView(query).parts]) {
+      const cards = links(parts);
+      assert.equal(cards.length, 2);
+      for (const [i, map] of [item, other].entries()) {
+        const card = cards.find(n => n.href === '#item=' + entry.id + '/' + map.id);
+        assert.ok(text(card).includes(areas[i][language]), text(card));
+        assert.ok(!text(card).includes(areas[1 - i][language]));
+        assert.ok(text(card).includes(guest.pick(entry.title)));
+      }
+    }
+    delete item.map;
+    assert.ok(!text(links(guest.mapsView().parts)[0]).includes(areas[0][language]));
+  });
+}

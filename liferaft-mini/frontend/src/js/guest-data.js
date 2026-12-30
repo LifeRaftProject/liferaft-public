@@ -150,12 +150,15 @@ function findGuide(id) {
 function packageKey(entry) { return entry.id + '@' + entry.version; }
 function contentPath(id, file) { return 'content/' + id + '/' + file; }
 
+/* Remember interrupted reads separately from completed indexes and failures. */
+var pendingAttempts = {};
+
 /* A live readable catalog can withdraw a package or identify a changed
    publication even when its version string is reused. A saved catalog or an
    unreadable card is not evidence of withdrawal; keep its cached entries until
    a readable catalog can establish what is current. */
 function reconcilePackageIndexes(before, after) {
-  if (after.content.storage !== 'ok') { return; }
+  if (after.content.storage !== 'ok') { pendingAttempts = {}; return; }
   var keepKeys = {};
   if (before && before.content.storage === 'ok' && before.boot === after.boot) {
     after.packages.forEach(function (entry) {
@@ -166,6 +169,9 @@ function reconcilePackageIndexes(before, after) {
           JSON.stringify(prior.title) === JSON.stringify(entry.title)) { keepKeys[key] = true; }
     });
   }
+  Object.keys(pendingAttempts).forEach(function (key) {
+    if (!keepKeys[key]) { delete pendingAttempts[key]; }
+  });
   Object.keys(known.packages).forEach(function (key) {
     if (!keepKeys[key]) { delete known.packages[key]; }
   });
@@ -175,20 +181,23 @@ function reconcilePackageIndexes(before, after) {
 function loadPackages(mine) {
   var waiting = known.catalog.packages.filter(function (entry) { return !known.packages[packageKey(entry)] || known.packages[packageKey(entry)].problem; });
   /* A refresh can interrupt the queue after several timeouts. Try unread
-     indexes first, then the oldest failures, without changing display order. */
+     indexes first, then the oldest attempts, without changing display order. */
   var route = typeof readRoute === 'function' && readRoute();
   var requested = route && route.name === 'item' && route.value.split('/')[0];
-  function lastFailure(entry) {
-    var loaded = known.packages[packageKey(entry)];
+  function lastAttempt(entry) {
+    var key = packageKey(entry);
+    if (pendingAttempts[key]) { return pendingAttempts[key]; }
+    var loaded = known.packages[key];
     /* Open a bookmarked item first once. Failed reads return to the usual queue. */
     if (!loaded && entry.id === requested) { return -1; }
     return loaded && loaded.failedGeneration || 0;
   }
-  waiting.sort(function (a, b) { return lastFailure(a) - lastFailure(b); });
+  waiting.sort(function (a, b) { return lastAttempt(a) - lastAttempt(b); });
   return waiting.reduce(function (before, entry) {
     return before.then(function () {
       if (mine !== generation) { return null; }
       var key = packageKey(entry);
+      pendingAttempts[key] = mine;
       return call('GET', contentPath(entry.id, entry.index), { answer: 'content-index.json', timeout: 20000, signal: running ? running.signal : null }).then(function (index) {
         if (mine !== generation) { return; }
         if (index.package !== entry.id || index.version !== entry.version) { throw new Problem('invalid', 200); }
@@ -198,6 +207,7 @@ function loadPackages(mine) {
         known.packages[key] = { items: [], problem: problem, failedGeneration: mine };
       }).then(function () {
         if (mine !== generation) { return; }
+        delete pendingAttempts[key];
         delete known.packageLoading[key];
         changed('packages');
       });
@@ -243,6 +253,14 @@ function guideText(guide) {
   }).join(' ');
 }
 
+/* Map coverage comes from the published index, independent of guest location. */
+function packageListingLabel(found) {
+  var item = found.item, title = pick(found.entry.title);
+  var area = item.kind === 'map' && item.map && pick(item.map.area);
+  if (!area || area === title || area === pick(item.title) || area === pick(item.summary)) { return title; }
+  return area + ' · ' + title;
+}
+
 function searchEntries() {
   var out = [];
   var document = currentGuides();
@@ -260,7 +278,7 @@ function searchEntries() {
     }
     out.push({
       href: '#item=' + found.entry.id + '/' + found.item.id, title: pick(found.item.title), summary: pick(found.item.summary),
-      words: words.join(' '), text: '', kind: pick(found.entry.title)
+      words: words.join(' '), text: '', kind: packageListingLabel(found)
     });
   });
   currentNotices().forEach(function (notice) {

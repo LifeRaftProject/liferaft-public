@@ -36,7 +36,19 @@ async function request(devices, type, fixed) {
   const ok = await ask({ title: word('action.' + type), intro: h('div', { class: 'stack' }, a.types[type].risk && note(word('risk.' + type), 'warn'), list, h('p', {}, t('It only counts as done when the device says so.'))), ok: t('Ask {n} devices', { n: can.length }), danger: a.types[type].risk }, () => post('actions/queue', { device_ids: can.map(x => x.device_id), type, params }))
   if (ok) done(t('It is waiting for the device.'))
 }
-const actionLine = (a, name) => line([h('strong', {}, word('action.' + a.type)), name && ` · ${name}`, h('div', { class: 'muted' }, `${a.created_by} · ${when(a.created)}`, ['queued', 'sent', 'accepted'].includes(a.state) ? ` · ${t('until {when}', { when: when(a.expires) })}` : a.ended ? ` · ${when(a.ended)}` : '', a.detail ? ` · ${word('why.' + a.detail)}` : '', a.attempts > 1 ? ` · ${t('{n} tries', { n: a.attempts })}` : '')], badge(a.state), a.state === 'queued' && can('actions.queue') && button(t('Cancel'), async () => { await post('actions/cancel', { id: a.id }); done(t('Cancelled.')) }))
+const expiryTime = at => Number.isSafeInteger(at) && at > 0 && at <= 8640000000000000
+const actionTime = (a, at) => a.state === 'expired' && !expiryTime(at) ? word('unknown') : when(at)
+function expiryReason(a) {
+  if (!expiryTime(a.created) || !expiryTime(a.expires) || a.created >= a.expires)
+    return t('Request expired. Outcome unknown.')
+  if (a.detail === 'never_sent' && a.attempts === 0 && a.sent_at === null)
+    return t('Expired before Command offered the request.')
+  if (a.detail === 'no_answer' && Number.isSafeInteger(a.attempts) && a.attempts > 0 &&
+      Number.isSafeInteger(a.sent_at) && a.created <= a.sent_at && a.sent_at < a.expires)
+    return t('No final report arrived before expiry. Check the device before retrying.')
+  return t('Request expired. Outcome unknown.')
+}
+const actionLine = (a, name) => line([h('strong', {}, word('action.' + a.type)), name && ` · ${name}`, h('div', { class: 'muted' }, `${a.created_by} · ${actionTime(a, a.created)}`, ['queued', 'sent', 'accepted'].includes(a.state) ? ` · ${t('until {when}', { when: when(a.expires) })}` : a.ended ? ` · ${actionTime(a, a.ended)}` : '', a.state === 'expired' ? ` · ${expiryReason(a)}` : a.detail ? ` · ${word('why.' + a.detail)}` : '', a.attempts > 1 ? ` · ${t('{n} tries', { n: a.attempts })}` : '')], badge(a.state), a.state === 'queued' && can('actions.queue') && button(t('Cancel'), async () => { await post('actions/cancel', { id: a.id }); done(t('Cancelled.')) }))
 
 async function dashboard() {
   const r = await get('readiness'), c = r.contact
