@@ -71,6 +71,12 @@ activity itself works offline in a compatible player.
   history, geography, math and science. Use a noncommercial license only where
   the item explicitly carries it. Check the [terms](https://www.coreknowledge.org/terms-of-use/)
   and separate permissions for third-party material before sharing.
+- For older learners, the [Open Textbook Library](https://open.umn.edu/opentextbooks/)
+  lists higher-education math, science and history textbooks. Its
+  [catalog metadata](https://open.umn.edu/opentextbooks/discovery) is CC0,
+  but each book has its own license. Choose a complete PDF or EPUB from
+  the linked publisher and check the exact edition, attribution, sharing
+  terms and reading level. A downloaded book does not track lesson progress.
 - For CK-12, share a link only. Under the [terms and curriculum license](https://help.ck12.org/hc/en-us/articles/51042851054235-CK-12-Terms-of-Use),
   aggregators need permission to redistribute materials. Skip automatic imports.
   A link alone won't work offline.
