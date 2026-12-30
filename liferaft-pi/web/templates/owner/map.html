@@ -17,4 +17,12 @@
 {% elif own_start %}<p class="fine">You always measure from <b>{{ own_start }}</b>. {% if for_guests %}Guests do too, so they can see that place.{% else %}Guests don't see that. They measure from {{ region.name }}.{% endif %}</p>
 <button class="quiet">Measure from {{ region.name }} again</button>{% endif %}
 </form>
+{% if m.picked and not radio %}
+<form method="post" action="/setup/plans">
+<input type="hidden" name="key" value="{{ key }}">
+<input type="hidden" name="center" value="{{ m.from.at }}">
+<button class="quiet" name="action" value="center">Plan a radius around this point</button>
+<p class="fine">Opens a private plan. Unsaved changes on this page will be lost.</p>
+</form>
+{% endif %}
 {% endblock %}

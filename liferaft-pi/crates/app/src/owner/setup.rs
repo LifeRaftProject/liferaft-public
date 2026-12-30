@@ -27,11 +27,14 @@ use std::sync::Arc;
 
 #[path = "area.rs"]
 mod area;
+#[path = "plans.rs"]
+mod plans;
 
 pub fn routes() -> Router<Arc<Owner>> {
     Router::new()
         .route("/setup", get(first).post(second))
         .route("/setup/save", post(save))
+        .route("/setup/plans", get(plans::index).post(plans::update))
         .route("/setup/later", post(later))
         .layer(axum::Extension(area::Latest::default()))
 }
