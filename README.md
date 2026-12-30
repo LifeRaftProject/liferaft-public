@@ -1,10 +1,12 @@
 # Life Raft
 
-An offline-first resource hub for emergencies, outages, travel and community use. Created by Robel.
+Open-source software for keeping information available when the internet is not. Designed for emergencies, outages, travel and community use. Created by Robel.
 
-Phones nearby open guides, maps and messages in their browser, over Wi-Fi that needs no internet, no account and no app.
+Run Life Raft on your own hardware. Guests can use the local Wi-Fi network and a web browser to access the guides, maps and other resources the owner has prepared and shared, without an internet connection or a Life Raft account. Available features depend on the edition and hardware. The public website provides information, setup guides and download links; its browser demo uses fictional data and does not connect visitors to one another.
 
-**Joining as a guest?** [Open the guest quick guide](liferaft-docs/GUEST_QUICK_START.md).
+**[Choose your edition](liferaft-docs/EDITION_COMPARISON.md) · [Setup and downloads](INSTALL.md) · [User guides](https://liferaft.page/docs/) · [Try the browser demo](https://liferaft.page/demo/)**
+
+**Joining a local Life Raft as a guest?** [Open the guest quick guide](liferaft-docs/GUEST_QUICK_START.md).
 
 | Product | Folder | What it is |
 | --- | --- | --- |
@@ -14,6 +16,8 @@ Phones nearby open guides, maps and messages in their browser, over Wi-Fi that n
 | Life Raft Command | `liferaft-command` | Optional server for your own network that looks after several hubs |
 
 Every hub and Mini works on its own. Command is never required.
+
+**Choose → Set up → Prepare content → Connect offline.** Start with the [hardware guide](liferaft-docs/DEVICE_COMPATIBILITY.md), follow [installation and first start](INSTALL.md), and use the [regional content checklist](liferaft-docs/REGIONAL_CONTENT_CHECKLIST.md) before sharing resources with guests. Check [current availability and limitations](#state-of-the-project) before choosing a build.
 
 ## Explore Life Raft
 
