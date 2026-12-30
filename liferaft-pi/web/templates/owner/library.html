@@ -3,11 +3,12 @@
 {% block main %}
 <div class="gap-b2 bar">
   <h1 class="flat plate">{{ icon("books") }}Library</h1>
+  <a class="button quiet" href="/library/kit">Plan offline resources</a>
   {% if has_map %}<a class="button quiet" href="/map">{{ icon("maps") }} Open street map</a>{% endif %}
 </div>
 <p class="lead">Everything stored offline on this hub (both private and guest-shared): <b>{{ total }} files</b>, {{ size }}.</p>
 {% if check.level != "good" %}<p class="flash bad">{{ check.text | replace("The Library page says which.", "") }} <a href="/library/check">See which ones</a></p>{% endif %}
-<p class="buttons"><a class="button quiet" href="/library/own">{% if added %}Your own files{% else %}Add your own files{% endif %}</a></p>
+<p class="buttons"><a class="button" href="/library/prepare">Prepare offline resources</a> <a class="button quiet" href="/library/own">{% if added %}Your own files{% else %}Add your own files{% endif %}</a></p>
 <details>
 <summary><b>Prepare a file for offline use</b></summary>
 <ol>

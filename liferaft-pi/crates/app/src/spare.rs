@@ -785,6 +785,10 @@ mod tests {
         ] {
             fs::write(root.join(name), text).unwrap();
         }
+        // Give the two fictional source files the mode asserted after copying, independent of umask.
+        for file in ["guide.pdf", "map.pdf"] {
+            fs::set_permissions(root.join("library/documents").join(file), fs::Permissions::from_mode(0o644)).unwrap();
+        }
         fs::hard_link(root.join("library/documents/guide.pdf"), root.join("share/shelves/1/files/guide.pdf")).unwrap();
         std::os::unix::fs::symlink("shelves/1", root.join("share/current")).unwrap();
     }

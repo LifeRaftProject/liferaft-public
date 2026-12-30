@@ -7,19 +7,44 @@
 <form method="post" action="/share" id="share">
 <input type="hidden" name="key" value="{{ key }}">
 <input type="hidden" name="rev" value="{{ rev }}">
+{% if unlisted %}
+<fieldset>
+<legend>Some saved choices are unavailable.</legend>
+<p>Check the <a href="/library">Library</a>. To keep these choices, restore the files and <a href="/share">reload this page</a>. To remove them from guest sharing, confirm each one and save. The files stay on the hub if present.</p>
+{% for key in unlisted %}<label class="pick"><input type="checkbox" name="withdraw" value="{{ key }}" required><span>Stop sharing <bdi>{{ key }}</bdi></span></label>{% endfor %}
+</fieldset>
+{% endif %}
+<div hidden data-language-controls>
+<label for="share-language">Language for guide selections</label>
+<select id="share-language" data-language><option value="">All available languages</option>{% for l in languages %}{% if l.primary %}<option value="{{ l.code }}">{{ l.name }}</option>{% endif %}{% endfor %}{% if has_other_languages %}<optgroup label="Other available languages">{% for l in languages %}{% if not l.primary %}<option value="{{ l.code }}">{{ l.name }}</option>{% endif %}{% endfor %}</optgroup>{% endif %}</select>
+<p class="fine">Changing language does not change any shared choices. Use a topic box to tick or untick eligible editions in that language, or open Editions to choose individually. Choices needing review must be ticked individually.</p>
+</div>
 {% for g in groups %}
-<details{% if loop.first %} open{% endif %} data-group>
-<summary><b>{{ g.name }}</b> <span data-tally>{{ g.on }} of {{ g.total }} shared</span></summary>
+<details{% if loop.first %} open{% endif %} data-group data-label="{{ g.label }}">
+<summary><b>{{ g.name }}</b> <span data-tally>{{ g.full }} fully ticked · {{ g.partial }} partial of {{ g.total }} {{ g.label }}</span></summary>
 {% if g.apps %}<p>Check the app version and permission to share. An update or a different copy needs your approval again.</p>{% endif %}
-<p class="buttons small" hidden data-all><button type="button" class="quiet" data-set="1">Tick all</button> <button type="button" class="quiet" data-set="">Untick all</button></p>
+<p class="buttons small" hidden data-all><button type="button" class="quiet" data-set="1">Tick eligible choices</button> <button type="button" class="quiet" data-set="">Untick choices</button></p>
 <ul class="picklist">
-{% for d in g.docs %}<li><span><b>{{ d.title }}</b>{% if d.note %}<small>{{ d.note }}</small>{% endif %}</span>
-<div class="choices">{% for e in d.editions %}<label class="pick"><input type="checkbox" name="item" value="{{ e.key }}"{% if e.on %} checked{% endif %}><span><bdi>{{ e.name }}</bdi> <small>{{ e.size }}</small>{% if e.review %} <small>Review before sharing</small>{% endif %}</span></label>{% endfor %}</div></li>
+{% for d in g.docs %}
+<li data-row{% if d.guide %} data-guide{% endif %}>
+{% if d.guide %}
+<div>
+<label class="pick" hidden data-topic-control><input type="checkbox" data-topic-toggle><span><b>{{ d.title }}</b> <small data-topic-status>{{ d.on }} of {{ d.total }} editions ticked</small></span></label>
+<details open data-editions>
+<summary aria-label="Editions for {{ d.title }}"><span data-fallback-title><b>{{ d.title }}</b> · </span>Editions <small data-edition-status>{{ d.on }} of {{ d.total }} ticked</small></summary>
+<div class="choices">{% for e in d.editions %}<label class="pick"><input type="checkbox" name="item" value="{{ e.key }}" data-language="{{ e.language }}"{% if e.on %} checked{% endif %}{% if e.review %} data-review{% endif %}><span><bdi>{{ e.name }}</bdi> <small>{{ e.size }}</small>{% if e.review %} <small>Review before sharing</small>{% endif %}</span></label>{% endfor %}</div>
+</details>
+</div>
+{% else %}
+<span><b>{{ d.title }}</b>{% if d.note %}<small>{{ d.note }}</small>{% endif %}</span>
+<div class="choices">{% for e in d.editions %}<label class="pick"><input type="checkbox" {% if e.review %}data-review {% endif %}name="item" value="{{ e.key }}"{% if e.on %} checked{% endif %}><span><bdi>{{ e.name }}</bdi> <small>{{ e.size }}</small>{% if e.review %} <small>Review before sharing</small>{% endif %}</span></label>{% endfor %}</div>
+{% endif %}
+</li>
 {% endfor %}
 </ul>
 </details>
 {% endfor %}
-<div class="save"><button>Save what guests see</button> <span class="fine" data-count></span> <a class="button quiet" href="{{ guest_link }}" target="_blank" rel="noopener">Preview guest page</a></div>
+<div class="save"><button>Save what guests see</button> <span class="fine" data-count aria-live="polite"></span> <a class="button quiet" href="{{ guest_link }}" target="_blank" rel="noopener">Preview guest page</a></div>
 </form>
 <script src="{{ static }}/owner.js" defer></script>
 {% endblock %}

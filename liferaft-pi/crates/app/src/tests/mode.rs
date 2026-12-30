@@ -26,13 +26,14 @@ async fn only_the_owner_changes_the_mode() {
     }
     assert_eq!(raft.status().modes.now, Mode::Normal);
     let home = words(&text(raft.see("/", cookie).await).await);
-    assert!(home.contains("Mode: Normal.") && home.contains("Something happening?"), "{home}");
+    assert!(home.contains("Mode: Normal.") && !home.contains("Something happening?"), "{home}");
 
     for mode in Mode::ALL {
         change(&raft, &who, mode).await;
         assert_eq!(raft.status().modes.now, mode);
         for page in ["/", "/mode"] {
             let html = text(raft.see(page, cookie).await).await;
+            assert!(!html.contains("href=\"/incident"), "{mode:?} {page}");
             let read = words(&html);
             assert!(read.contains(mode.name()) && !html.contains("undefined"), "{mode:?} {page}");
             for link in links(&html).iter().filter(|l| l.starts_with('/') && !l.starts_with("/static/")) {

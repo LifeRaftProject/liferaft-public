@@ -123,7 +123,7 @@ async fn what_the_household_writes_never_reaches_a_guest() {
     };
     let pills =
         [("name", "Canary pills"), ("kind", "medicine"), ("amount", "3"), ("unit", "packs"), ("place", "Canary attic")];
-    send("/supplies", &pills).await;
+    send("/supplies", &[&[("inventory_revision", "0")], &pills[..]].concat()).await;
     send("/map/start", &[("from", "44.66000,-32.35000,Canary Lane 5")]).await;
     raft.send("/settings/wifi", &cookie, &[k, ("wifi", "canary-wifi-password")]).await;
     until("/radios", "Robin's house").await;

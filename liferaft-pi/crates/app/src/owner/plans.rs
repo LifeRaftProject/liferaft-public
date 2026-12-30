@@ -9,6 +9,8 @@ use std::{io, path::Path, sync::Mutex};
 
 #[path = "plan_files.rs"]
 mod files;
+#[path = "kit.rs"]
+pub(super) mod kit;
 
 const PATH: &str = "/setup/plans";
 const LIMIT: usize = 24;
@@ -20,6 +22,13 @@ static WRITER: Mutex<()> = Mutex::new(());
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Plan {
+    #[serde(skip_serializing_if = "String::is_empty")]
+    id: String,
+    #[serde(skip_serializing_if = "zero")]
+    generation: u64,
+    // Reserved for a server-verified jurisdiction revision. No form supplies it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    jurisdiction: Option<String>,
     name: String,
     lat: i32,
     lon: i32,
@@ -48,6 +57,9 @@ impl Plan {
     fn parse(fields: &[(String, String)]) -> Option<Self> {
         let at = Spot::read(field(fields, "center"))?;
         let plan = Self {
+            id: String::new(),
+            generation: 0,
+            jurisdiction: None,
             link: None,
             name: field(fields, "name").trim().to_string(),
             lat: (at.lat * 10000.).round() as i32,
@@ -56,6 +68,26 @@ impl Plan {
             unit: field(fields, "unit").to_owned(),
         };
         plan.valid().then_some(plan)
+    }
+
+    fn geometry(&self) -> (i32, i32, u16, &str) {
+        (self.lat, self.lon, self.radius, &self.unit)
+    }
+
+    // Changing jurisdiction alone has the same invalidation rules as moving.
+    fn revise(&mut self, old: &Self, jurisdiction: Option<String>) -> Result<(), &'static str> {
+        self.id = old.id.clone();
+        self.generation = old.generation;
+        self.jurisdiction = jurisdiction;
+        if self.geometry() == old.geometry() && self.jurisdiction == old.jurisdiction {
+            self.link = old.link.clone();
+        } else {
+            if !old.id.is_empty() {
+                self.generation = self.generation.checked_add(1).ok_or(FAILURE)?;
+            }
+            self.link = None;
+        }
+        Ok(())
     }
 
     fn center(&self) -> String {
@@ -93,12 +125,101 @@ impl Plan {
 #[derive(Default, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct List {
+    #[serde(skip_serializing_if = "zero")]
+    schema: u8,
     revision: u64,
     plans: Vec<Plan>,
 }
 
 fn distinct(plans: &[Plan], item: &Plan, skip: usize) -> bool {
     plans.iter().enumerate().all(|(i, p)| i == skip || p.name.to_lowercase() != item.name.to_lowercase())
+}
+
+fn token(s: &str, len: usize) -> bool {
+    s.len() == len && s.bytes().all(|c| c.is_ascii_hexdigit() && !c.is_ascii_uppercase())
+}
+
+impl List {
+    fn valid(&self) -> bool {
+        self.schema <= 1
+            && self.plans.len() <= LIMIT
+            && self.plans.iter().enumerate().all(|(i, p)| {
+                p.valid()
+                    && distinct(&self.plans, p, i)
+                    && if self.schema == 0 {
+                        p.id.is_empty() && p.generation == 0 && p.jurisdiction.is_none()
+                    } else {
+                        token(&p.id, 32)
+                            && p.generation > 0
+                            && p.jurisdiction.as_ref().is_none_or(|v| token(v, 64))
+                            && !self.plans[..i].iter().any(|other| other.id == p.id)
+                    }
+            })
+    }
+}
+
+// The original decoder rejects even empty identity fields. Legacy files have
+// no schema key. New installations also keep that shape throughout the bridge.
+fn zero<T: Default + PartialEq>(v: &T) -> bool {
+    *v == T::default()
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct LegacyPlan {
+    name: String,
+    lat: i32,
+    lon: i32,
+    radius: u16,
+    unit: String,
+    #[serde(default)]
+    link: Option<files::Link>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct LegacyList {
+    revision: u64,
+    plans: Vec<LegacyPlan>,
+}
+
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum Stored {
+    Legacy(LegacyList),
+    Identified(List),
+}
+
+impl Stored {
+    fn decode(self) -> io::Result<List> {
+        let list = match self {
+            Self::Legacy(old) => List {
+                schema: 0,
+                revision: old.revision,
+                plans: old
+                    .plans
+                    .into_iter()
+                    .map(|p| Plan {
+                        name: p.name,
+                        lat: p.lat,
+                        lon: p.lon,
+                        radius: p.radius,
+                        unit: p.unit,
+                        link: p.link,
+                        id: String::new(),
+                        generation: 0,
+                        jurisdiction: None,
+                    })
+                    .collect(),
+            },
+            Self::Identified(list) if list.schema == 1 => list,
+            _ => return Err(io::Error::other("unsupported plan schema")),
+        };
+        if !list.valid() {
+            return Err(io::Error::other("invalid plans"));
+        }
+        Ok(list)
+    }
 }
 
 fn load(path: &Path) -> io::Result<List> {
@@ -120,12 +241,7 @@ fn load(path: &Path) -> io::Result<List> {
         Err(e) => return Err(e),
         _ => (),
     }
-    let list: List = keep::load_current_json(path)?.ok_or_else(|| io::Error::other("missing plans"))?;
-    if list.plans.len() > LIMIT || !list.plans.iter().enumerate().all(|(i, p)| p.valid() && distinct(&list.plans, p, i))
-    {
-        return Err(io::Error::other("invalid plans"));
-    }
-    Ok(list)
+    keep::load_current_json::<Stored>(path)?.ok_or_else(|| io::Error::other("missing plans"))?.decode()
 }
 
 fn change(
@@ -148,6 +264,18 @@ fn change(
         return Err(CHANGE);
     }
     match action {
+        "clone" if i < len => {
+            if len == LIMIT {
+                return Err("You have 24 plans. Remove one before adding another.");
+            }
+            let mut item = list.plans[i].clone();
+            item.name.clear();
+            item.id.clear();
+            item.generation = 0;
+            item.jurisdiction = None;
+            item.link = None;
+            return Ok((list, Some(item), len));
+        }
         "prepare" | "edit" | "remove" if i < len => {
             let plan = list.plans[i].clone();
             return Ok((list, Some(plan), i));
@@ -185,18 +313,28 @@ fn change(
                 return Err("You have 24 plans. Remove one before adding another.");
             }
             if let Some(old) = list.plans.get(i) {
-                if (plan.lat, plan.lon, plan.radius, &plan.unit) == (old.lat, old.lon, old.radius, &old.unit) {
-                    plan.link = old.link.clone();
-                }
+                let jurisdiction = if plan.geometry() == old.geometry() { old.jurisdiction.clone() } else { None };
+                plan.revise(old, jurisdiction)?;
             }
             if action != "save" {
                 return Ok((list, Some(plan), i));
             }
-            if i == len { list.plans.push(plan) } else { list.plans[i] = plan }
+            if i == len {
+                if list.schema == 1 {
+                    plan.id = liferaft_core::hex(&liferaft_core::random::<16>());
+                    plan.generation = 1;
+                }
+                list.plans.push(plan)
+            } else {
+                list.plans[i] = plan
+            }
         }
         _ => return Err(CHANGE),
     }
     list.revision = list.revision.checked_add(1).ok_or(FAILURE)?;
+    if !list.valid() || serde_json::to_vec_pretty(&list).map_err(|_| FAILURE)?.len() > 65536 - 128 {
+        return Err(FAILURE);
+    }
     keep::save_json(path, &list, true).map_err(|_| FAILURE)?;
     if load(path).map_err(|_| FAILURE)? != list {
         return Err(FAILURE);
@@ -218,6 +356,7 @@ pub(super) async fn update(
 ) -> Response {
     if !genuine(&who, &fields)
         || fields.len() > 10
+        || fields.iter().any(|(k, _)| matches!(k.as_str(), "id" | "generation" | "jurisdiction" | "schema"))
         || fields.iter().enumerate().any(|(i, (k, v))| v.len() > 400 || fields[..i].iter().any(|(other, _)| other == k))
     {
         return web::redirect("/setup?problem=form");
@@ -265,7 +404,7 @@ async fn show(
         let total = distinct.values().sum::<u64>();
         let count = distinct.len();
         let plans: Vec<_> = list.plans.iter().map(|p| p.view(&maps)).collect();
-        Ok(Some(context! {plans, total,count, rev=>list.revision,slot,seed,
+        Ok(Some(context! {plans, legacy=>list.schema==0, total,count, rev=>list.revision,slot,seed,
         checked=>matches!(action.as_str(),"link"|"recheck"),
         action=>if matches!(action.as_str(),"link"|"recheck"){"list"}else{action.as_str()},
         item=>item.map(|p|p.view(&maps))}))
@@ -285,4 +424,83 @@ async fn show(
         Err(problem) => context! {problem},
     };
     owner.page(Some(who), "settings", "owner/plans.html", None, more)
+}
+
+#[cfg(test)]
+mod identity_tests {
+    use super::*;
+
+    #[test]
+    fn plan_bridge_old_decoder_and_mixed_records() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("area-plans.json");
+        let mut list = load(&path).unwrap();
+        assert_eq!(list.schema, 0);
+        let raw = serde_json::json!({"revision":1,"plans":[
+            {"name":"Fixture","lat":1,"lon":2,"unit":"mi","radius":10}
+        ]});
+        list.revision = 1;
+        list.plans.push(
+            Plan::parse(&[
+                ("name".into(), "Fixture".into()),
+                ("center".into(), "0.0001,0.0002".into()),
+                ("unit".into(), "mi".into()),
+                ("radius".into(), "10".into()),
+            ])
+            .unwrap(),
+        );
+        keep::save_json(&path, &list, true).unwrap();
+        let old: LegacyList = keep::load_current_json(&path).unwrap().unwrap();
+        assert_eq!(old.revision, 1);
+        assert_eq!(old.plans[0].name, "Fixture");
+        assert_eq!(serde_json::to_value(&list).unwrap(), raw);
+        for schema in [0, 1, 2] {
+            let mut bad = raw.clone();
+            bad["schema"] = schema.into();
+            keep::save_json(&path, &bad, true).unwrap();
+            assert!(load(&path).is_err());
+        }
+        for (field, value) in
+            [("id", serde_json::json!("")), ("generation", 0.into()), ("jurisdiction", serde_json::Value::Null)]
+        {
+            let mut bad = raw.clone();
+            bad["plans"][0][field] = value;
+            keep::save_json(&path, &bad, true).unwrap();
+            assert!(load(&path).is_err());
+        }
+    }
+
+    #[test]
+    fn plan_identity_scope_changes_and_invalid_records() {
+        let mut old = Plan {
+            id: "a".repeat(32),
+            generation: 4,
+            jurisdiction: Some("a".repeat(64)),
+            name: "NYC fixture".into(),
+            lat: 0,
+            lon: 0,
+            radius: 1,
+            unit: "mi".into(),
+            link: Some(files::Link { file: "fiction.pmtiles".into(), bytes: 1, digest: "a".repeat(64) }),
+        };
+        let mut item = old.clone();
+        item.name = "Arlington fixture".into();
+        item.revise(&old, old.jurisdiction.clone()).unwrap();
+        assert_eq!(item.link, old.link);
+        assert_eq!(item.generation, 4);
+        item.revise(&old, Some("b".repeat(64))).unwrap();
+        assert_eq!(item.id, old.id);
+        assert_eq!(item.generation, 5);
+        assert!(item.link.is_none());
+        old.generation = u64::MAX;
+        assert!(item.revise(&old, None).is_err());
+        let mut list = List { schema: 1, revision: 8, plans: vec![old, item] };
+        assert!(!list.valid());
+        list.plans[1].id = "b".repeat(32);
+        assert!(list.valid());
+        list.plans[1].generation = 0;
+        assert!(!list.valid());
+        list.schema = 0;
+        assert!(!list.valid());
+    }
 }

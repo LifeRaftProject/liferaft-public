@@ -4,8 +4,8 @@
 <p class="back-bar"><a class="back-pill" href="/checklists">{{ icon("back") }} All checklists</a></p>
 <h1 class="plate">{{ icon(icon_name) }}{{ title }}</h1>
 <p class="lead">{{ lead }}</p>
-<div class="buttons"><a class="button" href="/incident#lists/{{ id }}">{{ icon("incident") }} Do it together</a><button type="button" class="quiet" data-print hidden>{{ icon("save") }} Print this list</button></div>
-<p class="fine gap-t3">"Do it together" opens this list in the Incident Desk. Everybody with its passphrase sees there what is done, who does what, and your own notes.</p>
+<div class="buttons">{% if incident_enabled %}<a class="button" href="/incident#lists/{{ id }}">{{ icon("incident") }} Do it together</a>{% endif %}<button type="button" class="quiet" data-print hidden>{{ icon("save") }} Print this list</button></div>
+{% if incident_enabled %}<p class="fine gap-t3">"Do it together" opens this list in the Incident Desk. Everybody with its passphrase sees there what is done, who does what, and your own notes.</p>{% endif %}
 
 <div class="checks" data-list="{{ id }}">
 <p class="tally" id="count" role="status" hidden></p>

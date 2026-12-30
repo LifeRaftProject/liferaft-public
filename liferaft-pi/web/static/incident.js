@@ -5,6 +5,7 @@
 "use strict";
 const $ = (id) => document.getElementById(id);
 const root = $("incident"), panel = $("panel"), url = "/incident/notebook";
+const manualInventory = root.dataset.inventory === "manual";
 const MINUTE = 60e3, HOUR = 60 * MINUTE, DAY = 24 * HOUR;
 const MOST = 3 * 1024 * 1024, FILE = 1024 * 1024, EVENTS = 250;
 
@@ -441,7 +442,7 @@ function banner() {
   $("banner").replaceChildren(b);
 }
 
-const stockLeft = () => state.stock.map((i) => ({ i, l: left(i) })).filter((x) => x.l.days !== null).sort((a, b) => a.l.days - b.l.days);
+const stockLeft = () => !manualInventory ? [] : state.stock.map((i) => ({ i, l: left(i) })).filter((x) => x.l.days !== null).sort((a, b) => a.l.days - b.l.days);
 function worries() {
   const list = [], add = (tone, text, to, which = "") => list.push({ tone, text, to, which });
   for (const p of state.people) {
@@ -470,7 +471,7 @@ function glance() {
   const p = state.people, safe = p.filter((x) => x.status === "Safe" && !late(x)).length, next = p.filter((x) => x.next && !late(x)).map((x) => x.next).sort()[0];
   tile("People", p.length ? `${safe} of ${p.length} safe` : "Add them", p.some(late) ? `${p.filter(late).length} overdue` : next ? "Next check-in " + when(next) : "Everybody, and the pets", "people", p.some((x) => late(x) || x.status === "Needs help") ? "crit" : p.length && safe < p.length ? "warn" : "");
   const s = stockLeft()[0];
-  tile("Runs out first", s ? days(s.l.days) : "Count them", s ? s.i.name : "Water, food, medicine", "supplies", s?.l.tone);
+  if (manualInventory) tile("Runs out first", s ? days(s.l.days) : "Count them", s ? s.i.name : "Water, food, medicine", "supplies", s?.l.tone);
   const f = forecast(state.power);
   tile("Battery", !f ? "Not set up" : f.old ? "Read it again" : f.empty ? (f.empty <= Date.now() ? "Empty" : "Until " + new Date(f.empty).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })) : "Lasts the night", !f ? "How long it lasts" : f.old ? "The last one is too old" : `About ${Math.round((f.now / f.size) * 100)}% now`, "power", f && (f.old || f.empty) ? "warn" : "");
   const done = HANDS.filter(([k]) => state.checks[k] && fresh(state.checks[k])).length;
@@ -483,7 +484,7 @@ function tick(where, label, on, change, extra) {
   box.onchange = () => run(async () => { try { await change(box.checked); } catch (e) { box.checked = on; throw e; } });
   l.append(box, node("span", label)); const r = div("tickrow", l, extra); where.append(r); return r;
 }
-const leads = (to) => !to ? null : to.guide ? link("Guide", root.dataset.guide + to.guide, "more") : to.href ? link("Open", to.href, "more") : (() => { const b = button("Open", () => go(to.tab), "more"); return b; })();
+const leads = (to) => !to || (!manualInventory && to.tab === "supplies") ? null : to.guide ? link("Guide", root.dataset.guide + to.guide, "more") : to.href ? link("Open", to.href, "more") : (() => { const b = button("Open", () => go(to.tab), "more"); return b; })();
 function writeDown(where) {
   where.append(form("Write it down", [field("What happened?", "text", { need: true, most: 350, hint: "Power flickered, called the neighbors…" })], (d, f) => commit(() => {}, d.text), ""));
 }
@@ -653,6 +654,7 @@ const PAGES = {
   }],
   ready: ["Ready?", () => {
     const c = card("Checked by hand", "Do these with the real things. A tick counts for 24 hours, so an old one never looks fresh.");
+    if (!manualInventory) c.append(node("p", "Household food and water duration is unknown. Manual inventory is inactive.", "fine"));
     for (const [k, text] of HANDS) {
       const at = state.checks[k], ok = at && fresh(at);
       tick(c, text, !!ok, (on) => commit((s) => { if (on) s.checks[k] = iso(); else delete s.checks[k]; }, (on ? "Checked: " : "Not checked any more: ") + text), pill(ok ? when(at) : at ? "Last " + when(at) : "Never", ok ? "good" : at ? "look" : ""));
@@ -675,6 +677,7 @@ const PAGES = {
     const d = node("details"); d.append(node("summary", "Change the passphrase"), form("Change it", [field("New passphrase", "one", { type: "password", need: true }), field("The same again", "two", { type: "password", need: true })], (v, f) => change(f), "pair"), node("p", "Copies that you saved before still open with the old one.", "fine")); c.append(d);
   }],
 };
+if (!manualInventory) delete PAGES.supplies;
 // One list, with everything that the household wrote to it.
 function oneList(l) {
   const top = card(l.title, l.lead), bar = node("progress"); top.prepend(button("‹ All lists", () => go("lists"), "more"));
@@ -701,7 +704,7 @@ function oneList(l) {
 function oneStep(where, l, x) {
   const [to, which] = (x.to || "").split("/"), edit = (change, event) => commit((s) => change((mine(s, l.key).steps[x.id] ??= {})), event && `${l.title}: ${event}`);
   let way = null;
-  if (to === "desk") way = button("Open", () => go(which), "more");
+  if (to === "desk" && Object.hasOwn(PAGES, which)) way = button("Open", () => go(which), "more");
   else if (to === "list") way = button("Open", () => go("lists", which), "more");
   else if (x.href) way = link(to === "guide" ? "Guide" : "Open", x.href, "more");
   if (way) way.setAttribute("aria-label", x.place.startsWith(way.textContent) ? x.place : `Open: ${x.place}`);
@@ -823,7 +826,7 @@ function sheet() {
   s.replaceChildren(node("h1", "Our household, " + new Date().toLocaleString([], { dateStyle: "long", timeStyle: "short" })), node("p", state.now ? `${KINDS[state.now.kind]?.[0]}, since ${when(state.now.began)}` : "Nothing going on"));
   s.append(node("h2", "People"), table(["Name", "How", "Where", "Next check-in"], [...state.people.map((p) => [p.name, p.status || "Not checked in", p.where || "", p.next ? when(p.next) : ""]), ["", "", "", ""], ["", "", "", ""]]));
   if (state.places.length) s.append(node("h2", "Places"), table(["Name", "Position", "Note"], state.places.map((p) => [p.name, `${p.lat.toFixed(5)}, ${p.lon.toFixed(5)}`, p.note || ""])));
-  if (state.stock.length) s.append(node("h2", "What is left"), table(["", "Counted", "A day", "Lasts"], state.stock.map((i) => { const l = left(i); return [i.name, l.have === null ? "" : `${short(l.have)} ${i.unit}, ${when(i.at)}`, l.use ? short(l.use) : "", l.days === null ? "" : days(l.days)]; })));
+  if (manualInventory && state.stock.length) s.append(node("h2", "What is left"), table(["", "Counted", "A day", "Lasts"], state.stock.map((i) => { const l = left(i); return [i.name, l.have === null ? "" : `${short(l.have)} ${i.unit}, ${when(i.at)}`, l.use ? short(l.use) : "", l.days === null ? "" : days(l.days)]; })));
   if (state.now) s.append(node("h2", "First steps"), (() => { const t = table(["Done", "Step"], (FIRST[state.now.kind] || FIRST.other).map(([k, text]) => [state.tasks[k] ? "✓" : "☐", text])); t.className = "steps-done"; return t; })());
 }
 

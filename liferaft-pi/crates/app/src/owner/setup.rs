@@ -32,11 +32,41 @@ mod plans;
 
 pub fn routes() -> Router<Arc<Owner>> {
     Router::new()
+        .route("/library/kit", get(plans::kit::start).post(plans::kit::review))
         .route("/setup", get(first).post(second))
         .route("/setup/save", post(save))
         .route("/setup/plans", get(plans::index).post(plans::update))
+        .route("/library/prepare", get(prepare))
         .route("/setup/later", post(later))
         .layer(axum::Extension(area::Latest::default()))
+}
+
+/// The preparation guide only links to existing owner actions. Never use
+/// query text as a path, a provider URL or a request to change the library.
+async fn prepare(State(owner): App, axum::Extension(who): Who, Query(q): Query<Fields>) -> Response {
+    let source = match q.get("source").map(String::as_str) {
+        Some("maps") => "maps",
+        Some("kiwix") => "kiwix",
+        Some("notes") => "notes",
+        Some("kolibri") => "kolibri",
+        _ => "",
+    };
+    let worker = Arc::clone(&owner);
+    let rows = tokio::task::spawn_blocking(move || {
+        let library = worker.hub.library();
+        let selection = worker.hub.lock().saved.selection.clone();
+        let text = &worker.hub.places.text;
+        library.catalog.iter().filter_map(|item| {
+            let note = match (source, &item.kind) {
+                ("maps", Kind::Map) => map_status(&item.path, &text.join(format!("{}.txt", item.key))).1,
+                ("kiwix", Kind::Archive) => "",
+                _ => return None,
+            };
+            Some(context! { file => &item.file, size => web::size(item.bytes), selected => selection.contains(&item.key), note })
+        }).collect::<Vec<_>>()
+    }).await;
+    let Ok(rows) = rows else { return web::redirect("/library") };
+    owner.page(Some(&who), "library", "owner/prepare.html", None, context! {source, rows})
 }
 
 /// The five numbers, by the names of their fields.

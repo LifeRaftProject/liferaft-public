@@ -848,7 +848,9 @@ mod tests {
     #[test]
     fn a_page_with_a_gap_still_shows_on_the_real_hub() {
         let mut site = Site::load(None).unwrap();
-        // While testing, a mistake has to show.
+        // Check the profile default, then exercise both modes in every build.
+        assert_eq!(site.forgiving.is_some(), !cfg!(debug_assertions));
+        site.forgiving = None;
         assert!(site.render("owner/notices.html", minijinja::context! {}).is_err());
         site.forgiving = Some(with_gaps(&site.templates));
         for (name, _) in site.templates.templates() {

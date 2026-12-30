@@ -11,8 +11,8 @@
 {% block main %}
 <h1>Private map plans</h1>
 <p>Plan up to 24 areas on this hub. Saving stores the name, center and radius privately. A link here is private. It never changes who can see the map file or where your hub is.</p>
-<p class="fine">Downloads are unavailable here. No space is reserved. Download size is unknown. {% if free %}Library storage · {{ free }} free.{% else %}Free space unavailable.{% endif %}</p>
-{% if problem %}<p class="flash bad" role="alert">{{ problem }}</p><a href="/setup/plans">Reopen plans</a>
+<p class="fine">Downloads are unavailable here. No space is reserved. Download size is unknown. {% if free is defined and free %}Library storage · {{ free }} free.{% else %}Free space unavailable.{% endif %}</p>
+{% if problem is defined and problem %}<p class="flash bad" role="alert">{{ problem }}</p><a href="/setup/plans">Reopen plans</a>
 {% else %}
 <form class="card narrow" action="/setup/plans" method="post" autocomplete="off">
 <input type="hidden" name="key" value="{{ key }}">
@@ -62,7 +62,8 @@ Gzip directory and gzip MVT tiles. Include the build date, credits, license, byt
 <button name="action" value="save">Save private plan</button>
 <button name="action" value="adjust" class="quiet">Adjust</button>
 {% else %}
-<h2>{% if item %}Edit plan{% else %}New area{% endif %}</h2>
+{% if action == "clone" %}<p>Give this copy a new name. It starts without a linked file or jurisdiction.</p>{% endif %}
+<h2>{% if action == "clone" %}Copy area{% elif item %}Edit plan{% else %}New area{% endif %}</h2>
 {% if item and item.link %}<p>Changing center, radius or units clears the link. The map file stays in the Library.</p>{% endif %}
 <label>Plan name<input name="name" value="{{ item.name if item else '' }}" required maxlength="80" placeholder="North trail"></label>
 <label>Center · latitude, longitude<input name="center" value="{{ item.center if item else (seed or '') }}" required maxlength="60" placeholder="44.6125, -32.3456"></label>
@@ -78,6 +79,9 @@ Gzip directory and gzip MVT tiles. Include the build date, credits, license, byt
 {% if count %}<p>Linked content · {{ count }} distinct checksums · {{ total }} bytes at last checks.</p>
 <p class="fine">Identical content counts once across plans. This is not a measure of current disk usage.</p>{% endif %}
 <h2>Saved plans ({{ plans|length }})</h2>
+{% if legacy %}
+<p class="fine">Stable area IDs are unavailable in this storage format. You can still edit plans and link local maps.</p>
+{% endif %}
 {% for p in plans %}
 <form class="card narrow" action="/setup/plans" method="post">
 <input type="hidden" name="key" value="{{ key }}">
@@ -94,6 +98,7 @@ Gzip directory and gzip MVT tiles. Include the build date, credits, license, byt
 {% else %}<p>No map linked.</p>{% endif %}
 <button name="action" value="prepare">Prepare map</button>
 <button class="quiet" name="action" value="edit">Edit</button>
+<button class="quiet" name="action" value="clone">Copy area</button>
 <button class="quiet" name="action" value="remove">Delete…</button>
 </form>
 {% else %}<p>No areas saved yet.</p>{% endfor %}

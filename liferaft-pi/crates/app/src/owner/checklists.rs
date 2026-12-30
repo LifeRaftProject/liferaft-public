@@ -46,6 +46,11 @@ fn span(minutes: u32) -> String {
 
 fn step(owner: &Owner, content: &Content, step: &Step) -> Value {
     let to = step.to.as_deref().unwrap_or("");
+    let to = if matches!(to, "/supplies" | "desk/supplies") && owner.hub.inventory.manual().is_none() {
+        ""
+    } else {
+        to
+    };
     let (href, place) = match to.split_once('/') {
         None => (String::new(), String::new()),
         Some(("guide", id)) => (
@@ -56,6 +61,7 @@ fn step(owner: &Owner, content: &Content, step: &Step) -> Value {
             format!("/checklists/{id}"),
             content.checklists.get(id).map_or_else(String::new, |l| format!("List: {}", l.title)),
         ),
+        Some(("desk", _)) if owner.hub.incident.active().is_none() => (String::new(), String::new()),
         Some(("desk", tab)) => (format!("/incident#{tab}"), "Incident Desk".to_owned()),
         Some(_) => {
             let name = PLACES.iter().find(|(path, _)| *path == to).map_or("Open", |(_, name)| name);

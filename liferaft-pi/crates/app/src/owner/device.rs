@@ -23,6 +23,7 @@ const LARGEST_UPDATE: u64 = 1_500_000_000;
 pub fn routes() -> Router<Arc<Owner>> {
     Router::new()
         .route("/hub", get(page))
+        .route("/hub/modules/incident", post(incident_choice).layer(DefaultBodyLimit::max(1024)))
         .route("/hub/status", get(status))
         .route("/hub/saver", post(saver))
         .route("/hub/power", post(power))
@@ -34,6 +35,30 @@ pub fn routes() -> Router<Arc<Owner>> {
         .route("/hub/restore", post(restore).layer(DefaultBodyLimit::disable()))
         .route("/hub/spare", get(spare_page).post(make_spare))
         .route("/hub/spare/stop", post(stop_spare))
+}
+
+async fn incident_choice(State(owner): App, axum::Extension(who): Who, Form(fields): Posted) -> Response {
+    use crate::hub::incident_module::Failure;
+    if !genuine(&who, &fields) {
+        return web::html(StatusCode::FORBIDDEN, "Reopen Hub and try again.".into());
+    }
+    let value = field(&fields, "incident_revision");
+    let enabled = match field(&fields, "enabled") {
+        "on" => true,
+        "off" => false,
+        _ => return web::redirect("/hub?problem=form"),
+    };
+    let Some(revision) = value.parse::<u64>().ok().filter(|v| v.to_string() == value && fields.len() == 3) else {
+        return web::redirect("/hub?problem=form");
+    };
+    match owner.hub.incident.change(revision, enabled) {
+        Ok(()) => web::redirect("/hub#modules"),
+        Err(Failure::Stale) => web::html(StatusCode::CONFLICT, "The choice changed. Reopen Hub to review it.".into()),
+        Err(Failure::Storage) => web::html(
+            StatusCode::SERVICE_UNAVAILABLE,
+            "Incident Desk: Closed for this session. The saved choice is unverified and may return to On after restart. Check storage before restarting.".into(),
+        ),
+    }
 }
 
 async fn page(State(owner): App, axum::Extension(who): Who, Query(q): Query<Fields>) -> Response {

@@ -13,7 +13,7 @@ use std::{
     sync::Mutex,
 };
 
-const MAX: u64 = 512 * 1024 * 1024;
+pub(super) const MAX: u64 = 512 * 1024 * 1024;
 const MISSING: &str = "Map missing, changed or unreadable. Check the file and rescan the Library.";
 const BAD: &str = "Enter the 64-digit SHA-256 of the regional file.";
 static CHECK: Mutex<()> = Mutex::new(());
@@ -50,6 +50,15 @@ fn same(a: &Metadata, b: &Metadata) -> bool {
 }
 
 pub(super) fn check(catalog: &Catalog, plan: &Plan, name: &str, expected: &str) -> Result<Link, &'static str> {
+    checked(catalog, name, expected).and_then(|(link, bounds)| {
+        if !area::includes(bounds, plan.point().ok_or(MISSING)?) {
+            return Err("This map does not include the plan center in its listed bounds.");
+        }
+        Ok(link)
+    })
+}
+
+pub(super) fn checked(catalog: &Catalog, name: &str, expected: &str) -> Result<(Link, [f64; 4]), &'static str> {
     let _guard = CHECK.try_lock().map_err(|_| "Another map check is running. Try again when it finishes.")?;
     let entry = catalog.iter().find(|i| i.kind == Kind::Map && i.file == name).ok_or(MISSING)?;
     if entry.bytes > MAX {
@@ -96,8 +105,5 @@ pub(super) fn check(catalog: &Catalog, plan: &Plan, name: &str, expected: &str) 
     if !same(&before, &path.symlink_metadata().map_err(|_| MISSING)?) {
         return Err(MISSING);
     }
-    if !area::includes(archive.bounds, plan.point().ok_or(MISSING)?) {
-        return Err("This map does not include the plan center in its listed bounds.");
-    }
-    Ok(link)
+    Ok((link, archive.bounds))
 }

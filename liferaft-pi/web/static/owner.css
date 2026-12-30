@@ -785,3 +785,14 @@ body.covered .awake { bottom: auto; top: 28vh; }
   .list-paper tr { break-inside: avoid; }
   .list-paper h2 { break-after: avoid; }
 }
+
+/* Share: compact guide rows; original edition controls remain accessible. */
+#share [data-language-controls] { margin-bottom: 1rem; }
+#share [data-language-controls] select { max-width: 100%; }
+#share [data-guide] { display: block; }
+#share [data-guide] > div { min-width: 0; }
+#share [data-topic-control] small { display: block; }
+#share [data-editions] { margin: 0.25rem 0 0 1.8rem; padding: 0; border: 0; box-shadow: none; background: transparent; }
+#share [data-editions] > summary { min-height: 2.75rem; padding: 0.25rem 0; }
+#share [data-editions] > summary small { color: var(--soft); }
+#share fieldset .pick > span { overflow-wrap: anywhere; min-width: 0; }

@@ -5,6 +5,52 @@
 {% block title %}Hub &amp; Backups{% endblock %}
 {% block main %}
 <h1 class="plate">{{ icon("hub") }}Hub &amp; Maintenance</h1>
+<section class="card" id="modules">
+<h2>Modules</h2>
+<div id="incident-module">
+<h3>Incident Desk · {% if not incident_revision %}Unverified{% elif incident_enabled %}On{% else %}Off{% endif %}</h3>
+<p>Optional shared checklists and a sealed notebook for owners. Guides and printable checklists always work.</p>
+{% if incident_revision %}
+{% if incident_enabled %}
+<p>Turning it off keeps the sealed notebook and its backups. Close open copies on other devices separately.</p>
+<a href="/incident">Open Incident Desk</a>
+{% endif %}
+<form method="post" action="/hub/modules/incident">
+<input type="hidden" name="key" value="{{ key }}">
+<input type="hidden" name="incident_revision" value="{{ incident_revision }}">
+<button type="submit" name="enabled" value="{% if incident_enabled %}off{% else %}on{% endif %}">Turn {% if incident_enabled %}off{% else %}on{% endif %} Incident Desk</button>
+</form>
+{% else %}
+<p>Closed for this session. The saved choice is unverified and may return to On after restart. Check storage before restarting.</p>
+{% endif %}
+</div>
+<div id="inventory">
+<h3>Supplies &amp; Inventory</h3>
+{% if inventory_revision %}
+{% if inventory_manual %}
+<p><b>Manual</b> · <a href="/supplies">Open your list</a></p>
+{% elif inventory_external %}
+<p><b>External · unavailable</b> · No verified provider is connected. Food and water duration is unknown.</p>
+{% else %}
+<p><b>Disabled</b> · Your manual list is kept. Food and water duration is unknown.</p>
+{% endif %}
+<p>Only Manual shows your list, reminders and Incident Desk counts. Other choices keep your records and backups. Close any open copies separately.</p>
+<form method="post" action="/hub/modules/supplies">
+<input type="hidden" name="key" value="{{ key }}">
+<input type="hidden" name="inventory_revision" value="{{ inventory_revision }}">
+<fieldset>
+<legend>Change inventory source</legend>
+{% if not inventory_manual %}<label class="pick"><input type="radio" name="source" value="manual" required> Manual · use the list on this hub</label>{% endif %}
+{% if inventory_manual or inventory_external %}<label class="pick"><input type="radio" name="source" value="disabled" required> Disabled · hide inventory</label>{% endif %}
+{% if not inventory_external %}<label class="pick"><input type="radio" name="source" value="external" required> External · save preference only. Hides inventory. No sync or import.</label>{% endif %}
+</fieldset>
+<button type="submit">Save inventory choice</button>
+</form>
+{% else %}
+<p role="alert">Inventory closed for this session. The saved choice is unverified and may change after restart. Check storage before restarting.</p>
+{% endif %}
+</div>
+</section>
 {% if not there %}
 <section class="card"><p>The hub management service isn't answering right now. It restarts automatically. <a href="/hub">Try again</a> in a minute.</p></section>
 {% else %}

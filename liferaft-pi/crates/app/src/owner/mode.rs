@@ -175,7 +175,7 @@ fn back_to_normal(owner: &Owner, status: &Status, view: Option<&View>) -> Vec<Le
         ),
         yours(
             "What stands on paper",
-            "Copy notes from the time without the hub into the Incident Desk, the supplies or the vault.",
+            "Copy notes from the time without the hub into the Incident Desk or the vault.",
             "/incident",
         ),
         yours("The incident", "End it in the Incident Desk. Everything about it stays there.", "/incident"),
@@ -188,15 +188,18 @@ fn back_to_normal(owner: &Owner, status: &Status, view: Option<&View>) -> Vec<Le
 /// What Home and the page about modes say about the present one.
 pub(super) fn present(owner: &Owner, status: &Status, view: Option<&View>) -> Value {
     let now = status.modes.now;
+    let desk = owner.hub.incident.active().is_some();
     let left = if now == Mode::Recovery { back_to_normal(owner, status, view) } else { vec![] };
+    let inventory = owner.hub.inventory.manual().is_some();
+    let left: Vec<_> = left.into_iter().filter(|l| inventory || l.href != "/supplies").collect();
     let open = left.iter().filter(|l| l.good == Some(false)).count();
     let since = Some(status.modes.since).filter(|s| *s > 0).and_then(|s| Timestamp::from_second(s).ok());
     context! {
         since => since.map(|t| web::moment(t, Lang::En)),
         hint => status.hint.map(|m| context! { code => m.code(), name => m.name() }),
-        ways => ways(now).iter().copied().map(way).collect::<Vec<_>>(),
+        ways => ways(now).iter().filter(|w| desk || w.1 != "/incident").copied().map(way).collect::<Vec<_>>(),
         open,
-        left => left.into_iter().map(Value::from).collect::<Vec<_>>(),
+        left => left.into_iter().filter(|l| desk || l.href != "/incident").map(Value::from).collect::<Vec<_>>(),
         ..shown(now, &status.modes)
     }
 }
