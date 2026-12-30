@@ -262,6 +262,36 @@ impl Hub {
     /// Always opens. A dashboard that says what is wrong is worth more than
     /// one that refuses to start.
     pub fn open(texts: Texts, folders: Folders, places: Places, store: Store, line: Line, first: FirstOwner) -> Hub {
+        Self::open_with(texts, folders, places, store, line, |catalog| {
+            // What guests could read before, or else the essentials. Version 1 had
+            // no street maps, so nobody has decided against them.
+            let first_day = |i: &&Item| {
+                let before = first.selection.as_ref().map(|chosen| chosen.contains(&i.key));
+                i.kind == Kind::Map || before.unwrap_or(i.group == Group::Essentials)
+            };
+            Saved {
+                selection: catalog.iter().filter(first_day).map(|i| i.key.clone()).chain(
+                    first.selection.iter().flatten().cloned(),
+                ).collect(),
+                owner: first.owner,
+                ..Saved::default()
+            }
+        })
+    }
+
+    /// Preview has no first-day grants. Existing choices use the same recovery path as the card.
+    pub fn open_preview(texts: Texts, folders: Folders, places: Places, store: Store, line: Line) -> Hub {
+        Self::open_with(texts, folders, places, store, line, |_| Saved::default())
+    }
+
+    fn open_with(
+        texts: Texts,
+        folders: Folders,
+        places: Places,
+        store: Store,
+        line: Line,
+        initial: impl FnOnce(&Catalog) -> Saved,
+    ) -> Hub {
         let site = texts.now();
         let mut notes = Vec::new();
         let loaded = keep::load_json::<Saved>(&places.state.join("hub.json"));
@@ -304,29 +334,16 @@ impl Hub {
             );
             Catalog::default()
         });
-        // What guests could read before, or else the essentials. Version 1 had
-        // no street maps, so nobody has decided against them.
-        let first_day = |i: &&Item| {
-            let before = first.selection.as_ref().map(|chosen| chosen.contains(&i.key));
-            i.kind == Kind::Map || before.unwrap_or(i.group == Group::Essentials)
-        };
-        let new = || Saved {
-            selection: catalog.iter().filter(first_day).map(|i| i.key.clone()).chain(
-                first.selection.iter().flatten().cloned(),
-            ).collect(),
-            owner: first.owner.clone(),
-            ..Saved::default()
-        };
         let mut saved = match loaded {
             Ok(Found::Newest(saved)) => saved,
-            Ok(Found::Nothing) => new(),
+            Ok(Found::Nothing) => initial(&catalog),
             Ok(Found::Older(saved)) => {
                 notes.push("Your last change was damaged on the memory card, so the hub went back to the one before it. Check what is shared and your notices.".into());
                 saved
             }
             Ok(Found::Damaged) => {
                 notes.push("What you had chosen could not be read from the memory card, so the hub is back to its first day. Choose what to share and a new password again, or restore a backup.".into());
-                new()
+                initial(&catalog)
             }
             Err(e) => {
                 eprintln!("saved hub settings could not be read: {e}");

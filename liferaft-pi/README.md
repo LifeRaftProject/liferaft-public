@@ -9,11 +9,27 @@ pretend devices, not on real ones. It does not replace emergency services.
 
 ## Try it on your computer
 
+**Use empty folders or fictional samples only. Keep real files out of the demo.**
+Before starting, check the document and archive paths in
+[settings](tools/dev/settings.sh) and any `LIFERAFT_DOCUMENTS` or
+`LIFERAFT_ARCHIVES` overrides. Changing `LIFERAFT_LIBRARY` does not redirect
+`library/maps`, `build/text` or `build/apps`. Check those folders separately.
+
+In this source version, a new preview starts with no optional library items
+selected for guests by default. Earlier previews may have shared the whole
+catalog. Even a separate workspace can reuse your account’s saved selections.
+Review **What Guests See** on every launch. If settings cannot be read,
+stop and check them.
+
+Use `--share-all` only to intentionally share the entire fictional catalog
+in a demo. Omitting it later does not undo a saved selection. A fresh Pi
+with no previous choices still starts with Essentials and street maps selected.
+
 Linux, or Windows with Ubuntu in WSL, with Rust and curl. In Ubuntu, in this folder:
 
 ```bash
 cargo fetch                                   # once, with the internet
-mkdir -p library/documents library/archives   # your own documents go here; empty is fine
+mkdir -p library/documents library/archives   # leave empty for the demo
 bash tools/preview.sh
 ```
 
@@ -22,17 +38,16 @@ http://localhost:8090, the dashboard at http://localhost:8443, and the page that
 says its password is in front of you when you sign in.
 
 - The Wi-Fi and the radios are pretend.
-- The library folders are only read. Set `LIFERAFT_LIBRARY` to use another place.
+- The preview reads the library folders without changing them.
 - Your choices are kept in `~/.cache/liferaft/try` inside Ubuntu.
 - With the Kiwix server for this computer (`kiwix-tools_linux-x86_64-*.tar.gz`) in
-  `library/tools`, the preview can open Kiwix books you have saved locally.
-  To read Wikipedia, you also need a local copy of the Wikipedia book.
+  `library/tools`, the preview can open compatible fictional Kiwix test archives.
 
 ## Prepare regional resources
 
 1. Check the source, date, area and language. Check the provider's terms for offline use, attribution and sharing. See the [redistribution guide](../liferaft-docs/LICENSING_AND_REDISTRIBUTION.md). Browse [candidate regional resource sources](../liferaft-docs/REGIONAL_RESOURCE_SOURCES.md).
 2. Check free space and confirm that the local reader supports the file format.
-3. For the default preview library, put compatible documents in `library/documents`, archives in `library/archives` and street maps in `library/maps`. [Depot](../liferaft-depot/README.md) plans packages separately and does not populate these folders.
+3. For fictional preview samples only, put compatible documents in `library/documents`, archives in `library/archives` and street maps in `library/maps`. [Depot](../liferaft-depot/README.md) plans packages separately and does not populate these folders.
 4. Refresh the text copies or place lists as described [below](#change-the-words). Open a sample offline and try a search.
 
 ## Open it
@@ -108,7 +123,7 @@ H.264, exactly as they are, because the hub never converts a file.
   open a sample on the device you plan to use. Check that playback starts and
   the time advances.
 
-To try the drive on this PC, add `--drive FOLDER` to `tools/preview.sh`.
+To simulate a drive with a fictional sample folder, add `--drive FOLDER` to `tools/preview.sh`.
 
 ## Answers by radio
 

@@ -20,7 +20,7 @@ use axum::http::{Request, StatusCode};
 use ed25519_dalek::VerifyingKey;
 use liferaft_core::access::Proof;
 use liferaft_core::catalog::Folders;
-use liferaft_core::control::{Ask, Device, FirstOwner, Setup, first_start};
+use liferaft_core::control::{Ask, Device, Setup, first_start};
 use liferaft_core::logbook::Start;
 use liferaft_core::net::{
     BOOKS_PORT, Crowd, GUEST_PORT, LONG_NAME, OWNER_PLAIN_PORT, OWNER_PORT, Pretend, Psk, SHORT_NAME, Zone,
@@ -365,6 +365,46 @@ fn pretend_radios(
     Ok((Arc::new(radios), usb))
 }
 
+/// Only a standalone preview switch opts in. Skip folder names and other
+/// values, and never infer consent from an unrecognized argument sequence.
+fn preview_share_all(args: &Args) -> bool {
+    let mut words = args.0.iter();
+    let mut requested = false;
+    while let Some(option) = words.next() {
+        match option.as_str() {
+            "--share-all" => requested = true,
+            "--documents" | "--books" | "--archives" | "--maps" | "--apps" | "--state" | "--text"
+            | "--radios" | "--phones" | "--firmware" | "--drive" | "--kiwix" => {
+                // Args::value also treats option-shaped values as keys.
+                if words.next().is_none_or(|value| value.starts_with("--")) {
+                    return false;
+                }
+            }
+            _ => return false,
+        }
+    }
+    requested
+}
+
+/// Prepare the preview shelf before starting any guest services.
+pub(crate) fn preview_hub(
+    args: &Args,
+    texts: Texts,
+    folders: Folders,
+    places: hub::Places,
+    line: Line,
+) -> std::io::Result<hub::Hub> {
+    let store = Store::new(&places.share, Place::Point);
+    let hub = hub::Hub::open_preview(texts, folders, places, store, line);
+    println!("{} files in the library.", hub.library().catalog.len());
+    if preview_share_all(args) {
+        hub.publish(hub.library().catalog.iter().map(|i| i.key.clone()).collect())?;
+    } else {
+        hub.prepare();
+    }
+    Ok(hub)
+}
+
 /// All parts in one program, on any computer, with pretend Wi-Fi.
 pub fn preview(args: &Args) -> Outcome {
     let folders = Folders {
@@ -393,14 +433,7 @@ pub fn preview(args: &Args) -> Outcome {
     std::fs::create_dir_all(&link)?;
     let extras = Extras { firmware: args.folder("--firmware"), drive: args.folder("--drive"), ..Extras::default() };
     let places = hub::Places { state, share: share.clone(), text: args.need("--text")?, extras };
-    let store = Store::new(&share, Place::Point);
-    let hub = hub::Hub::open(Texts::open(&share)?, folders, places, store, line, FirstOwner::default());
-    println!("{} files in the library.", hub.library().catalog.len());
-    if args.has("--share-all") {
-        hub.publish(hub.library().catalog.iter().map(|i| i.key.clone()).collect())?;
-    } else {
-        hub.prepare();
-    }
+    let hub = preview_hub(args, Texts::open(&share)?, folders, places, line)?;
     // Every preview starts with the password that its sign-in page shows.
     let password = "try-the-life-raft-preview".to_string();
     {
