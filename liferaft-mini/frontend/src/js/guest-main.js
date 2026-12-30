@@ -120,9 +120,15 @@ function renderHome(change) {
   if (change !== 'catalog' && change !== 'packages') { add(clear(byId('shortcuts')), shortcuts()); }
   var pinned = orderNotices(currentNotices()).filter(function (notice) { return notice.level !== 'urgent' && (notice.level === 'important' || notice.pinned); });
   add(clear(byId('pinned')), pinned.map(function (notice) { return noticeCard(notice, true); }));
-  var featured = featuredCards();
+  var featured = featuredCards(), list = byId('featured-list');
+  var current = document.activeElement;
+  var bookmark = current && current.parentNode === list && current.getAttribute('href');
   byId('featured').hidden = !featured.length;
-  add(clear(byId('featured-list')), featured);
+  add(clear(list), featured);
+  if (bookmark) {
+    var match = featured.filter(function (link) { return link.getAttribute('href') === bookmark; })[0];
+    (match || byId('main')).focus({ preventScroll: true });
+  }
   var topics = TOPICS.filter(function (topic) { return hidden.indexOf(topic.id) === -1; });
   byId('topics-title').hidden = !topics.length;
   var grid = byId('topics');
@@ -285,6 +291,12 @@ function updateItem(value) {
   restoreDiscoveryFocus(place, previous);
 }
 
+/* The in-page guide index needs a loaded document. The standalone file stays linked. */
+function updateGuideLink() {
+  var guides = currentGuides();
+  byId('foot-guides').hidden = !guides || !guides.guides.length;
+}
+
 function start() {
   loadPreferences();
   translatePage();
@@ -296,6 +308,8 @@ function start() {
     render(false);
     loadGuides(id);
   });
+  languageListeners.push(updateGuideLink);
+  changeListeners.push(function (what) { if (what === 'guides') { updateGuideLink(); } });
   changeListeners.push(onChange);
   byId('search-form').addEventListener('submit', function (event) {
     event.preventDefault();
@@ -303,11 +317,34 @@ function start() {
     if (query) { location.hash = '#search=' + encodeURIComponent(query); } else { byId('search-input').focus(); }
   });
   byId('skip').addEventListener('click', function (event) { event.preventDefault(); byId('main').focus(); });
+  // Keep one return trip in memory. A new query still starts unfiltered.
+  var readingReturn = null;
   window.addEventListener('hashchange', function () {
+    var back = readingReturn && previous === location.hash ? readingReturn : null;
+    var controls = byId('reading-controls');
+    readingReturn = controls && readRoute().name === 'item' ? {
+      format: byId('reading-format').value, collection: byId('reading-collection').value, open: controls.open
+    } : null;
     previous = here;
     here = location.hash;
     stepsInside += 1;
     render(true);
+    if (!back || readRoute().name !== 'search') { return; }
+    byId('reading-controls').open = back.open;
+    byId('reading-format').value = back.format;
+    var collection = byId('reading-collection');
+    collection.value = back.collection;
+    // A native select rejects a value if its collection has since disappeared.
+    if (back.collection && !collection.value) {
+      add(collection, el('option', { value: back.collection, text: t('reading.unavailable') }));
+      collection.value = back.collection;
+    }
+    updateSearch(readRoute().value);
+    Array.prototype.some.call(byId('search-matches').querySelectorAll('a[href]'), function (link) {
+      if (link.getAttribute('href') !== previous) { return false; }
+      link.focus();
+      return true;
+    });
   });
   document.addEventListener('visibilitychange', function () { if (document.hidden) { clearTimeout(timer); } else { refresh(); } });
   window.addEventListener('online', refresh);

@@ -280,3 +280,49 @@ for (const language of ['en', 'es']) {
     assert.equal(find(n => n.id === 'page-title').text, labels['item.expired']);
   });
 }
+
+for (const language of ['en', 'es']) {
+  for (const result of ['same', 'unreadable', 'replacement']) {
+    test(language + ' / failed guide retry follows the current bookmark after ' + result, async () => {
+      const { ui, page, find, catalog, item, update } = open('download', language);
+      ui.language = language;
+      ui.document.documentElement = page;
+      ui.window.document = ui.document;
+      ui.clear = node => { node.children = []; return node; };
+      ui.add = (node, children) => node.children.push(...[].concat(children));
+      const reads = [];
+      ui.call = async (method, path) => {
+        reads.push([method, path]);
+        throw { kind: 'offline' };
+      };
+      ui.explain = problem => problem.kind;
+      const guide = path => ({ ...item, kind: 'guide', files: { any: { path } } });
+      const key = ui.packageKey(catalog.packages[0]);
+      ui.known.packages[key] = { items: [guide('old.json')] };
+      ui.render();
+      await new Promise(resolve => setImmediate(resolve));
+      const retry = find(n => n['data-testid'] === 'guide-file-retry');
+      retry.focus();
+      if (result !== 'same') {
+        ui.known.catalog = { ...catalog, content: { storage: 'error' }, packages: [] };
+        update();
+        if (result === 'replacement') {
+          ui.known.catalog = catalog;
+          ui.known.packages[key] = { items: [guide('current.json')] };
+          update();
+        }
+      }
+      assert.deepEqual(reads, [['GET', 'content/example-town/old.json']]);
+      retry.on.click();
+      await new Promise(resolve => setImmediate(resolve));
+      if (result === 'unreadable') {
+        assert.equal(reads.length, 1);
+        assert.equal(page['data-item-state'], 'unavailable');
+        assert.ok(find(n => n['data-testid'] === 'item-retry'));
+      } else {
+        assert.deepEqual(reads.slice(1), [['GET', 'content/example-town/' + (result === 'same' ? 'old.json' : 'current.json')]]);
+      }
+      assert.equal(ui.document.activeElement, result === 'same' ? find(n => n['data-testid'] === 'guide-file-retry') : find(n => n.id === 'page-title'));
+    });
+  }
+}

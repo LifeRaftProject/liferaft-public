@@ -311,7 +311,7 @@ function searchEntries(collections) {
   return out;
 }
 
-function search(query, filter, collections) {
+function search(query, filter, collections, count) {
   var words = plain(query).split(/[^a-z0-9]+/).filter(Boolean);
   /* A single letter says nothing next to a real word. */
   var longer = words.filter(function (word) { return word.length > 1 || /[0-9]/.test(word); });
@@ -339,5 +339,7 @@ function search(query, filter, collections) {
     return { entry: entry, all: each.every(Boolean), total: each.reduce(function (a, b) { return a + b; }, 0) };
   }).filter(function (one) { return one.total > 0; });
   var complete = scored.filter(function (one) { return one.all; });
-  return (filtered || complete.length ? complete : scored).sort(function (a, b) { return b.total - a.total; }).slice(0, 30).map(function (one) { return one.entry; });
+  var matches = filtered || complete.length ? complete : scored;
+  if (count) { count.total = matches.length; }
+  return matches.sort(function (a, b) { return b.total - a.total; }).slice(0, 30).map(function (one) { return one.entry; });
 }

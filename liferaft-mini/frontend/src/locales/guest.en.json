@@ -25,6 +25,7 @@
   "search.title": "Search: {query}",
   "search.found.one": "1 result",
   "search.found.many": "{n} results",
+  "search.limited": "Showing {shown} of {total} results.",
   "search.nothing": "Nothing found for \"{query}\". Try one short word, or go back and choose a topic.",
   "search.partial.zero": "No matches for \"{query}\" in the content checked so far.",
   "search.checking": "Still checking available content. Search results may change.",

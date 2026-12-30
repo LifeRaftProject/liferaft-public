@@ -25,6 +25,7 @@
   "search.title": "Búsqueda: {query}",
   "search.found.one": "1 resultado",
   "search.found.many": "{n} resultados",
+  "search.limited": "Se muestran {shown} de {total} resultados.",
   "search.nothing": "No hay resultados para \"{query}\". Pruebe una palabra corta o vuelva y elija un tema.",
   "search.partial.zero": "No hay coincidencias para \"{query}\" en el contenido consultado hasta ahora.",
   "search.checking": "Todavía se está consultando el contenido disponible. Los resultados pueden cambiar.",
