@@ -14,6 +14,7 @@ Keep real files out of the demo, even if cleared for sharing.
 
 Can you show why two quarters equal one half? Choose one way to
 explore the question together. Try it without internet.
+Families are invited to check offline library readiness with the [family library check](FAMILY_LIBRARY_CHECK.md).
 
 - **Downloaded book.** Open the PDF or EPUB in a compatible reader.
   Find the picture and compare two equal-sized fraction bars.
