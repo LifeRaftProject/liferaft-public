@@ -28,9 +28,13 @@ are fictional.
    A public listing alone grants no permission. If terms are unclear,
    leave the item out.
 2. **Check the copy.** While connected, obtain only permitted material.
-   Check storage on both devices. For a file, compare the exact byte count
-   and any publisher SHA-256. Stop on a mismatch. Without a trusted
-   checksum, record the copy as unverified.
+   Check storage on both devices. For a file, open its properties or
+   details and compare its size in bytes with the publisher's figure
+   when available. Use the file size, not the space it takes on disk.
+   If the publisher lists a SHA-256 checksum for this edition, use a
+   checksum tool to calculate SHA-256 for your copy. Compare all 64
+   characters. Stop on a mismatch. If you cannot confirm a match with
+   a trusted checksum, record the copy as unverified.
 3. **Use one route.** On a running Full Hub, go to **Library → Add your
    own files** (or **Your own files**). Give the file a distinctive
    **Title**, choose **File** and select **Add it**. Under **What Guests See**,

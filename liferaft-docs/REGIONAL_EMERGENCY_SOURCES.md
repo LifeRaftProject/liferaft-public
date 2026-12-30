@@ -31,6 +31,7 @@ authority covers a location.
 
 | Area and authority | What the source describes | Freshness and access |
 | --- | --- | --- |
+| [USAGov state emergency management agencies](https://www.usa.gov/state-emergency-management) | Official directory of state and selected territory agency websites. Select the jurisdiction, then confirm the responsible local authority separately. | Link only. No structured API or update interval stated; verify the link and record the review date. |
 | NYC Emergency Management · [Hurricane evacuation centers](https://data.cityofnewyork.us/Public-Safety/Hurricane-Evacuation-Centers/p5md-weyf) | Processing locations for people seeking shelter. No evidence of opening or available beds. | SODA API `p5md-weyf`. Check revision and incident instructions separately. |
 | NYC Emergency Management · [Hurricane evacuation zones](https://data.cityofnewyork.us/City-Government/Hurricane-Evacuation-Zones/epne-qv9x) | Storm surge planning boundaries. A zone is never itself an evacuation order. | SODA API `epne-qv9x`. Record the boundary version. For both NYC datasets review the [city open data policy](https://opendata.cityofnewyork.us/open-data-law/) and applicable terms before reuse. |
 | [Notify NYC](https://a858-nycnotify.nyc.gov/notifynyc/Home/FAQ) | Official city notices and subscription information. | Link only. Check the issuing authority and message time online. |

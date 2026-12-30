@@ -36,6 +36,21 @@ Check free space on the computer for the extract, any extra copy and the
 place index. A smaller region can help. The Hub file picker and Mini
 package estimate do not size this job.
 
+## Plan space for several areas
+
+Saving an area does not download a map or confirm coverage. Count a
+shared archive once only when several areas use the same verified file
+on that device. Overlapping areas, similar names or separate files do
+not establish that they are the same copy; allow space for both files
+if separate.
+Treat an unknown size as a missing estimate, never as zero.
+
+For an update, keep the working copy. If two areas use one 3 GB archive
+and its replacement is 4 GB, allow 7 GB for both versions while testing.
+If the old copy is already on the device, you need 4 GB more, plus room
+for the new index and any temporary copies. Keep the device reserve free.
+Before retiring the old copy, [test each area offline](#verify-before-relying-on-it).
+
 ## If a transfer stops
 
 1. **Check what arrived first.** On the Mini, use **Look at the card again**
