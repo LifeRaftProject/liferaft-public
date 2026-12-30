@@ -47,6 +47,9 @@ the lesson and its media. **Expected SHA-256 (file unverified)** comes
 from the supplied list. Depot has not checked the file. For a real book,
 use the [Kiwix library](https://library.kiwix.org/) and confirm the exact
 edition, byte count and SHA-256 with the publisher.
+Use the SHA-256 shown beside **Downloads** for that exact dated edition
+in the [Kiwix browse catalog](https://browse.library.kiwix.org/) as the
+reference when checking the checksum you calculate from your copy.
 Save the authorized `.zim` separately while connected. A Kolibri channel
 requires [its own player](OFFLINE_LEARNING.md#practice-with-khan-academy-in-a-separate-player).
 
