@@ -147,6 +147,11 @@ function findGuide(id) {
 }
 
 /* ---- Packages that the owner published from the memory card ---- */
+function itemRouteParts(value) {
+  var parts = value.split('/');
+  return parts.length === 2 && parts[0] && parts[1] ? parts : null;
+}
+
 function packageKey(entry) { return entry.id + '@' + entry.version; }
 function contentPath(id, file) { return 'content/' + id + '/' + file; }
 
@@ -183,13 +188,13 @@ function loadPackages(mine) {
   /* A refresh can interrupt the queue after several timeouts. Try unread
      indexes first, then the oldest attempts, without changing display order. */
   var route = typeof readRoute === 'function' && readRoute();
-  var requested = route && route.name === 'item' && route.value.split('/')[0];
+  var target = route && route.name === 'item' && itemRouteParts(route.value);
   function lastAttempt(entry) {
     var key = packageKey(entry);
     if (pendingAttempts[key]) { return pendingAttempts[key]; }
     var loaded = known.packages[key];
     /* Open a bookmarked item first once. Failed reads return to the usual queue. */
-    if (!loaded && entry.id === requested) { return -1; }
+    if (!loaded && target && entry.id === target[0]) { return -1; }
     return loaded && loaded.failedGeneration || 0;
   }
   waiting.sort(function (a, b) { return lastAttempt(a) - lastAttempt(b); });

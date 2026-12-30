@@ -64,7 +64,7 @@ for (const language of ['en', 'es']) {
     Object.assign(guest, {
       language, pick: value => value?.[language] || value?.en || '',
       pickLanguage: value => value?.[language] ? language : 'en',
-      t: key => labels[key] || key, t2: key => key, icon: () => null, formatBytes: String,
+      t: key => labels[key] || key, t2: key => key, icon: () => null, formatBytes: String, formatDay: String,
       el: (tag, attrs, children) => ({ tag, ...attrs, children: [].concat(children || []) })
     });
     const walk = nodes => nodes.flatMap(n => n ? [n, ...walk(n.children)] : []);
@@ -83,5 +83,48 @@ for (const language of ['en', 'es']) {
     }
     delete item.map;
     assert.ok(!text(links(guest.mapsView().parts)[0]).includes(areas[0][language]));
+  });
+}
+
+for (const language of ['en', 'es']) {
+  test(language + ' / map cards distinguish editions by drawing date and license before opening', () => {
+    const { guest, item } = openCatalog();
+    guest.TEXT = { en: require('../src/locales/guest.en'), es: require('../src/locales/guest.es') };
+    vm.runInContext(fs.readFileSync(path.join(__dirname, '../src/js/base.js'), 'utf8'), guest);
+    guest.language = language;
+    guest.icon = () => null;
+    guest.el = (tag, attrs, children) => ({ tag, ...attrs, children: [].concat(children || []) });
+    item.map.drawn = '2016-04-05';
+    item.source = { name: 'Fixture Press', date: '2015-02-03' };
+    item.verified = '2021-07-08';
+    item.license = 'CC BY 4.0';
+    const other = structuredClone(item);
+    other.id = 'second-edition';
+    other.map.drawn = '2019-09-10';
+    other.license = 'CC0';
+    const entry = guest.known.catalog.packages[0];
+    guest.known.packages[guest.packageKey(entry)].items = [item, other];
+    const walk = nodes => nodes.flatMap(n => !n ? [] : [n, ...walk(n.children || [])]);
+    const text = node => walk([node]).map(n => typeof n === 'string' ? n : n.text).filter(Boolean).join(' ');
+    const card = map => text(walk(guest.mapsView().parts).find(n => n.href === '#item=' + entry.id + '/' + map.id));
+    for (const map of [item, other]) {
+      const label = card(map);
+      assert.ok(label.includes(guest.t('map.drawn', { day: guest.formatDay(map.map.drawn) })), label);
+      assert.ok(label.includes(guest.t('item.license') + ' ' + map.license), label);
+      assert.ok(!label.includes(guest.formatDay(map.verified)));
+      assert.ok(!label.includes(guest.formatDay(map.source.date)));
+    }
+    const facts = text(guest.itemFacts({ item, entry }));
+    for (const value of [item.source.name, guest.formatDay(item.source.date), guest.formatDay(item.verified), item.license]) {
+      assert.ok(facts.includes(value), facts);
+    }
+    const undated = card(item).replace(' · ' + guest.t('map.drawn', { day: guest.formatDay(item.map.drawn) }), '');
+    for (const invalid of ['2019-02-30', 'unknown', null]) {
+      item.map.drawn = invalid;
+      assert.equal(card(item), undated);
+    }
+    delete item.map;
+    assert.ok(card(item).includes(item.license));
+    assert.ok(!card(item).includes(guest.formatDay(item.verified)));
   });
 }
