@@ -474,3 +474,59 @@ async fn setup_distinguishes_catalog_counts_from_saved_sharing() {
     assert_eq!(shelf(), saved);
     assert_eq!(raft.get("/file/own-lake").await.status(), StatusCode::NOT_FOUND);
 }
+
+#[tokio::test]
+async fn offline_area_review_uses_local_candidates_without_sharing_or_saving_the_search() {
+    let raft = new_hub();
+    let (cookie, key) = raft.sign_in(PASSWORD).await.unwrap();
+    let k = ("key", key.as_str());
+    raft.hub.publish(["water-en".into()].into()).unwrap();
+    let current = || std::fs::read_link(raft.dir.path().join("share/current")).unwrap();
+    let before = current();
+    let lookup = async |query: &str| {
+        let fields = [k, ("country", "US"), ("language", "en"), ("lookup", query)];
+        text(raft.send("/setup", &cookie, &fields).await).await
+    };
+    let missing = lookup("00000").await;
+    assert!(missing.contains("No local area list") && missing.contains("Enter a locality manually"));
+    let file = raft.dir.path().join("state/areas-US.tsv");
+    let rows = concat!(
+        "US\t00000\tWillowbrook\tNorth Reach\tNR\t\t\t\t\t44.6125\t-32.3456\t4\n",
+        "US\t00000\tLake Violet\tSouth Reach\tSR\t\t\t\t\t12.3\t-24.5\t4\n",
+        "US\tX0X 0X0\tGlass Bay\tWest Reach\tWR\t\t\t\t\t12.3\t-24.5\t4\n",
+    );
+    std::fs::write(&file, rows).unwrap();
+    let options = lookup("00000").await;
+    assert!(options.contains("Willowbrook, North Reach") && options.contains("Lake Violet, South Reach"));
+    assert_eq!(options.matches("ohio-region.pmtiles").count(), 1);
+    assert_eq!(options.matches("Confirm this area").count(), 2);
+    assert!(!options.contains("/setup/save") && !options.contains("value=\"00000\""));
+    assert!(lookup("x0x0x0").await.contains("Glass Bay, West Reach"));
+    assert!(lookup("glass bay").await.contains("Glass Bay, West Reach"));
+    let unknown = lookup("17 Fictional Lantern Avenue").await;
+    assert!(unknown.contains("No exact match") && !unknown.contains("Fictional Lantern"));
+    assert!(!unknown.contains("Confirm this area"));
+    assert!(lookup("99111").await.contains("No exact match"));
+    std::fs::write(&file, "incomplete").unwrap();
+    assert!(lookup("00000").await.contains("Cannot read the local area list"));
+
+    for label in ["Willowbrook, North Reach", "Manual Cove"] {
+        let fields = [k, ("country", "US"), ("language", "en"), ("words", label)];
+        let review = text(raft.send("/setup", &cookie, &fields).await).await;
+        assert!(review.contains(&format!("Review {label}")) && review.contains("/setup/save"));
+        assert!(!review.contains("value=\"map-ohio-region\" checked"));
+    }
+    assert_eq!(raft.hub.lock().saved.selection, ["water-en".into()].into());
+    assert!(raft.hub.lock().saved.region.is_empty());
+    assert_eq!(current(), before);
+    let label = "Willowbrook, North Reach";
+    let first = [k, ("country", "US"), ("language", "en"), ("words", label)];
+    let review = text(raft.send("/setup", &cookie, &first).await).await;
+    let mut form = first.to_vec();
+    form.extend([("zone", "America/New_York"), ("minutes", "60"), ("rev", revision(&review))]);
+    assert_eq!(location(&raft.send("/setup/save", &cookie, &form).await), "/?done=setup");
+    assert_eq!(raft.hub.lock().saved.region, label);
+    assert_eq!(raft.hub.lock().saved.selection, ["water-en".into()].into());
+    assert!(!raft.page("/en/").await.contains("North Reach"));
+    assert!(!raft.page("/en/books").await.contains("North Reach"));
+}

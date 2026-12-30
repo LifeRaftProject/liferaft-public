@@ -25,6 +25,9 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 use std::sync::Arc;
 
+#[path = "area.rs"]
+mod area;
+
 pub fn routes() -> Router<Arc<Owner>> {
     Router::new()
         .route("/setup", get(first).post(second))
@@ -114,6 +117,14 @@ async fn second(State(owner): App, axum::Extension(who): Who, Form(fields): Post
     let Some(country) = Country::get(field(&fields, "country")) else {
         return web::redirect("/setup?problem=country");
     };
+    let lookup = field(&fields, "lookup").trim();
+    if !lookup.is_empty() {
+        if lookup.chars().count() > 120 || lookup.chars().any(char::is_control) {
+            return web::redirect("/setup?problem=form");
+        }
+        let language = Lang::from_code(field(&fields, "language")).unwrap_or_default();
+        return area::review(&owner, &who, country, language, lookup).await;
+    }
     let status = status(&owner).await;
     let (locale, maps, open) = {
         let saved = &owner.hub.lock().saved;
