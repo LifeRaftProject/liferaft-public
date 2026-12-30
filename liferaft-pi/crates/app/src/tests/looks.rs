@@ -122,6 +122,9 @@ async fn stored_names_distinguish_same_title_files_before_editing() {
             std::fs::write(folder.join(name), bytes).unwrap();
             own.describe(name, About::new("Workbook", "en", name, 1))?;
         }
+        // An inert file for the scan size only. No reader is invoked.
+        std::fs::write(folder.join("Tiny.pdf"), b"x").unwrap();
+        own.describe("Tiny.pdf", About::new("Tiny", "en", "Tiny.pdf", 1))?;
         Ok(())
     }).unwrap();
     let current = || (raft.hub.lock().saved.selection.clone(), std::fs::read(root.join("share/current/shelf.json")).unwrap());
@@ -134,8 +137,21 @@ async fn stored_names_distinguish_same_title_files_before_editing() {
     let listing = view().await;
     let entries = listing.split_once("<ul class=\"entries\">").unwrap().1.split_once("</ul>").unwrap().0;
     assert_eq!(entries.matches("<bdi>Workbook</bdi>").count(), 2);
+    let tiny = entries.split("<li>").find(|r| r.contains("value=\"Tiny.pdf\"")).unwrap();
+    assert!(words(tiny.split_once("<details>").unwrap().0).contains("1 byte at last scan"));
+    let mut ids = std::collections::HashSet::new();
     for (name, bytes) in files {
         let row = entries.split("<li>").find(|r| r.contains(&format!("name=\"file\" value=\"{name}\""))).unwrap();
+        let summary = row.split_once("<details>").unwrap().0;
+        let link = summary.split_once("</a>").unwrap().0;
+        let id = link.split_once("aria-describedby=\"").unwrap().1.split_once('"').unwrap().0;
+        assert!(!id.is_empty() && ids.insert(id));
+        let marker = format!("id=\"{id}\"");
+        assert_eq!(listing.matches(marker.as_str()).count(), 1);
+        let description = summary.split_once(marker.as_str()).unwrap().1.split_once('>').unwrap().1;
+        let label = words(description.split_once("</p>").unwrap().0);
+        assert!(label.contains("Stored file") && label.contains(name));
+        assert!(label.contains(&format!("{} bytes at last scan", bytes.len())));
         let visible = words(row.split_once("<details>").unwrap().0);
         assert!(visible.contains(name), "missing visible stored name for {name}");
         assert!(visible.contains(&format!("{} bytes", bytes.len())));

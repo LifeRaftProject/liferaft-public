@@ -38,3 +38,17 @@ test('unknown amounts cannot hide an already exceeded budget', () => {
   assert.equal(r.shortfall,null);
   assert.equal(wizard([row],5).room,0);
 });
+
+test('exact fit stays uncertain until the last size is known', () => {
+  const known = { id: 'a', step: 'apps', bytes: 10, status: 'ready', lastGood: true };
+  const pending = { id: 'b', step: 'maps', bytes: null, status: 'planned', lastGood: false };
+  const estimate = wizard([known, pending], 10);
+  assert.equal(estimate.overBudget, false);
+  assert.equal(estimate.room, null);
+  assert.equal(estimate.shortfall, null);
+
+  const resolved = wizard([known, { ...pending, bytes: 3 }], 10);
+  assert.equal(resolved.overBudget, true);
+  assert.equal(resolved.room, 0);
+  assert.equal(resolved.shortfall, 3);
+});
