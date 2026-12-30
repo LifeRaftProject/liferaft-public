@@ -229,7 +229,12 @@ function guideParts(guide, verified) {
   ];
 }
 
-function guideCard(guide) { return linkCard('#guide=' + guide.id, guide.title, guide.summary); }
+function guideCard(guide) {
+  var card = linkCard('#guide=' + guide.id, guide.title, guide.summary);
+  var source = currentGuides();
+  if (source && source.language) { card.lang = source.language; }
+  return card;
+}
 
 function guidesMissing() {
   if (!known.guidesProblem) { return el('p', { 'class': 'card', role: 'status', text: t('loading') }); }
@@ -270,8 +275,13 @@ function mapDrawingLabel(map) {
 function packageItemCard(found, showPackage) {
   var item = found.item;
   var file = itemFile(item);
-  var about = [t('item.' + item.kind), file && item.kind !== 'guide' ? formatBytes(file.size) : null].filter(Boolean).join(' · ');
-  if (showPackage) { about += ' · ' + packageListingLabel(found); }
+  var reading = item.kind === 'document' || item.kind === 'download';
+  var format = reading && file && /\.(epub|pdf|txt)$/i.exec(file.path);
+  var about = [t('item.' + item.kind), format && format[1].toUpperCase(),
+    file && item.kind !== 'guide' ? formatBytes(file.size) : null].filter(Boolean).join(' · ');
+  if (reading && pick(found.entry.title)) {
+    about += ' · ' + t('reading.collection') + ': ' + pick(found.entry.title);
+  } else if (showPackage) { about += ' · ' + packageListingLabel(found); }
   if (showPackage && item.kind === 'map') {
     var drawn = mapDrawingLabel(item.map);
     if (drawn) { about += ' · ' + drawn; }
@@ -738,7 +748,13 @@ function searchParts(query, view) {
   if (view.total > hits.length) {
     words = t('search.limited', { shown: formatNumber(hits.length), total: formatNumber(view.total) });
   }
-  if (!hits.length && view.filter) { words = t('reading.none'); }
+  if (!hits.length && view.filter) {
+    var selected = view.filter.collection;
+    var missing = selected && !view.collections.some(function (one) { return one.id === selected; });
+    words = missing ? t('reading.unavailable') + '. ' + t('reading.reset', {
+      filters: t('reading.filters'), clear: t('reading.clear')
+    }) : t('reading.none');
+  }
   var parts = [el('p', { role: 'status', 'data-testid': 'search-count', text: words })];
   if (view.status) {
     parts.push(el('div', { 'class': 'card', 'data-testid': 'search-status', 'data-state': view.status }, [

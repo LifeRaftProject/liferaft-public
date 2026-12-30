@@ -68,3 +68,21 @@ establish sharing rights or show that a reader can open the file.
    Run a [fresh guest check offline](GUEST_OFFLINE_CHECK.md#start-on-local-wi-fi).
    If an item fails, withdraw it while you investigate. Previously saved
    copies remain on guest devices.
+
+## Before switching editions
+
+A newer listing may describe the same file. Check the
+publisher’s edition and format. A listing alone won’t download or
+activate a replacement.
+
+1. **Keep the last verified copy.** Prepare the new file separately
+   and privately. Pause if the transfer stops or if the size or checksum
+   differs from the publisher’s values. Never replace
+   the working copy with a partial file.
+2. **Check which copy opens.** Open the new file offline in a compatible
+   reader. Check the edition inside the file and try a changed page or
+   illustration. If you still see the old edition or can’t tell which
+   one opened, keep the new copy private.
+3. **Confirm the switch.** Choose the tested edition for your own use.
+   Decide separately whether to share it. If you have permission and
+   choose to share, repeat the edition check as a guest.

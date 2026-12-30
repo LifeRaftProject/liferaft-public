@@ -758,3 +758,35 @@ for (const language of ['en', 'es']) {
     assert.ok(walk(ui.topicView(ui.readRoute().value).parts).some(n => n.href === '#guide=demo'));
   });
 }
+
+for (const language of ['en', 'es']) {
+  test(language + ' / Keep a copy distinguishes equal titles and sizes by file format and collection', () => {
+    const { ui, walk } = sharedGuest();
+    ui.language = language;
+    const labels = ui.TEXT[language] = { ...require('../src/locales/common.' + language), ...require('../src/locales/guest.' + language) };
+    const catalog = ui.known.catalog;
+    catalog.content.storage = 'ok';
+    const title = 'Juniper' + 'x'.repeat(60);
+    for (const id of ['north', 'south']) {
+      const entry = { id, title: { en: id + ' books', es: 'Libros ' + id }, version: '1.0.0' };
+      catalog.packages.push(entry);
+      const file = ext => ({ path: 'inside/edition.' + ext, size: 320 });
+      ui.known.packages[ui.packageKey(entry)] = { items: [
+        { id: 'edition', kind: 'download', title: { en: title }, files: {
+          en: file(id === 'north' ? 'ePuB' : 'txt'), es: file(id === 'north' ? 'TXT' : 'epub')
+        } }
+      ] };
+    }
+    const cards = walk(ui.topicView('downloads').parts).filter(n => n.href?.startsWith('#item='));
+    assert.deepEqual(Array.from(cards, n => n.href), ['#item=north/edition', '#item=south/edition']);
+    const texts = cards.map(card => walk(card).map(n => n.text).filter(Boolean).join(' '));
+    assert.notEqual(texts[0], texts[1]);
+    for (const [i, text] of texts.entries()) {
+      assert.ok(text.includes(title));
+      assert.ok(text.includes(catalog.packages[i].title[language]));
+      assert.ok(text.includes(labels['reading.collection']));
+      assert.ok(text.includes((i === 0) === (language === 'en') ? 'EPUB' : 'TXT'));
+      assert.doesNotMatch(text, /inside|edition\./);
+    }
+  });
+}

@@ -126,6 +126,38 @@ for (const language of ['en', 'es']) {
     assert.equal(ui.search('river absent', { format: 'txt' }).length, 0);
   });
 
+  test(language + ' / a missing collection is distinct from a filter with no matches', () => {
+    const { ui, walk, a, labels } = readingPage(language);
+    const parts = ui.searchView('river').parts;
+    ui.byId = id => walk(parts).find(n => n.id === id);
+    const count = () => walk(parts).find(n => n['data-testid'] === 'search-count' && n.role === 'status').text;
+    const collection = ui.byId('reading-collection'), format = ui.byId('reading-format');
+    collection.value = 'south';
+    format.value = 'pdf';
+    format.on.change();
+    assert.ok(count().includes(labels['reading.none']));
+    const summary = ui.byId('reading-summary');
+    ui.byId('reading-controls').open = false;
+    summary.focus();
+    ui.known.catalog.packages = [a];
+    ui.updateSearch('river');
+    assert.ok(count().includes(labels['reading.unavailable']));
+    assert.ok(!count().includes(labels['reading.none']));
+    assert.ok(count().includes(labels['reading.filters']) && count().includes(labels['reading.clear']));
+    assert.equal(ui.document.activeElement, summary);
+    assert.equal(collection.value, 'south');
+    assert.equal(ui.byId('reading-controls').open, false);
+    ui.known.state = 'saved';
+    ui.updateSearch('river');
+    assert.ok(count().includes(labels['reading.unavailable']));
+    assert.ok(walk(parts).some(n => n['data-testid'] === 'search-retry'));
+    ui.byId('reading-controls').open = true;
+    ui.byId('reading-clear').on.click();
+    assert.equal(ui.document.activeElement, format);
+    assert.ok(!count().includes(labels['reading.unavailable']));
+    assert.ok(walk(parts).some(n => n.href === '#guide=water'));
+  });
+
   test(language + ' / search reports the visible limit and tracks matches beyond it', () => {
     const { ui, walk, a } = readingPage(language);
     const parts = ui.searchView('river').parts;
@@ -335,6 +367,8 @@ for (const language of ['en', 'es']) {
         if (outcome === 'withdrawn') {
           assert.equal(links().length, 0);
           assert.ok(ui.byId('reading-summary').textContent.includes(labels['reading.unavailable']));
+          const status = walk([page]).find(n => n['data-testid'] === 'search-count');
+          assert.ok(status.text.includes(labels['reading.unavailable']) && status.text.includes(labels['reading.clear']));
         }
       }
     });
