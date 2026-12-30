@@ -45,6 +45,17 @@ fixture('inert object, owner-only mode, no caller identity or trust', ({run,root
   a.deepEqual(fs.readFileSync(join(folder,'payload')),data);
 });
 
+fixture('preserve declared license and rights without verifying either', ({run,metadata,root}) => {
+  const license = 'Fictional License Q';
+  const rights = 'Fictional Rights R';
+  const r = run({ metadata: { ...metadata, license, rights } });
+  a.equal(r.declared.license, license);
+  a.equal(r.declared.rights, rights);
+  a.equal(r.rightsStatus, 'unknown');
+  a.equal(r.visibility, 'private');
+  a.deepEqual(JSON.parse(fs.readFileSync(join(root,r.id,'record.json'))), r);
+});
+
 fixture('metadata limits and plain file types', ({run,metadata,empty}) => {
   for (const change of [{name:'é'.repeat(61)},{version:' '},{type:'script'},{description:'bad\u202e'},
     {publisher:'x\n'}, {rightsStatus:'approved'}, {scan:'safe'}, {license:5}, {architecture:null}]) {
