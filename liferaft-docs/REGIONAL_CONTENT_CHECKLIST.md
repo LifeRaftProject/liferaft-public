@@ -155,7 +155,11 @@ connected until it finishes. Treat failed or uncertain results as unverified.
 Do not retry or publish that copy.
 
 - [ ] **Complete Mini package on a phone.** Save the compatible `.lrpack`
-  before switching networks. Join the Mini's owner Wi-Fi. On the owner page,
+  before switching networks. In Files, check that the complete file is on
+  the device, for example in **On My iPhone**, **On My iPad** or the local
+  **Downloads** folder on Android. A cloud link or filename alone does
+  not confirm a local copy.
+  Join the Mini's owner Wi-Fi. On the owner page,
   open **Content** → **Add a package from this phone** → **Package file**.
   Check the size and available space, then choose **Send to the Mini**.
   Keep the page open and screen on. If a partial upload remains, select
