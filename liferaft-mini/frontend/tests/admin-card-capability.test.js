@@ -155,8 +155,14 @@ for (const language of ['en', 'es']) {
         const reading = labels['storage.' + storage];
         if (support === 'no') assert.equal(value, labels['storage.unsupported']);
         else if (support === 'unverified') {
-          assert.ok(value.includes(labels['storage.unverified']));
-          assert.equal(value.includes(reading), storage !== 'none');
+          const qualification = labels['storage.unverified'];
+          if (storage === 'none') {
+            assert.equal(value, qualification);
+          } else {
+            assert.ok(value.startsWith(qualification) && value.endsWith(reading));
+            const separator = value.slice(qualification.length, value.length - reading.length);
+            assert.match(separator, /^[\s\p{P}]+$/u);
+          }
         } else assert.equal(value, reading);
       }
     }

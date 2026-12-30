@@ -1,12 +1,22 @@
 {% extends "owner/base.html" %}
 {% block title %}Library{% endblock %}
+{% macro reading(copy, shared) %}
+{% if copy %}
+<small>{{ copy.format }} · {{ copy.note }}</small>
+{% if copy.problem %}<small>Check the files and restore a verified copy before relying on this title.</small>
+{% elif copy.format == "ZIM" %}<small>Kiwix reader status unknown here. {% if shared %}If listed, open an article offline from guest Books. If there is no link, check guest sharing and the Kiwix reader.{% else %}A private archive cannot be tested from guest Books.{% endif %}</small>
+{% elif copy.format == "EPUB" %}<small>Test with an offline EPUB reader on the intended device.</small>
+{% else %}<small>Test with an offline PDF reader on the intended device.</small>{% endif %}
+{% endif %}
+{% endmacro %}
 {% block main %}
 <div class="gap-b2 bar">
   <h1 class="flat plate">{{ icon("books") }}Library</h1>
   <a class="button quiet" href="/library/kit">Plan offline resources</a>
   {% if has_map %}<a class="button quiet" href="/map">{{ icon("maps") }} Open street map</a>{% endif %}
 </div>
-<p class="lead">Everything stored offline on this hub (both private and guest-shared): <b>{{ total }} files</b>, {{ size }}.</p>
+<p class="lead">Last Library scan · <b>{{ total }} files</b>, {{ size }}.</p>
+<p class="fine">“Selected for guests” shows your saved choice. Check the guest page to confirm access.</p>
 {% if check.level != "good" %}<p class="flash bad">{{ check.text | replace("The Library page says which.", "") }} <a href="/library/check">See which ones</a></p>{% endif %}
 <p class="buttons"><a class="button" href="/library/prepare">Prepare offline resources</a> <a class="button quiet" href="/library/own">{% if added %}Your own files{% else %}Add your own files{% endif %}</a></p>
 <details>
@@ -27,13 +37,14 @@
 {% if q %}
 {% if corrected %}<p>Nothing matches exactly. Showing results for <b>{{ corrected }}</b>.</p>{% endif %}
 <ol class="hits">{% for h in hits %}
-<li><a href="{{ h.href }}"><b>{{ h.title }}</b><small>{% if h.page %}Page {{ h.page }}{% elif h.title_only %}Title only{% else %}Title match{% endif %} · <bdi>{{ h.native }}</bdi> · {% if h.shared %}shared with guests{% else %}owner private{% endif %}</small></a>
+<li>{% if h.href %}<a href="{{ h.href }}">{% else %}<span>{% endif %}<b>{{ h.title }}</b><small>{% if h.page %}Page {{ h.page }}{% elif h.title_only %}Title only{% else %}Title match{% endif %} · <bdi>{{ h.native }}</bdi> · {% if h.shared %}selected for guests{% else %}owner private{% endif %}</small>{{ reading(h.reading, h.shared) }}{% if h.href %}</a>{% else %}</span>{% endif %}
 {% if h.snippet %}<p dir="{{ 'rtl' if h.rtl else 'ltr' }}">{% for s in h.snippet %}{% if s.hit %}<mark>{{ s.text }}</mark>{% else %}{{ s.text }}{% endif %}{% endfor %}</p>{% endif %}</li>
 {% else %}<li><p>No matches. Try a title word or a shorter search. <a href="/library">Browse all files</a></p></li>{% endfor %}</ol>
 {% else %}
 {% for g in groups %}<details><summary><b>{{ g.name }}</b> <span>{{ g.files | length }} files</span></summary>
-<ul class="no-shadow rows">{% for i in g.files %}<li>{% if i.href %}<a class="row" href="{{ i.href }}">{% else %}<span class="row">{% endif %}<span><b>{{ i.title }}</b><small><bdi>{{ i.native }}</bdi>, {{ i.size }} · {% if i.shared %}shared with guests{% else %}owner private{% endif %}</small></span>{% if i.href %}</a>{% else %}</span>{% endif %}</li>{% endfor %}</ul></details>{% endfor %}
+<ul class="no-shadow rows">{% for i in g.files %}<li>{% if i.href %}<a class="row" href="{{ i.href }}">{% else %}<span class="row">{% endif %}<span><b>{{ i.title }}</b><small><bdi>{{ i.native }}</bdi>, {{ i.size }} · {% if i.shared %}selected for guests{% else %}owner private{% endif %}</small>{{ reading(i.reading, i.shared) }}</span>{% if i.href %}</a>{% else %}</span>{% endif %}</li>{% endfor %}</ul></details>{% endfor %}
 {% if notes %}<details><summary><b>Needs a look</b> <span>{{ notes | length }}</span></summary><ul class="picklist">{% for n in notes %}<li>{{ n }}</li>{% endfor %}</ul></details>{% endif %}
-{% if check.level == "good" %}<p class="last">{{ check.text }} <a href="/library/check">Check the files</a></p>{% endif %}
 {% endif %}
+{% if copy_problem %}<p class="flash bad">A reading file needs attention. <a href="/library/check">Check the files</a> before using it.</p>
+{% elif check.level == "good" %}<p class="last">{{ check.text }} <a href="/library/check">Check the files</a></p>{% endif %}
 {% endblock %}

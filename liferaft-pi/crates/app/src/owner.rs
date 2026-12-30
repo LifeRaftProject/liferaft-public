@@ -888,6 +888,37 @@ async fn remove_notice(State(owner): App, axum::Extension(who): Who, Form(fields
     web::redirect("/notices?done=removed")
 }
 
+/// Only a snapshot of local file metadata. A card check cannot establish that
+/// a phone can read a book or that the separate guest Kiwix service works.
+fn reading_copy(hub: &Hub, item: &Item, budget: &mut usize) -> (Option<Value>, bool) {
+    let format = match item.kind {
+        Kind::Archive => "ZIM",
+        Kind::Book if item.extension().eq_ignore_ascii_case("epub") => "EPUB",
+        Kind::Book if item.extension().eq_ignore_ascii_case("pdf") => "PDF",
+        _ => return (None, true),
+    };
+    let folder = match item.group {
+        Group::Added => "own",
+        _ if item.kind == Kind::Archive => "archives",
+        _ => "books",
+    };
+    let name = format!("{folder}/{}", item.file);
+    let flagged = hub.check.ledger().known(&name).is_some_and(|k| k.damaged || k.missing);
+    let (note, usable) = if flagged {
+        ("Last file check reported damage or loss", false)
+    } else if *budget == 0 {
+        ("Local copy unchecked", true)
+    } else {
+        *budget -= 1;
+        match item.path.symlink_metadata() {
+            Ok(m) if m.is_file() && m.len() != item.bytes => ("Size differs from the last scan", false),
+            Ok(m) if m.is_file() && m.len() > 0 => ("Size matches scan", true),
+            _ => ("Local file unavailable", false),
+        }
+    };
+    (Some(context! { format, note, problem => !usable }), usable)
+}
+
 async fn library(State(owner): App, axum::Extension(who): Who, Query(q): Query<Fields>) -> Response {
     let worker = Arc::clone(&owner);
     let asked = q.get("q").map_or(String::new(), |t| t.trim().chars().take(120).collect());
@@ -896,6 +927,14 @@ async fn library(State(owner): App, axum::Extension(who): Who, Query(q): Query<F
         let library = hub.library();
         let selection = hub.lock().saved.selection.clone();
         let native = |i: &Item| doc_lang(&i.language).map_or("", |l| l.native);
+        // Bound card metadata calls on large libraries. Search has at most 25 hits.
+        let mut budget = 96;
+        let mut problem = false;
+        let mut check_copy = |i: &Item| {
+            let (reading, usable) = reading_copy(hub, i, &mut budget);
+            problem |= !usable;
+            (reading, usable && i.kind != Kind::Archive)
+        };
         let href = |i: &Item| match i.kind {
             Kind::Archive => None,
             Kind::Map => Some("/map".into()),
@@ -916,7 +955,9 @@ async fn library(State(owner): App, axum::Extension(who): Who, Query(q): Query<F
                 .into_iter()
                 .map(|group| {
                     let row = |i: &Item| {
-                        context! { title => &i.title.en, native => native(i), size => web::size(i.bytes), href => href(i), shared => selection.contains(&i.key) }
+                        let (reading, offer) = check_copy(i);
+                        context! { title => &i.title.en, native => native(i), size => web::size(i.bytes),
+                            reading, href => href(i).filter(|_| offer), shared => selection.contains(&i.key) }
                     };
                     let files: Vec<Value> = library.catalog.iter().filter(|i| i.group == group).map(row).collect();
                     (group, files)
@@ -934,17 +975,19 @@ async fn library(State(owner): App, axum::Extension(who): Who, Query(q): Query<F
                 .filter_map(|h| {
                     let i = library.catalog.get(&h.key)?;
                     let page = if h.page > 0 { format!("#page={}", h.page) } else { String::new() };
+                    let (reading, offer) = check_copy(i);
                     Some(context! {
+                        reading,
                         title => &i.title.en,
                         native => native(i),
                         rtl => doc_lang(&i.language).is_some_and(|l| l.rtl),
                         page => h.page,
                         title_only => index.pages_of(&h.key) == 0,
-                        href => match i.kind {
+                        href => offer.then(|| match i.kind {
                             Kind::App => "/radios/phone".into(),
                             _ if media::of(i).is_some() => format!("/media#{}", i.key),
                             _ => format!("/file/{}{page}", i.key),
-                        },
+                        }),
                         shared => selection.contains(&i.key),
                         snippet => Serde(&h.snippet),
                     })
@@ -952,7 +995,7 @@ async fn library(State(owner): App, axum::Extension(who): Who, Query(q): Query<F
                 .collect();
             more = context! { hits, corrected => found.corrected, ..more };
         }
-        worker.page(Some(&who), "library", "owner/library.html", None, more)
+        worker.page(Some(&who), "library", "owner/library.html", None, context! { copy_problem => problem, ..more })
     });
     page.await.unwrap_or_else(|_| web::redirect("/"))
 }

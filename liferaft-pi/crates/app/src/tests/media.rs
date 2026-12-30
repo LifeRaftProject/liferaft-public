@@ -82,3 +82,51 @@ async fn only_so_many_phones_play_a_video_at_once() {
     drop(one);
     assert_eq!(watch(13).await.status(), StatusCode::OK);
 }
+
+#[tokio::test]
+async fn lesson_inventory_survives_paused_playback_without_offering_a_player() {
+    let raft = raft(1);
+    assert!(closed(&raft.see("/media", "").await));
+    let (cookie, key) = raft.sign_in(PASSWORD).await.unwrap();
+    let k = ("key", key.as_str());
+    let view = async || {
+        let response = raft.see("/media", &cookie).await;
+        assert_eq!(response.status(), StatusCode::OK);
+        assert_eq!(response.headers()[header::CACHE_CONTROL], "no-store");
+        text(response).await
+    };
+    let empty = view().await;
+    assert!(empty.contains("There is nothing to play yet") && empty.contains("Check a lesson offline"));
+    let file = b"\0\0\0\x20ftypisom fictional";
+    for (name, title) in [("shapes.mp4", "Shapes <unit>"), ("counting.m4a", "Counting")] {
+        let added = raft.upload_named("/library/own", &cookie, &[k, ("title", title)], (name, file)).await;
+        assert_eq!(location(&added), "/library/own?done=own-added");
+    }
+    raft.share_also("media-counting", &cookie, &key).await;
+    let shelf = raft.dir.path().join("share/current/shelf.json");
+    let snapshot = || (raft.hub.lock().saved.selection.clone(), std::fs::read(&shelf).unwrap());
+    let before = snapshot();
+    let page = view().await;
+    assert!(page.contains("<video controls") && page.contains("<audio controls"));
+    assert!(page.contains("Playback on a learner’s device is unverified"));
+    assert!(page.contains("/library/prepare?source=kolibri") && page.contains("cannot run interactive courses"));
+    assert!(page.contains("permission to share") && page.contains("href=\"/share\""));
+    assert_eq!(snapshot(), before);
+    raft.send("/hub/saver", &cookie, &[k, ("saver", "on")]).await;
+    raft.later(5);
+    let paused = view().await;
+    assert!(paused.contains("Wait until playback is available"));
+    assert!(!paused.contains("<video") && !paused.contains("<audio") && !paused.contains("src=\"/file/"));
+    assert!(!paused.contains("There is nothing to play yet"));
+    for html in [&page, &paused] {
+        assert!(html.contains("id=\"media-shapes\"") && html.contains("Shapes &lt;unit&gt;"));
+        let size = crate::web::size(file.len() as u64);
+        assert!(html.contains(&format!("MP4 · {size} · private")));
+        assert!(html.contains(&format!("M4A · {size} · selected for guests")));
+    }
+    assert_eq!(raft.see("/file/media-shapes", &cookie).await.status(), StatusCode::SERVICE_UNAVAILABLE);
+    assert_eq!(raft.get("/file/media-shapes").await.status(), StatusCode::NOT_FOUND);
+    let guest = raft.page("/en/media").await;
+    assert!(!guest.contains("Shapes") && !guest.contains("Check a lesson offline"));
+    assert_eq!(snapshot(), before);
+}
