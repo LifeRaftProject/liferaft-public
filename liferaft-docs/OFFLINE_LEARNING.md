@@ -57,6 +57,23 @@ For a PDF or EPUB, [add the local file](#add-a-lesson-learners-can-find).
 For a Kiwix ZIM archive, [check the Hub reader](#read-a-book-on-a-configured-full-hub).
 Uploading and guest sharing are separate steps.
 
+## Choose a school resource for offline use
+
+A PDF gives learners pages to read. For interactive practice, check that the
+activity itself works offline in a compatible player.
+
+- [Siyavula](https://www.siyavula.com/read) offers school math and science PDFs.
+  Check the [license on the exact download](https://help.siyavula.com/en/article/online-textbooks-and-downloaded-pdfs-12sct76/).
+  Some unbranded editions use CC BY and some branded editions use CC BY-ND,
+  which bars sharing adaptations. IT and CAT books have closed licenses.
+- [Core Knowledge](https://www.coreknowledge.org/download-free-curriculum/) covers
+  history, geography, math and science. Use a noncommercial license only where
+  the item explicitly carries it. Check the [terms](https://www.coreknowledge.org/terms-of-use/)
+  and separate permissions for third-party material before sharing.
+- For CK-12, share a link only. Under the [terms and curriculum license](https://help.ck12.org/hc/en-us/articles/51042851054235-CK-12-Terms-of-Use),
+  aggregators need permission to redistribute materials. Skip automatic imports.
+  A link alone won't work offline.
+
 ## Add a lesson learners can find
 
 On Full Hub builds with owner uploads, search uses the titles you enter.
