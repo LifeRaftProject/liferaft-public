@@ -1,5 +1,8 @@
 # Life Raft Installer
 
+The Windows Desktop ZIP does not include the Mini Installer. You need
+the separate, complete Installer folder. [Compare Windows packages](../INSTALL.md#host-or-manage-a-network).
+
 You need Windows 10 or 11. For a Mini, use a USB cable that carries data. Some cables only charge.
 
 If you downloaded the ZIP file, extract the entire ZIP to a folder on your PC. Open the extracted folder, not the ZIP file. Double-click **`Install Life Raft.cmd`**. It opens the installer in the browser. Everything runs on this PC. Keep the installer's small window open until you're done.

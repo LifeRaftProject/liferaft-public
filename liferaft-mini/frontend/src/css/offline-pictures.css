@@ -5,3 +5,4 @@
 .pic .pf { fill: var(--pic-p); } .pic .hf { fill: var(--pic-h); } .pic .hs { fill: var(--pic-hs); } .pic .hd { fill: var(--pic-hd); } .pic .wf { fill: var(--pic-w); } .pic .k { fill: #16222C; } .pic .af { fill: #c0392b; } .pic .df { fill: var(--ink2); }
 .pic .g, .pic .pl, .pic .hl, .pic .al, .pic .dl, .pic .wj, .pic .wl { fill: none; stroke-linecap: round; stroke-linejoin: round; }
 .pic .g { stroke: #877F70; } .pic .pl { stroke: var(--pic-p); } .pic .hl { stroke: var(--pic-h); } .pic .al { stroke: #c0392b; } .pic .wl { stroke: var(--pic-w); } .pic .dl { stroke: var(--ink2); } .pic .wj { stroke: var(--ink2); opacity: .45; stroke-width: 3; }
+@media (prefers-color-scheme: dark) { .pic .af { fill: #dd5343; } .pic .al { stroke: #dd5343; } }
