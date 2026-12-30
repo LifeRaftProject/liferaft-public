@@ -7,6 +7,8 @@ use std::{collections::BTreeMap, sync::Arc};
 #[derive(Serialize)]
 struct Snapshot {
     version: u8,
+    #[serde(rename = "mapsIncluded")]
+    maps_included: bool,
     storage: Storage,
     areas: Vec<Area>,
     resources: Vec<Resource>,
@@ -41,6 +43,11 @@ struct Resource {
     title: String,
     provider: &'static str,
     goal: &'static str,
+    // Existing logical file length is never an incremental storage charge.
+    installed: u64,
+    guest: &'static str,
+    #[serde(rename = "indexNote")]
+    index_note: Option<&'static str>,
     local: u64,
     network: u64,
     work: Option<u64>,
@@ -60,7 +67,16 @@ const CHANGED: &str =
 const UNAVAILABLE: &str = "Saved plans could not be read. Check storage and review Private map plans.";
 
 fn project(owner: &Owner, maps: bool) -> Result<Snapshot, &'static str> {
-    let library = owner.hub.library();
+    let (library, _, selected, pending) = owner.hub.share_snapshot();
+    let guest = |key: &str| {
+        if pending.contains(key) {
+            "review"
+        } else if selected.contains(key) {
+            "selected"
+        } else {
+            "outside"
+        }
+    };
     let catalog = &library.catalog;
     let path = owner.hub.places.state.join("area-plans.json");
     let mut resources = Vec::new();
@@ -80,16 +96,25 @@ fn project(owner: &Owner, maps: bool) -> Result<Snapshot, &'static str> {
                         "Linked files exceed the 512 MiB check limit. Review them individually in Private map plans.",
                     )?;
                     let mut matches = catalog.iter().filter(|i| i.kind == Kind::Map && i.file == link.file);
-                    if matches.next().map(|i| i.bytes) != Some(link.bytes) || matches.next().is_some() {
+                    let item = matches.next().ok_or(CHANGED)?;
+                    if item.bytes != link.bytes || matches.next().is_some() {
                         return Err(CHANGED);
                     }
+                    let index = owner.hub.places.text.join(format!("{}.txt", item.key));
+                    let (reported, note) = super::map_status(&item.path, &index);
                     let (actual, bounds) = files::checked(catalog, &link.file, &link.digest)?;
+                    if reported != Some(bounds) {
+                        return Err(CHANGED);
+                    }
                     let id = format!("map_{}", resources.len());
                     resources.push(Resource {
                         id: id.clone(),
                         title: format!("Local map {}", resources.len() + 1),
                         provider: "pmtiles",
                         goal: "maps",
+                        installed: actual.bytes,
+                        guest: guest(&item.key),
+                        index_note: Some(note),
                         local: 0,
                         network: 0,
                         work: None,
@@ -125,7 +150,7 @@ fn project(owner: &Owner, maps: bool) -> Result<Snapshot, &'static str> {
         };
         let title = &item.title.en;
         if label(title, 120)
-            && item.bytes > 0
+            && (1..(1 << 53)).contains(&item.bytes)
             && item.path.symlink_metadata().is_ok_and(|m| m.is_file() && m.len() == item.bytes)
         {
             resources.push(Resource {
@@ -133,6 +158,9 @@ fn project(owner: &Owner, maps: bool) -> Result<Snapshot, &'static str> {
                 title: title.clone(),
                 provider,
                 goal,
+                installed: item.bytes,
+                guest: guest(&item.key),
+                index_note: None,
                 local: 0,
                 network: 0,
                 work: None,
@@ -140,7 +168,7 @@ fn project(owner: &Owner, maps: bool) -> Result<Snapshot, &'static str> {
             });
         }
     }
-    Ok(Snapshot { version: 1, storage: Storage::from_report(None), areas, resources })
+    Ok(Snapshot { version: 2, maps_included: maps, storage: Storage::from_report(None), areas, resources })
 }
 
 fn intro(owner: &Owner, who: &super::SignedIn, problem: Option<&str>) -> Response {

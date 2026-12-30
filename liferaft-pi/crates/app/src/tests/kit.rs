@@ -79,9 +79,36 @@ async fn kit_snapshot_checks_saved_links_and_keeps_the_draft_private() {
     let kit = snapshot(&html);
     assert_eq!(kit["areas"][0], serde_json::json!({"name":name,"radius":10,"unit":"mi","resource":"map_0"}));
     assert_eq!(kit["areas"][1]["resource"], "map_0");
+    assert_eq!(kit["version"], 2);
+    assert_eq!(kit["mapsIncluded"], true);
     let rows = kit["resources"].as_array().unwrap();
     assert_eq!(rows.iter().filter(|r| r["provider"] == "pmtiles").count(), 1);
-    assert!(rows.iter().any(|r| r["provider"] == "local"));
+    let checked = rows.iter().find(|r| r["id"] == "map_0").unwrap();
+    assert_eq!(checked["installed"], bytes.len());
+    assert_eq!(checked["local"], 0);
+    assert_eq!(checked["guest"], "selected");
+    assert!(checked["indexNote"].as_str().unwrap().contains("Place index detected"));
+    assert!(rows.iter().any(|r| r["provider"] == "local" && r["guest"] == "outside" && r["indexNote"].is_null()));
+    let index = root.join("text/map-ohio-region.txt");
+    std::fs::rename(&index, root.join("old-index.txt")).unwrap();
+    for (body, expected) in [
+        (None, "Place index missing"),
+        (Some("broken"), "Cannot read the place index"),
+        (Some("Life Raft places 1\n"), "No places indexed"),
+        (Some(PLACES), "Place index is older"),
+    ] {
+        if let Some(body) = body {
+            std::fs::write(&index, body).unwrap();
+            std::fs::File::open(&index).unwrap().set_modified(std::time::UNIX_EPOCH).unwrap();
+        }
+        let now = snapshot(&text(route("all").await).await);
+        let row = &now["resources"][0];
+        assert!(row["indexNote"].as_str().unwrap().contains(expected));
+        assert_eq!(row["installed"], bytes.len());
+        assert_eq!(row["guest"], "selected");
+        assert_eq!(now["areas"], kit["areas"]);
+        assert_eq!(old, before());
+    }
     assert_eq!(
         kit["storage"],
         serde_json::json!({"capacity":9000000000u64,"free":4567890123u64,"reserve":liferaft_core::own::HEADROOM,"other":null})
@@ -94,6 +121,7 @@ async fn kit_snapshot_checks_saved_links_and_keeps_the_draft_private() {
     desk.tick_after(2000);
     assert_eq!(raft.status().health.storage, Some((100, 50)));
     let books = snapshot(&text(route("books").await).await);
+    assert_eq!(books["mapsIncluded"], false);
     assert!(books["areas"].as_array().unwrap().is_empty() && books["storage"]["free"].is_null());
     assert_eq!(old, before());
     assert!(!raft.page("/en/search?q=Quartz").await.contains("Quartz Ridge"));

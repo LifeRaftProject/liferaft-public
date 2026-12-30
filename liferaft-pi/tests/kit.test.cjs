@@ -137,3 +137,84 @@ test("inline comparison fallback and bounded storage layout", () => {
   assert.match(css,/max-height: min\(12rem, 32vh\)/);
   assert.match(css,/body:has\(#kit\) \.mast \{ position: static/);
 });
+
+function installedSnapshot() {
+  const x = structuredClone(raw);
+  x.version = 2;
+  x.mapsIncluded = true;
+  x.resources.pop();
+  for (const r of x.resources) Object.assign(r, {
+    installed: r.id === "b" ? 400 : 250, local: 0, network: 0, work: null, retention: null,
+    guest: r.id === "b" ? "selected" : "review",
+    indexNote: r.id === "b" ? "Place index missing. Build it to search by name." : null,
+  });
+  return x;
+}
+test("review ties each area to its checked file without adding installed bytes to new space", () => {
+  const data = installedSnapshot(), snapshot2 = snapshot(data);
+  const {root} = start(JSON.stringify(data));
+  const find = t => root.all().find(n => n.textContent === t);
+  const tick = (i,on=true) => {
+    const input = root.all().filter(n => n.type === "checkbox")[i];
+    input.checked = on; input.onchange();
+  };
+  find("Continue to Areas").onclick();
+  tick(0); tick(1); tick(2);
+  find("Continue to Resources").onclick(); tick(0);
+  find("Continue to Review").onclick();
+  assert.ok(find("Red · 10 mi · Sample region"));
+  assert.ok(find("Blue · 25 km · Sample region"));
+  assert.ok(find("Green · 5 mi · No map linked"));
+  assert.ok(find("Selected files already on Hub · 650 B"));
+  assert.ok(find("Working space · Unknown"));
+  assert.ok(find("Extra space for the previous copy · Unknown"));
+  assert.ok(find("Place index missing. Build it to search by name."));
+  assert.ok(find("Selected in Share"));
+  assert.ok(find("Awaiting review in Share"));
+  assert.equal(find("Review guest choices").href, "/share");
+  assert.equal(find("Prepare a regional map").href, "/library/prepare?source=maps");
+  const b = budget(snapshot2, {areas:[0,1],picks:["a"]});
+  assert.equal(b.need,120n);
+  assert.equal(b.complete,false);
+  find("Edit areas").onclick(); tick(0,false); tick(1,false);
+  find("Continue to Resources").onclick(); find("Continue to Review").onclick();
+  assert.ok(find("Selected files already on Hub · 250 B"));
+  assert.ok(!find("Selected in Share"));
+});
+test("skipped areas are not described as empty and inconsistent local evidence is rejected", () => {
+  const x = installedSnapshot();
+  for (const mutate of [
+    r => r.installed = 0, r => r.installed = 2**53, r => r.guest = "published",
+    r => r.indexNote = null, r => r.local = 3, r => r.network = 5, r => r.ready = true,
+  ]) {
+    const bad = structuredClone(x); mutate(bad.resources[1]);
+    assert.throws(() => snapshot(bad));
+  }
+  x.mapsIncluded = false;
+  assert.throws(() => snapshot(x));
+  x.areas = []; x.resources.pop();
+  const {root} = start(JSON.stringify(x));
+  root.all().find(n => n.textContent === "Continue to Areas").onclick();
+  assert.ok(root.all().some(n => n.textContent?.includes("Area checks skipped")));
+  assert.ok(!root.all().some(n => n.textContent?.includes("No saved areas")));
+});
+test("independent map picks keep place-index notes, sizes and Share choices with the right area", () => {
+  const x = installedSnapshot();
+  x.resources.push({...x.resources[1], id:"d", title:"Other map", installed:800,
+    guest:"outside", indexNote:"Place index detected. Test a local name."});
+  x.areas[1].resource = "d";
+  const {root} = start(JSON.stringify(x));
+  const find = text => root.all().find(n => n.textContent === text);
+  find("Continue to Areas").onclick();
+  const picks = root.all().filter(n => n.type === "checkbox");
+  picks[1].checked = true; picks[1].onchange();
+  find("Continue to Resources").onclick(); find("Continue to Review").onclick();
+  assert.ok(find("Blue · 25 km · Other map"));
+  assert.ok(find("Place index detected. Test a local name."));
+  assert.ok(find("Outside guest selection"));
+  assert.ok(find("Selected files already on Hub · 800 B"));
+  assert.ok(find("Review map files and indexes"));
+  assert.ok(!find("Selected in Share") && !find("Place index missing. Build it to search by name."));
+  assert.ok(!find("Red · 10 mi · Sample region"));
+  assert.ok(!root.all().some(n => n.type === "checkbox" && n.checked));
+});
