@@ -465,11 +465,13 @@ function mapViewer(item, address) {
   var into = button(t('map.in'), 1);
   var whole = button(t('map.whole'), 0);
   var printMap = el('button', { type: 'button', 'class': 'btn quiet', text: t('guide.print'), on: { click: function () { window.print(); } } });
+  var placeStatus = el('p', { role: 'status', 'aria-atomic': 'true' });
   var places = map && map.places && map.places.length ? el('section', {}, [el('h2', { text: t('map.places') }), el('ol', { 'class': 'places' }, map.places.map(function (place) {
     var control = el('button', {
       type: 'button', 'class': 'link-card', on: {
         click: function () {
           marker.hidden = false;
+          placeStatus.textContent = t('map.places') + ': ' + pick(place.name);
           marker.style.left = place.x + '%';
           marker.style.top = place.y + '%';
           marker.scrollIntoView({ block: 'center', inline: 'center' });
@@ -521,7 +523,7 @@ function mapViewer(item, address) {
   load();
   return el('div', {}, [
     el('div', { 'class': 'row no-print' }, [into, out, whole, printMap]),
-    status, frame,
+    status, frame, places ? placeStatus : null,
     map ? el('p', { 'class': 'hint', text: [pick(map.area), map.scale, t('map.north.' + map.north), mapDrawingLabel(map)].filter(Boolean).join(' · ') }) : null,
     places
   ]);

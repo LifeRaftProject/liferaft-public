@@ -39,7 +39,8 @@
 <ol class="hits">{% for h in hits %}
 <li>{% if h.href %}<a href="{{ h.href }}">{% else %}<span>{% endif %}<b>{{ h.title }}</b><small>{% if h.page %}Page {{ h.page }}{% elif h.title_only %}Title only{% else %}Title match{% endif %} · <bdi>{{ h.native }}</bdi> · {% if h.shared %}selected for guests{% else %}owner private{% endif %}</small>{{ reading(h.reading, h.shared) }}{% if h.href %}</a>{% else %}</span>{% endif %}
 {% if h.snippet %}<p dir="{{ 'rtl' if h.rtl else 'ltr' }}">{% for s in h.snippet %}{% if s.hit %}<mark>{{ s.text }}</mark>{% else %}{{ s.text }}{% endif %}{% endfor %}</p>{% endif %}</li>
-{% else %}<li><p>No matches. Try a title word or a shorter search. <a href="/library">Browse all files</a></p></li>{% endfor %}</ol>
+{% else %}<li><p>No matches. Try a title word or a shorter search. <a href="/library">Browse all files</a></p>
+{% if added %}<p>Know the filename instead? <a href="/library/own#stored-files">Compare stored filenames and sizes</a></p>{% endif %}</li>{% endfor %}</ol>
 {% else %}
 {% for g in groups %}<details><summary><b>{{ g.name }}</b> <span>{{ g.files | length }} files</span></summary>
 <ul class="no-shadow rows">{% for i in g.files %}<li>{% if i.href %}<a class="row" href="{{ i.href }}">{% else %}<span class="row">{% endif %}<span><b>{{ i.title }}</b><small><bdi>{{ i.native }}</bdi>, {{ i.size }} · {% if i.shared %}selected for guests{% else %}owner private{% endif %}</small>{{ reading(i.reading, i.shared) }}</span>{% if i.href %}</a>{% else %}</span>{% endif %}</li>{% endfor %}</ul></details>{% endfor %}

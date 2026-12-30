@@ -113,7 +113,9 @@ async fn stored_names_distinguish_same_title_files_before_editing() {
     let page = "/library/own";
     assert!(closed(&raft.see(page, "").await));
     assert_eq!(raft.get(page).await.status(), StatusCode::NOT_FOUND);
-    let files = [("Volume A.pdf", b"%PDF-1.7 A"), ("Volume B.pdf", b"%PDF-1.7 B")];
+    let miss = "/library?q=quartzfolio";
+    assert!(!text(raft.see(miss, &cookie).await).await.contains("#stored-files"));
+    let files = [("Quartzfolio A.pdf", b"%PDF-1.7 A"), ("Volume B.pdf", b"%PDF-1.7 B")];
     let root = raft.dir.path();
     let folder = root.join("own");
     std::fs::create_dir_all(&folder).unwrap();
@@ -134,7 +136,14 @@ async fn stored_names_distinguish_same_title_files_before_editing() {
         assert_eq!(response.headers()[header::CACHE_CONTROL], "no-store");
         text(response).await
     };
+    let missing = text(raft.see(miss, &cookie).await).await;
+    assert!(missing.contains("No matches.") && links(&missing).contains(&"/library/own#stored-files".to_owned()));
     let listing = view().await;
+    let (intro, saved_files) = listing.split_once("id=\"stored-files\"").unwrap();
+    assert!(intro.contains("href=\"#add-files\""));
+    let (rows, add) = saved_files.split_once("id=\"add-files\"").unwrap();
+    assert!(rows.contains("Find in Page") && rows.contains("Quartzfolio A.pdf") && rows.contains("Volume B.pdf"));
+    assert!(add.contains("id=\"add\""));
     let entries = listing.split_once("<ul class=\"entries\">").unwrap().1.split_once("</ul>").unwrap().0;
     assert_eq!(entries.matches("<bdi>Workbook</bdi>").count(), 2);
     let tiny = entries.split("<li>").find(|r| r.contains("value=\"Tiny.pdf\"")).unwrap();
