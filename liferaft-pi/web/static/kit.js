@@ -247,11 +247,22 @@ function mount(root, s) {
             box.append(el("p", "SHA-256 matches the saved link. The listed bounds include the selected centers.", "fine"),
               el("p", r.indexNote, "fine"), el("p", "Coverage unverified. Check edges and zoom levels offline.", "fine"));
           } else {
+            const test = r.guest === "outside" ? "Test your own copy privately in a compatible offline reader." :
+              r.guest === "review" ? "Check your saved choice first. Review the edition in Share." :
+              r.provider === "kiwix" ? "From guest Books, open an article offline. If the link is missing, check sharing and the Kiwix reader." :
+              "From the guest page, open the file offline on the intended device.";
             box.append(el("p", "File length matches the catalog. Contents and search unverified.", "fine"),
-              el("p", r.provider === "kiwix" ? "Open an article offline in the reader." : "Open the file offline.", "fine"));
+              el("p", "Reader compatibility unverified. " + test, "fine"));
           }
         } else box.append(el("p", r.provider === "kolibri" ? "Blocked until a compatible package exists." :
           "Offline use unverified · Network " + bytes(r.network) + " · New space " + bytes(r.local), "fine"));
+      }
+      if (s.version === 2 && rows.some(r => r.provider === "local" || r.provider === "kiwix")) {
+        box.append(el("p", "Leaving clears this draft. Note your choices before opening another page.", "fine"));
+        const checks = el("div", null, "buttons");
+        link(checks, "Check reading files", "/library");
+        if (rows.some(r => r.provider === "kiwix")) link(checks, "Check Kiwix archives", "/library/prepare?source=kiwix");
+        box.append(checks);
       }
       const prefs = rows.filter(eligible);
       if (prefs.length) {
