@@ -5,11 +5,17 @@ const names=['kiwix','kolibri','moodle','calibre-web','nextcloud','mediawiki','w
 const registry=names.map(id=>({id,state:'planned',enabled:false,requirements:'unverified',access:'owner',data_access:'none'}));
 function readiness(id,capability,descriptor){
  if(!registry.some(v=>v.id===id)||!descriptor||descriptor.id!==id)return 'unconfigured';
- if(capability.product==='mini'||!descriptor.architecture.includes(capability.architecture))return 'unsupported';
+ if(capability.product==='mini')return 'unsupported';
+ const {architecture}=descriptor;
+ if(!Array.isArray(architecture)||!architecture.length)return 'unconfigured';
+ for(const name of architecture)if(typeof name!=='string'||!name.trim())return 'unconfigured';
+ if(!architecture.includes(capability.architecture))return 'unsupported';
  if(capability.power!=='normal')return 'power';
  const {ram_total,storage_free}=capability;
  if(!Number.isFinite(ram_total)||ram_total<0||!Number.isFinite(storage_free)||storage_free<0)return 'unknown';
- if(ram_total<descriptor.ram_bytes||storage_free<descriptor.storage_bytes)return 'resources';
+ const {ram_bytes,storage_bytes}=descriptor;
+ if(!Number.isFinite(ram_bytes)||ram_bytes<0||!Number.isFinite(storage_bytes)||storage_bytes<0)return 'unconfigured';
+ if(ram_total<ram_bytes||storage_free<storage_bytes)return 'resources';
  return 'review-required'; // resource estimates do not authorize activation
 }
 module.exports={registry,readiness};
