@@ -45,6 +45,18 @@ says its password is in front of you when you sign in.
 
 ## Prepare regional resources
 
+**On a configured Full Hub**, choose a country in setup to review local
+content. Changing country does not download files or clear previous map choices.
+
+- **Before saving**, check **Street maps to share with guests** if shown.
+  Untick any map you do not intend to share. **Save and review guest sharing**
+  saves checked maps for guests before opening **What Guests See**.
+- The total under **Other library files** is the size of files already on
+  the Hub, excluding street maps. For [available upload space](../liferaft-docs/CONTENT_STORAGE.md#find-the-usable-space),
+  open **Library** → **Add your own files** or **Your own files** after setup.
+  Compare “There is room for … more” with the file size before choosing an
+  edition. After sharing an approved file, [check it offline as a guest](../liferaft-docs/GUEST_OFFLINE_CHECK.md#check-shared-extras).
+
 1. Check the source, date, area and language. Check the provider's terms for offline use, attribution and sharing. See the [redistribution guide](../liferaft-docs/LICENSING_AND_REDISTRIBUTION.md). Browse [candidate regional resource sources](../liferaft-docs/REGIONAL_RESOURCE_SOURCES.md).
 2. Check free space and confirm that the local reader supports the file format.
 3. For fictional preview samples only, put compatible documents in `library/documents`, archives in `library/archives` and street maps in `library/maps`. [Depot](../liferaft-depot/README.md) plans packages separately and does not populate these folders.
