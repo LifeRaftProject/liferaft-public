@@ -172,7 +172,7 @@
   "upload.go_on": "Continue sending",
   "upload.updates": "Same package ID as version {version} on the card. Sending this package may replace that copy.",
   "upload.replaces": "Replaces the unfinished upload of {title}",
-  "upload.not_pack": "Choose a valid Mini .lrpack from a trusted source. Loose files and ZIP archives cannot be sent here.",
+  "upload.not_pack": "Choose a valid Mini .lrpack package file from a trusted source. Loose files and ZIP archives cannot be sent here.",
   "upload.other_product": "This package does not list Mini support. Ask the publisher for a Mini .lrpack.",
   "upload.incomplete": "That file is incomplete. Get it again.",
   "upload.full": "Check card space and the package limit. Review the installed packages before trying again.",
