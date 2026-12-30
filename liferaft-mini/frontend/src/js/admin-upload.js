@@ -230,6 +230,7 @@ function sendNext() {
     if (problem.kind === 'offline' || problem.kind === 'timeout' || problem.code === 'changed' || problem.code === 'busy') {
       one.tries += 1;
       if (one.tries <= 3) {
+        showUploadRecheck(one, true);
         setTimeout(function () {
           if (sending !== one) { return; }
           send('GET', 'state').then(function () {
@@ -242,6 +243,7 @@ function sendNext() {
             }
             one.offset = arrivedOf(one.pack);
             showProgress(one.offset, 0);
+            showUploadRecheck(one, false);
             sendNext();
           }, function (later) { if (sending === one) { stopUpload(uploadProblem(later)); } });
         }, 2000 * one.tries);
@@ -295,6 +297,17 @@ function showProgress(at, moved) {
     (left ? ' ' + t('upload.left', { time: left < 60 ? t2('seconds', Math.max(1, Math.round(left))) : t2('minutes', Math.ceil(left / 60)) }) : '');
 }
 
+/* A lost reply leaves the last speed and estimate out of date. Keep Pause
+   available while the existing retry waits for the Mini's reported offset. */
+function showUploadRecheck(one, waiting) {
+  one.rechecking = waiting;
+  var hint = byId('upload-hint');
+  if (!hint) { return; }
+  byId('upload-bar').hidden = waiting;
+  byId('upload-progress').hidden = waiting;
+  hint.textContent = t(waiting ? 'upload.pausing' : 'upload.keep_open');
+}
+
 function pauseUpload() {
   if (!sending) { return; }
   var one = sending, token = owner.token, mine = ++owner.pauseGeneration;
@@ -345,9 +358,9 @@ function sendingParts() {
   var pack = sending.pack;
   return [
     el('p', {}, el('strong', { text: pick(pack.manifest.title) + ' ' + pack.manifest.version })),
-    el('progress', { id: 'upload-bar', max: String(pack.file.size), value: String(sending.offset), 'aria-label': t('upload.bar'), 'aria-describedby': 'upload-progress' }),
-    el('p', { id: 'upload-progress', 'class': 'hint', text: uploadProgressText(sending.offset, pack.file.size, 0) }),
-    el('p', { 'class': 'hint', id: 'upload-hint', role: 'status', text: t('upload.keep_open') }),
+    el('progress', { id: 'upload-bar', hidden: sending.rechecking, max: String(pack.file.size), value: String(sending.offset), 'aria-label': t('upload.bar'), 'aria-describedby': 'upload-progress' }),
+    el('p', { id: 'upload-progress', hidden: sending.rechecking, 'class': 'hint', text: uploadProgressText(sending.offset, pack.file.size, 0) }),
+    el('p', { 'class': 'hint', id: 'upload-hint', role: 'status', text: t(sending.rechecking ? 'upload.pausing' : 'upload.keep_open') }),
     el('p', { 'class': 'row' }, el('button', { type: 'button', 'class': 'btn quiet', id: 'upload-pause', text: t('upload.pause'), on: { click: pauseUpload } }))
   ];
 }

@@ -179,3 +179,23 @@ for (const lang of ['en', 'es']) {
     assert.ok(packages.every(one => one.state === 'private'));
   });
 }
+
+for (const lang of ['en', 'es']) {
+  test(lang + ' / featuring an existing private package explains publication and offline copies', async () => {
+    const f = fixture(lang);
+    const group = f.featured.parent;
+    assert.equal(group.tagName, 'fieldset');
+    const hint = f.get(group.attrs['aria-describedby']);
+    assert.ok(hint && hint.parent === group);
+    assert.equal(hint.textContent, texts[lang]['home.featured.hint']);
+    assert.ok(hint.textContent.includes(texts[lang]['tab.content']));
+    assert.ok(hint.textContent.includes(texts[lang]['state.public']));
+    assert.match(hint.textContent, lang === 'en' ? /does not publish.*save.*separately/i : /no lo publica.*guardar.*por separado/i);
+    f.load();
+    await settle();
+    assert.ok(f.labels(1).some(([ref, label]) => ref === 'package:sample' && label.includes(texts[lang]['state.private'])));
+    assert.equal(f.get(group.attrs['aria-describedby']), hint);
+    assert.equal(f.picks()[1], 'package:sample');
+    assert.equal(f.writes.length, 0);
+  });
+}
