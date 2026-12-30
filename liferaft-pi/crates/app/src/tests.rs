@@ -42,6 +42,7 @@ mod mode;
 #[cfg(old)]
 #[rustfmt::skip]
 mod old;
+mod preview;
 mod privacy;
 mod setup;
 mod trying;

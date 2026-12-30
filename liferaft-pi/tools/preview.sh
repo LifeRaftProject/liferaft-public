@@ -41,13 +41,12 @@ if [ -n "$browser" ]; then
     ) &
 fi
 
-first=()
-[ -d "$work/try" ] || first=(--share-all)
+options=()
 # Pretend radios on USB, with the real software for them.
-[ -d build/firmware ] && first+=(--firmware build/firmware)
-[ -d library/maps ] && first+=(--maps library/maps)
-[ -d build/apps ] && first+=(--apps build/apps)
-[ -x "$reader" ] && first+=(--kiwix "$reader")
+[ -d build/firmware ] && options+=(--firmware build/firmware)
+[ -d library/maps ] && options+=(--maps library/maps)
+[ -d build/apps ] && options+=(--apps build/apps)
+[ -x "$reader" ] && options+=(--kiwix "$reader")
 exec "$work/target/debug/liferaft" preview \
     --documents "$LIFERAFT_DOCUMENTS" --archives "$LIFERAFT_ARCHIVES" --text build/text \
-    --state "$work/try" "${first[@]}" "$@"
+    --state "$work/try" "${options[@]}" "$@"
