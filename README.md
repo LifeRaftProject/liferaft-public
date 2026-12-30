@@ -22,6 +22,10 @@ Try the [interactive browser demo](https://liferaft.page/demo/) to see the guest
 - **Full Hub:** [prepare offline street maps](liferaft-docs/OFFLINE_STREET_MAPS.md) and [load books and learning resources](liferaft-docs/OFFLINE_LEARNING.md).
 - **LoRa and Heltec:** see [Life Raft and mesh radio](https://liferaft.page/mesh/) for the direct LoRa bench trial on V3-style boards, experimental installation requirements and separate companion-radio integrations. The standard Mini release does not include that experimental radio build.
 
+**Full Hub: offline text reader** — actual local source preview with an original fictional sample book (not a deployed device).
+
+![Full Hub source preview showing a fictional three-page book in the offline text reader](liferaft-docs/images/readme/full-hub-reader-preview.jpg)
+
 The two examples below show the website simulator with fictional content, not deployed devices.
 
 | Mini: guest information | Command: optional management |
