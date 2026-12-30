@@ -8,6 +8,7 @@ import { ROLES, may, weak } from './accounts.mjs'
 import { digest } from './content.mjs'
 import { diagnostics } from './system.mjs'
 import { refuse, text, name, id, whole, number, flag, one, orNull, maybe, list, any } from './check.mjs'
+import { categories, revision, source } from './supplies.mjs'
 
 const MIN = 60000, DAY = 86400000
 const phrase = text(12, 256), password = v => typeof v === 'string' && v.length <= 256
@@ -86,10 +87,15 @@ export function routes({ store, fleet, users, lib, saves, links, dirs, now, vers
     const devices = fleet.visible(s).filter(d => !d.revoked).map(d => fleet.shown(d)), checks = devices.flatMap(d => d.checks.map(c => ({ ...c, device: d.name, device_id: d.id })))
     const count = (list, k) => list.filter(c => c.state === k).length
     const last = get('SELECT made, verified, result FROM backups ORDER BY made DESC LIMIT 1'), drill = get('SELECT closed FROM incidents WHERE drill=1 AND closed IS NOT NULL ORDER BY closed DESC LIMIT 1'), integrity = setting('integrity', null)
+    // Use the library's exact receipt match. A stale receipt still counts as a row.
+    const coverage = get('SELECT (SELECT count(*) FROM files) AS total, (SELECT count(*) FROM verified_files) AS eligible')
     const own = [
       !last ? { check: 'command_backup', state: 'unknown', at: null, why: 'no_record' } : { check: 'command_backup', at: last.verified ?? last.made, ...(last.result === 'damaged' ? { state: 'bad', why: 'failed' } : !last.verified ? { state: 'attention', why: 'not_checked' } : now() - last.verified > 90 * DAY ? { state: 'attention', why: 'too_old' } : { state: 'good', why: 'verified' }) },
       !drill ? { check: 'drill', state: 'unknown', at: null, why: 'no_record' } : { check: 'drill', at: drill.closed, ...(now() - drill.closed > 180 * DAY ? { state: 'attention', why: 'too_old' } : { state: 'good', why: 'tried' }) },
-      !integrity ? { check: 'library', state: 'unknown', at: null, why: 'no_record' } : { check: 'library', at: integrity.at, ...(integrity.bad ? { state: 'bad', why: 'failed' } : now() - integrity.at > 90 * DAY ? { state: 'attention', why: 'too_old' } : { state: 'good', why: 'verified' }) }
+      integrity?.bad ? { check: 'library', at: integrity.at, state: 'bad', why: 'failed' }
+        : integrity?.withheld || coverage.eligible !== coverage.total ? { check: 'library', state: 'attention', at: null, why: 'unverified_copies' }
+        : !coverage.eligible || !integrity?.files ? { check: 'library', state: 'unknown', at: null, why: 'no_record' }
+        : { check: 'library', at: integrity.at, ...(now() - integrity.at > 90 * DAY ? { state: 'attention', why: 'too_old' } : { state: 'good', why: 'verified' }) }
     ]
     const every = [...checks, ...own], contact = Object.fromEntries(['online', 'sleeping', 'late', 'missed', 'never'].map(k => [k, devices.filter(d => d.contact === k).length]))
     return { server_time: now(), devices: devices.length, contact, checks: Object.fromEntries(['good', 'attention', 'bad', 'unknown'].map(k => [k, count(every, k)])), own, by_check: Object.fromEntries([...new Set(checks.map(c => c.check))].map(k => { const l = checks.filter(c => c.check === k); return [k, Object.fromEntries(['good', 'attention', 'bad', 'unknown'].map(v => [v, count(l, v)]))] })),
@@ -103,9 +109,27 @@ export function routes({ store, fleet, users, lib, saves, links, dirs, now, vers
   })
 
   // Library
-  on('get content', 'content.view', {}, () => ({ files: lib.files().map(f => ({ ...f, path: f.path.slice(37), public: !!f.public, earlier: existsSync(join(dirs.previous, f.path)) })), profiles: all('SELECT * FROM profiles ORDER BY name').map(p => ({ ...p, files: all('SELECT file_id FROM profile_files WHERE profile_id=?', p.id).map(f => f.file_id) })), sources: all('SELECT * FROM sources ORDER BY name'), removals: lib.removals(), jobs: all('SELECT * FROM jobs ORDER BY started DESC, rowid DESC LIMIT 30').map(j => ({ ...j, report: JSON.parse(j.report) })), integrity: setting('integrity', null), target: setting('content_version', null), import_folder: existsSync(dirs.import) }))
+  on('get content', 'content.view', {}, () => {
+    const rows = lib.files(), ids = new Set(rows.map(f => f.id)), paths = new Set(rows.map(f => f.path))
+    const files = rows.map(f => ({ ...f, path: f.path.slice(37), public: !!f.public, earlier: existsSync(join(dirs.previous, f.path)) }))
+    const profiles = all('SELECT * FROM profiles ORDER BY name').map(p => ({
+      ...p, files: all('SELECT file_id FROM profile_files WHERE profile_id=?', p.id).map(f => f.file_id).filter(id => ids.has(id))
+    }))
+    const jobs = all('SELECT * FROM jobs ORDER BY started DESC, rowid DESC LIMIT 30').map(j => {
+      const report = JSON.parse(j.report)
+      // An old integrity failure can name a withheld file. Package error
+      // details belong to the separate administrator package view.
+      if (Array.isArray(report.bad)) report.bad = report.bad.filter(path => paths.has(path))
+      if (j.kind === 'package') delete report.fields
+      return { ...j, report }
+    })
+    return { files, profiles, jobs, withheld: get('SELECT count(*) n FROM files').n - files.length,
+      sources: all('SELECT * FROM sources ORDER BY name'), removals: lib.removals(),
+      integrity: setting('integrity', null), target: setting('content_version', null), import_folder: existsSync(dirs.import) }
+  })
   on('content/details', 'content.manage', { shape: { id, public: flag, license: text(0, 300), lang: text(0, 12), expires: orNull(whole(0, 4102444800000)), may_share: flag } }, (b, s, x) => {
     const f = need(get('SELECT * FROM files WHERE id=?', b.id), 'file_unavailable')
+    if (b.public) lib.allowOrigin(f.origin)
     if (b.public && !f.public) x.recent()
     if (b.public && (!b.license.trim() || !b.may_share)) refuse(400, 'license_needed_to_share', { license: 'missing' })
     run('UPDATE files SET public=?, license=?, lang=?, expires=? WHERE id=?', +b.public, b.license.trim(), b.lang.trim(), b.expires, b.id); note(s, b.public ? 'File may be shared' : 'File is private', b.id, f.path.slice(37)); return { saved: true }
@@ -115,6 +139,7 @@ export function routes({ store, fleet, users, lib, saves, links, dirs, now, vers
   on('content/target', 'content.manage', { shape: { version: orNull(text(1, 80)) } }, (b, s) => { set('content_version', b.version); note(s, 'Wanted content version', '', b.version ?? 'none'); return { saved: true } })
   on('sources/save', 'content.manage', { shape: { id: maybe(id), name, folder: text(0, 200), enabled: flag, every_hours: orNull(whole(1, 720)), quota_gb: number(0.1, 4000) }, recent: true, wait: true }, async (b, s) => {
     await lib.source(b.folder)
+    if (b.id && get('SELECT 1 FROM files WHERE origin=? LIMIT 1', b.id)) lib.allowOrigin(b.id)
     if (get('SELECT 1 FROM sources WHERE name=? AND id<>?', b.name.trim(), b.id ?? '')) refuse(409, 'name_in_use')
     const i = b.id ?? randomUUID(), quota = Math.round(b.quota_gb * 1e9)
     if (b.id) { if (!run('UPDATE sources SET name=?, folder=?, enabled=?, every_hours=?, quota=? WHERE id=?', b.name.trim(), b.folder, +b.enabled, b.every_hours, quota, i).changes) refuse(404, 'source_unavailable') } else run('INSERT INTO sources(id,name,folder,enabled,every_hours,quota) VALUES(?,?,?,?,?,?)', i, b.name.trim(), b.folder, +b.enabled, b.every_hours, quota)
@@ -124,14 +149,15 @@ export function routes({ store, fleet, users, lib, saves, links, dirs, now, vers
   on('sources/sync', 'content.manage', { shape: { id }, wait: true, status: 202 }, async (b, s) => { const j = lib.sync(b.id); note(s, 'Copying started', b.id); return { job_id: j.job_id } })
   on('sources/remove-files', 'content.manage', { shape: { id, paths: list(text(1, 400), 1000) }, recent: true }, (b, s) => { calm(); lib.remove(b.id, b.paths); note(s, 'Files taken out of the library', b.id, `${b.paths.length}`); return { removed: b.paths.length } })
   on('jobs/stop', 'content.manage', { shape: { id } }, (b, s) => { (lib.stop.get(b.id) ?? refuse(409, 'job_not_running')).abort(); note(s, 'Job stopped', b.id); return { stopping: true } })
-  on('profiles/save', 'content.manage', { shape: { id: maybe(id), name, files: list(id, 5000) } }, (b, s) => {
+  on('profiles/save', 'content.manage', { shape: { id: maybe(id), name, files: list(id, 5000) } }, (b, s) => store.tx(() => {
     if (get('SELECT 1 FROM profiles WHERE name=? AND id<>?', b.name.trim(), b.id ?? '')) refuse(409, 'name_in_use')
-    const i = b.id ?? randomUUID()
+    const i = b.id ?? randomUUID(), selected = new Set(b.files)
+    for (const f of selected) need(get('SELECT 1 FROM verified_files WHERE id=?', f), 'file_unavailable')
     if (b.id) { if (!run('UPDATE profiles SET name=?, version=version+1, changed=? WHERE id=?', b.name.trim(), now(), i).changes) refuse(404, 'profile_unavailable') } else run('INSERT INTO profiles(id,name,changed) VALUES(?,?,?)', i, b.name.trim(), now())
     run('DELETE FROM profile_files WHERE profile_id=?', i)
-    for (const f of new Set(b.files)) { need(get('SELECT 1 x FROM files WHERE id=?', f), 'file_unavailable'); run('INSERT INTO profile_files VALUES(?,?)', i, f) }
+    for (const f of selected) run('INSERT INTO profile_files VALUES(?,?)', i, f)
     note(s, 'Collection saved', i, b.name.trim()); return { id: i }
-  })
+  }))
   on('profiles/delete', 'content.manage', { shape: { id } }, (b, s) => { if (!run('DELETE FROM profiles WHERE id=?', b.id).changes) refuse(404, 'profile_unavailable'); note(s, 'Collection deleted', b.id); return { deleted: true } })
 
   // Program versions, from files in import/releases
@@ -151,14 +177,18 @@ export function routes({ store, fleet, users, lib, saves, links, dirs, now, vers
   on('get packages/file', 'deployments.manage', { raw: true }, q => { const d = need(get('SELECT * FROM deployments WHERE id=? AND file IS NOT NULL', q.id), 'package_unavailable'); return { path: join(dirs.packages, d.file), name: `life-raft-${d.kind}.zip`, type: 'application/zip' } })
 
   // Supplies. Never sent to a device, and never to a guest.
-  on('get inventory', 'inventory.view', {}, () => ({ items: all('SELECT * FROM items ORDER BY category, name') }))
+  const disabled = () => links.supplies().source === 'off'
+  const requireInventory = () => { if (disabled()) refuse(409, 'integration_off') }
+  on('get inventory', 'inventory.view', {}, () => disabled() ? { disabled: true, items: [] } : ({ items: all('SELECT * FROM items ORDER BY category, name') }))
   on('inventory/save', 'inventory.edit', { shape: { id: maybe(id), name: text(1, 80), category: text(1, 40), location: text(0, 80), quantity: number(0, 1e9), unit: text(0, 20), least: number(0, 1e9), expires: orNull(whole(0, 4102444800000)), notes: text(0, 500) } }, (b, s) => {
+    requireInventory()
     const i = b.id ?? randomUUID(), v = [b.name.trim(), b.category.trim(), b.location.trim(), b.quantity, b.unit.trim(), b.least, b.expires, b.notes.trim(), now()]
     if (b.id) { if (!run('UPDATE items SET name=?,category=?,location=?,quantity=?,unit=?,least=?,expires=?,notes=?,changed=? WHERE id=?', ...v, i).changes) refuse(404, 'item_unavailable') } else run('INSERT INTO items(name,category,location,quantity,unit,least,expires,notes,changed,id) VALUES(?,?,?,?,?,?,?,?,?,?)', ...v, i)
     note(s, 'Supply saved', i); return { id: i }
   })
-  on('inventory/delete', 'inventory.edit', { shape: { id } }, (b, s) => { if (!run('DELETE FROM items WHERE id=?', b.id).changes) refuse(404, 'item_unavailable'); note(s, 'Supply deleted', b.id); return { deleted: true } })
+  on('inventory/delete', 'inventory.edit', { shape: { id } }, (b, s) => { requireInventory(); if (!run('DELETE FROM items WHERE id=?', b.id).changes) refuse(404, 'item_unavailable'); note(s, 'Supply deleted', b.id); return { deleted: true } })
   on('inventory/choose', 'inventory.edit', { shape: { id, keep: one('here', 'ferret') } }, (b, s) => {
+    requireInventory()
     const i = need(get('SELECT * FROM items WHERE id=? AND conflict IS NOT NULL', b.id), 'nothing_to_choose')
     run('UPDATE items SET quantity=?, external_quantity=?, conflict=NULL, changed=? WHERE id=?', b.keep === 'here' ? i.quantity : i.conflict, i.conflict, now(), b.id); note(s, 'Quantity chosen', b.id, b.keep); return { chosen: true }
   })
@@ -179,9 +209,17 @@ export function routes({ store, fleet, users, lib, saves, links, dirs, now, vers
   // Connections to other programs
   on('get integrations', 'integrations.manage', {}, () => ({ items: ['home_assistant', 'ferret'].map(i => links.shown(i)) }))
   on('integrations/home', 'integrations.manage', { shape: { enabled: flag, url: text(1, 200), entities: list(text(3, 90, /^[a-z_]+\.[a-z0-9_]{1,80}$/), 30), secret: maybe(text(0, 1000)) }, recent: true, secret: true }, (b, s) => { const r = links.save('home_assistant', b.enabled, { url: b.url, entities: b.entities }, b.secret); note(s, 'Home Assistant saved', '', b.enabled ? 'on' : 'off'); return r })
+  on('integrations/supplies', 'integrations.manage', { recent: true, shape: { source, revision, categories, all: flag } }, (b, s) => {
+    if (b.all !== (b.categories.length === 0)) refuse(400, 'supplies_categories')
+    const r = links.save('ferret', b.source === 'ferret', {
+      source: b.source, revision: b.revision, categories: b.source === 'ferret' ? [...new Set(b.categories.map(x => x.trim()))] : []
+    })
+    note(s, 'Supplies saved', '', b.source)
+    return r
+  })
   on('integrations/ferret', 'integrations.manage', { shape: { enabled: flag, categories: maybe(list(text(1, 40), 30)) }, recent: true }, (b, s) => { const categories = [...new Set((b.categories ?? []).map(x => x.trim()).filter(Boolean))]; const r = links.save('ferret', b.enabled, { categories }); note(s, 'Ferret saved', '', b.enabled ? 'on' : 'off'); return r })
-  on('integrations/read', 'integrations.manage', { shape: { id: one('home_assistant', 'ferret') }, wait: true, free: true }, async b => { const l = await links.read(b.id); return { items: l.slice(0, 50), count: l.length } })
-  on('integrations/import', 'integrations.manage', { shape: {}, wait: true }, async (b, s) => { const r = await links.importItems(); note(s, 'Ferret snapshot read', '', JSON.stringify(r)); return r })
+  on('integrations/read', 'integrations.manage', { shape: { id: one('home_assistant', 'ferret'), revision: maybe(revision) }, wait: true, free: true }, async (b, s) => { const l = await links.read(b.id, b.revision, s); return b.id === 'ferret' ? l : { items: l.slice(0, 50), count: l.length } })
+  on('integrations/import', 'integrations.manage', { shape: { revision: maybe(revision), review: maybe(id) }, wait: true }, async (b, s) => { const r = await links.importItems(b.revision, s, b.review); note(s, 'Ferret snapshot read', '', JSON.stringify(r)); return r })
 
   // People
   const person = u => need(get('SELECT * FROM users WHERE id=?', u), 'user_unavailable')

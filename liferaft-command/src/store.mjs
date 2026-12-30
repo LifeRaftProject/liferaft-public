@@ -50,7 +50,14 @@ const MIGRATIONS = [
    CREATE TABLE incidents(id TEXT PRIMARY KEY, title TEXT NOT NULL, kind TEXT NOT NULL, drill INTEGER NOT NULL, summary TEXT NOT NULL DEFAULT '', opened INTEGER NOT NULL, opened_by TEXT NOT NULL, closed INTEGER, outcome TEXT NOT NULL DEFAULT '');
    CREATE TABLE incident_log(id TEXT PRIMARY KEY, incident_id TEXT NOT NULL REFERENCES incidents(id) ON DELETE CASCADE, at INTEGER NOT NULL, by TEXT NOT NULL, kind TEXT NOT NULL CHECK(kind IN ('note','task','checkin')), text TEXT NOT NULL, done INTEGER);
    CREATE TABLE integrations(id TEXT PRIMARY KEY, enabled INTEGER NOT NULL DEFAULT 0, config TEXT NOT NULL DEFAULT '{}', secret TEXT, tested INTEGER, result TEXT NOT NULL DEFAULT '');
-   CREATE TABLE backups(id TEXT PRIMARY KEY, file TEXT NOT NULL UNIQUE, made INTEGER NOT NULL, bytes INTEGER NOT NULL, sha256 TEXT NOT NULL, verified INTEGER, result TEXT NOT NULL DEFAULT '');`
+   CREATE TABLE backups(id TEXT PRIMARY KEY, file TEXT NOT NULL UNIQUE, made INTEGER NOT NULL, bytes INTEGER NOT NULL, sha256 TEXT NOT NULL, verified INTEGER, result TEXT NOT NULL DEFAULT '');`,
+  // No backfill. A source's current folder cannot establish what was copied earlier.
+  `CREATE TABLE file_provenance(file_id TEXT PRIMARY KEY REFERENCES files(id) ON DELETE CASCADE,
+     origin TEXT NOT NULL, path TEXT NOT NULL, sha256 TEXT NOT NULL, bytes INTEGER NOT NULL, previous_sha256 TEXT);
+   CREATE INDEX files_origin ON files(origin);
+   CREATE VIEW verified_files AS SELECT f.* FROM files f JOIN file_provenance v
+     ON v.file_id=f.id AND v.origin=f.origin AND v.path=f.path AND v.sha256=f.sha256 AND v.bytes=f.bytes;
+   UPDATE sources SET enabled=0 WHERE id IN (SELECT origin FROM files);`
 ]
 
 export function openStore(filename, now) {
