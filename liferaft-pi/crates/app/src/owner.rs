@@ -887,7 +887,8 @@ async fn library(State(owner): App, axum::Extension(who): Who, Query(q): Query<F
                 .collect();
             more = context! { groups, notes => &library.catalog.notes, ..more };
         } else {
-            let found = library.index().search(&asked, Lang::En, 25);
+            let index = library.index();
+            let found = index.search(&asked, Lang::En, 25);
             let hits: Vec<Value> = found
                 .hits
                 .iter()
@@ -899,6 +900,7 @@ async fn library(State(owner): App, axum::Extension(who): Who, Query(q): Query<F
                         native => native(i),
                         rtl => doc_lang(&i.language).is_some_and(|l| l.rtl),
                         page => h.page,
+                        title_only => index.pages_of(&h.key) == 0,
                         href => match i.kind {
                             Kind::App => "/radios/phone".into(),
                             _ if media::of(i).is_some() => format!("/media#{}", i.key),

@@ -1,10 +1,26 @@
 # Prepare one offline book or street map
 
-Choose a **Kiwix book** for the Full Hub dashboard or a **regional PMTiles
-extract** for the Full Hub computer preview. Work outside the library until
-you have checked [permission to share](LICENSING_AND_REDISTRIBUTION.md).
-Keep the source, edition, license and required credits with your records.
-Allow space for the file on both devices and for any search index.
+**Keep the computer demo separate.** Use empty folders or fictional samples only.
+A fresh [preview from this source](../liferaft-pi/README.md#try-it-on-your-computer)
+selects no optional library items for guests by default. Older previews
+may have shared everything. Saved choices can persist. Review **What Guests See**.
+Keep real files out of the demo, even if cleared for sharing.
+
+1. Choose one item from the [resource directory](REGIONAL_RESOURCE_SOURCES.md)
+   or [learning and reference guide](LEARNING_RESOURCE_CHECK.md). Record the
+   publisher, edition, date, size and credits. Confirm permission for offline
+   use and [guest sharing](LICENSING_AND_REDISTRIBUTION.md).
+2. Check [storage on both devices](CONTENT_STORAGE.md), including space for
+   any search index. While online, follow the [Kiwix book](#choose-a-book)
+   or [street map for a separate Pi build](#choose-a-map-instead) steps for Full Hub.
+3. Keep the file outside the shared library while you
+   [check the local copy](#check-the-copy). Compare the byte count and
+   SHA-256 with a trusted reference for that exact file.
+
+**Using Mini instead?** A supported card model needs a compatible package.
+The [local packaging tool](CONTENT_FORMAT.md#one-file-to-send-lrpack)
+bundles an existing folder with a manifest and its listed files into
+`.lrpack`. It cannot convert a loose file.
 
 Run the commands from the repository root in Ubuntu. Replace example paths
 with your own. The Depot commands use Node.js.
@@ -68,12 +84,12 @@ who supplied the original, grant sharing rights or prove offline usability.
 - **Book on a running Full Hub.** Open **Library → Add your own files**
   (or **Your own files**). Check the room shown. Under **File**, choose
   the checked book and select **Add it**. Resume only with the identical
-  file. In **What Guests See**, tick the book, review all selections and
+  file. Check for **private**. In **What Guests See**, tick the book only
+  if approved, review all selections and
   choose **Save what guests see**. In a fresh [guest session](GUEST_QUICK_START.md#which-address),
   open an article, follow an internal link and check the images you need.
-- **Map in the computer preview.** The dashboard file picker cannot load
-  maps. The preview can share the whole catalog on first start. Keep
-  private files out. Follow [the loading steps](OFFLINE_STREET_MAPS.md#load-and-test-on-the-computer)
-  to put the extract in `liferaft-pi/library/maps`, rebuild the place list
-  and review sharing. In the offline guest view, pan and zoom between two
-  known streets. Check search results, coverage and visible credits.
+- **Map on a configured Full Hub.** The dashboard file picker cannot load
+  maps. Have the maintainer check the archive and place list in the
+  separate Pi build. Follow the [configured Hub checks](OFFLINE_STREET_MAPS.md#check-a-configured-full-hub)
+  to review guest visibility, pan and zoom between two known streets,
+  test search and check coverage and visible credits.

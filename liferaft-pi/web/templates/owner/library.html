@@ -19,15 +19,16 @@
 </ol>
 </details>
 <form class="find" role="search">
-<label for="q">Search across your entire offline library</label>
-<div><input id="q" name="q" type="search" value="{{ q }}" placeholder="Search titles and document text…" autocomplete="off"><button>{{ icon("search") }} Search</button></div>
+<label for="q">Search titles and indexed text</label>
+<div><input id="q" name="q" type="search" value="{{ q }}" aria-describedby="search-scope" placeholder="Enter a keyword…" autocomplete="off"><button>{{ icon("search") }} Search</button></div>
 </form>
+<p class="fine" id="search-scope">Some files are searchable only by title. Browse the file list for maps and ZIM archives.</p>
 {% if q %}
 {% if corrected %}<p>Nothing matches exactly. Showing results for <b>{{ corrected }}</b>.</p>{% endif %}
 <ol class="hits">{% for h in hits %}
-<li><a href="{{ h.href }}"><b>{{ h.title }}</b><small>{% if h.page %}Page {{ h.page }}, {% endif %}<bdi>{{ h.native }}</bdi> · {% if h.shared %}shared with guests{% else %}owner private{% endif %}</small></a>
+<li><a href="{{ h.href }}"><b>{{ h.title }}</b><small>{% if h.page %}Page {{ h.page }}{% elif h.title_only %}Title only{% else %}Title match{% endif %} · <bdi>{{ h.native }}</bdi> · {% if h.shared %}shared with guests{% else %}owner private{% endif %}</small></a>
 {% if h.snippet %}<p dir="{{ 'rtl' if h.rtl else 'ltr' }}">{% for s in h.snippet %}{% if s.hit %}<mark>{{ s.text }}</mark>{% else %}{{ s.text }}{% endif %}{% endfor %}</p>{% endif %}</li>
-{% else %}<li><p>Nothing found. Try a broader single keyword.</p></li>{% endfor %}</ol>
+{% else %}<li><p>No matches. Try a title word or a shorter search. <a href="/library">Browse all files</a></p></li>{% endfor %}</ol>
 {% else %}
 {% for g in groups %}<details><summary><b>{{ g.name }}</b> <span>{{ g.files | length }} files</span></summary>
 <ul class="no-shadow rows">{% for i in g.files %}<li>{% if i.href %}<a class="row" href="{{ i.href }}">{% else %}<span class="row">{% endif %}<span><b>{{ i.title }}</b><small><bdi>{{ i.native }}</bdi>, {{ i.size }} · {% if i.shared %}shared with guests{% else %}owner private{% endif %}</small></span>{% if i.href %}</a>{% else %}</span>{% endif %}</li>{% endfor %}</ul></details>{% endfor %}

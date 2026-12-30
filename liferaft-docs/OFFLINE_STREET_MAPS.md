@@ -1,9 +1,16 @@
 # Prepare a street map for offline use
 
-Use the **Full Hub computer preview** to try one small region first. The
+Start with one small region for a **configured Full Hub**. The
 [README image](../README.md#explore-life-raft) illustrates the simulator.
 A working street map needs a local archive. Choosing a country in setup
 does not download one.
+
+**Before an outage**, choose a dated build below and check the license for
+offline use and guest sharing. While online, save a permitted regional
+extract and [check the local copy](MANUAL_RESOURCE_PREPARATION.md#check-the-copy).
+Then [check the prepared map on a configured Hub](#check-a-configured-full-hub).
+These steps are manual. For a reference archive instead, follow the
+[Kiwix book guide](MANUAL_RESOURCE_PREPARATION.md#choose-a-book).
 
 The Full Hub sends local vector tiles to [MapLibre GL JS](../liferaft-pi/web/static/map.js)
 for panning and zooming. If the browser cannot draw them, the
@@ -14,7 +21,7 @@ The picture alone does not prove interactive rendering works.
   [hardware guide](../INSTALL.md#choose-your-hardware) suggests a 64 GB or
   larger card for a useful library. Check actual free space for the system,
   archive, search index and other files. Card capacity alone cannot predict fit.
-- **Mini:** The Classic profile has no card slot. On a compatible card profile,
+- **Mini:** Classic has built-in guides and no card slot. On a compatible card profile,
   a [Mini map package](CONTENT_FORMAT.md) uses PNG, JPEG, WebP or SVG images.
   It cannot substitute for the Full Hub street map.
 
@@ -63,28 +70,61 @@ copying. Neither check proves map coverage.
 
 ## Load and test on the computer
 
-**Use only files cleared for guest access.** On first start the
-[preview launcher](../liferaft-pi/tools/preview.sh) can share the whole catalog.
-Keep private material outside the preview library.
+**Keep the computer demo separate.** Use empty folders or fictional samples only.
+A fresh [preview from this source](../liferaft-pi/README.md#try-it-on-your-computer)
+selects no optional library items for guests by default. Older previews
+may have shared everything. Saved choices can persist. Review **What Guests See**.
+Keep real files out of the demo, even if cleared for sharing.
 
-1. Follow [computer preview prerequisites](../liferaft-pi/README.md#try-it-on-your-computer).
-   From `liferaft-pi`, create `library/maps` if needed. Put `region.pmtiles`
-   directly there. This map folder stays the same with a custom library path.
-2. In Ubuntu run `bash tools/dev/places.sh` after adding or replacing a map.
-   Check for a successful count and a fresh `build/text/map-region.txt`.
-   Start or restart the preview with `bash tools/preview.sh`.
-3. On the same computer open the dashboard at `http://localhost:8443`.
-   In **What Guests See**, review the map and other selections before choosing
-   **Save what guests see**. During first setup, **Street maps to share with guests**
-   lists available maps when present.
-4. With internet disconnected and the preview running, open
-   `http://localhost:8090/en/map` in a fresh guest browser tab. Pan across the
-   region, zoom into two known streets and check labels, coverage and credits.
-   Search for a known street and a town. Open a result and check its position.
-   Distances are straight-line measurements. Do not assume route guidance.
-5. If the map is blank, check the archive format, region, layers and sharing.
-   If it draws but search fails, check the maximum zoom and rebuild the place
-   list. Record fallback-only display separately. Repeat on the intended
-   [guest network](GUEST_QUICK_START.md) before relying on a particular device.
+For a fictional test map only, the [demo](../liferaft-pi/README.md#try-it-on-your-computer)
+uses `library/maps` even with a custom library path. Never put the regional
+extract from the steps above there.
+
+## Check a configured Full Hub
+
+1. The dashboard file picker cannot add maps. A real map and its place
+   list need [separate preparation](../liferaft-pi/tools/dev/places.sh)
+   for the [Pi image](../liferaft-pi/tools/dev/image/final.sh) in a build
+   workspace kept separate from the demo. If the map is missing, stop
+   and ask the Hub maintainer to check the build.
+2. Before guest access, review **Street maps to share with guests** if
+   shown during setup. Saving setup shares checked maps. A fresh Hub
+   can start with maps selected. In
+   **What Guests See**, check every selection and choose **Save what guests see**.
+3. Before an outage, use the [guest network](GUEST_QUICK_START.md#which-address)
+   without internet. Open `/en/map` on the Hub in a fresh browser session.
+   Pan across the region, zoom into two known streets and check labels,
+   coverage and credits. Search for a known street and a town. Open a
+   result and check its position. Distances are straight-line measurements.
+   Do not assume route guidance.
+4. Record picture-only display separately. Repeat the [offline checks](MAP_FRESHNESS.md#check-the-replacement-offline)
+   on the intended guest network before relying on a particular device.
+
+## If the map draws but search fails
+
+Check the [setup message](../liferaft-pi/crates/app/src/owner/setup.rs) for
+that map. **Place index detected. Test a local name.** means the Hub found
+readable entries. The [index check](../liferaft-pi/crates/core/src/places.rs)
+can sample just the ends of a large list. Test a familiar street and town
+to check the area you need.
+
+- **Place index missing**, **Cannot read the place index** or **Place index
+  is older than the map**. Ask the maintainer to rebuild the list in the
+  separate Pi build workspace. Never run the demo there. Check the output
+  of `bash tools/dev/places.sh` from this run. For `library/maps/region.pmtiles`,
+  look for a count ending in `streets and places in build/text/map-region.txt`.
+  An older file can remain after a failed run. Check the folder, lowercase
+  `.pmtiles` extension and that the map is a regular file.
+- **No places indexed** or **only towns found**. Check the layers, maximum
+  zoom and named roads. A positive count can include towns alone. Zooming
+  in on the screen cannot add detail missing from the archive.
+- **Search works only on the dashboard.** Once the configured Hub has the
+  matching list, review all selections under **What Guests See** and choose
+  **Save what guests see** only if authorized. Retest in a fresh guest
+  session. With several maps, the search box can appear even if only one
+  map has a place list.
+
+If the map itself is blank, first check the archive format, region, layers
+and guest sharing. A place list alone cannot supply missing map tiles.
 
 For books and documents, use the [regional content checklist](REGIONAL_CONTENT_CHECKLIST.md).

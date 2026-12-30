@@ -4,6 +4,15 @@ For the Mini, the Raspberry Pi 4 full hub, the Windows Mini installer and option
 
 **Development and prerelease software; not a substitute for emergency services.** Keep independent copies of important information. Rehearse with your actual compatible device and spare media before an emergency. Do not assume an emulator result is a physical result.
 
+## Choose your setup
+
+- **Joining as a guest?** [Follow the guest quick guide](../GUEST_QUICK_START.md) and skip the build steps.
+- **Mini for built-in guides.** [Check your board](../DEVICE_COMPATIBILITY.md#life-raft-mini) before choosing [Mini setup instructions](../../INSTALL.md#life-raft-mini). Classic has no card slot.
+- **Full Hub for books or street maps.** [Prepare one item for a configured Hub](../MANUAL_RESOURCE_PREPARATION.md). Already have a file? [Find where to load it on Mini or Full Hub](../WHERE_TO_LOAD_CONTENT.md). Keep real files out of the computer demo.
+- **Managing several hubs?** [Check Command’s current support](../../liferaft-command/README.md). A standalone hub works without Command.
+
+Before an outage, [test what guests can open offline](../GUEST_OFFLINE_CHECK.md) on the setup you plan to use.
+
 ## Before going offline
 
 | For | Obtain and verify while online |
@@ -65,7 +74,19 @@ These are dated release records, not a claim of current availability or stable s
 
 1. Prepare a spare card using the [hub guide](../../liferaft-pi/README.md); verify the target before writing. Keep `keys/updates.private` protected with a private offline backup; possession confers update authority.
 2. Start the Pi. Join private Wi-Fi “Life Raft” using its own setup sheet; open `http://liferaft/` or `http://192.168.51.1/`. Follow the dashboard's certificate setup; do not bypass a certificate or fingerprint mismatch. Under Settings, make and keep recovery codes private. Enable “Life Raft Guest” only when ready; guests open `http://liferaft/` or `http://192.168.50.1/`.
-3. Preview on a PC before relying on hardware: `bash tools/preview.sh` in `liferaft-pi`; guest `http://localhost:8090`, dashboard `http://localhost:8443`; Wi-Fi and radios are simulated.
+
+**Optional PC demo**
+
+Use an isolated demo workspace with empty folders or fictional samples only. A fresh preview from this source selects no optional library items for guests by default. Older previews may have shared everything. Saved choices can persist. Review **What Guests See**. Keep real files out of the demo.
+
+Check the [preview paths](../../liferaft-pi/README.md#try-it-on-your-computer) first.
+Check document and archive overrides. Changing `LIFERAFT_LIBRARY` does not
+redirect `library/maps`, `build/text` or `build/apps`. A separate workspace
+may reuse the same account’s saved choices. Use `--share-all` only to
+deliberately share an entire fictional demo catalog.
+In the isolated `liferaft-pi` workspace, run `bash tools/preview.sh`.
+The guest page is at `http://localhost:8090` and the dashboard at
+`http://localhost:8443`. Wi-Fi and radios are simulated.
 
 | Problem | Try |
 | --- | --- |

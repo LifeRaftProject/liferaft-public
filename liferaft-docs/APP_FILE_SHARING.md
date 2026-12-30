@@ -30,16 +30,47 @@ description to create a guest download page.
    the license allows sharing it** and select **Everyone may see and get this file**.
    Review replacements even if the filename and size look familiar.
 
+## Prepare Android files privately on a computer
+
+The Full Hub [catalog](../liferaft-pi/content/apps.toml) lists **Meshtastic**
+(Android 8 or later) and **MeshCore** (Android 7 or later). Check the exact
+release’s requirements. No specific app version is pinned. Use the
+[Meshtastic Android releases](https://github.com/meshtastic/Meshtastic-Android/releases)
+or the Downloads link at [MeshCore](https://meshcore.io/) to check provenance.
+
+1. Keep candidates outside the Hub and any shared folder. The
+   [preparation tool](../liferaft-pi/tools/make_apps.py) requires both apps
+   in its input and rejects unknown packages. If either is missing, stop.
+2. From `liferaft-pi` with Python 3.11+ and OpenSSL, run
+   `python3 -I tools/make_apps.py INPUT OUTPUT`. Replace INPUT with the
+   candidate folder and OUTPUT with a new, separate private folder.
+   The tool removes other APKs in OUTPUT.
+3. For each app it selects the highest Android version code supplied.
+   The first word of the version must start with a digit and contain only
+   ASCII letters, digits, dots or hyphens. The complete output filename
+   must fit in 200 bytes. On any error, keep the output off the Hub.
+4. Compare each output with your record and keep it in private storage.
+   Preparation ends here. Keep real APKs out of the
+   [computer demo](../liferaft-pi/README.md#try-it-on-your-computer).
+   Use empty folders or fictional samples only. A fresh preview from this
+   source selects no optional library items for guests by default.
+   Review **What Guests See** because older choices can persist.
+
 ## Check a prepared Full Hub
+
+These controls apply only to apps already included on a configured Hub.
+The dashboard cannot add an APK. If the app is missing, stop here.
 
 1. On the dashboard, open **Connect a phone to a radio** (`/radios/phone`).
    Check the radio description, Android requirement, version, size and source
-   against your record. The [card preparation tool](../liferaft-pi/tools/make_apps.py)
-   checks known packages and signers. A listing alone cannot prove those checks ran.
+   against your record. A listing alone cannot establish authenticity.
 2. Open **What Guests See** (`/share`). Review individual entries under
-   **Phone apps for radios**, then choose **Save what guests see**.
-   Avoid **Tick all**. Recheck after every update because the Hub uses
-   the same selection key across versions of an app.
+   **Phone apps for radios**. The current source ties approval to the filename
+   and complete file contents. After a change is detected, **Review before
+   sharing** flags a previous choice. The short revision shown is different
+   from the APK’s own checksum. Leave unapproved files unticked.
+   Avoid **Tick all**. If you decide to allow guest access, tick only the
+   approved revision and choose **Save what guests see**.
 3. On Guest Wi-Fi, follow the [guest check](GUEST_OFFLINE_CHECK.md).
    **Phone apps for radios** (`/en/apps` in English) should list only shared
    apps. With none shared, the page may be unavailable. If an unexpected

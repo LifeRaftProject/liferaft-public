@@ -1960,11 +1960,15 @@ async fn hub_settings_read_error_is_not_a_first_day() {
 }
 
 async fn shelf_deselection_cold_guest_status(raft: &Raft, path: &str) -> StatusCode {
+    cold_guest_response(raft, path).await.status()
+}
+
+async fn cold_guest_response(raft: &Raft, path: &str) -> Response {
     let share = raft.dir.path().join("share");
     let guest = Guest::new(Texts::by(&share, town).unwrap(), share, "192.168.50.1".into());
     let side = Side { names: vec!["192.168.50.1".into(), SHORT_NAME.into()], home: "http://192.168.50.1/".into(), books: None };
     guest::router(Arc::new(guest), Arc::new(side)).oneshot(Request::get(path)
-        .header("host", "192.168.50.1").body(Body::empty()).unwrap()).await.unwrap().status()
+        .header("host", "192.168.50.1").body(Body::empty()).unwrap()).await.unwrap()
 }
 
 #[tokio::test]
@@ -2434,7 +2438,8 @@ async fn library_preparation_is_owner_only() {
             assert!(guide.contains(label), "{label}");
         }
         assert!(!guide.contains("<form"));
-        assert!(after.contains("Search across your entire offline library"));
+        assert!(after.contains("Search titles and indexed text"));
+        assert!(after.contains("Browse the file list for maps and ZIM archives."));
     }
     let own = text(raft.see("/library/own", &cookie).await).await;
     assert!(own.contains("There is room for") && own.contains("<label>File<input") && own.contains("<button>Add it"));
@@ -2446,6 +2451,42 @@ async fn library_preparation_is_owner_only() {
     }
     assert_eq!(raft.get("/file/cert-en").await.status(), StatusCode::NOT_FOUND);
     assert_eq!(std::fs::read(shelf).unwrap(), before);
+}
+
+#[tokio::test]
+async fn owner_library_distinguishes_title_search_from_indexed_pages_and_sharing() {
+    let raft = raft(1);
+    let (cookie, key) = raft.sign_in(PASSWORD).await.unwrap();
+    let fields = [("key", key.as_str()), ("title", "Lantern notebook"), ("language", "en")];
+    let epub = b"PK\x03\x04 ... META-INF/container.xml ... quartzwind";
+    let added = raft.upload_named("/library/own", &cookie, &fields, ("lantern.epub", epub)).await;
+    assert_eq!(location(&added), "/library/own?done=own-added");
+    let owner = async |path: &str| {
+        let response = raft.see(path, &cookie).await;
+        assert_eq!(response.status(), StatusCode::OK);
+        text(response).await
+    };
+    let file = "/file/own-lantern";
+    let listing = owner("/library").await;
+    assert!(listing.contains(file) && listing.contains("Lantern notebook"));
+    assert_eq!(raft.see(file, &cookie).await.into_body().collect().await.unwrap().to_bytes().as_ref(), epub);
+    assert_eq!(raft.get(file).await.status(), StatusCode::NOT_FOUND);
+    let title = owner("/library?q=lantern").await;
+    assert!(title.contains(file) && title.contains("owner private"));
+    let missing = owner("/library?q=quartzwind").await;
+    assert!(!missing.contains(file));
+    assert!(!missing.contains("Search across your entire offline library"));
+    assert!(missing.contains("Try a title word") && missing.contains("href=\"/library\">Browse all files"));
+    assert!(title.contains("Title only"));
+    let indexed = owner("/library?q=muster").await;
+    assert!(indexed.contains("/file/cert-en#page=1") && indexed.contains("Page 1"));
+    assert!(!indexed.contains("Title only"));
+    assert!(!raft.page("/en/search?q=lantern").await.contains("Lantern notebook"));
+    raft.share_also("own-lantern", &cookie, &key).await;
+    let shared = owner("/library?q=lantern").await;
+    assert!(shared.contains("Title only") && shared.contains("shared with guests"));
+    assert_eq!(raft.get(file).await.status(), StatusCode::OK);
+    assert!(!owner("/library?q=quartzwind").await.contains(file));
 }
 
 #[tokio::test]
@@ -3573,4 +3614,65 @@ async fn checksum_whole_bounds_text_and_file_parts() {
     std::fs::remove_dir(blocked).unwrap();
     assert_eq!(send(&valid).await, "/library/own?done=own-added");
     assert_eq!(raft.get("/file/own-bay").await.status(), 404);
+}
+
+#[tokio::test]
+async fn first_private_pdf_can_be_shared_and_withdrawn_without_erasing_it() {
+    let raft = raft(1);
+    let (cookie, key) = raft.sign_in(PASSWORD).await.unwrap();
+    let before = raft.hub.lock().saved.selection.clone();
+    let pdf = b"%PDF-1.7 fictional trail notes";
+    let file = "/file/own-trailbook";
+    let doc = "/en/doc/own-trailbook";
+    let title = "Juniper trailbook";
+    let fields = [("key", key.as_str()), ("title", title), ("language", "en")];
+    let added = raft.upload_named("/library/own", &cookie, &fields, ("trailbook.pdf", pdf)).await;
+    assert_eq!(location(&added), "/library/own?done=own-added");
+    assert_eq!(raft.hub.lock().saved.selection, before);
+
+    let check = async |shared: bool| {
+        let owner = text(raft.see("/library/own", &cookie).await).await;
+        let row = owner.split_once(title).unwrap().1.split_once("<details>").unwrap().0;
+        assert!(row.contains(if shared { ", shared with guests" } else { ", private" }), "{row}");
+        assert_eq!(text(raft.see(file, &cookie).await).await.as_bytes(), pdf);
+        for cold in [false, true] {
+            let get = async |path: &str| {
+                if cold { cold_guest_response(&raft, path).await } else { raft.get(path).await }
+            };
+            let status = if shared { StatusCode::OK } else { StatusCode::NOT_FOUND };
+            let response = get(file).await;
+            assert_eq!(response.status(), status);
+            if shared {
+                assert_eq!(response.into_body().collect().await.unwrap().to_bytes().as_ref(), pdf);
+            }
+            assert_eq!(get(doc).await.status(), status);
+            for path in ["/en/books", "/en/guides", "/en/search?q=juniper"] {
+                let response = get(path).await;
+                assert_eq!(response.status(), StatusCode::OK);
+                let html = text(response).await;
+                assert_eq!(html.contains(title), shared, "{path}");
+                assert_eq!(html.contains(doc), shared, "{path}");
+            }
+            assert_eq!(get("/file/guide-en").await.status(), StatusCode::OK);
+        }
+    };
+    check(false).await;
+    for share in [true, false] {
+        let page = text(raft.see("/share", &cookie).await).await;
+        let checkbox = r#"name="item" value="own-trailbook""#;
+        assert!(page.contains(&format!("{checkbox}{}", if share { ">" } else { " checked>" })));
+        let mut fields = vec![("key", key.as_str()), ("rev", value(&page, "rev"))];
+        fields.extend(before.iter().map(|item| ("item", item.as_str())));
+        if share {
+            fields.push(("item", "own-trailbook"));
+        }
+        assert_eq!(location(&raft.send("/share", &cookie, &fields).await), "/share?done=shared");
+        check(share).await;
+    }
+    assert_eq!(raft.hub.lock().saved.selection, before);
+    let hub = reopen_settings(&raft, &raft.dir.path().join("share"));
+    hub.prepare();
+    assert_eq!(hub.lock().saved.selection, before);
+    assert_eq!(cold_guest_response(&raft, file).await.status(), StatusCode::NOT_FOUND);
+    assert_eq!(std::fs::read(raft.dir.path().join("own/trailbook.pdf")).unwrap(), pdf);
 }

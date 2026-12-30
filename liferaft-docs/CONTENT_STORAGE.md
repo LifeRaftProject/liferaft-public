@@ -29,8 +29,9 @@ upload it counts the remaining bytes. If no estimate appears, check card
 status. A different unfinished upload can also hide the estimate. The
 Mini checks space when you choose **Send to the Mini**.
 
-**Full Hub street map.** A regional `.pmtiles` archive goes through the
-[computer preview map workflow](OFFLINE_STREET_MAPS.md#load-and-test-on-the-computer).
+**Full Hub street map.** Keep a regional `.pmtiles` archive in a separate
+Pi build workspace. Use the [street map guide](OFFLINE_STREET_MAPS.md)
+to check coverage on a configured Hub. Keep real maps out of the demo.
 Check free space on the computer for the extract, any extra copy and the
 place index. A smaller region can help. The Hub file picker and Mini
 package estimate do not size this job.

@@ -4,10 +4,39 @@ Start with one thing a learner should be able to do offline, such as read
 a short story, practice fractions or review algebra. Choose by reading
 level and subject. You can use the same lesson across regions.
 
-## Read a book in the Full Hub computer preview
+**Keep the computer demo separate.** Use empty folders or fictional samples only.
+A fresh [preview from this source](../liferaft-pi/README.md#try-it-on-your-computer)
+selects no optional library items for guests by default. Older previews
+may have shared everything. Saved choices can persist. Review **What Guests See**.
+Keep real files out of the demo, even if cleared for sharing.
 
-**Use only files cleared for guests.** The [preview launcher](../liferaft-pi/tools/preview.sh)
-can share the entire catalog on first start. Keep private files outside it.
+## Add a lesson learners can find
+
+On Full Hub builds with owner uploads, search uses the titles you enter.
+Put the subject and topic in **Title**. These are fictional examples.
+
+| Example title | What to check on the learner’s device |
+| --- | --- |
+| Math — Comparing fractions | Open the worked example and check that the fraction bars are visible. |
+| Science — Water cycle | Check that every diagram label is readable. |
+| History — Trade routes | Find the timeline and open its accompanying map. |
+
+1. Choose one PDF or EPUB you have [permission to share](LEARNING_RESOURCE_CHECK.md#prepare-the-selected-item),
+   including its illustrations. Check [available space](CONTENT_STORAGE.md#find-the-usable-space).
+   A PDF needs a compatible browser or reader. An EPUB needs a reading app.
+2. In **Library**, choose **Add your own files** or **Your own files**.
+   Enter the title, select **File** and use **Expected SHA-256 (optional)**
+   if you have a trusted checksum for that edition. Choose **Add it**.
+   Open the private copy and review it before sharing.
+3. Under **What Guests See**, tick that file, review the full selection
+   and choose **Save what guests see**.
+4. Before an outage, use a [fresh offline guest session](GUEST_OFFLINE_CHECK.md#start-on-local-wi-fi).
+   Under **Search the guides**, try a distinctive title word such as
+   *fractions*. Open the result, choose **Open the original** and try
+   the task above. If the file or a required image fails, keep the task
+   marked incomplete.
+
+## Read a book on a configured Full Hub
 
 1. While connected, search the [Kiwix library](https://library.kiwix.org/)
    for a school subject or Wikipedia collection. For a separate reference,
@@ -18,24 +47,21 @@ can share the entire catalog on first start. Keep private files outside it.
    size. Check [permission to share](LICENSING_AND_REDISTRIBUTION.md) for
    the specific edition and its media. Keep its source, credits and license.
    If rights are unclear, leave it out.
-3. Follow the [computer preview setup](../liferaft-pi/README.md#try-it-on-your-computer).
-   With the preview stopped, save one complete `.zim` directly in
-   `liferaft-pi/library/archives`. For the default x86-64 Linux preview,
-   place the [Kiwix server tools](https://get.kiwix.org/en/faq/) archive
-   `kiwix-tools_linux-x86_64-*.tar.gz` in `liferaft-pi/library/tools`.
-   Create missing folders. Compare each available publisher checksum
-   before starting. Stop on a mismatch.
-4. From `liferaft-pi`, run `bash tools/preview.sh`. At `http://localhost:8443`
-   open **What Guests See**, review all selections and choose **Save what guests see**.
-   An unfamiliar book may appear under its [filename without the extension](../liferaft-pi/crates/core/src/catalog.rs).
-5. Disconnect internet and keep the preview running. In a fresh browser
-   session open `http://localhost:8090`. Find the book, open an article
-   and follow a second internal link. Check images needed for the lesson.
-   If the title appears but reading fails, check the server tools and book
-   together. A listing alone does not confirm offline access.
+3. Keep one complete `.zim` in separate storage. [Check the copy](MANUAL_RESOURCE_PREPARATION.md#check-the-copy)
+   against a trusted reference. Stop on a mismatch.
+4. On the configured Hub, open **Library** → **Add your own files** or
+   **Your own files**. Under **File**, select the book. If available, enter
+   the trusted digest in **Expected SHA-256 (optional)**. Choose **Add it**
+   and check for **private**. Resume only with the identical original.
+5. In **What Guests See**, review all selections. If approved, tick the book
+   and choose **Save what guests see**. Before an outage, test without
+   internet in a fresh [guest session](GUEST_QUICK_START.md#which-address).
+   Open **Books and Wikipedia**, read an article, follow an internal link
+   and check the images needed for the lesson. If the book is listed but
+   won't open, check that the Hub has a working Kiwix reader and retry.
 
 For a standalone worksheet or a Mini, follow the [content checklist](REGIONAL_CONTENT_CHECKLIST.md)
-for that device. The ZIM steps above apply to the Full Hub preview.
+for that device. The ZIM steps above require a configured Full Hub.
 
 ## Practice with Khan Academy in a separate player
 
@@ -44,4 +70,5 @@ for disconnected videos and exercises. In Kolibri, use **Device → Channels**
 and follow the [channel import guide](https://kolibri.readthedocs.io/en/latest/manage/resources.html).
 Check the available channel and its terms. If permitted, import a small
 topic while connected, then try a video and exercise offline in Kolibri.
-Life Raft does not import Kolibri channels. Keep the lessons in that player.
+Keep the lessons in Kolibri. The Full Hub file picker cannot import
+Kolibri channels or KA Lite course data.

@@ -5,9 +5,10 @@ try a fictional town library guide before preparing a whole collection.
 
 | What you have | Where to start |
 | --- | --- |
-| Full Hub computer preview | Prepare local files in the preview folders below. |
+| Configured Full Hub | Use **Library** → **Add your own files** or **Your own files** for supported documents and books. Maps need separate Pi preparation. |
+| Full Hub computer preview | Empty folders or fictional samples only. Keep real files out. |
 | Classic Mini | Use the built-in guides. This profile has no card slot. |
-| Mini with a supported card slot | Prepare a compatible package or prepare individual files with the separate Windows Installer, if available. |
+| Mini with a supported card slot | Use built-in guides or a complete compatible package from the owner’s phone. |
 | Command | Optionally estimate storage for files already in its library. |
 
 **Today the process is manual.** Choosing a region or product does not fetch,
@@ -49,14 +50,15 @@ node liferaft-depot/check-local-copy.js pmtiles BYTES SHA256 < "region.pmtiles"
 
 Stop on any error. Without a trusted reference, leave the copy unverified.
 A match checks the supplied size, digest and basic header only. Confirm
-permission before loading, then test [book reading](OFFLINE_LEARNING.md)
-or [map coverage and search](OFFLINE_STREET_MAPS.md#load-and-test-on-the-computer)
-offline.
+permission before loading, then [test the book or map offline as a guest](GUEST_OFFLINE_CHECK.md#check-shared-extras)
+on the configured Hub.
 
 ## Full Hub computer preview
 
-**Keep private files outside the preview library.** On first start the
-[preview launcher](../liferaft-pi/tools/preview.sh) can share the whole catalog.
+**Keep real files out of the demo.** The steps below are for fictional
+samples only. A fresh [preview from this source](../liferaft-pi/README.md#try-it-on-your-computer)
+selects no optional library items for guests by default. Older downloads
+may behave differently. Saved choices can persist. Review **What Guests See**.
 
 Use the [Full Hub guide](../liferaft-pi/README.md#prepare-regional-resources).
 These paths start in `liferaft-pi` and assume the default preview settings.
@@ -81,7 +83,13 @@ They describe a computer preview. Preparing a Pi card is a separate task.
 
 Check the [board profile](DEVICE_COMPATIBILITY.md) and [FAT32 package rules](CONTENT_FORMAT.md).
 The XIAO ESP32-S3 Sense profile has emulator evidence only. Built-in guides
-work without a card. Choose one route for additional content.
+work without a card.
+
+**Do not start a memory-card write with the Windows Installer**, even if
+a write button appears. Card writing has not been qualified. Keep your
+original files on the PC. Selecting documents does not export a transferable
+Mini package. If a write is already in progress, keep the card connected
+until it finishes. Treat failed or uncertain results as unverified and do not retry.
 
 - [ ] **Complete Mini package on a phone.** Save the compatible `.lrpack`
   before switching networks. Join the Mini's owner Wi-Fi. On the owner page,
@@ -89,10 +97,7 @@ work without a card. Choose one route for additional content.
   Check the size and available space, then choose **Send to the Mini**.
   Keep the page open and screen on. If a partial upload remains, select
   the same file and choose **Continue sending** when shown.
-- [ ] **Individual supported file on a PC.** If you already have the complete Windows Installer folder, open [its instructions](../liferaft-installer/README.md) and choose
-  **Prepare an optional memory card** in the Windows Installer. Follow its
-  prompts for the intended card. Renaming a PDF to `.lrpack` will not work.
-- [ ] **For either route**, review the package in **Content**. Choose **Publish**
+- [ ] Review the package in **Content**. Choose **Publish**
   only when available and sharing is authorized. Sending alone does not publish.
   If blocked, check the board, space, dependencies and package restrictions.
   A publisher-marked private package cannot be shared with guests.
@@ -118,8 +123,7 @@ work without a card. Choose one route for additional content.
   [offline guest checklist](GUEST_OFFLINE_CHECK.md) to test shared extras.
 - [ ] With internet unavailable, keep the local connection needed for your
   product. On a Mini or Pi, switch from owner Wi-Fi to the
-  [guest network and address](GUEST_QUICK_START.md#which-address). For the
-  computer preview, stay on the same computer. In a fresh browser session,
+  [guest network and address](GUEST_QUICK_START.md#which-address). In a fresh browser session,
   open the actual file, article or street map. Check language, date, readable
   text or map coverage, credits and absence of private material.
 - [ ] If it fails, keep the working copy. Check the format, reader, location

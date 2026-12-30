@@ -26,7 +26,19 @@ cargo test --offline              # the tests
 cargo build --offline -p liferaft
 ```
 
-To try it on your computer, with pretend Wi-Fi and pretend radios:
+**Before starting the [computer preview](liferaft-pi/README.md#try-it-on-your-computer)**
+
+Use an isolated demo workspace with empty folders or fictional samples only. A fresh preview from this source selects no optional library items for guests by default. Older previews may have shared everything. Saved choices can persist. Review **What Guests See**. Keep real files out of the demo.
+
+Use `--share-all` only to deliberately share an entire fictional demo
+catalog. Omitting it later does not undo saved selections.
+Check [settings](liferaft-pi/tools/dev/settings.sh) and any
+`LIFERAFT_DOCUMENTS` or `LIFERAFT_ARCHIVES` overrides.
+Changing `LIFERAFT_LIBRARY` still leaves the preview reading `library/maps`,
+`build/apps` and `build/text` in this workspace. A separate project folder
+can still reuse the same account’s saved preview choices. If unsure, stop.
+
+Wi-Fi and radios are simulated.
 
 ```bash
 mkdir -p library/documents library/archives

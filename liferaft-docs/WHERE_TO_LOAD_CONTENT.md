@@ -1,0 +1,55 @@
+# Where do I add content?
+
+Use the owner page to add supported content. Guests can browse what you share.
+Save the file locally while connected to the internet and check its source
+and [sharing terms](LICENSING_AND_REDISTRIBUTION.md). Picking a region or
+catalog entry does not download it.
+
+## Full Hub where owner uploads are available
+
+Use a configured Hub with the owner controls below. If they are missing,
+check the build with the maintainer. Keep real files out of the
+[computer demo](../liferaft-pi/README.md#try-it-on-your-computer).
+Use empty folders or fictional samples only. A fresh preview from this
+source selects no optional library items for guests by default. Older
+choices can persist. Review **What Guests See**.
+
+1. On a running Pi, join the Hub’s private Wi-Fi and open its [dashboard](../liferaft-pi/README.md#open-it).
+   If you see the guest home page, check which Wi-Fi you joined.
+2. Choose **Library** → **Add your own files** (or **Your own files**).
+   On the dashboard this page is at `/library/own`. For a large file,
+   compare its size with the [room available](CONTENT_STORAGE.md) first.
+3. Under **File**, select one PDF, EPUB, Kiwix book (`.zim`), audio file
+   (MP3, M4A or M4B) or video (MP4 with H.264 and AAC up to 1080p).
+   If you have a trusted checksum for this exact file, enter it in
+   **Expected SHA-256 (optional)**. Choose **Add it** and keep the page open.
+   Resume only with the original file and the same checksum if supplied.
+   Without a trusted checksum, file integrity remains unverified.
+4. Check that the file appears as **private**. If authorized to share it, open
+   **What Guests See**, tick the item, review all selections and choose
+   **Save what guests see**.
+5. On Guest Wi-Fi, try **Music and videos** for media. For a ZIM, open
+   **Books and Wikipedia** and read an article offline. A title without
+   a link means the guest reader is unavailable. A checksum match alone
+   cannot confirm playback or reading.
+
+**Street maps** use a separate [PMTiles preparation process](OFFLINE_STREET_MAPS.md).
+Prepare real maps in a separate Pi build workspace. Never run the demo
+there. Changing the library setting still leaves the demo reading
+`library/maps`. The dashboard file picker cannot import street maps. **Open street map** views an existing map.
+
+## Mini
+
+**Classic Mini** has built-in guides and no card slot. There is no place to
+load extra packages on that model. Look for **Be prepared** on the guest page.
+
+**Mini with a supported card slot** needs a compatible card and a complete
+[Mini package](CONTENT_FORMAT.md) (`.lrpack`). Check the [board profile](DEVICE_COMPATIBILITY.md)
+first. The XIAO ESP32-S3 Sense profile has emulator evidence only.
+
+1. On the owner Wi-Fi, open **Content** → **Add a package from this phone**
+   → **Package file**. Select the package, check space and choose **Send to the Mini**.
+2. Keep the page open and the screen on. If interrupted, select the same
+   package and choose **Continue sending** when offered.
+3. Review the whole package. Choose **Publish** only when authorized and
+   available. Wait for **Published**, then [check it as a guest](GUEST_OFFLINE_CHECK.md).
