@@ -7,7 +7,7 @@ const vm = require('node:vm');
 const source = fs.readFileSync(path.join(__dirname, '../src/js/admin-upload.js'), 'utf8');
 const MiB = 1024 * 1024;
 
-function preview(free, total, incoming = null, state = 'ok', language = 'en') {
+function preview(free, total, incoming = null, state = 'ok', language = 'en', checkedOnPhone = false) {
   const labels = require('../src/locales/admin.' + language + '.json');
   const nodes = {};
   const ui = vm.createContext({
@@ -17,7 +17,7 @@ function preview(free, total, incoming = null, state = 'ok', language = 'en') {
     pick: title => title.en, formatBytes: bytes => bytes + ' B'
   });
   vm.runInContext(source, ui);
-  ui.toSend = { manifest: { id: 'town', version: '1.0.0', title: { en: 'Town' }, files: [{ size: 400 }, { size: 600 }] }, file: { size: 1500 } };
+  ui.toSend = { manifest: { id: 'town', version: '1.0.0', title: { en: 'Town' }, files: [{ size: 400 }, { size: 600 }] }, file: { size: 1500 }, checkedOnPhone };
   ui.incomingParts();
   assert.equal(nodes['upload-send'].disabled, false, 'a storage estimate cannot authorize or block transfer');
   return nodes['upload-chosen'].textContent;
@@ -41,6 +41,12 @@ test('Resume counts only remaining bytes and avoids guessing replacement credit'
 });
 
 test('Unknown or absent card space produces no estimate', () => {
-  assert.equal(preview(null, null), 'Town 1.0.0 · 1500 B');
-  assert.equal(preview(1000, 10000, null, 'none'), 'Town 1.0.0 · 1500 B');
+  for (const lang of ['en', 'es']) {
+    const labels = require('../src/locales/admin.' + lang + '.json');
+    const summary = 'Town 1.0.0 · 1500 B';
+    for (const [free, total, state] of [[null, null, 'ok'], [1000, 10000, 'none']]) {
+      assert.equal(preview(free, total, null, state, lang), summary + ' · ' + labels['upload.unchecked']);
+      assert.equal(preview(free, total, null, state, lang, true), summary);
+    }
+  }
 });

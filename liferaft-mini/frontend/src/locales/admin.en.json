@@ -158,6 +158,7 @@
   "content.deleted": "Deleted from the card.",
   "upload.title": "Add a package from this phone",
   "upload.text": "Use a Mini with a card slot; the supported Classic Mini profile has none. Under Package file, choose a Mini .lrpack file. On the Mini's Wi-Fi, choose Send to the Mini. Sending and publishing are separate steps. Choose Publish when available, and share only with permission.",
+  "upload.unchecked": "This phone did not verify the files. The Mini checks them before activating the package.",
   "upload.available": "About {size} available after the card reserve.",
   "upload.short": "You may need {size} more. Check card space or choose a smaller package.",
   "upload.choose": "Package file",

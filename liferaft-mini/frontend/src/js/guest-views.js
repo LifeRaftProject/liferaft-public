@@ -507,11 +507,13 @@ function mapsParts(view) {
   var parts = [];
   if (view.status) {
     var retry = ['unreachable', 'saved', 'storage', 'incomplete'].indexOf(view.status) !== -1;
+    var showGuides = !view.items.length && ['nocard', 'storage', 'none'].indexOf(view.status) !== -1;
     var words = { loading: 'maps.loading', unreachable: 'maps.unreachable', saved: 'maps.saved', nocard: 'maps.nocard',
       storage: 'maps.storage', incomplete: 'maps.incomplete', none: 'maps.none' };
     parts.push(el('div', { 'class': 'card', 'data-testid': 'maps-status', 'data-state': view.status }, [
       el('p', { role: retry ? 'alert' : 'status', 'data-testid': view.items.length ? null : 'no-maps', text: t(words[view.status]) }),
-      retry ? el('button', { type: 'button', 'class': 'btn', 'data-testid': 'maps-retry', text: t('maps.retry'), on: { click: refresh } }) : null
+      retry ? el('button', { type: 'button', 'class': 'btn', 'data-testid': 'maps-retry', text: t('maps.retry'), on: { click: refresh } }) : null,
+      showGuides ? el('p', { 'class': 'row' }, el('a', { 'class': 'btn quiet', href: '#view=guides', text: t('guide.builtin') })) : null
     ]));
   }
   if (view.items.length) { parts.push(el('h2', { text: t('item.card') }), el('div', { 'class': 'link-list' }, view.items.map(function (found) { return packageItemCard(found, true); }))); }
@@ -556,6 +558,7 @@ function topicView(id) {
   if (GUIDE_SECTIONS.indexOf(id) !== -1) {
     var document = currentGuides();
     if (!document) { parts.push(guidesMissing()); } else {
+      if (id === 'guides' && document.guides.length) { parts.push(el('h2', { text: t('guide.builtin') })); }
       parts.push(el('div', { 'class': 'link-list' }, document.guides.filter(function (guide) { return guide.section === id; }).map(guideCard)));
       if (id === 'guides') {
         GUIDE_SECTIONS.filter(function (section) { return section !== 'guides'; }).forEach(function (section) {

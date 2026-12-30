@@ -110,10 +110,12 @@ function loadGuides(id) {
     var request = call('GET', CONFIG.guides[id], { answer: 'guide-document.json', timeout: 30000, cache: reloadGuides[id] ? 'reload' : 'default' }).then(function (document) {
       /* An explicit retry may have replaced this request in the meantime. */
       if (guideRequests[id] !== request) { return null; }
+      var previous = currentGuides();
       delete reloadGuides[id];
       known.guides[id] = document;
       if (id === language) { known.guidesProblem = null; }
-      changed('guides');
+      /* A background preload must not close an open section. A newly usable fallback still redraws. */
+      if (currentGuides() !== previous) { changed('guides'); }
       return document;
     }, function (problem) {
       if (guideRequests[id] !== request) { return null; }
