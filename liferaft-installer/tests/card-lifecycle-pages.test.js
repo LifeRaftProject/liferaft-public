@@ -1,41 +1,39 @@
 'use strict';
-/* The memory card pages in a real browser, with a folder as the card. */
-const test = require('node:test'), assert = require('node:assert/strict'), fs = require('node:fs'), os = require('node:os'), path = require('node:path');
-const { launch, CONTRAST, LAYOUT, NAMES } = require('../../liferaft-mini/frontend/tests/browser');
-const { memory } = require('../lib/memory'), { server } = require('../server'), SHOTS = process.env.LR_SHOTS;
-test('actual browser shows interrupted upload and successful-card cleanup retry', { timeout: 80000 }, async (t) => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'lr-card-pages-')), root = path.join(dir, 'card'); fs.mkdirSync(root); let drives = [];
-  const incoming = path.join(dir, 'incoming'), stage = path.join(incoming, 'card');
-  const m = memory({ incoming, drives: async () => drives }), receive = m.receive;
-  let interrupted = 0, cleanupLocked = false;
-  // Abort the actual browser request after the real memory receipt begins.
-  m.receive = (name, stream, collection) => { const pending = receive(name, stream, collection); if (name.startsWith('old private') && ++interrupted === 1) { const socket = stream.socket; m.clear(); socket?.destroy(); } return pending; };
-  const realRemove = fs.rmSync;
-  t.mock.method(fs, 'rmSync', (file, opts) => { if (cleanupLocked && path.dirname(String(file)) === stage) throw Error('synthetic local cleanup fault'); return realRemove(file, opts); });
-  const s = server({ tools: { ports: async () => [] }, mini: null, memory: m }); await new Promise((r) => s.listen(0, '127.0.0.1', r));
-  const browser = await launch(), page = await browser.tab(), url = `http://127.0.0.1:${s.address().port}/`; let n = 0;
-  t.after(async () => { await browser.close(); s.close(); s.closeAllConnections(); fs.rmSync(dir, { recursive: true, force: true }); });
-  const waitFor = async (x, more = 'true') => { try { await page.until(`document.querySelector('h1')?.textContent === ${JSON.stringify(x)} && ${more}`, x, 15000); } catch (e) { throw Error(e.message + ' (visible heading: ' + await page.eval("document.querySelector('h1')?.textContent") + ')'); } };
-  const at = async (x, more = 'true') => { await waitFor(x, more); n++; for (const [w, mode] of [[320, 'light'], [1100, 'dark']]) { await page.size(w, 800, false); await page.media({ 'prefers-color-scheme': mode }); assert.deepEqual((await page.eval(CONTRAST)).bad, [], x); assert.deepEqual((await page.eval(LAYOUT)).wide || [], [], x); assert.deepEqual((await page.eval(NAMES)).filter((y) => !y.includes('alt=""')), [], x); assert.ok(await page.eval('document.documentElement.scrollWidth <= innerWidth'), x); if (SHOTS) await page.shot(path.join(SHOTS, `card-${n}-${w}.png`)); } };
-  const click = (x) => page.eval(`(() => { const e = [...document.querySelectorAll('main button')].find((q) => (q.querySelector('strong') || q).textContent === ${JSON.stringify(x)}); if (!e) throw new Error('no button ' + ${JSON.stringify(x)}); e.click(); return true; })()`);
-  await page.go(url + '#' + s.key); await waitFor('What would you like to do?'); await click('Prepare an optional memory card'); await waitFor('Memory card for a Mini', "document.body.innerText.includes('No memory card was found')");
-  drives = [{ id: 'X:', root, system: 'FAT32', size: 16e9, free: 9e9, name: 'GOOD' }, { id: 'Y:', root, system: 'exFAT', size: 64e9, free: 9e9, name: 'OTHER' }]; await click('Look again'); await waitFor('Memory card for a Mini', "!!document.querySelector('input[type=file]')");
-  assert.equal(await page.eval("document.querySelectorAll('input[name=drive]').length"), 1); assert.equal(await page.eval("!!document.querySelector('input[name=drive]:checked')"), false, 'the card is never chosen for the person');
-  await click('Write to the card'); assert.deepEqual(fs.readdirSync(root), []); await page.eval("document.querySelector('input[name=drive]').click()");
-  await page.eval("(() => { const d = new DataTransfer(); d.items.add(new File(['%PDF-1.4 old'], 'old private.pdf')); d.items.add(new File(['old'], 'old private.txt')); document.querySelector('input[type=file]').files = d.files; })()");
-  await click('Write to the card'); assert.deepEqual(fs.readdirSync(root), [], 'not without the yes'); await page.eval("document.querySelector('input[type=checkbox]').click()"); await click('Write to the card'); await page.until("['The document upload was interrupted.', 'The collection was reset.'].includes(document.querySelector('h1')?.textContent)", 'truthful interruption or reset message', 15000);
-  const interruptedHeading = await page.eval("document.querySelector('h1').textContent");
-  await at(interruptedHeading); assert.ok(interrupted >= 1); console.log('Canceled browser upload attempts: ' + interrupted + '; UI: ' + interruptedHeading);
-  assert.deepEqual(fs.readdirSync(root), []); await click('Try again'); await waitFor('Memory card for a Mini', '!!document.querySelector("input[type=file]")');
-  await page.eval("document.querySelector('input[name=drive]').click()");
-  await page.eval("(() => { const d = new DataTransfer(); d.items.add(new File(['%PDF-1.4 new'], 'Karte für Gäste.pdf')); d.items.add(new File(['new'], 'Phone list.txt')); document.querySelector('input[type=file]').files = d.files; document.querySelector('input[type=checkbox]').click(); })()");
-  cleanupLocked = true;
-  await click('Write to the card'); await at('The card is ready', "document.body.innerText.includes('some temporary documents on this PC could not be removed')");
-  const id = fs.readdirSync(path.join(root, 'liferaft', 'packages'))[0], index = JSON.parse(fs.readFileSync(path.join(root, 'liferaft', 'packages', id, 'index.json'), 'utf8')); assert.deepEqual(index.items.map((i) => i.title.en), ['Karte für Gäste', 'Phone list']);
-  assert.equal(fs.readFileSync(path.join(root, 'liferaft', 'packages', id, 'files', '01.pdf'), 'utf8'), '%PDF-1.4 new');
-  assert.equal(fs.readFileSync(path.join(root, 'liferaft', 'packages', id, 'files', '02.txt'), 'utf8'), 'new');
-  assert.equal(fs.readdirSync(stage).length, 2);
-  cleanupLocked = false; await click('Add another collection'); await waitFor('Memory card for a Mini', '!!document.querySelector("input[type=file]")');
-  assert.deepEqual(fs.readdirSync(stage), []);
-  assert.deepEqual(page.errors, []); assert.deepEqual(page.requests.filter((r) => !r.startsWith(url) && r !== 'about:blank'), []); console.log(`# ${n} lifecycle outcome pages checked at mobile/desktop widths, none external`);
+const test = require('node:test'), assert = require('node:assert/strict');
+const fs = require('node:fs'), path = require('node:path'), vm = require('node:vm');
+
+test('start → card information → start never asks for a drive or stages a file', async () => {
+  const requests = [];
+  const node = tag => ({
+    tag, children: [], append(...items) { this.children.push(...items); },
+    replaceChildren(...items) { this.children = items; }, focus() {},
+    setAttribute() {}, addEventListener(name, fn) { this[name] = fn; }
+  });
+  const main = node('main');
+  const all = n => typeof n === 'string' ? [] : [n, ...n.children.flatMap(all)];
+  const text = n => typeof n === 'string' ? n : n.children.map(text).join(' ');
+  const env = vm.createContext({
+    window: {}, File: class {}, location: { hash: '#test' }, history: { replaceState() {} },
+    sessionStorage: { setItem() {} }, scrollTo() {},
+    document: { createElement: node, getElementById: id => id === 'main' ? main : node(id) },
+    fetch: async url => {
+      requests.push(url);
+      return { ok: true, json: async () => ({ installer: 'fixture', boards: [] }) };
+    }
+  });
+  for (const file of ['card.js', 'app.js']) {
+    vm.runInContext(fs.readFileSync(path.join(__dirname, '../web', file), 'utf8'), env);
+  }
+  await new Promise(resolve => setImmediate(resolve));
+  for (let visit = 0; visit < 2; visit++) {
+    const entry = all(main).find(n => n.tag === 'button' && text(n).includes('Mini memory card availability'));
+    assert.ok(entry);
+    entry.click();
+    assert.match(text(main), /writing is paused/);
+    const controls = all(main).filter(n => ['button', 'input', 'select', 'a'].includes(n.tag));
+    assert.deepEqual(controls.map(text), ['Back to the start']);
+    controls[0].click();
+    await new Promise(resolve => setImmediate(resolve));
+  }
+  assert.deepEqual(requests, ['/api/about', '/api/about', '/api/about']);
 });

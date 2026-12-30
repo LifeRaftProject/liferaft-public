@@ -10,7 +10,7 @@ const pack = firmware.load(PACK), CLASSIC = pack.boards.find((b) => b.id === 'es
 test('every page', { timeout: 110000 }, async (t) => {
   const backups = fs.mkdtempSync(path.join(os.tmpdir(), 'lr-pages-')), b = board();
   table(0x10000).copy(b.flash, 0x8000); descriptor('esphome', '2026.1.0').copy(b.flash, 0x10000);
-  const s = server({ memory: require('../lib/memory').memory({ incoming: backups, drives: async () => [] }), tools: b.tools, pack, mini: mini({ tools: b.tools, pack, backups, wait: 5 }) }); await new Promise((r) => s.listen(0, '127.0.0.1', r));
+  const s = server({ tools: b.tools, pack, mini: mini({ tools: b.tools, pack, backups, wait: 5 }) }); await new Promise((r) => s.listen(0, '127.0.0.1', r));
   const browser = await launch(), page = await browser.tab(), url = `http://127.0.0.1:${s.address().port}/`;
   t.after(async () => { await browser.close(); s.close(); s.closeAllConnections(); fs.rmSync(backups, { recursive: true, force: true }); });
   let n = 0;
@@ -53,7 +53,7 @@ test('every page', { timeout: 110000 }, async (t) => {
   await check('input[type=checkbox]'); await click('Install now'); await at('Ready to give away'); await click('Print the card for the first start'); await page.until("[...document.querySelectorAll('iframe')].some((f) => f.contentDocument && f.contentDocument.body.innerText.includes('first-password'))", 'the card'); await at('Ready to give away');
   assert.ok(await page.eval("(() => { const d = [...document.querySelectorAll('iframe')].at(-1).contentDocument; return d.querySelectorAll('svg').length === 2 && d.querySelectorAll('script').length === 0 && d.defaultView.getComputedStyle(d.querySelector('section')).display === 'flex' })()"), 'the card has its layout');
   await click('Back to the start');
-  for (const [x, y] of [['Prepare an optional memory card', 'Memory card for a Mini'], ['Set up a device for somebody else', 'A device for somebody else'], ['Raspberry Pi card availability', null], ['Update an existing Raspberry Pi Life Raft', null]]) { await title('What would you like to do?'); await click(x); if (y) await at(y); await page.until("[...document.querySelectorAll('button')].some((e) => e.textContent === 'Back to the start')", x); await click('Back to the start'); }
+  for (const [x, y] of [['Mini memory card availability', 'Memory card for a Mini'], ['Set up a device for somebody else', 'A device for somebody else'], ['Raspberry Pi card availability', null], ['Update an existing Raspberry Pi Life Raft', null]]) { await title('What would you like to do?'); await click(x); if (y) await at(y); await page.until("[...document.querySelectorAll('button')].some((e) => e.textContent === 'Back to the start')", x); await click('Back to the start'); }
   /* a cable that loses data: the page says that nothing was written, and at which step it stopped */
   const slow = b.tools.esptool; await title('What would you like to do?'); await click('Install Life Raft Mini'); await page.until("[...document.querySelectorAll('button')].some((e) => e.textContent === 'Continue')", 'ports'); await click('Continue'); await title('Is this your board?');
   b.loses = (verb) => verb === 'read-flash'; b.tools.esptool = async (...a) => { await new Promise((r) => setTimeout(r, 700)); return slow(...a); };

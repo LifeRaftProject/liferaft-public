@@ -9,7 +9,7 @@ const PICTURES = { '/logo.png': ['web/logo-small.png', 'image/png'], '/favicon.i
 
 /* deps: { tools, mini, pack, packError, pi } so that tests can use a pretend board */
 const VERSION = fs.readFileSync(path.join(__dirname, 'VERSION'), 'utf8').trim();
-function server({ tools, mini, pack = null, packError = null, pi = null, memory = null, key = crypto.randomBytes(24).toString('base64url') }) {
+function server({ tools, mini, pack = null, packError = null, pi = null, key = crypto.randomBytes(24).toString('base64url') }) {
   const assets = new Map();
   for (const [u, [f, t]] of Object.entries(FILES)) assets.set(u, [t, fs.readFileSync(path.join(__dirname, f))]);
   assets.set('/setup-config.js', ['text/javascript; charset=utf-8', fs.readFileSync(path.join(__dirname, '../liferaft-shared/js/setup-config.js'))]);
@@ -66,7 +66,6 @@ function server({ tools, mini, pack = null, packError = null, pi = null, memory 
         return { ...w, wifi_code: cards.wifiCode(w), page_code: cards.pageCode(`http://${w.address}/`), replaced: w.owner && first ? mark !== first : null }; }); },
     hello: (b) => { if (!PORT.test(b.port) && !b.port?.startsWith?.('test:')) throw new Plain('Choose a device first.'); return run('hello', async (step) => { step('Asking your Mini how it is...'); const h = await mini.hello(b.port); return h.type === 'hello' ? { answers: true, product: h.product, version: h.firmware, board: h.board, label: h.label, owner: h.provisioned === true, network: h.network, address: h.address || '192.168.50.1', newest: pack ? pack.version : null } : { answers: false, fault: h.fault === true }; }); },
     card: (b) => ({ html: b.kind === 'label' ? cards.label(String(b.name || ''), b.code === true) : b.kind === 'owner' ? cards.owner() : b.kind === 'recovery' ? cards.recovery() : (() => { throw new Plain('Unknown card.'); })() }),
-    ...(memory ? memory.actions({ run }) : {}),
     ...(pi ? pi.actions({ run, plan, take }) : {})
   };
 
@@ -79,10 +78,12 @@ function server({ tools, mini, pack = null, packError = null, pi = null, memory 
     const name = req.url.startsWith('/api/') ? req.url.slice(5) : '', given = Buffer.from(String(req.headers['x-life-raft-key'] || '')), want = Buffer.from(key);
     if (req.method !== 'POST') return res.writeHead(405).end();
     if (given.length !== want.length || !crypto.timingSafeEqual(given, want)) return res.writeHead(403).end();
-    if (name === 'card-file' && memory && req.headers['content-type'] === 'application/octet-stream') {
-      if (job && job.state === 'working') { req.resume(); return res.writeHead(409).end(); }
-      let called = ''; try { called = decodeURIComponent(String(req.headers['x-life-raft-name'] || '')); } catch { /* refused below */ }
-      return memory.receive(called, req, String(req.headers['x-life-raft-collection'] || '')).then((u) => res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify(u)), (e) => { req.resume(); if (!res.headersSent) res.writeHead(409, { 'Content-Type': 'application/json' }).end(JSON.stringify({ error: shown(e) })); });
+    // Refuse stale pages before parsing a collection, staging a file or scheduling work.
+    if (['card-drives', 'card-file', 'card-write'].includes(name)) {
+      req.resume();
+      return res.writeHead(409, { 'Content-Type': 'application/json' }).end(JSON.stringify({
+        error: { title: 'Memory card writing is paused.', help: 'This request did not stage documents or write to a card.' }
+      }));
     }
     if (name === 'pi-file' && pi && req.headers['content-type'] === 'application/octet-stream') {
       if (job && job.state === 'working') return res.writeHead(409).end();
