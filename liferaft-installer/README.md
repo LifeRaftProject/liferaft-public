@@ -4,6 +4,21 @@ You need Windows 10 or 11. For a Mini, use a USB cable that carries data. Some c
 
 If you downloaded the ZIP file, extract the entire ZIP to a folder on your PC. Open the extracted folder, not the ZIP file. Double-click **`Install Life Raft.cmd`**. It opens the installer in the browser. Everything runs on this PC. Keep the installer's small window open until you're done.
 
+## Mini memory cards
+
+**Do not start a Mini memory-card write with this Installer.** Card writing
+is paused in this source version because the Installer cannot reliably
+detect a card swap. **Mini memory card availability** is informational only.
+The Installer does not scan for cards, stage documents or write to a card.
+Keep the originals on your PC. Selecting documents does not create a
+transferable package. There is no PC export for Mini content.
+
+Older versions may still offer a write button. Do not use it. If a write
+is already running, keep the card connected until it finishes. Treat any
+failed or uncertain result as unverified. Do not retry or publish that copy.
+
+The Mini’s built-in guides work without a card.
+
 ## For developers
 
 | What | Command |
@@ -17,7 +32,7 @@ If you downloaded the ZIP file, extract the entire ZIP to a folder on your PC. O
 | Raspberry Pi pages in a browser with a pretend hub | `node --test tests/pi-pages.test.js` |
 | Setup profiles (make, open, download) in Edge or Chrome | `node --test tests/setup-profile.test.js` |
 | Codes on the printed cards, read back from a picture | `node --test tests/card-codes.test.js` |
-| Memory card, rules and pages | `node --test tests/memory.test.js` and `node --test tests/card-pages.test.js` |
+| Memory card hold and information page | `node --test tests/card-hold.test.js` and `node --test tests/card-pages.test.js` |
 | Espressif's real tool with an emulated ESP32, about a minute | `node --test tests/emulated-board.test.js` |
 
 Before sharing the ZIP, extract it into a new folder and start `Install Life Raft.cmd` from there. The packaging check starts a copy of the staged folder before creating the ZIP. It does not test the extracted archive.
@@ -32,7 +47,8 @@ The installer never builds firmware and never takes a loose build. It takes only
 | `lib/tools.js`, `lib/Serial.cs` | Espressif's tool with fixed checksums, and a small USB helper that Windows' own compiler builds at the start |
 | `web/` | The pages |
 | `lib/pi.js` | A running Raspberry Pi through its own dashboard |
-| `lib/memory.js` | Own documents for a Mini on a FAT32 memory card. Never formats, never replaces. |
+| `web/card.js` | Mini memory card availability. Information only. |
+| `tests/fictional-memory.js` | Simulated card storage for tests only. Excluded from the portable Installer. |
 | `cards.js` | Printed cards and codes |
 | `inspect.js` | Checks a build before it gets into the package |
 

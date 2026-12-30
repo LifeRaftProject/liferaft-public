@@ -19,9 +19,9 @@
   const when = (iso) => new Date(iso).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
   function show(title, ...kids) { screen++; main.replaceChildren(el('h1', null, title), ...kids.flat().filter(Boolean)); document.title = title + ' · Life Raft Installer'; main.focus(); scrollTo(0, 0); return screen; }
 
-  async function ask(name, body, collection) {
+  async function ask(name, body) {
     let r;
-    try { r = await fetch('/api/' + name, { method: 'POST', headers: { 'Content-Type': body instanceof File ? 'application/octet-stream' : 'application/json', 'X-Life-Raft-Key': key, ...(name === 'card-file' && typeof collection === 'string' ? { 'X-Life-Raft-Collection': collection } : {}), ...(body instanceof File ? { 'X-Life-Raft-Name': encodeURIComponent(body.name) } : {}) }, body: body instanceof File ? body : JSON.stringify(body || {}) }); }
+    try { r = await fetch('/api/' + name, { method: 'POST', headers: { 'Content-Type': body instanceof File ? 'application/octet-stream' : 'application/json', 'X-Life-Raft-Key': key, ...(body instanceof File ? { 'X-Life-Raft-Name': encodeURIComponent(body.name) } : {}) }, body: body instanceof File ? body : JSON.stringify(body || {}) }); }
     catch { throw { title: 'Could not reach the installer.', help: 'Check whether the installer window is still open before continuing.' }; }
     if (r.status === 403) throw { title: 'This page belongs to an earlier start of the installer.', help: 'Close it and open "Install Life Raft" again.' };
     const v = await r.json().catch(() => ({}));
@@ -68,7 +68,7 @@
         item('Create a reusable setup profile', 'Choose settings once, then import the YAML on a new Mini. No passwords are included.', profilePage),
         item('Manage an existing Mini', 'Open its owner Wi-Fi, see its version, print cards.', () => pick('manage')),
         item('Set up a device for somebody else', 'A clean device without anything of yours.', giftPage),
-        item('Prepare an optional memory card', 'Extra content for a Mini with a card slot.', cardPage)),
+        item('Mini memory card availability', 'Card writing is paused. Built-in guides still work.', cardPage)),
       el('h2', null, PI), el('ul', { className: 'choices' },
         item('Raspberry Pi card availability', 'This installer cannot make a bootable card. See what is available.', () => piPage('install')),
         item('Update an existing Raspberry Pi Life Raft', 'Put a newer version on a Life Raft that already runs.', () => piPage('update'))),
