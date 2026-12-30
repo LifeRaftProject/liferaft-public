@@ -24,7 +24,7 @@ The Mini’s built-in guides work without a card.
 | What | Command |
 |---|---|
 | Put the checked Mini builds into a signed firmware package | `node tools/make-firmware-package.js --log esp32-classic-4mb=LOG --log xiao-esp32s3-sense=LOG` with the logs of two complete, clean emulator runs |
-| Make the folder and ZIP for a PC without developer tools | `node tools/make-installer.js` |
+| Make the folder and ZIP for a PC without developer tools | `node tools/make-installer.js` Use an output folder that supports hard links (for example, on NTFS). The builder never replaces an existing ZIP of the same name. For a new release, increment `VERSION`. |
 | Rules, with a pretend board | `node --test test.js classic.test.js tests/flows.test.js` |
 | Board family classification | `node --test tests/board-family.test.js` |
 | Package order and error details | `node --test tests/package-order.test.js tests/error-details.test.js` |
