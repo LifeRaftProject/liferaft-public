@@ -6,11 +6,11 @@
 {% if p.matches %}<p>Local map bounds include the center</p>
 <ul>{% for m in p.matches %}<li><bdi>{{ m.file }}</bdi> · {{ m.size }} for the whole file. {{ m.note }}</li>{% endfor %}</ul>
 <p class="fine">Check streets and the edges of the area offline. File bounds cannot confirm coverage.</p>
-{% else %}<p>No readable local map matched the center. Check the Library and rescan after adding files.</p>{% endif %}
+{% else %}<p>No readable local map matched the center. Ask the Hub maintainer to check the prepared map and place index.</p>{% endif %}
 {% endmacro %}
 {% block main %}
 <h1>Private map plans</h1>
-<p>Plan up to 24 areas on this hub. Saving stores the name, center and radius privately. It leaves your hub location and guest choices alone.</p>
+<p>Plan up to 24 areas on this hub. Saving stores the name, center and radius privately. A link here is private. It never changes who can see the map file or where your hub is.</p>
 <p class="fine">Downloads are unavailable here. No space is reserved. Download size is unknown. {% if free %}Library storage · {{ free }} free.{% else %}Free space unavailable.{% endif %}</p>
 {% if problem %}<p class="flash bad" role="alert">{{ problem }}</p><a href="/setup/plans">Reopen plans</a>
 {% else %}
@@ -18,7 +18,30 @@
 <input type="hidden" name="key" value="{{ key }}">
 <input type="hidden" name="rev" value="{{ rev }}">
 <input type="hidden" name="slot" value="{{ slot }}">
-{% if action == "remove" %}
+{% if action == "prepare" %}
+<h2>Prepare a map for <bdi>{{ item.name }}</bdi></h2>
+{{ bounds(item) }}
+{% if item.matches and not item.link %}
+<h3>Use a local archive</h3>
+<label>Map file<select required name="file"><option value="">Choose a local map</option>
+{% for m in item.matches %}<option value="{{ m.file }}">{{ m.file }} · {{ m.size }}</option>{% endfor %}
+</select></label>
+<label>Regional file SHA-256<input required name="digest" minlength="64" maxlength="64" pattern="[a-fA-F0-9]{64}" autocomplete="off" spellcheck="false"></label>
+<p class="fine">Use the checksum recorded for your exact extract before copying it. The Hub reads the whole file, up to 512 MiB. A match checks the copy only. Verify its source, terms and coverage separately.</p>
+<button name="action" value="link">Check and link privately</button>
+{% endif %}
+<h3>Request a regional extract</h3>
+{% if item.bbox %}
+<p>Copy this request only to a trusted maintainer. The rectangle reveals your area. Nothing is sent from here.</p>
+<label>Preparation request<textarea rows="6" readonly>Protomaps vector extract · PMTiles v3 · up to 512 MiB
+West, south, east, north
+{{ item.bbox }}
+Gzip directory and gzip MVT tiles. Include the build date, credits, license, byte count and SHA-256 of the verified extract. Prepare the place index for the Full Hub.</textarea></label>
+<p class="fine">Use a permitted dated source and retain OpenStreetMap contributor credit and the ODbL notice. Follow OFFLINE_STREET_MAPS.md. The dashboard cannot install maps. A new build can change what guests see. Before guest access, review sharing and test streets offline.</p>
+{% else %}
+<p role="status">A single supported rectangle cannot describe this area. Use smaller plans inside ±85° and on each side of the date line.</p>
+{% endif %}
+{% elif action == "remove" %}
 <h2>Delete <bdi>{{ item.name }}</bdi>?</h2>
 <p>Only the plan leaves this list. Map files stay in the Library. A previous copy may remain in private storage.</p>
 <button name="action" value="delete">Delete plan</button>
@@ -40,6 +63,7 @@
 <button name="action" value="adjust" class="quiet">Adjust</button>
 {% else %}
 <h2>{% if item %}Edit plan{% else %}New area{% endif %}</h2>
+{% if item and item.link %}<p>Changing center, radius or units clears the link. The map file stays in the Library.</p>{% endif %}
 <label>Plan name<input name="name" value="{{ item.name if item else '' }}" required maxlength="80" placeholder="North trail"></label>
 <label>Center · latitude, longitude<input name="center" value="{{ item.center if item else (seed or '') }}" required maxlength="60" placeholder="44.6125, -32.3456"></label>
 <p class="fine">Use an approximate center. We round to four decimal places. You can also pick a point on the <a href="/map">local map</a> before entering details.</p>
@@ -50,6 +74,9 @@
 {% if action != "list" %}<a class="button quiet" href="/setup/plans">Cancel</a>{% endif %}
 </form>
 {% if action == "list" %}
+{% if checked %}<p role="status">The local file matched the regional checksum at this check. Coverage is unverified.</p>{% endif %}
+{% if count %}<p>Linked content · {{ count }} distinct checksums · {{ total }} bytes at last checks.</p>
+<p class="fine">Identical content counts once across plans. This is not a measure of current disk usage.</p>{% endif %}
 <h2>Saved plans ({{ plans|length }})</h2>
 {% for p in plans %}
 <form class="card narrow" action="/setup/plans" method="post">
@@ -57,6 +84,15 @@
 <input type="hidden" name="rev" value="{{ rev }}">
 <input type="hidden" name="slot" value="{{ loop.index0 }}">
 {{ bounds(p) }}
+{% if p.link %}
+<p><b>Linked privately</b> · <bdi>{{ p.link.file }}</bdi> · {{ p.link.bytes }} bytes at last check</p>
+<details><summary>Recorded SHA-256</summary><code><bdi>{{ p.link.digest[:32] }}</bdi><wbr><bdi>{{ p.link.digest[32:] }}</bdi></code></details>
+{% if p.link.present %}<p>File size and center match. Recheck the checksum before relying on this copy.</p>
+{% else %}<p>Linked map missing, changed or unreadable. Check the Library.</p>{% endif %}
+<button name="action" value="recheck">Recheck file</button>
+<button name="action" value="unlink" class="quiet">Unlink and keep file</button>
+{% else %}<p>No map linked.</p>{% endif %}
+<button name="action" value="prepare">Prepare map</button>
 <button class="quiet" name="action" value="edit">Edit</button>
 <button class="quiet" name="action" value="remove">Delete…</button>
 </form>

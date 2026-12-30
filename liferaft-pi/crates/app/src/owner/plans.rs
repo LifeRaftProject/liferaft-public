@@ -7,6 +7,9 @@ use liferaft_core::{keep, places::Spot};
 use serde::{Deserialize, Serialize};
 use std::{io, path::Path, sync::Mutex};
 
+#[path = "plan_files.rs"]
+mod files;
+
 const PATH: &str = "/setup/plans";
 const LIMIT: usize = 24;
 const CHANGE: &str = "Plans changed. Open the current list and try again.";
@@ -22,6 +25,8 @@ struct Plan {
     lon: i32,
     radius: u16,
     unit: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    link: Option<files::Link>,
 }
 
 impl Plan {
@@ -31,6 +36,7 @@ impl Plan {
 
     fn valid(&self) -> bool {
         self.point().is_some()
+            && self.link.as_ref().is_none_or(files::Link::valid)
             && !self.name.is_empty()
             && self.name.trim() == self.name
             && self.name.chars().count() <= 80
@@ -42,6 +48,7 @@ impl Plan {
     fn parse(fields: &[(String, String)]) -> Option<Self> {
         let at = Spot::read(field(fields, "center"))?;
         let plan = Self {
+            link: None,
             name: field(fields, "name").trim().to_string(),
             lat: (at.lat * 10000.).round() as i32,
             lon: (at.lon * 10000.).round() as i32,
@@ -72,7 +79,12 @@ impl Plan {
             .filter(|m| area::includes(m.2, self.point().unwrap()))
             .map(|(file, size, _, note)| context! {file, size=>web::size(*size), note=>*note})
             .collect();
-        context! {name=>&self.name,center=>self.center(),radius=>self.radius,unit=>&self.unit,
+        let link = self.link.as_ref().map(|l| {
+            context! {file=>&l.file, bytes=>l.bytes,digest=>&l.digest,
+            present=>maps.iter().any(|m|m.0==l.file && m.1==l.bytes && area::includes(m.2,self.point().unwrap()))}
+        });
+        let bbox = (w < e && s >= -85. && n <= 85.).then(|| format!("{w:.7},{s:.7},{e:.7},{n:.7}"));
+        context! {link,bbox,name=>&self.name,center=>self.center(),radius=>self.radius,unit=>&self.unit,
         extent=>format!("South {s:.4}° · North {n:.4}° · West {w:.4}° · East {e:.4}°"),
         wraps=>w>e, clipped=>s < -85. || n>85., matches}
     }
@@ -116,8 +128,13 @@ fn load(path: &Path) -> io::Result<List> {
     Ok(list)
 }
 
-fn change(path: &Path, fields: &[(String, String)], action: &str) -> Result<(List, Option<Plan>, usize), &'static str> {
-    let _guard = WRITER.lock().map_err(|_| FAILURE)?;
+fn change(
+    catalog: &liferaft_core::catalog::Catalog,
+    path: &Path,
+    fields: &[(String, String)],
+    action: &str,
+) -> Result<(List, Option<Plan>, usize), &'static str> {
+    let mut guard = WRITER.lock().map_err(|_| FAILURE)?;
     let mut list = load(path).map_err(|_| FAILURE)?;
     let len = list.plans.len();
     if matches!(action, "list" | "center") {
@@ -131,15 +148,34 @@ fn change(path: &Path, fields: &[(String, String)], action: &str) -> Result<(Lis
         return Err(CHANGE);
     }
     match action {
-        "edit" | "remove" if i < len => {
+        "prepare" | "edit" | "remove" if i < len => {
             let plan = list.plans[i].clone();
             return Ok((list, Some(plan), i));
         }
+        "link" | "recheck" if i < len => {
+            let plan = &list.plans[i];
+            let (file, digest) = match (&plan.link, action) {
+                (Some(link), "recheck") => (link.file.as_str(), link.digest.as_str()),
+                (None, "link") => (field(fields, "file"), field(fields, "digest")),
+                _ => return Err(CHANGE),
+            };
+            drop(guard);
+            let verified = files::check(catalog, plan, file, digest)?;
+            guard = WRITER.lock().map_err(|_| FAILURE)?;
+            if load(path).map_err(|_| FAILURE)? != list {
+                return Err(CHANGE);
+            }
+            if action == "recheck" {
+                return Ok((list, None, len));
+            }
+            list.plans[i].link = Some(verified);
+        }
+        "unlink" if i < len && list.plans[i].link.is_some() => list.plans[i].link = None,
         "delete" if i < len => {
             list.plans.remove(i);
         }
         "preview" | "adjust" | "save" => {
-            let plan = Plan::parse(fields).ok_or(
+            let mut plan = Plan::parse(fields).ok_or(
                 "Enter a name, latitude from −85 to 85, longitude from −180 to 180 and a whole radius from 1 to 250.",
             )?;
             if !distinct(&list.plans, &plan, i) {
@@ -147,6 +183,11 @@ fn change(path: &Path, fields: &[(String, String)], action: &str) -> Result<(Lis
             }
             if i == len && len == LIMIT {
                 return Err("You have 24 plans. Remove one before adding another.");
+            }
+            if let Some(old) = list.plans.get(i) {
+                if (plan.lat, plan.lon, plan.radius, &plan.unit) == (old.lat, old.lon, old.radius, &old.unit) {
+                    plan.link = old.link.clone();
+                }
             }
             if action != "save" {
                 return Ok((list, Some(plan), i));
@@ -160,7 +201,9 @@ fn change(path: &Path, fields: &[(String, String)], action: &str) -> Result<(Lis
     if load(path).map_err(|_| FAILURE)? != list {
         return Err(FAILURE);
     }
-    Ok((list, None, i))
+    drop(guard);
+    let next = list.plans.len();
+    Ok((list, None, next))
 }
 
 pub(super) async fn index(State(owner): App, axum::Extension(who): Who) -> Response {
@@ -204,8 +247,8 @@ async fn show(
     let library = owner.hub.library();
     let text = owner.hub.places.text.clone();
     let result = tokio::task::spawn_blocking(move || {
-        let (list, item, slot) = change(&path, &fields, &action)?;
-        if matches!(action.as_str(), "save" | "delete") {
+        let (list, item, slot) = change(&library.catalog, &path, &fields, &action)?;
+        if matches!(action.as_str(), "save" | "delete" | "unlink") {
             return Ok(None);
         }
         let maps: Vec<_> = library
@@ -217,8 +260,15 @@ async fn show(
                 Some((i.file.clone(), i.path.metadata().ok()?.len(), bounds?, note))
             })
             .collect();
+        let distinct: std::collections::BTreeMap<_, _> =
+            list.plans.iter().filter_map(|p| p.link.as_ref()).map(|l| (&l.digest, l.bytes)).collect();
+        let total = distinct.values().sum::<u64>();
+        let count = distinct.len();
         let plans: Vec<_> = list.plans.iter().map(|p| p.view(&maps)).collect();
-        Ok(Some(context! {plans, rev=>list.revision,slot,seed,action,item=>item.map(|p|p.view(&maps))}))
+        Ok(Some(context! {plans, total,count, rev=>list.revision,slot,seed,
+        checked=>matches!(action.as_str(),"link"|"recheck"),
+        action=>if matches!(action.as_str(),"link"|"recheck"){"list"}else{action.as_str()},
+        item=>item.map(|p|p.view(&maps))}))
     })
     .await
     .unwrap_or(Err(FAILURE));

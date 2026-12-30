@@ -787,6 +787,8 @@ async fn private_area_plans_support_review_revision_edit_and_delete_without_publ
     assert_eq!(location(&raft.send(url, &cookie, &second).await), url);
     let two = see(&raft, url, &cookie).await;
     assert!(two.contains("Saved plans (2)") && two.contains("Crosses the international date line"));
+    let polar = post(&[k, ("action","prepare"), ("rev",revision(&two)), ("slot","1")]).await;
+    assert!(polar.contains("single supported rectangle") && !polar.contains("Preparation request"));
     assert!(two.contains("beyond the supported") && two.contains("No readable local map"));
     let editing = post(&[k, ("rev", revision(&two)), ("slot", "0"), ("action", "edit")]).await;
     assert!(editing.contains("Edit plan") && editing.contains("Hidden Trail"));
@@ -837,4 +839,109 @@ async fn private_area_plan_starts_from_confirmed_list_or_owner_map_without_savin
     let manual = text(raft.send(url,&cookie,&[k,("action","center"),("center","44.61251,-32.34005")]).await).await;
     assert!(manual.contains("44.6125, -32.34"));
     assert!(!state.join("area-plans.json").exists());
+}
+
+#[tokio::test]
+async fn plan_file_links_are_private_digest_bound_and_counted_once() {
+    use sha2::{Digest, Sha256};
+    let raft = new_hub();
+    let (cookie, key) = raft.sign_in(PASSWORD).await.unwrap();
+    let url = "/setup/plans";
+    let k = ("key", key.as_str());
+    let root = raft.dir.path();
+    let state = root.join("state/area-plans.json");
+    let map = root.join("maps/ohio-region.pmtiles");
+    let bytes = std::fs::read(&map).unwrap();
+    let digest = liferaft_core::hex(&Sha256::digest(&bytes));
+    let before = || {
+        (std::fs::read(root.join("state/hub.json")).unwrap(), std::fs::read_link(root.join("share/current")).unwrap())
+    };
+    let original = before();
+    let page = async || see(&raft, url, &cookie).await;
+    let post = async |fields: &[(&str, &str)]| text(raft.send(url, &cookie, fields).await).await;
+    let mut save = [
+        k,
+        ("action", "save"),
+        ("rev", "0"),
+        ("slot", "0"),
+        ("name", "Aster Loop"),
+        ("center", "44.6125,-32.3456"),
+        ("radius", "10"),
+        ("unit", "mi"),
+    ];
+    assert_eq!(location(&raft.send(url, &cookie, &save).await), url);
+    let old = std::fs::read(&state).unwrap();
+    let prepare = post(&[k, ("action", "prepare"), ("rev", "1"), ("slot", "0")]).await;
+    assert!(
+        prepare.contains("Preparation request")
+            && prepare.contains("44.7572318")
+            && prepare.contains("Check and link privately")
+    );
+    assert!(!prepare.contains("https://") && !prepare.contains("name=\"lookup\""));
+    let mut link = [
+        k,
+        ("action", "link"),
+        ("rev", "1"),
+        ("slot", "0"),
+        ("file", "ohio-region.pmtiles"),
+        ("digest", digest.as_str()),
+    ];
+    let bad = "0".repeat(64);
+    for (i, value) in [(0, "bad"), (4, "unlisted.pmtiles"), (5, "oops"), (5, bad.as_str())] {
+        let mut wrong = link;
+        wrong[i].1 = value;
+        let _ = raft.send(url, &cookie, &wrong).await;
+        assert_eq!(std::fs::read(&state).unwrap(), old);
+    }
+    let linked = post(&link).await;
+    assert!(linked.contains("Linked privately") && linked.contains("matched the regional checksum"));
+    assert_eq!(value(&linked, "slot"), "1");
+    assert!(post(&link).await.contains("Plans changed"));
+    assert!(!raft.page("/en/").await.contains(&digest));
+    save[2].1 = "2";
+    save[3].1 = "1";
+    save[4].1 = "Larch Path";
+    save[6].1 = "15";
+    save[7].1 = "km";
+    assert_eq!(location(&raft.send(url, &cookie, &save).await), url);
+    link[2].1 = "3";
+    link[3].1 = "1";
+    let two = post(&link).await;
+    assert_eq!(two.matches("Linked privately").count(), 2);
+    assert!(two.contains(&format!("1 distinct checksums · {} bytes", bytes.len())));
+    assert!(two.contains("North 44.7474°"));
+    let saved = std::fs::read(&state).unwrap();
+    let check = [k, ("action", "recheck"), ("rev", "4"), ("slot", "1")];
+    let mut changed = bytes.clone();
+    *changed.last_mut().unwrap() ^= 1;
+    std::fs::write(&map, &changed).unwrap();
+    assert!(post(&check).await.contains("Checksum mismatch"));
+    std::fs::write(&map, b"incomplete").unwrap();
+    assert!(post(&check).await.contains("Map missing"));
+    std::fs::remove_file(&map).unwrap();
+    assert!(page().await.contains("Linked map missing"));
+    assert!(post(&check).await.contains("Map missing"));
+    std::fs::write(&map, &bytes).unwrap();
+    let restored = post(&check).await;
+    assert!(restored.contains("matched the regional checksum"));
+    assert_eq!(value(&restored, "slot"), "2");
+    assert_eq!(std::fs::read(&state).unwrap(), saved);
+    save[2].1 = "4";
+    save[6].1 = "20";
+    assert_eq!(location(&raft.send(url, &cookie, &save).await), url);
+    assert_eq!(page().await.matches("Linked privately").count(), 1);
+    assert_eq!(location(&raft.send(url, &cookie, &[k, ("action", "delete"), ("rev", "5"), ("slot", "0")]).await), url);
+    assert_eq!(std::fs::read(&map).unwrap(), bytes);
+    assert!(page().await.contains("Larch Path"));
+    assert!(!page().await.contains("Linked privately"));
+    link[2].1 = "6";
+    link[3].1 = "0";
+    assert!(post(&link).await.contains("matched the regional checksum"));
+    assert!(page().await.contains("Linked privately"));
+    assert_eq!(location(&raft.send(url, &cookie, &[k, ("action", "unlink"), ("rev", "7"), ("slot", "0")]).await), url);
+    assert!(!page().await.contains("Linked privately"));
+    assert_eq!(std::fs::read(map).unwrap(), bytes);
+    assert_eq!(before(), original);
+    let guest = raft.page("/en/").await;
+    assert!(!guest.contains("Aster Loop") && !guest.contains(&digest));
 }

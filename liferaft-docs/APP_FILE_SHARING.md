@@ -47,8 +47,10 @@ the right to share it, keep it off the Hub.
    in its input and rejects unknown packages. If either is missing, stop.
 2. From `liferaft-pi` with Python 3.11+ and OpenSSL, run
    `python3 -I tools/make_apps.py INPUT OUTPUT`. Replace INPUT with the
-   candidate folder and OUTPUT with a new, separate private folder.
-   The tool removes other APKs in OUTPUT. It checks the APK signature and
+   candidate folder and OUTPUT with a new folder name outside INPUT.
+   Its parent must already exist. Use a trusted private local folder without
+   links or junctions and run only one preparation at a time. The tool keeps
+   earlier output folders untouched. It checks the APK signature and
    matches the signer against the catalog. Use the printed `sha256` for the
    file comparison. The `certificate` value identifies the signing certificate.
    Neither check grants permission to redistribute.

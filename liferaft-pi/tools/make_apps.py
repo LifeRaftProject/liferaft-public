@@ -10,10 +10,14 @@ same check here, before the file goes into the library, and compares whose
 signature it is with `apps.toml`. OUT gets the newest version of each app,
 under a name that people understand, such as `Meshtastic-2.8.5.apk`.
 
+Use a fresh OUT under a trusted private directory with a single writer.
 Needs only Python and the openssl program. The files are read, never run.
 How the signature is laid out: https://source.android.com/docs/security/features/apksigning/v2
 """
 import hashlib
+import io
+import os
+import stat
 import re
 import shutil
 import struct
@@ -242,8 +246,9 @@ def look(file):
     data = file.read_bytes()
     print(file.name)
     print(f"  size      {len(data)}")
-    print(f"  sha256    {hashlib.sha256(data).hexdigest()}")
-    with zipfile.ZipFile(file) as z:
+    checksum = hashlib.sha256(data).hexdigest()
+    print(f"  sha256    {checksum}")
+    with zipfile.ZipFile(io.BytesIO(data)) as z:
         broken = z.testzip()
         if broken:
             raise ValueError(f"{broken} in it is damaged")
@@ -259,6 +264,7 @@ def look(file):
     for way, sha256, subject in signers:
         print(f"  signed    good, way {way}, by {subject}")
         print(f"            certificate {sha256}")
+    facts["sha256"] = checksum
     return facts, {sha256 for _, sha256, _ in signers}
 
 
@@ -268,6 +274,63 @@ def catalog_version(version, file):
     if not words or not re.fullmatch(r"[0-9][0-9A-Za-z.-]*", words[0]):
         raise ValueError(f"{file.name} has a version the hub cannot list. Choose another release.")
     return words[0]
+
+
+def check_destination(out, downloads):
+    """Use a new sibling of previous releases, never update a set in place."""
+    if ".." in out.parts or os.path.lexists(out):
+        raise ValueError("Choose a new output folder. Existing output is never replaced.")
+    trusted = {0, os.geteuid(), Path(out.anchor).stat().st_uid} if os.name == "posix" else set()
+    for folder in out.parents:
+        info = folder.lstat()
+        if not stat.S_ISDIR(info.st_mode) or getattr(info, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT:
+            raise ValueError("Use a local output path without links or junctions.")
+        if os.name == "posix":
+            if info.st_uid not in trusted or (info.st_mode & 0o022 and not info.st_mode & stat.S_ISVTX):
+                raise ValueError("Use a trusted output path.")
+            if folder == out.parent and (info.st_uid != os.geteuid() or info.st_mode & 0o022):
+                raise ValueError("Use a private output parent you control.")
+    if out.is_relative_to(Path(downloads).resolve()):
+        raise ValueError("Keep output outside the input folder.")
+
+
+def sync_directory(folder):
+    if os.name == "posix":
+        fd = os.open(folder, os.O_RDONLY | os.O_DIRECTORY)
+        try:
+            os.fsync(fd)
+        finally:
+            os.close(fd)
+
+
+def prepare_set(out, wanted):
+    stage = Path(tempfile.mkdtemp(prefix=".apps-", dir=out.parent))
+    created = []
+    try:
+        for name, (file, checksum) in wanted.items():
+            target = stage / name
+            with file.open("rb") as source, target.open("x+b") as copy:
+                created.append(target)
+                shutil.copyfileobj(source, copy)
+                copy.flush()
+                os.fsync(copy.fileno())
+                copy.seek(0)
+                if hashlib.file_digest(copy, "sha256").hexdigest() != checksum:
+                    raise ValueError("A copy differs from the checked input. Start again.")
+        sync_directory(stage)
+        if os.path.lexists(out):
+            raise ValueError("Output appeared during preparation. Choose another folder.")
+        stage.rename(out)
+    except BaseException:
+        if stage.exists():
+            for target in created:
+                target.unlink(missing_ok=True)
+            stage.rmdir()
+        raise
+    try:
+        sync_directory(out.parent)
+    except OSError as error:
+        raise OSError("Output created, but durability is uncertain. Recheck before use.") from error
 
 
 def main(downloads, out):
@@ -281,24 +344,23 @@ def main(downloads, out):
         if signers != {app["certificate"]}:
             raise ValueError(f"{file.name} is not signed by the makers of {app['name']}")
         if facts["code"] > newest.get(app["name"], (0,))[0]:
-            newest[app["name"]] = (facts["code"], facts["version"], file)
+            newest[app["name"]] = (facts["code"], facts["version"], file, facts["sha256"])
     if missing := known.keys() - {p for p, a in known.items() if a["name"] in newest}:
         raise ValueError(f"no file for {', '.join(sorted(missing))}")
-    out = Path(out)
-    out.mkdir(parents=True, exist_ok=True)
+    out = Path(out).absolute()
     wanted = {
-        f"{name}-{catalog_version(version, file)}.apk": file
-        for name, (_, version, file) in newest.items()
+        f"{name}-{catalog_version(version, file)}.apk": (file, checksum)
+        for name, (_, version, file, checksum) in newest.items()
     }
     # The Hub checks the entire filename in catalog.rs::safe_file_name.
-    for name, file in wanted.items():
+    for name, (file, _) in wanted.items():
+        if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9.-]*[.]apk", name):
+            raise ValueError("Unsupported catalog filename.")
         if len(name.encode("utf-8")) > 200:
             raise ValueError(f"{file.name} would exceed the hub's 200-byte filename limit. Choose another release.")
-    for old in out.glob("*.apk"):
-        if old.name not in wanted:
-            old.unlink()
-    for name, file in wanted.items():
-        shutil.copyfile(file, out / name)
+    check_destination(out, downloads)
+    prepare_set(out, wanted)
+    for name in wanted:
         print(f"{name} is ready")
 
 
@@ -309,5 +371,5 @@ if __name__ == "__main__":
                 look(Path(name))
         else:
             main(*sys.argv[1:])
-    except (ValueError, KeyError, struct.error, zipfile.BadZipFile) as e:
+    except (OSError, ValueError, KeyError, struct.error, zipfile.BadZipFile) as e:
         sys.exit(f"NOT GOOD: {e}")
