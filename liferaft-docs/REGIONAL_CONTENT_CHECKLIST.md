@@ -89,7 +89,9 @@ build with the maintainer. Keep real files out of the computer demo.
    identical files once at their last checks. It cannot tell you free space.
    For example, a 300 MiB map and a 200 MiB book need at least 500 MiB
    before indexes or extra copies.
-4. **Prepare one copy manually.** Obtain the permitted file while online.
+4. **Prepare one copy manually.** For a street map, first choose **Prepare
+   map** on the saved plan for the intended area, as described below.
+   Obtain the permitted file while online.
    [Check the copy](#check-a-local-book-or-map-before-loading-it) before
    loading it. Stop on a mismatch.
    - **Book or document.** For an authorized PDF, EPUB or Kiwix ZIM, follow
