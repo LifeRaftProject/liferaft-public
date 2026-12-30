@@ -114,7 +114,11 @@ PANELS.home = function () {
         return el('label', { 'class': 'check' }, [el('input', { type: 'checkbox', name: 'topic', value: topic, checked: home.hidden.indexOf(topic) === -1 }), el('span', { text: t('topic.' + topic) })]);
       }))
     ]),
-    el('fieldset', { 'class': 'choices' }, [el('legend', { text: t('home.featured') }), el('p', { 'class': 'hint', text: t('home.featured.hint') }), status, el('p', { 'class': 'row' }, retry), featured])
+    el('fieldset', { 'class': 'choices', 'aria-describedby': 'home-featured-hint' }, [
+      el('legend', { text: t('home.featured') }),
+      el('p', { 'class': 'hint', id: 'home-featured-hint', text: t('home.featured.hint') }),
+      status, el('p', { 'class': 'row' }, retry), featured
+    ])
   ], t('save'), function (form) {
     var body = homeBody(form);
     if (!body) { return null; }

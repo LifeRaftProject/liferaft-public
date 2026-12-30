@@ -2,7 +2,7 @@
 
 function facts(rows) {
   var list = el('dl', { 'class': 'facts' });
-  rows.forEach(function (row) { if (row) { add(list, [el('dt', { text: row[0] }), el('dd', { text: row[1] })]); } });
+  rows.forEach(function (row) { if (row) { add(list, [el('dt', { text: row[0] }), el('dd', { text: row[1], id: row[2] })]); } });
   return list;
 }
 function card(title, parts, id) { return el('section', { 'class': 'card', id: id }, [title ? el('h2', { text: title }) : null].concat(parts)); }
@@ -19,10 +19,30 @@ function overviewCardStatus(state) {
   var support = state.device.capabilities && state.device.capabilities.card;
   var storage = state.status.storage.state;
   if (support === 'no') { return t('storage.unsupported'); }
+  if (checkProblem) { return t('reason.unknown'); }
   if (support === 'unverified') {
     return t('storage.unverified') + (storage === 'none' ? '' : ' · ' + t('storage.' + storage));
   }
   return t('storage.' + storage);
+}
+
+function overviewPackages(state) {
+  if (state.device.capabilities && state.device.capabilities.card === 'no') { return t('content.builtin'); }
+  if (checkProblem) { return t('reason.unknown'); }
+  var storage = state.status.storage.state;
+  if (storage === 'none') { return t('content.unavailable'); }
+  if (storage !== 'ok') { return t('reason.unknown'); }
+  var packages = state.content.packages;
+  if (!packages.length) { return t(state.content.unreadable ? 'reason.unknown' : 'content.empty'); }
+  var published = packages.filter(function (one) { return one.state === 'public'; }).length;
+  return formatNumber(published) + ' / ' + (state.content.unreadable ? t('reason.unknown') : formatNumber(packages.length));
+}
+
+/* Refresh only the two readings. A guest-mode confirmation may be open. */
+function updateOverviewContent() {
+  var card = byId('overview-card'), packages = byId('overview-packages');
+  if (card) { card.textContent = overviewCardStatus(owner.state); }
+  if (packages) { packages.textContent = overviewPackages(owner.state); }
 }
 
 /* Runs a request that has no form, and shows its result in place. */
@@ -44,9 +64,9 @@ var PANELS = {
       waiting.length ? el('p', { 'class': 'callout caution' }, el('a', { href: '#messages', text: waiting.join(' · ') })) : null,
       card(null, [facts([
         [t('fact.mini'), state.device.label], [t('fact.version'), state.device.firmware], [t('hotspot.name'), state.hotspot.ssid + ' (' + t('access.' + state.hotspot.access) + ')'],
-        [t('power.mode'), t('mode.' + state.power.mode)], [t('fact.battery'), reading(state.status.power.battery_percent, '%')], [t('fact.card'), overviewCardStatus(state)],
+        [t('power.mode'), t('mode.' + state.power.mode)], [t('fact.battery'), reading(state.status.power.battery_percent, '%')], [t('fact.card'), overviewCardStatus(state), 'overview-card'],
         [t('fact.time'), clockText(state.status.time)], [t('region.number'), state.region.emergency_number || t('region.unset')],
-        [t('tab.notices'), formatNumber(state.announcements.length)], [t('fact.packages'), formatNumber(state.content.packages.filter(function (one) { return one.state === 'public'; }).length) + ' / ' + formatNumber(state.content.packages.length)]
+        [t('tab.notices'), formatNumber(state.announcements.length)], [t('fact.packages'), overviewPackages(state), 'overview-packages']
       ])]),
       card(t('guest_mode.title'), [
         el('p', { text: t('guest_mode.text', { time: formatMinutes(Math.max(1, Math.round(state.owner_network.closes_in_seconds / 60))) }) }),

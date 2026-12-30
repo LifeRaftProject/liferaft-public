@@ -5,7 +5,7 @@ try a fictional town library guide before preparing a whole collection.
 
 | What you have | Where to start |
 | --- | --- |
-| Configured Full Hub | Use **Library** → **Add your own files** or **Your own files** for supported documents and books. Maps need separate Pi preparation. |
+| Configured Full Hub | [Prepare one area](#prepare-one-area-on-a-configured-full-hub) from a private plan through guest access. |
 | Full Hub computer preview | Empty folders or fictional samples only. Keep real files out. |
 | Classic Mini | Use the built-in guides. This profile has no card slot. |
 | Mini with a supported card slot | Use built-in guides or a complete compatible package from the owner’s phone. |
@@ -19,6 +19,17 @@ optional items. It does not download or install files or fill the preview librar
 For a configured Full Hub, [troubleshoot regional packs, map coverage and offline storage](REGIONAL_PACK_TROUBLESHOOTING.md).
 
 ## While you have internet
+
+Choose one task before downloading. On a configured Full Hub, match
+the publisher’s edition to the reader you have.
+
+- **Read a local guide.** Start with a dated PDF from the authority
+  covering your area. For an EPUB book, check the guest’s reading app.
+- **Browse Wikipedia.** Choose a Kiwix ZIM archive by topic and date.
+  Opening articles requires a working local Kiwix reader.
+- **Explore streets.** Choose a compatible Protomaps PMTiles v3 extract.
+  It needs separate preparation. A picture of a map cannot provide
+  interactive street search.
 
 - [ ] Choose the area, language and topic. Use the [regional source list](REGIONAL_RESOURCE_SOURCES.md)
   to find a publisher. Check the actual item's coverage, edition and date.
@@ -54,6 +65,50 @@ Stop on any error. Without a trusted reference, leave the copy unverified.
 A match checks the supplied size, digest and basic header only. Confirm
 permission before loading, then [test the book or map offline as a guest](GUEST_OFFLINE_CHECK.md#check-shared-extras)
 on the configured Hub.
+
+## Prepare one area on a configured Full Hub
+
+Use the private owner dashboard. These labels describe current source.
+Older installations may differ. If a control is missing, check the installed
+build with the maintainer. Keep real files out of the computer demo.
+
+1. **Choose the area.** For local references, use **Settings** → **Where
+   this hub is**. [Choose a country and locality](../liferaft-pi/README.md#prepare-regional-resources).
+   Check the approximate match before **Confirm this area**.
+   Before either Save button, review **Street maps to share with guests**.
+   Saving applies checked maps. You can plan maps without changing this setting.
+2. **For a map**, open **Settings** → **Manage map plans**. Pick a center
+   on the local map or enter coordinates. Name the area, set **Radius** and
+   **Units** (Miles by default), then **Preview area** → **Save private plan**.
+   Repeat for each area. Saving reserves no space and starts no download.
+3. **Choose the file and estimate space.** Check the [publisher, date, coverage
+   and sharing rights](REGIONAL_RESOURCE_SOURCES.md). Compare the actual file
+   size with [usable space](CONTENT_STORAGE.md#find-the-usable-space) on both
+   devices. Allow extra room for indexes and a working copy. If the size is
+   unknown, get an estimate before proceeding. **Linked content** counts
+   identical files once at their last checks. It cannot tell you free space.
+   For example, a 300 MiB map and a 200 MiB book need at least 500 MiB
+   before indexes or extra copies.
+4. **Prepare one copy manually.** Obtain the permitted file while online.
+   [Check the copy](#check-a-local-book-or-map-before-loading-it) before
+   loading it. Stop on a mismatch.
+   - **Book or document.** For an authorized PDF, EPUB or Kiwix ZIM, follow
+     [Library → Your own files](WHERE_TO_LOAD_CONTENT.md#full-hub-where-owner-uploads-are-available).
+     Check for **private** after upload. A ZIM needs a local Kiwix reader.
+   - **Street map.** Before obtaining the file, choose **Prepare map** on the plan. If shown, give the
+     **Preparation request** only to a trusted maintainer. It reveals your
+     area and sends nothing by itself. The maintainer prepares a compatible
+     [Protomaps PMTiles v3 extract and place index](OFFLINE_STREET_MAPS.md#check-a-configured-full-hub)
+     separately. For a matching local file up to 512 MiB, enter the exact
+     extract’s **Regional file SHA-256** and choose **Check and link privately**.
+     Linking leaves existing guest permissions unchanged.
+5. **Review and share.** Check the local copy offline first. With permission,
+   open **Share** or **What Guests See**, select the intended items and review
+   all checked editions. Choose **Save what guests see**, then **Preview guest page**.
+   [Use guest Wi-Fi without internet](GUEST_OFFLINE_CHECK.md#check-shared-extras)
+   to read a page or article, or pan and zoom near each map’s center and
+   edges. Try a street search separately. A matching checksum cannot confirm
+   coverage or current local conditions.
 
 ## Full Hub computer preview
 
@@ -122,15 +177,15 @@ Do not retry or publish that copy.
 
 ## Check before relying on the copy
 
-- [ ] Before an outage, write down the guest Wi-Fi name, guest page address
-  and one guide title. Keep owner details off the note. Once connected,
-  ask a guest to find and read that guide offline without help. Check
-  **Be prepared** on Mini if shown, or **All guides** on Full Hub. Use the
-  [offline guest checklist](GUEST_OFFLINE_CHECK.md) to test shared extras.
-- [ ] With internet unavailable, keep the local connection needed for your
-  product. On a Mini or Pi, switch from owner Wi-Fi to the
-  [guest network and address](GUEST_QUICK_START.md#which-address). In a fresh browser session,
-  open the actual file, article or street map. Check language, date, readable
-  text or map coverage, credits and absence of private material.
+- [ ] Before an outage, ask a guest to join the guest Wi-Fi and use the
+  guest page address shown by the device. If they see owner sign-in,
+  ask them to check with the host. No owner access is needed.
+- [ ] Without internet, stay on guest Wi-Fi. Open **Be prepared** on Mini
+  if shown, or **All guides** on Full Hub. Check one shared item in
+  each area. Read a page, follow an article link or try street search.
+  Confirm the intended edition opens and private items stay hidden.
+- [ ] Check the publisher, area, source date and expiry. A recent download
+  can contain old information. Treat undated notices as unconfirmed
+  and expired notices as out of date.
 - [ ] If it fails, keep the working copy. Check the format, reader, location
   and guest visibility. Repeat the guest test after each correction.

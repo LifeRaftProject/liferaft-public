@@ -38,7 +38,10 @@ for (const language of ['en', 'es']) {
           assert.equal(button['aria-label'], labels['content.' + key] + ' ' + heading);
           if (key === 'delete') button.on.click();
         }
-        assert.ok(walk(row).find(n => n.role === 'alertdialog')['aria-label'].includes(heading));
+        const prompt = walk(row).find(n => n.role === 'alertdialog');
+        assert.ok(prompt['aria-label'].includes(heading));
+        assert.equal(prompt['aria-label'], prompt.children[0].text);
+        assert.match(prompt['aria-label'], language === 'en' ? /copies.*already saved/i : /copias.*ya guardaron/i);
       });
     }
     packages[0].state = 'private';

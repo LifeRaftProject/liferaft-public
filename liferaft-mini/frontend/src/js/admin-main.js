@@ -188,6 +188,7 @@ function readCheckState() {
     if (!current()) { return; }
     if (problem.code === 'not_signed_in') { signedOut(t('session.ended')); return; }
     checkProblem = problem;
+    if (owner.tab === 'overview') { updateOverviewContent(); }
     showCheckProblem(byId('check-message'), byId('check-retry'));
   });
 }
@@ -196,6 +197,7 @@ function readCheckState() {
 function watchChecks() {
   var hadProblem = checkProblem;
   resetCheckRead();
+  if (owner.tab === 'overview') { updateOverviewContent(); }
   if (hadProblem) { showCheckProblem(byId('check-message'), byId('check-retry')); }
   var arrival = owner.state.content.incoming;
   if (!(arrival && arrival.state === 'checking') && !owner.state.content.packages.some(function (one) { return one.state === 'checking'; })) { return; }

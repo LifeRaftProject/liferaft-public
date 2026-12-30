@@ -26,7 +26,7 @@ for (const language of ['en', 'es']) {
       content: { packages: [] }, owner_network: { closes_in_seconds: 900 }
     };
     const ui = vm.createContext({
-      document, window: {}, owner: { state }, CONFIG: { pages: { guest: 'index.html' } },
+      document, window: {}, checkProblem: null, owner: { state }, CONFIG: { pages: { guest: 'index.html' } },
       TEXT: { en: labels, [language]: labels },
       send: async (method, path) => { requests.push([method, path]); return { action: 'guest_mode' }; },
       goodbye: result => { ui.ended = result.action; }

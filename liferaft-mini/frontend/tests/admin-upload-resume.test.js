@@ -925,3 +925,46 @@ for (const language of ['en', 'es']) {
     });
   }
 }
+
+for (const language of ['en', 'es']) {
+  test(language + ' / lost reply hides the old estimate until the Mini reports its offset', async () => {
+    const f = fixture(partial(400), partial(600));
+    const ui = f.context, lookup = ui.byId;
+    const labels = require('../src/locales/admin.' + language);
+    ui.byId = id => f.find(id) || lookup(id);
+    ui.t = (key, values) => (labels[key] || key).replace(/\{(\w+)\}/g, (_, k) => values[k]);
+    ui.t2 = String;
+    ui.startUpload();
+    const pause = f.find('upload-pause');
+    ui.showProgress(850, 450);
+    assert.match(f.find('upload-progress').textContent, /850/);
+    await f.loseReply();
+    function waiting() {
+      assert.equal(f.find('upload-progress').hidden, true);
+      assert.equal(f.find('upload-bar').hidden, true);
+      assert.equal(f.find('upload-hint').role, 'status');
+      assert.equal(f.find('upload-hint').textContent, labels['upload.pausing']);
+      assert.equal(f.find('upload-pause').disabled, false);
+      assert.equal(f.pieces.length, 1);
+    }
+    waiting();
+    assert.equal(f.find('upload-pause'), pause);
+    assert.deepEqual(f.requests, []);
+    f.redraw();
+    waiting();
+    const send = ui.send;
+    let finish;
+    ui.send = (...args) => new Promise(resolve => { finish = () => resolve(send(...args)); });
+    await f.retry();
+    waiting();
+    finish();
+    await settle();
+    assert.deepEqual(f.requests, [['GET', 'state']]);
+    assert.equal(f.find('upload-hint').textContent, labels['upload.keep_open']);
+    assert.equal(f.find('upload-bar').hidden, false);
+    assert.equal(f.find('upload-progress').hidden, false);
+    assert.equal(f.find('upload-bar').value, 600);
+    assert.equal(f.find('upload-progress').textContent, ui.uploadProgressText(600, SIZE, 0));
+    assert.deepEqual(f.pieceRanges(), [[400, 600], [600, 400]]);
+  });
+}
