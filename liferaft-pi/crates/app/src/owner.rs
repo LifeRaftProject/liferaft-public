@@ -613,8 +613,47 @@ fn edition(i: &Item) -> String {
     match i.kind {
         Kind::Document => doc_lang(&i.language).map_or(i.language.as_str(), |l| l.native).to_string(),
         Kind::App => format!("{} · revision {:.12}", i.file, i.key.split_once('.').map_or("", |(_, rev)| rev)),
+        Kind::Archive => "ZIM · Needs Kiwix on the hub".into(),
+        Kind::Book if media::of(i).is_some() => {
+            format!("{} · Play in a compatible browser", i.extension().to_ascii_uppercase())
+        }
+        Kind::Book if i.extension().eq_ignore_ascii_case("epub") => "EPUB · Needs an EPUB reader".into(),
+        Kind::Book if i.extension().eq_ignore_ascii_case("pdf") => "PDF · Browser or PDF reader".into(),
         _ => "Share it".into(),
     }
+}
+
+#[test]
+fn share_labels_distinguish_readers_from_browser_playback() {
+    let mut item = Item {
+        key: "example".into(),
+        kind: Kind::Book,
+        id: "example".into(),
+        language: "en".into(),
+        title: liferaft_core::lang::Both::new("Example", "Example"),
+        group: Group::Added,
+        file: String::new(),
+        bytes: 1000,
+        picture: false,
+        publisher: None,
+        source_url: None,
+        path: Default::default(),
+    };
+    for (extension, expected) in [
+        ("PDF", "PDF · Browser or PDF reader"),
+        ("epub", "EPUB · Needs an EPUB reader"),
+        ("mp3", "MP3 · Play in a compatible browser"),
+        ("M4A", "M4A · Play in a compatible browser"),
+        ("m4b", "M4B · Play in a compatible browser"),
+        ("mp4", "MP4 · Play in a compatible browser"),
+        ("unknown", "Share it"),
+    ] {
+        item.file = format!("Private-name.{extension}");
+        assert_eq!(edition(&item), expected);
+    }
+    item.kind = Kind::Archive;
+    item.file = "Private-name.zim".into();
+    assert_eq!(edition(&item), "ZIM · Needs Kiwix on the hub");
 }
 
 fn group_name(g: Group) -> &'static str {

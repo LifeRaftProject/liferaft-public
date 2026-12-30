@@ -146,6 +146,18 @@ function scanCard(upload) {
   cardScan = scan;
   if (upload) { reconcileUpload = true; } else { packageLists = {}; }
   setCardScanNotice(scan.id, 'working', 'busy');
+  // The card recheck sits outside the upload panel. Keep a keyboard user's
+  // place while the button is disabled, unless they move on or the panel changes.
+  var button = !upload && byId('scan');
+  var notice = button && byId(scan.id);
+  var doc = button && button.ownerDocument;
+  var follow = doc && notice && doc.activeElement === button;
+  if (follow) { notice.focus(); }
+  function restoreScanFocus() {
+    if (follow && doc.activeElement === notice && byId('scan') === button && !button.disabled) {
+      button.focus();
+    }
+  }
   fillIncoming();
   send('POST', 'packages/scan').then(function () {
     if (cardScan !== scan) { return; }
@@ -153,11 +165,13 @@ function scanCard(upload) {
     fillPackages(); fillIncoming();
     // A successful scan is not a successful upload acknowledgement.
     setCardScanNotice(scan.id, upload ? '' : 'content.scanned', 'good');
+    restoreScanFocus();
   }, function (problem) {
     if (cardScan !== scan) { return; }
     cardScan = null;
     fillIncoming();
     setCardScanNotice(scan.id, '', 'bad', problem);
+    restoreScanFocus();
   });
 }
 function scanUploadState() { scanCard(true); }
@@ -438,7 +452,7 @@ function incomingParts() {
     button.textContent = offset >= toSend.file.size ? t('content.scan') : offset ? t('upload.go_on') : t('upload.send');
     button.disabled = Boolean(cardScan);
   }
-  var input = el('input', { id: 'upload-file', type: 'file', disabled: Boolean(cardScan), on: { change: function () {
+  var input = el('input', { id: 'upload-file', type: 'file', 'aria-describedby': 'upload-message', disabled: Boolean(cardScan), on: { change: function () {
     if (cardScan) { return; }
     owner.pauseGeneration += 1;
     var file = input.files[0];
@@ -449,6 +463,7 @@ function incomingParts() {
     reconcileUpload = false;
     forgetCardScanNotice('upload-message');
     button.disabled = true;
+    button.textContent = t('upload.send');
     picked.textContent = '';
     say(byId('upload-message'), '');
     if (!file) { return; }
