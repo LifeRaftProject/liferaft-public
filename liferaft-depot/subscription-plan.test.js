@@ -243,3 +243,18 @@ test('read back private staged bytes through the existing signed Depot transfer 
   assert.equal(final.current.revision, 2);
   assert.equal(final.guestPublish, false);
 });
+
+test('old proof cannot authorize a new attempt after restart',async()=>{
+ const s=await seeded(map), due=now+hour;
+ const obs=observation(map,2,due);
+ const first=s.plan(env(due),obs).pending;
+ const old=await result(s,first);
+ const other=subscription(map,JSON.parse(JSON.stringify(s.snapshot())));
+ other.configure(policy,due);
+ const next=other.plan(env(due),obs).pending;
+ assert.ok(next);
+ assert.throws(()=>other.finish(first,due,old),/attempt/);
+ const state=other.finish(next,due,old);
+ assert.equal(state.current.revision,1);
+ assert.equal(state.guestPublish,false);
+});

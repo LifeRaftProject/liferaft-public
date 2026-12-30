@@ -2,6 +2,8 @@
 
 These links are starting points for finding information in the languages and regions relevant to your deployment. They are not included downloads, a package catalog, or a list of files verified to work with Life Raft.
 
+[Choose a source by what you want to open offline](PROVIDER_CHOICES.md) before comparing individual editions.
+
 ## Before preparing a resource
 
 - Choose the region, language, subject and date needed. Prefer the original publisher; keep the source URL, version and date with the content.

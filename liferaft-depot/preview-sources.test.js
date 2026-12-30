@@ -63,3 +63,27 @@ test('malformed or oversized input gives no choices', () => {
     assert.match(result.stderr, /source list/);
   }
 });
+
+function preview(records,...args) {
+  return spawnSync(process.execPath, [join(__dirname, 'preview-sources.js'), ...args], {input:JSON.stringify(records),encoding:'utf8'});
+}
+test('exact normalized metadata filters preserve original preparation numbers',()=>{
+  const rows=[book,{...channel,language:'EN-gb'},{...book,language:'en'}];
+  const a=preview(rows,'--provider','KOLIBRI','Story','--language','en-GB');
+  assert.equal(a.status,0);
+  assert.match(a.stdout,/\[2\] Reading/);
+  assert.doesNotMatch(a.stdout,/Kiwix/);
+  assert.match(preview(rows,'--language','EN').stdout,/\[3\] Math/);
+  assert.doesNotMatch(preview(rows,'--language','EN').stdout,/\[1\]|\[2\]/);
+  assert.match(preview(rows,'--prepare','2').stdout,/Use Kolibri separately/);
+  assert.match(preview(rows,'--language','zh').stdout,/No matching/);
+});
+test('unknown language is never guessed and bad rows cannot hide outside the filter',()=>{
+  for(const args of [['--language'],['--language','en_uk'],['--provider','any'],['--language','en','--language','es']]){
+    assert.equal(preview([book],...args).status,1);
+  }
+  for(const language of ['xx--abc',null,'en\n','en_us']){
+    const a=preview([book,{...channel,language}],'--provider','kiwix');
+    assert.equal(a.status,1);assert.equal(a.stdout,'');
+  }
+});

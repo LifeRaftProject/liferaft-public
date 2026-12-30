@@ -73,8 +73,59 @@ function preparation(book, room) {
   ];
 }
 
+const PROVIDERS = new Set(['kiwix', 'kolibri']);
+const LANGUAGE = /^[a-z]{2,3}(?:-[a-z0-9]{2,8})*$/;
+const OPTIONS = new Set(['provider', 'language']);
+
+function parseSearch(args) {
+  if (!Array.isArray(args) || !args.every(a => typeof a === 'string')) throw Error('bad args');
+  const seen = new Set();
+  const words = [];
+  const out = { query: '', provider: null, language: null };
+  for (let i = 0; i < args.length; i++) {
+    const token = args[i];
+    if (!token.startsWith('--')) { words.push(token); continue; }
+    const name = token.slice(2);
+    if (!OPTIONS.has(name)) throw Error('unknown option');
+    if (seen.has(name)) throw Error('duplicate option');
+    seen.add(name);
+    const value = args[++i];
+    if (typeof value !== 'string' || value.startsWith('--') || !/^[A-Za-z0-9-]+$/.test(value)) {
+      throw Error('malformed option');
+    }
+    const lower = value.toLowerCase();
+    if (name === 'provider') {
+      if (!PROVIDERS.has(lower)) throw Error('bad provider');
+      out.provider = lower;
+    } else {
+      if (lower.length > 35 || !LANGUAGE.test(lower)) throw Error('bad language');
+      out.language = lower;
+    }
+  }
+  out.query = words.join(' ').trim().toLowerCase();
+  return out;
+}
+
+function filtered(row, index, filters) {
+  const { query = '', provider = null, language = null } = filters;
+  const hasLanguage = Object.prototype.hasOwnProperty.call(row, 'language');
+  if (hasLanguage && (typeof row.language !== 'string' || row.language.length > 35 || !/^[A-Za-z0-9-]+$/.test(row.language) || !LANGUAGE.test(row.language.toLowerCase()))) {
+    throw Error('bad language');
+  }
+  const rest = { ...row };
+  delete rest.language;
+  const choice = describe(rest, index + 1);
+  if (hasLanguage) choice.text += '\nLanguage: ' + row.language.toLowerCase();
+  const q = query.toLowerCase();
+  const ok = (provider === null || row.provider === provider)
+    && (language === null || row.language?.toLowerCase() === language)
+    && [row.title, row.subject].some(s => s.toLowerCase().includes(q));
+  return ok ? choice : null;
+}
+
+
 function usage() {
-  console.error('Choose a listed number with --prepare N. For ZIM only, optionally add --room-bytes B for usable Hub space.');
+  console.error('Filter with --provider kiwix|kolibri and --language TAG. Choose a listed number with --prepare N. For ZIM only, optionally add --room-bytes B for usable Hub space.');
   process.exitCode = 1;
 }
 
@@ -90,12 +141,13 @@ async function main() {
   if (!Array.isArray(rows) || rows.length > 64) throw Error();
   const args = process.argv.slice(2);
   const prepare = args[0] === '--prepare';
-  const query = args.join(' ').trim().toLowerCase();
+  let filters;
+  try { filters = parseSearch(prepare ? [] : args); } catch { return usage(); }
   const choices = [];
   for (const [index, row] of rows.entries()) {
     try {
-      const choice = describe(row, index + 1);
-      if (prepare || [row.title, row.subject].some(s => s.toLowerCase().includes(query))) choices.push(choice);
+      const choice = filtered(row, index, filters);
+      if (choice) choices.push(choice);
     } catch {
       console.error('Check record ' + (index + 1) + ' against the provider metadata.');
       process.exitCode = 1;
