@@ -2,8 +2,9 @@
 
 **Optional** · People ______   Days to plan for ______   Review date ____________
 
-Check what you already have for the time you chose. Tick a row once you
-have checked it. Write down any gaps below.
+Check what you already have for the time you chose. Tick each row you review,
+even if something is missing. Circle any rows with gaps. Choose one gap to
+work on below.
 
 ## Essentials
 

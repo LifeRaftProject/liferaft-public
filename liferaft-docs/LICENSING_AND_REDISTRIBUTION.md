@@ -16,8 +16,9 @@ documents and libraries.
 - Command container images include a base operating system and runtime. Include
   those components in the inventory.
 - Geographic data, maps, reference libraries and downloaded media have their
-  own licenses. Software permission does not grant permission to redistribute
-  content. Confirm the provider's terms for offline downloads, attribution,
+  own licenses. Neither a software license nor permission to use catalog
+  metadata alone grants permission to redistribute the exact content file.
+  Confirm the provider's terms for offline downloads, attribution,
   derived databases and redistribution.
 - Exclude unresolved content from public or gift distributions. Review
   government-produced documents individually for third-party material.
