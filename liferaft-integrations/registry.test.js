@@ -34,3 +34,33 @@ test('identity, platform and power still take precedence over missing capacity',
  a.equal(readiness('kiwix',{...missing,architecture:'other'},d),'unsupported');
  a.equal(readiness('kiwix',{...missing,power:'emergency'},d),'power');
 });
+test('descriptor requires a nonempty list of architecture names',()=>{
+ const {architecture,...missing}=d;
+ a.equal(readiness('kiwix',cap,missing),'unconfigured');
+ for(const value of [null,{},'arm64-v8',[],[''],['arm64','  '],['arm64',null],[,'arm64']]){
+  a.equal(readiness('kiwix',cap,{...d,architecture:value}),'unconfigured');
+ }
+ a.equal(readiness('kiwix',cap,{...d,architecture:['arm64-v8']}),'unsupported');
+ a.equal(readiness('kiwix',cap,{...d,architecture:['other',...architecture]}),'review-required');
+});
+test('both descriptor requirements must be finite nonnegative numbers',()=>{
+ for(const field of ['ram_bytes','storage_bytes']){
+  const missing={...d};
+  delete missing[field];
+  a.equal(readiness('kiwix',cap,missing),'unconfigured');
+  for(const value of [undefined,null,NaN,Infinity,-Infinity,-1,'500',false,{},[]]){
+   a.equal(readiness('kiwix',cap,{...d,[field]:value}),'unconfigured',field+' '+String(value));
+  }
+ }
+ const zero={...cap,ram_total:0,storage_free:0};
+ a.equal(readiness('kiwix',zero,{...d,ram_bytes:0,storage_bytes:0}),'review-required');
+ a.equal(readiness('kiwix',zero,{...d,ram_bytes:0,storage_bytes:0.5}),'resources');
+});
+test('descriptor checks preserve earlier planning decisions',()=>{
+ const incomplete={id:'kiwix',architecture:['arm64']};
+ a.equal(readiness('kiwix',{...cap,product:'mini'},{id:'other'}),'unconfigured');
+ a.equal(readiness('kiwix',{...cap,product:'mini'},{id:'kiwix'}),'unsupported');
+ a.equal(readiness('kiwix',{...cap,architecture:'other',power:'emergency'},incomplete),'unsupported');
+ a.equal(readiness('kiwix',{...cap,power:'emergency'},incomplete),'power');
+ a.equal(readiness('kiwix',{...cap,ram_total:null},incomplete),'unknown');
+});
