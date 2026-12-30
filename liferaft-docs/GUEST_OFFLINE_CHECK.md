@@ -25,6 +25,22 @@ use later. These checks need no owner sign-in.
   first heading. If a PDF opens in a separate reader, check that its
   text is readable there too.
 
+## Did the guide save to my phone?
+
+A bookmark saves the address. Opening a guide in a tab doesn’t prove
+you have a copy. Check free space on your phone before downloading.
+
+- [ ] **Mini.** Choose **Save on this phone** under **The essential guides
+  as one file**. Look for `life-raft-essentials.html`.
+- [ ] **Full Hub.** Choose **Save to your phone**. Under **Pocket pack**,
+  check the size beside **Download**. Leave extra room to unpack the ZIP.
+  If space is tight, ask the host for a smaller file.
+- [ ] **Check the copy.** Wait for the download to finish. Find the file in
+  **Files** or **Downloads**. Open the Mini file there. For the English
+  Pocket pack, unpack the ZIP and open `START.html` inside the folder.
+  Check that you can read a guide. Stay on the Hub’s Wi-Fi for Wikipedia
+  and large books.
+
 ## Check shared extras
 
 - [ ] **Full Hub book.** Open **Books and Wikipedia** and choose the
@@ -39,6 +55,10 @@ use later. These checks need no owner sign-in.
   or **Videos**. You can also try a title word in **Search the guides**.
   Start playback and check that the time advances and you can hear or
   see the content. If too many phones are playing, retry in a few minutes.
+  A bookmark saves the page address. Playing a track or video doesn’t
+  mean you saved the file. If your browser offers a download, compare the
+  size beside the title with free space on your device first. Check that
+  the download finished in **Files** or **Downloads**.
   If the Hub is saving power, use the guides and check playback later.
 - [ ] **Full Hub street map.** Open **Maps**. If you see **Street map**,
   move the map with two fingers on a phone and zoom in. Under **Find a
