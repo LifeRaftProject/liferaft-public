@@ -80,3 +80,39 @@ test('invalid size, digest, format or extra arguments give usage only', () => {
   rejects(run('kolibri', data), /Usage/);
   rejects(run('pmtiles', data, data.length, digest(data), '--share'), /Usage/);
 });
+
+test('bounded map retry still requires separate verification and offline checks', () => {
+  const data = map().subarray(0, 127);
+  data[100] = data[101] = 24;
+  const expected = digest(data);
+  const corrupt = Buffer.from(data);
+  corrupt[126] ^= 1;
+  rejects(run('pmtiles', corrupt, data.length, expected), /SHA-256/);
+  rejects(run('pmtiles', data, data.length - 1, expected), /too long/);
+  const retry = run('pmtiles', data, data.length, expected);
+  assert.equal(retry.status, 0, retry.stderr);
+  assert.match(retry.stdout, /Only the basic header/);
+  assert.match(retry.stdout, /Nothing was copied or published/);
+  assert.match(retry.stdout, /pmtiles verify.*coverage.*search.*credits offline/);
+});
+
+test('selected Kiwix edition can retry verification without acquiring sharing rights', () => {
+  const { kiwixCandidate } = require('./discovery');
+  const data = book();
+  const name = 'fictional_2026-01.zim';
+  const selected = kiwixCandidate({ links: [{
+    rel: 'http://opds-spec.org/acquisition/open-access', type: 'application/x-zim',
+    href: 'https://lb.download.kiwix.org/zim/example/' + name, length: String(data.length)
+  }] }, digest(data) + '  ' + name);
+  const check = bytes => run('zim', bytes, selected.download_bytes, selected.media_hash);
+  const wrong = Buffer.from(data);
+  wrong[100000] ^= 1;
+  rejects(check(wrong), /SHA-256/);
+  rejects(check(data.subarray(0, 128)), /too short/);
+  const retry = check(data);
+  assert.equal(retry.status, 0, retry.stderr);
+  assert.match(retry.stdout, /permission to share/);
+  assert.match(retry.stdout, /article and a second link offline/);
+  assert.equal(selected.rights, 'review-required');
+  assert.equal(selected.digest_verified, false);
+});

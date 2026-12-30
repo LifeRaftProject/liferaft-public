@@ -49,3 +49,18 @@ test('preserve editions across bounded preview pages without truncation', () => 
   rows[255].public = false;
   assert.throws(() => read(encode(rows)), /channel 256$/);
 });
+
+test('same titles keep distinct channel identities and require rights review across pages', () => {
+  const { kolibriCandidate } = require('./discovery');
+  const rows = Array.from({ length: 65 }, (_, i) =>
+    ({ ...example, id: (i + 1).toString(16).padStart(32, '0') }));
+  const pages = read(encode(rows));
+  assert.deepEqual(pages.map(page => page.length), [64, 1]);
+  const last = kolibriCandidate(pages[1][0]);
+  assert.equal(last.channel_id, rows[64].id);
+  assert.equal(last.rights, 'review-required');
+  assert.equal(last.download_bytes, undefined);
+  assert.equal(last.source, undefined);
+  rows[64].id = rows[0].id;
+  assert.throws(() => read(encode(rows)), /channel 65/);
+});
