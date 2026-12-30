@@ -50,7 +50,8 @@ async fn times_and_boxes_stand_on_the_paper_too() {
 #[tokio::test]
 async fn the_incident_desk_gets_the_same_lists() {
     let raft = raft(1);
-    let (cookie, _) = raft.sign_in(PASSWORD).await.unwrap();
+    let (cookie, key) = raft.sign_in(PASSWORD).await.unwrap();
+    enable_incident(&raft, &cookie, &key).await;
     let html = text(raft.see("/incident", &cookie).await).await;
     let data = html.split("id=\"lists\">").nth(1).unwrap().split("</script>").next().unwrap();
     let lists: serde_json::Value = serde_json::from_str(data).unwrap();

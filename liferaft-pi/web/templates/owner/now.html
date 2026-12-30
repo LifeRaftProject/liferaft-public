@@ -6,7 +6,7 @@
 {% if new_here %}<p class="flash">{{ icon("settings") }} <b>The hub doesn't know where it is yet.</b> Times are in UTC, and pages say “the emergency number”. <a href="/setup">Set it up</a></p>{% endif %}
 {% if circle %}{% include "owner/circle.html" %}{% endif %}
 {% if unread %}<p class="flash">{{ icon("chat") }} <a href="/messages"><b>{{ unread }} new message{% if unread != 1 %}s{% endif %}</b></a> by radio</p>{% endif %}
-{% if supplies %}<p class="flash"><a href="/supplies">Supplies</a>: {% if supplies.past %}{{ supplies.past }} past {% if supplies.past == 1 %}its{% else %}their{% endif %} date{% if supplies.soon %}, {% endif %}{% endif %}{% if supplies.soon %}{{ supplies.soon }} within 60 days{% endif %}{% if not supplies.past and not supplies.soon %}you last went through them more than half a year ago{% endif %}</p>{% endif %}
+{% if inventory_manual and supplies %}<p class="flash"><a href="/supplies">Supplies</a>: {% if supplies.past %}{{ supplies.past }} past {% if supplies.past == 1 %}its{% else %}their{% endif %} date{% if supplies.soon %}, {% endif %}{% endif %}{% if supplies.soon %}{{ supplies.soon }} within 60 days{% endif %}{% if not supplies.past and not supplies.soon %}you last went through them more than half a year ago{% endif %}</p>{% endif %}
 {% if codes <= 2 %}<p class="flash">{{ icon("vault") }} {% if codes %}Only <b>{{ codes }}</b> recovery code{% if codes != 1 %}s are{% else %} is{% endif %} left{% else %}<b>You have no recovery codes yet</b>, in case you forget the password{% endif %}. <a href="/settings/codes">Print {% if codes %}new ones{% else %}some{% endif %}</a></p>{% endif %}
 {% if net is none %}
 <section class="card">
@@ -31,7 +31,7 @@
 
 {{ hint(key, mode) }}
 {% if mode.code == "normal" %}
-<a class="desk-link" href="/incident">{{ icon("incident") }}<span><b>Something happening?</b> Open the Incident Desk: who is safe, what lasts, what to do first</span></a>
+{% if incident_enabled %}<a class="desk-link" href="/incident">{{ icon("incident") }}<span><b>Something happening?</b> Open the Incident Desk: who is safe, what lasts, what to do first</span></a>{% endif %}
 <p class="mode-line">{{ icon("mode") }}<span>Mode: <b>Normal</b>. <a href="/mode">Is the power out, or are you on the road?</a></span></p>
 {% else %}
 <section class="card now" id="mode">
@@ -53,6 +53,7 @@
     <span class="vital-sub">{% if saving %}Power-saving active{% else %}Local offline hub{% endif %}</span>
   </a>
 
+  {% if inventory_manual %}
   <a class="vital-tile" href="/supplies">
     <span class="vital-top">Supplies
       {% if supplies %}<span class="status-pill look">▲ Check</span>{% endif %}
@@ -61,6 +62,7 @@
     <span class="vital-sub">What you have, and how long it lasts</span>
   </a>
 
+  {% endif %}
   <a class="vital-tile" href="/messages">
     <span class="vital-top">Mesh Comms
       {% if unread %}<span class="status-pill coral">{{ unread }} new</span>{% endif %}

@@ -1,0 +1,15 @@
+{% extends "owner/base.html" %}
+{% block title %}Plan offline resources{% endblock %}
+{% block main %}
+<h1>Plan offline resources</h1>
+{% if problem %}<p class="flash bad" role="alert">{{ problem }}</p>{% endif %}
+<p class="lead">Make a private checklist from saved areas and local reading files. Nothing downloads or changes guest access.</p>
+<p>Checking linked maps reads each distinct file once, up to 512 MiB in total. This can take time. You can skip areas and plan with reading files alone.</p>
+<form method="post" action="/library/kit">
+<input type="hidden" name="key" value="{{ key }}">
+<div class="buttons"><button name="include" value="all">Check maps and start</button>
+<button class="quiet" name="include" value="books">Skip areas</button></div>
+</form>
+<p class="fine">Up to 96 resources are shown. The reserve is the hub’s upload safety margin. Other reservations and update costs are unknown. Test each edition offline.</p>
+<p><a href="/setup/plans">Private map plans</a> · <a href="/library">Library</a></p>
+{% endblock %}

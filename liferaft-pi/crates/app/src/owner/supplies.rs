@@ -4,7 +4,8 @@
 use super::{App, Fields, Owner, Posted, Who, field, genuine};
 use crate::web;
 use axum::Router;
-use axum::extract::{Form, Query, State};
+use axum::extract::{DefaultBodyLimit, Form, Query, State};
+use axum::http::StatusCode;
 use axum::response::Response;
 use axum::routing::{get, post};
 use jiff::civil::Date;
@@ -16,12 +17,43 @@ use std::sync::Arc;
 
 pub fn routes() -> Router<Arc<Owner>> {
     Router::new()
+        .route("/hub/modules/supplies", post(select_source).layer(DefaultBodyLimit::max(1024)))
         .route("/supplies", get(page).post(add))
         .route("/supplies/people", post(people))
         .route("/supplies/looked", post(looked))
         .route("/supplies/change", post(change))
         .route("/supplies/count", post(count))
         .route("/supplies/remove", post(remove))
+}
+
+fn revision(fields: &[(String, String)]) -> Option<u64> {
+    let mut values = fields.iter().filter(|(name, _)| name == "inventory_revision");
+    let raw = values.next()?.1.as_str();
+    raw.parse::<u64>().ok().filter(|n| n.to_string() == raw && values.next().is_none())
+}
+
+async fn select_source(State(owner): App, axum::Extension(who): Who, Form(fields): Posted) -> Response {
+    use crate::hub::supply_module::{Failure, Source};
+    if !genuine(&who, &fields) {
+        return web::html(StatusCode::FORBIDDEN, "Reopen Hub and try again.".into());
+    }
+    let source = match field(&fields, "source") {
+        "manual" => Source::Manual,
+        "external" => Source::External,
+        "disabled" => Source::Disabled,
+        _ => return web::redirect("/hub?problem=form"),
+    };
+    let Some(rev) = revision(&fields).filter(|_| fields.len() == 3) else {
+        return web::redirect("/hub?problem=form");
+    };
+    match owner.hub.inventory.change(rev, source) {
+        Ok(()) => web::redirect("/hub#inventory"),
+        Err(Failure::Stale) => web::html(StatusCode::CONFLICT, "Reopen Hub to review the current inventory source.".into()),
+        Err(Failure::Storage) => web::html(
+            StatusCode::SERVICE_UNAVAILABLE,
+            "Inventory closed. The choice could not be confirmed. Check storage and verify after restart.".into(),
+        ),
+    }
 }
 
 fn today() -> Date {
@@ -62,7 +94,9 @@ impl Owner {
         if !self.hub.lock().clock.checked() {
             return None;
         }
-        let (list, today) = (self.hub.supplies(), today());
+        let revision = self.hub.inventory.manual()?;
+        let list = self.hub.inventory.during(revision, || self.hub.supplies())?;
+        let today = today();
         let dates = list.dates(today);
         let (past, soon, look) = (dates.past.len(), dates.soon.len(), list.wants_a_look(today));
         (past + soon > 0 || look).then(|| context! { past, soon, look })
@@ -75,7 +109,11 @@ impl Owner {
         f: Option<Draft>,
         problem: Option<Problem>,
     ) -> Response {
-        let (list, today): (Supplies, Date) = (self.hub.supplies(), today());
+        let Some(rev) = self.hub.inventory.manual() else { return web::redirect("/hub#inventory") };
+        let Some(list) = self.hub.inventory.during(rev, || self.hub.supplies()) else {
+            return web::redirect("/hub#inventory");
+        };
+        let today = today();
         let site = self.hub.site();
         let content = &site.content.supplies;
         let checked = self.hub.lock().clock.checked();
@@ -141,7 +179,8 @@ impl Owner {
             f => f.map(|f| context! { name => f.name, kind => f.kind, amount => f.amount, unit => f.unit, place => f.place, until => f.until }),
             stopped => problem.map(say),
         };
-        self.page(Some(who), "supplies", "owner/supplies.html", q, more)
+        let page = self.page(Some(who), "supplies", "owner/supplies.html", q, more);
+        if self.hub.inventory.manual() == Some(rev) { page } else { web::redirect("/hub#inventory") }
     }
 }
 
@@ -154,11 +193,16 @@ async fn page(State(owner): App, axum::Extension(who): Who, Query(q): Query<Fiel
 fn save(
     owner: &Owner,
     who: &SignedIn,
+    fields: &[(String, String)],
     typed: Option<Draft>,
     at: Option<u32>,
     change: impl FnOnce(&mut Supplies) -> Result<(), Problem>,
 ) -> Response {
-    match owner.hub.change_supplies(change) {
+    let Some(rev) = revision(fields) else { return web::redirect(OLD_PAGE) };
+    let Some(result) = owner.hub.inventory.during(rev, || owner.hub.change_supplies(change)) else {
+        return web::html(StatusCode::CONFLICT, "Inventory is unavailable or changed. Review Hub → Modules.".into());
+    };
+    match result {
         Ok(Ok(())) => {
             let at = at.map(|id| format!("#i{id}")).unwrap_or_default();
             web::redirect(&format!("/supplies?done=saved{at}"))
@@ -178,7 +222,7 @@ async fn add(State(owner): App, axum::Extension(who): Who, Form(fields): Posted)
         return web::redirect(OLD_PAGE);
     }
     let draft = draft(&fields);
-    save(&owner, &who, Some(draft.clone()), None, |s| s.add(&draft))
+    save(&owner, &who, &fields, Some(draft.clone()), None, |s| s.add(&draft))
 }
 
 fn id(fields: &[(String, String)]) -> u32 {
@@ -190,7 +234,7 @@ async fn change(State(owner): App, axum::Extension(who): Who, Form(fields): Post
         return web::redirect(OLD_PAGE);
     }
     let id = id(&fields);
-    save(&owner, &who, None, Some(id), |s| s.change(id, &draft(&fields)))
+    save(&owner, &who, &fields, None, Some(id), |s| s.change(id, &draft(&fields)))
 }
 
 async fn count(State(owner): App, axum::Extension(who): Who, Form(fields): Posted) -> Response {
@@ -198,21 +242,21 @@ async fn count(State(owner): App, axum::Extension(who): Who, Form(fields): Poste
         return web::redirect(OLD_PAGE);
     }
     let (id, by) = (id(&fields), if field(&fields, "by") == "-1" { -1.0 } else { 1.0 });
-    save(&owner, &who, None, Some(id), |s| s.count(id, by))
+    save(&owner, &who, &fields, None, Some(id), |s| s.count(id, by))
 }
 
 async fn remove(State(owner): App, axum::Extension(who): Who, Form(fields): Posted) -> Response {
     if !genuine(&who, &fields) {
         return web::redirect(OLD_PAGE);
     }
-    save(&owner, &who, None, None, |s| s.remove(id(&fields)))
+    save(&owner, &who, &fields, None, None, |s| s.remove(id(&fields)))
 }
 
 async fn people(State(owner): App, axum::Extension(who): Who, Form(fields): Posted) -> Response {
     if !genuine(&who, &fields) {
         return web::redirect(OLD_PAGE);
     }
-    save(&owner, &who, None, None, |s| {
+    save(&owner, &who, &fields, None, None, |s| {
         s.people = field(&fields, "people").trim().parse().unwrap_or(0).min(999);
         Ok(())
     })
@@ -222,7 +266,7 @@ async fn looked(State(owner): App, axum::Extension(who): Who, Form(fields): Post
     if !genuine(&who, &fields) {
         return web::redirect(OLD_PAGE);
     }
-    save(&owner, &who, None, None, |s| {
+    save(&owner, &who, &fields, None, None, |s| {
         s.looked = Some(today());
         Ok(())
     })

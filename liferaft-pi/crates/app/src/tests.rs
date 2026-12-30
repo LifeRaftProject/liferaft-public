@@ -36,6 +36,7 @@ mod checklists;
 mod command;
 mod entry;
 mod group;
+mod kit;
 mod looks;
 mod media;
 mod mode;
@@ -43,6 +44,7 @@ mod mode;
 #[rustfmt::skip]
 mod old;
 mod preview;
+mod resources;
 mod privacy;
 mod setup;
 mod trying;
@@ -1012,7 +1014,8 @@ async fn the_short_name_leads_to_the_dashboard_on_the_private_wifi() {
 #[tokio::test]
 async fn the_owner_can_see_what_guests_see() {
     let raft = raft(1);
-    let (cookie, _) = raft.sign_in(PASSWORD).await.unwrap();
+    let (cookie, key) = raft.sign_in(PASSWORD).await.unwrap();
+    enable_incident(&raft, &cookie, &key).await;
     for path in ["/", "/share"] {
         let page = text(raft.see(path, &cookie).await).await;
         assert!(page.contains("href=\"http://192.168.51.1:8090/\""), "{path}");
@@ -1741,10 +1744,128 @@ async fn the_hub_keeps_the_vault_sealed() {
 }
 
 /// The hub keeps the household's notebook without being able to read it.
+const DESK_SETTING: &str = "/hub/modules/incident";
+
+async fn enable_incident(raft: &Raft, cookie: &str, key: &str) {
+    let fields = [("key", key), ("incident_revision", "0"), ("enabled", "on")];
+    assert_eq!(location(&raft.send(DESK_SETTING, cookie, &fields).await), "/hub#modules");
+}
+
+#[tokio::test]
+async fn incident_is_optional_and_only_the_owner_can_change_it() {
+    use crate::hub::incident_module::Gate;
+    let raft = raft(1);
+    let (cookie, key) = raft.sign_in(PASSWORD).await.unwrap();
+    let state = raft.dir.path().join("state");
+    let notebook = state.join("incident.lrf");
+    let original = b"unreadable fixture";
+    std::fs::write(&notebook, original).unwrap();
+    let form = [("key", key.as_str()), ("incident_revision", "0"), ("enabled", "on")];
+    assert!(closed(&raft.send(DESK_SETTING, "", &form).await));
+    let wrong = [("key", ""), ("incident_revision", "0"), ("enabled", "on")];
+    assert_eq!(raft.send(DESK_SETTING, &cookie, &wrong).await.status(), StatusCode::FORBIDDEN);
+    assert!(!state.join("incident-module.json").exists());
+    let settings = text(raft.see("/hub", &cookie).await).await;
+    assert!(settings.contains("Turn on Incident Desk") && settings.contains("name=\"incident_revision\" value=\"0\""));
+    for path in ["/", "/checklists", "/checklists/power-outage", "/supplies", "/mode"] {
+        let page = text(raft.see(path, &cookie).await).await;
+        assert!(!page.contains("href=\"/incident") && !page.contains("Do it together"), "{path}");
+        assert!(page.contains("class=\"dock-tab\" href=\"/checklists\"") && page.contains("<span>Guides</span>"));
+    }
+    assert_eq!(location(&raft.see("/incident", &cookie).await), "/hub#modules");
+    for path in ["/incident/group", "/incident/notebook"] {
+        assert!(closed(&raft.see(path, "").await));
+        assert_ne!(raft.get(path).await.status(), StatusCode::OK);
+        let r = raft.see(path, &cookie).await;
+        assert_eq!(r.status(), StatusCode::FORBIDDEN);
+        assert_eq!(r.headers()[header::CACHE_CONTROL], "no-store");
+    }
+    let request = Request::post("/incident/notebook")
+        .header("host", "raft:8443")
+        .header("origin", "https://raft:8443")
+        .header("cookie", &cookie)
+        .header("x-key", &key)
+        .body(Body::from("fixture"))
+        .unwrap();
+    assert_eq!(raft.dashboard(request).await.status(), StatusCode::FORBIDDEN);
+    enable_incident(&raft, &cookie, &key).await;
+    let guides = text(raft.see("/checklists", &cookie).await).await;
+    assert!(guides.contains("href=\"/incident#lists\"") && guides.contains("<span>Guides</span>"));
+    assert_eq!(reopen_settings(&raft, &raft.dir.path().join("share")).incident.active(), Some(1));
+    let off = [("key", key.as_str()), ("incident_revision", "1"), ("enabled", "off")];
+    assert_eq!(location(&raft.send(DESK_SETTING, &cookie, &off).await), "/hub#modules");
+    assert_eq!(raft.send(DESK_SETTING, &cookie, &form).await.status(), StatusCode::CONFLICT);
+    assert_eq!(Gate::open(&state).active(), None);
+    assert_eq!(std::fs::read(&notebook).unwrap().as_slice(), original);
+    let on = [("key", key.as_str()), ("incident_revision", "2"), ("enabled", "on")];
+    assert_eq!(location(&raft.send(DESK_SETTING, &cookie, &on).await), "/hub#modules");
+    assert_eq!(raft.hub.incident.during(1, || true), None);
+    assert_eq!(raft.hub.incident.active(), Some(3));
+    assert_eq!(std::fs::read(notebook).unwrap().as_slice(), original);
+}
+
+#[tokio::test]
+async fn incident_never_recovers_permission_from_the_previous_copy() {
+    use crate::hub::incident_module::Gate;
+    let raft = raft(1);
+    let state = raft.dir.path().join("state");
+    let path = state.join("incident-module.json");
+    let gate = &raft.hub.incident;
+    assert!(gate.change(0, true).is_ok());
+    assert!(gate.change(1, false).is_ok());
+    assert!(state.join(".incident-module.json.before").exists());
+    let restored = reopen_settings(&raft, &raft.dir.path().join("share"));
+    assert_eq!(restored.incident.view(), (false, Some("2".into())));
+    for bad in [vec![0; 513], br#"{"enabled":true,"revision":1}"#.to_vec()] {
+        std::fs::write(&path, bad).unwrap();
+        assert_eq!(Gate::open(&state).view(), (false, None));
+        assert!(gate.change(2, true).is_err());
+    }
+    std::fs::remove_file(&path).unwrap();
+    assert_eq!(Gate::open(&state).view(), (false, None));
+    assert!(Gate::open(&state).change(0, true).is_err());
+    let empty = state.join("fixture");
+    std::fs::create_dir(&empty).unwrap();
+    std::fs::write(empty.join(".incident-module.json.before"), b"history").unwrap();
+    assert!(Gate::open(&empty).change(0, true).is_err());
+    std::fs::remove_file(empty.join(".incident-module.json.before")).unwrap();
+    std::fs::create_dir(empty.join(".incident-module.json.new")).unwrap();
+    let fresh = Gate::open(&empty);
+    assert!(fresh.change(0, true).is_err());
+    assert_eq!(fresh.view(), (false, None));
+}
+
+#[tokio::test]
+async fn incident_failed_disable_invalidates_the_older_grant_across_restart() {
+    let raft = raft(1);
+    let (cookie, key) = raft.sign_in(PASSWORD).await.unwrap();
+    enable_incident(&raft, &cookie, &key).await;
+    let state = raft.dir.path().join("state");
+    let permission = state.join("incident-module.json");
+    let before = std::fs::read(&permission).unwrap();
+    // A nonempty directory blocks updating the permission after the fence
+    // advances. Unlike a pending draft it does not itself block current().
+    let obstacle = state.join(".incident-module.json.before");
+    std::fs::create_dir(&obstacle).unwrap();
+    std::fs::write(obstacle.join("fixture"), b"occupied").unwrap();
+    let fields = [("key", key.as_str()), ("incident_revision", "1"), ("enabled", "off")];
+    let response = raft.send(DESK_SETTING, &cookie, &fields).await;
+    assert_eq!(response.status(), StatusCode::SERVICE_UNAVAILABLE);
+    assert!(text(response).await.contains("may return to On after restart"));
+    assert_eq!(raft.hub.incident.view(), (false, None));
+    let page = text(raft.see("/hub", &cookie).await).await;
+    assert!(page.contains("Closed for this session") && !page.contains("Turn on Incident Desk"));
+    assert_eq!(std::fs::read(permission).unwrap(), before);
+    let reopened = reopen_settings(&raft, &raft.dir.path().join("share"));
+    assert_eq!(reopened.incident.view(), (false, None));
+    assert!(reopened.incident.change(0, true).is_err());
+}
+
 #[tokio::test]
 async fn the_incident_desk_keeps_only_what_is_sealed() {
     let raft = raft(1);
     let (cookie, key) = raft.sign_in(PASSWORD).await.unwrap();
+    enable_incident(&raft, &cookie, &key).await;
     let sealed = |fill: u8| {
         let mut v = b"LRF1".to_vec();
         v.resize(700, fill);
@@ -1796,6 +1917,14 @@ async fn the_incident_desk_keeps_only_what_is_sealed() {
     // A damaged card is told about, and the copy before it is used.
     let file = raft.dir.path().join("state/incident.lrf");
     let mut bytes = std::fs::read(&file).unwrap();
+    let off = [("key", key.as_str()), ("incident_revision", "1"), ("enabled", "off")];
+    assert_eq!(location(&raft.send(DESK_SETTING, &cookie, &off).await), "/hub#modules");
+    assert_eq!(send(&key, &second, sealed(3)).await.0, 403);
+    assert_eq!(ask(&second).await, StatusCode::FORBIDDEN);
+    assert_eq!(std::fs::read(&file).unwrap(), bytes);
+    let on = [("key", key.as_str()), ("incident_revision", "2"), ("enabled", "on")];
+    assert_eq!(location(&raft.send(DESK_SETTING, &cookie, &on).await), "/hub#modules");
+    assert_eq!(ask(&second).await, StatusCode::NO_CONTENT);
     *bytes.last_mut().unwrap() ^= 1;
     std::fs::write(&file, bytes).unwrap();
     assert!(text(raft.see("/incident", &cookie).await).await.contains("The newest copy of this notebook was damaged"));
@@ -2307,6 +2436,7 @@ async fn absent_backup_choices_wait_for_explicit_owner_review() {
 async fn a_backup_brings_everything_to_a_new_hub() {
     let old = raft(1);
     let (cookie, key) = old.sign_in(PASSWORD).await.unwrap();
+    enable_incident(&old, &cookie, &key).await;
     let k = ("key", key.as_str());
     let shared = ["guide-en".to_string(), "food-en".to_string()];
     old.hub.publish(shared.clone().into()).unwrap();
@@ -2316,7 +2446,8 @@ async fn a_backup_brings_everything_to_a_new_hub() {
     let mut notebook = b"LRF1".to_vec();
     notebook.resize(300, 9);
     liferaft_core::keep::save(&old.dir.path().join("state/incident.lrf"), &notebook, true).unwrap();
-    old.send("/supplies", &cookie, &[k, ("name", "Water jugs"), ("kind", "water"), ("amount", "12")]).await;
+    old.send("/supplies", &cookie, &[k, ("inventory_revision", "0"), ("name", "Water jugs"), ("kind", "water"), ("amount", "12")]).await;
+    assert!(old.hub.inventory.change(0, crate::hub::supply_module::Source::External).is_ok());
     let wrong = old.send("/hub/backup", &cookie, &[k, ("password", "not my password at all")]).await;
     assert_eq!(location(&wrong), "/hub?problem=wrong");
     let r = old.send("/hub/backup", &cookie, &[k, ("password", PASSWORD)]).await;
@@ -2348,6 +2479,9 @@ async fn a_backup_brings_everything_to_a_new_hub() {
     let kept = |name: &str| std::fs::read(new.dir.path().join("state").join(name)).unwrap();
     assert!(kept("vault.kdbx").ends_with(&vault));
     assert!(kept("incident.lrf").ends_with(&notebook));
+    assert_eq!(new.hub.inventory.manual(), Some(0));
+    assert_eq!(new.hub.incident.active(), None);
+    assert!(!new.dir.path().join("state/incident-module.json").exists());
     let print =
         |raft: &Raft| Certificates::open(&raft.dir.path().join("state"), crate::pi::now()).unwrap().fingerprint();
     assert_eq!(print(&new), print(&old), "phones that trust the old hub trust the new one");
@@ -2821,12 +2955,93 @@ async fn the_logbook_and_the_report_keep_secrets() {
 }
 
 #[tokio::test]
+async fn inventory_modes_keep_manual_records_and_reject_stale_edits() {
+    use crate::hub::supply_module::Source;
+    let raft = raft(1);
+    let (cookie, key) = raft.sign_in(PASSWORD).await.unwrap();
+    let k = ("key", key.as_str());
+    let path = "/hub/modules/supplies";
+    let change = async |revision: &str, source: &str| {
+        raft.send(path, &cookie, &[k, ("inventory_revision", revision), ("source", source)]).await
+    };
+    let edit = [k, ("inventory_revision", "0"), ("name", "Fixture tank"), ("kind", "water"),
+        ("unit", "gallons"), ("amount", "12")];
+    let off = [k, ("inventory_revision", "0"), ("source", "disabled")];
+    assert!(closed(&raft.send(path, "", &off).await));
+    assert_eq!(raft.send(path, &cookie, &off[1..]).await.status(), StatusCode::FORBIDDEN);
+    assert_eq!(location(&change("0", "unknown").await), "/hub?problem=form");
+    assert_eq!(raft.hub.inventory.manual(), Some(0));
+    assert!(text(raft.see("/supplies", &cookie).await).await.contains("name=\"inventory_revision\" value=\"0\""));
+    assert_eq!(location(&raft.send("/supplies", &cookie, &edit).await), "/supplies?done=saved");
+    let file = raft.dir.path().join("state/supplies.json");
+    let original = std::fs::read(&file).unwrap();
+    enable_incident(&raft, &cookie, &key).await;
+    for (rev, name, source) in [("0", "disabled", Source::Disabled), ("1", "external", Source::External)] {
+        assert_eq!(location(&change(rev, name).await), "/hub#inventory");
+        assert_eq!(change(rev, "manual").await.status(), StatusCode::CONFLICT);
+        assert_eq!(reopen_settings(&raft, &raft.dir.path().join("share")).inventory.view().0, source);
+        assert_eq!(location(&raft.see("/supplies", &cookie).await), "/hub#inventory");
+        for url in ["/supplies", "/supplies/people", "/supplies/looked", "/supplies/count", "/supplies/change", "/supplies/remove"] {
+            assert_eq!(raft.send(url, &cookie, &edit).await.status(), StatusCode::CONFLICT);
+        }
+        for url in ["/", "/checklists", "/checklists/power-outage", "/mode", "/incident", "/hub"] {
+            let response = raft.see(url, &cookie).await;
+            assert_eq!(response.status(), StatusCode::OK);
+            let page = text(response).await;
+            assert!(!page.contains("href=\"/supplies") && !page.contains("Fixture tank"), "{url}");
+            if url == "/incident" {
+                for attr in ["data-water=", "data-meals=", "data-people=", "data-inventory="] {
+                    assert!(!page.contains(attr), "{attr}");
+                }
+            }
+            if url == "/checklists/power-outage" {
+                assert!(page.contains("Print this list"));
+            }
+            if url == "/hub" && source == Source::External {
+                assert!(page.contains("No verified provider is connected"));
+            }
+        }
+        assert_eq!(std::fs::read(&file).unwrap(), original);
+    }
+    assert_eq!(location(&change("2", "manual").await), "/hub#inventory");
+    assert_eq!(raft.send("/supplies", &cookie, &edit).await.status(), StatusCode::CONFLICT);
+    assert!(text(raft.see("/supplies", &cookie).await).await.contains("Fixture tank"));
+    assert_eq!(std::fs::read(&file).unwrap(), original);
+    assert_eq!(raft.get("/supplies").await.status(), StatusCode::NOT_FOUND);
+}
+
+#[tokio::test]
+async fn inventory_choice_never_uses_previous_or_damaged_settings() {
+    use crate::hub::supply_module::{Gate, Source};
+    let raft = raft(1);
+    let dir = raft.dir.path().join("state");
+    let gate = &raft.hub.inventory;
+    assert!(gate.change(0, Source::External).is_ok());
+    assert!(gate.change(1, Source::Manual).is_ok());
+    assert!(gate.change(2, Source::Disabled).is_ok());
+    let file = dir.join("supplies-module.json");
+    std::fs::write(&file, vec![0; 513]).unwrap();
+    assert_eq!(gate.view(), (Source::Disabled, None));
+    assert_eq!(Gate::open(&dir).manual(), None);
+    std::fs::remove_file(file).unwrap();
+    assert_eq!(Gate::open(&dir).view(), (Source::Disabled, None));
+    assert!(Gate::open(&dir).change(0, Source::Manual).is_err());
+}
+
+#[tokio::test]
 async fn the_supplies_last_so_many_days_and_stay_private() {
     let raft = raft(1);
     let (cookie, key) = raft.sign_in(PASSWORD).await.unwrap();
     let k = ("key", &key[..]);
     let list = async || words(&text(raft.see("/supplies", &cookie).await).await);
-    let send = async |to: &str, fields: &[(&str, &str)]| raft.send(to, &cookie, &[&[k], fields].concat()).await;
+    let send = async |to: &str, fields: &[(&str, &str)]| {
+        let mut form = vec![k];
+        if to.starts_with("/supplies") {
+            form.push(("inventory_revision", "0"));
+        }
+        form.extend_from_slice(fields);
+        raft.send(to, &cookie, &form).await
+    };
     assert!(closed(&raft.see("/supplies", "").await));
     let empty = list().await;
     assert!(empty.contains("Not on your list yet") && empty.contains("Manual can opener"), "{empty}");
@@ -3730,4 +3945,42 @@ async fn first_private_pdf_can_be_shared_and_withdrawn_without_erasing_it() {
     assert_eq!(hub.lock().saved.selection, before);
     assert_eq!(cold_guest_response(&raft, file).await.status(), StatusCode::NOT_FOUND);
     assert_eq!(std::fs::read(raft.dir.path().join("own/trailbook.pdf")).unwrap(), pdf);
+}
+
+#[tokio::test]
+async fn inventory_manual_disable_failure_closes_and_reports_uncertainty() {
+    use crate::hub::supply_module::Source;
+    let raft = raft(1);
+    let (cookie, key) = raft.sign_in(PASSWORD).await.unwrap();
+    let path = "/hub/modules/supplies";
+    let change = async |revision: &str, source: &str| {
+        raft.send(path, &cookie, &[("key", &key), ("inventory_revision", revision), ("source", source)]).await
+    };
+    assert_eq!(location(&change("0", "external").await), "/hub#inventory");
+    assert_eq!(location(&change("1", "manual").await), "/hub#inventory");
+    let state = raft.dir.path().join("state");
+    let choice = state.join("supplies-module.json");
+    let before = std::fs::read(&choice).unwrap();
+    let obstacle = state.join(".supplies-module.json.before");
+    std::fs::rename(&obstacle, state.join("fixture-previous")).unwrap();
+    std::fs::create_dir(&obstacle).unwrap();
+    std::fs::write(obstacle.join("fixture"), b"occupied").unwrap();
+    let response = change("2", "disabled").await;
+    assert_eq!(response.status(), StatusCode::SERVICE_UNAVAILABLE);
+    assert_eq!(response.headers()[header::CACHE_CONTROL], "no-store");
+    let message = text(response).await;
+    assert!(message.contains("could not be confirmed") && !message.contains("saved"));
+    assert_eq!(std::fs::read(choice).unwrap(), before);
+    assert_eq!(raft.hub.inventory.view(), (Source::Disabled, None));
+    let hub = raft.see("/hub", &cookie).await;
+    assert_eq!(hub.headers()[header::CACHE_CONTROL], "no-store");
+    let page = text(hub).await;
+    assert!(page.contains("may change after restart") && !page.contains("Save inventory choice"));
+    assert_eq!(location(&raft.see("/supplies", &cookie).await), "/hub#inventory");
+    for route in [path, DESK_SETTING, "/supplies", "/incident", "/incident/notebook"] {
+        assert_eq!(raft.get(route).await.status(), StatusCode::NOT_FOUND);
+    }
+    let restarted = reopen_settings(&raft, &raft.dir.path().join("share"));
+    assert_eq!(restarted.inventory.view(), (Source::Disabled, None));
+    assert!(restarted.inventory.change(0, Source::Manual).is_err());
 }

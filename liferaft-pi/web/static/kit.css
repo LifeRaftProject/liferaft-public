@@ -1,0 +1,29 @@
+#kit { overflow-wrap: anywhere; }
+#kit .kit-budget { position: static; top: 0; z-index: 2; margin-block: .75rem; }
+#kit .kit-budget progress { width: 100%; accent-color: var(--primary); }
+#kit .kit-choice { display: flex; flex-direction: row; align-items: center; gap: .8rem; min-height: 44px; cursor: pointer; }
+#kit .kit-choice input { width: 1.4rem; height: 1.4rem; flex: none; }
+#kit :focus { scroll-margin-block: 12rem 6rem; }
+#kit .kit-budget:has(details[open]) { position: static; }
+@media (max-height: 36rem) { #kit .kit-budget { position: static; } }
+/* Only the budget sticks on this page. Keep room for the owner dock. */
+@supports selector(body:has(#kit)) {
+  body:has(#kit) .mast { position: static; }
+  @media (min-height: 36.01rem) { #kit .kit-budget { position: sticky; } }
+}
+#kit .kit-budget { max-height: min(12rem, 32vh); overflow: auto; }
+#kit .kit-budget:has(details[open]) { max-height: none; overflow: visible; }
+#kit .kit-budget summary { min-height: 44px; }
+#kit .kit-budget :focus { scroll-margin-block: 1rem; }
+#kit dialog {
+  width: min(38rem, 92vw); max-height: 75vh; max-height: 75dvh;
+  overflow: auto; padding: 1rem; border-radius: 1rem;
+  color: var(--ink); background: var(--panel); border: 1px solid var(--line);
+}
+#kit dialog::backdrop { background: rgb(0 0 0 / 55%); }
+#kit dialog :focus { scroll-margin-block: 1rem; }
+#kit dialog button { position: sticky; top: 0; }
+#kit .kit-source { padding-block: .9rem; border-top: 1px solid var(--line); }
+@media (max-height: 36rem) {
+  #kit .kit-budget { max-height: none; overflow: visible; }
+}

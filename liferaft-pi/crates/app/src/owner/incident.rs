@@ -73,27 +73,48 @@ fn sun(at: Spot) -> Option<(i32, i32)> {
     Some((here(rise), here(set)))
 }
 
+fn closed() -> Response {
+    say(StatusCode::FORBIDDEN, "", vec![])
+}
+
+// Capture permission before extracting a potentially large request body.
+struct Enabled(u64);
+
+impl axum::extract::FromRequestParts<Arc<Owner>> for Enabled {
+    type Rejection = Response;
+
+    async fn from_request_parts(_: &mut axum::http::request::Parts, owner: &Arc<Owner>) -> Result<Self, Response> {
+        owner.hub.incident.active().map(Self).ok_or_else(closed)
+    }
+}
+
 async fn page(State(owner): App, axum::Extension(who): Who) -> Response {
+    let Some(revision) = owner.hub.incident.active() else { return web::redirect("/hub#modules") };
     // This page comes also when the part for radios is slow.
     let radios = tokio::time::timeout(Duration::from_secs(2), owner.radios());
     let (answer, radios) = tokio::join!(owner.hub.line.ask_from_page(Ask::Status), radios);
     let status = if let Answer::Status(status) = answer { Some(status) } else { None };
     let radios = radios.ok().flatten();
     let unread = radios.as_ref().map_or(0, |view| view.unread);
-    let trouble = match owner.notebook() {
+    let Some(found) = owner.hub.incident.during(revision, || owner.notebook()) else {
+        return web::redirect("/hub#modules");
+    };
+    let trouble = match found {
         Ok(Found::Newest(_) | Found::Nothing) => "",
         Ok(Found::Older(_)) => "older",
         Ok(Found::Damaged) => "damaged",
         Err(_) => "unreadable",
     };
-    let (list, site) = (owner.hub.supplies(), owner.hub.site());
+    let site = owner.hub.site();
+    let inventory = owner.hub.inventory.manual();
+    let list = inventory.and_then(|rev| owner.hub.inventory.during(rev, || owner.hub.supplies()));
     let at = map::known(&site, owner.hub.lock().saved.start.as_ref());
     let more = context! {
         condition => status.as_ref().map(|s| Serde(condition(s))),
         clock_checked => status.as_ref().is_some_and(|s| s.clock.checked()),
-        people => list.people,
-        water => lasts(list.water(site.content.locale.units)),
-        food => lasts(list.food()),
+        people => list.as_ref().map(|l| l.people),
+        water => list.as_ref().and_then(|l| lasts(l.water(site.content.locale.units))),
+        food => list.as_ref().and_then(|l| lasts(l.food())),
         sun => at.and_then(sun),
         guest_link => &owner.guest_link,
         lists => checklists::for_the_desk(&owner, &site.content),
@@ -101,13 +122,22 @@ async fn page(State(owner): App, axum::Extension(who): Who) -> Response {
         circle => radios.map(|view| Serde(view.group)),
         trouble,
     };
-    owner.page(Some(&who), "incident", "owner/incident.html", None, more)
+    let response = owner.page(Some(&who), "incident", "owner/incident.html", None, more);
+    if owner.hub.incident.active() == Some(revision) && owner.hub.inventory.manual() == inventory {
+        response
+    } else {
+        web::redirect("/hub#modules")
+    }
 }
 
 /// The phone puts these beside the people in its notebook. Nothing comes back:
 /// the hub never learns who is in there.
-async fn group_roll(State(owner): App) -> Response {
-    match tokio::time::timeout(Duration::from_secs(5), owner.radios.ask_from_page(RadioAsk::Group)).await {
+async fn group_roll(State(owner): App, Enabled(revision): Enabled) -> Response {
+    let result = tokio::time::timeout(Duration::from_secs(5), owner.radios.ask_from_page(RadioAsk::Group)).await;
+    if owner.hub.incident.active() != Some(revision) {
+        return closed();
+    }
+    match result {
         Ok(RadioAnswer::Group(group)) => web::json(StatusCode::OK, &answers(&group, now().as_second())),
         _ => web::json(StatusCode::SERVICE_UNAVAILABLE, &json!({})),
     }
@@ -130,7 +160,11 @@ fn text<'a>(headers: &'a HeaderMap, name: &str) -> &'a str {
 
 /// Hands out the sealed notebook. An open page asks again and again whether
 /// another phone has changed it, and says which copy it has.
-async fn read(State(owner): App, headers: HeaderMap) -> Response {
+async fn read(State(owner): App, Enabled(revision): Enabled, headers: HeaderMap) -> Response {
+    owner.hub.incident.during(revision, || read_open(&owner, headers)).unwrap_or_else(closed)
+}
+
+fn read_open(owner: &Owner, headers: HeaderMap) -> Response {
     match owner.notebook().map(Found::into_option) {
         Ok(Some(bytes)) => {
             let now = version(&bytes);
@@ -145,13 +179,23 @@ async fn read(State(owner): App, headers: HeaderMap) -> Response {
 }
 
 /// Takes a new sealed notebook, if it was made from the one that is here.
-async fn save(State(owner): App, axum::Extension(who): Who, headers: HeaderMap, body: Bytes) -> Response {
+async fn save(
+    State(owner): App,
+    axum::Extension(who): Who,
+    Enabled(revision): Enabled,
+    headers: HeaderMap,
+    body: Bytes,
+) -> Response {
     if !same_secret(text(&headers, "x-key"), &who.form_key) {
         return say(StatusCode::FORBIDDEN, "", vec![]);
     }
-    let based_on = Some(text(&headers, "x-based-on")).filter(|v| !v.is_empty());
     // One save at a time, so that two of them can't both be the first.
     let _one = owner.hub.lock();
+    owner.hub.incident.during(revision, || save_open(&owner, headers, body)).unwrap_or_else(closed)
+}
+
+fn save_open(owner: &Owner, headers: HeaderMap, body: Bytes) -> Response {
+    let based_on = Some(text(&headers, "x-based-on")).filter(|v| !v.is_empty());
     // Nothing takes the place of a notebook that the card may read again later.
     let Ok(found) = owner.notebook() else { return say(StatusCode::SERVICE_UNAVAILABLE, "", vec![]) };
     let status = match notebook::may_replace(found.into_option().as_deref(), based_on, &body) {

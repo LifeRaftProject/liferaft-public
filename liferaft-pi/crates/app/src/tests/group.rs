@@ -8,6 +8,7 @@ use liferaft_core::lang::Lang;
 async fn the_owner_asks_a_group_and_sees_who_needs_help() {
     let (raft, usb) = raft_with_a_radio();
     let (cookie, key) = raft.sign_in(PASSWORD).await.unwrap();
+    enable_incident(&raft, &cookie, &key).await;
     let see = async |path: &str| text(raft.see(path, &cookie).await).await;
     let until = async |path: &str, what: &str| {
         for _ in 0..2000 {

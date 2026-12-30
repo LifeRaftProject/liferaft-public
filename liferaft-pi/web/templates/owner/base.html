@@ -31,9 +31,9 @@
     <nav class="rail-links" aria-label="Operations">
       <a class="rail-link" href="/"{% if tab == "now" %} aria-current="page"{% endif %}><span>{{ icon("home") }} Home</span></a>
       <a class="rail-link" href="/mode"{% if tab == "mode" %} aria-current="page"{% endif %}><span>{{ icon("mode") }} Mode</span></a>
-      <a class="rail-link" href="/incident"{% if tab == "incident" %} aria-current="page"{% endif %}><span>{{ icon("incident") }} Incident Desk</span></a>
+{% if incident_enabled %}      <a class="rail-link" href="/incident"{% if tab == "incident" %} aria-current="page"{% endif %}><span>{{ icon("incident") }} Incident Desk</span></a>{% endif %}
       <a class="rail-link" href="/checklists"{% if tab == "checklists" %} aria-current="page"{% endif %}><span>{{ icon("list") }} Checklists</span></a>
-      <a class="rail-link" href="/supplies"{% if tab == "supplies" %} aria-current="page"{% endif %}><span>{{ icon("supplies") }} Supplies</span></a>
+{% if inventory_manual %}      <a class="rail-link" href="/supplies"{% if tab == "supplies" %} aria-current="page"{% endif %}><span>{{ icon("supplies") }} Supplies</span></a>{% endif %}
       <a class="rail-link" href="/messages"{% if tab == "messages" %} aria-current="page"{% endif %}><span>{{ icon("chat") }} Messages</span>{% if unread %}<b class="rail-badge">{{ unread }}</b>{% endif %}</a>
       <a class="rail-link" href="/radios"{% if tab == "radios" %} aria-current="page"{% endif %}><span>{{ icon("radio") }} LoRa Radios</span></a>
       <a class="rail-link" href="/radios/phone"><span>{{ icon("phone") }} Connect a Phone</span></a>
@@ -76,10 +76,10 @@
       <a href="/mode" aria-current="page">{{ icon("mode") }} Mode</a>
     </nav>
     {% elif group == "incident" %}
-    <nav class="subnav" aria-label="Incident, checklists and supplies">
-      <a href="/incident"{% if tab == "incident" %} aria-current="page"{% endif %}>{{ icon("incident") }} Incident Desk</a>
+    <nav class="subnav" aria-label="{% if incident_enabled %}Incident, {% endif %}checklists{% if inventory_manual %} and supplies{% endif %}">
+{% if incident_enabled %}      <a href="/incident"{% if tab == "incident" %} aria-current="page"{% endif %}>{{ icon("incident") }} Incident Desk</a>{% endif %}
       <a href="/checklists"{% if tab == "checklists" %} aria-current="page"{% endif %}>{{ icon("list") }} Checklists</a>
-      <a href="/supplies"{% if tab == "supplies" %} aria-current="page"{% endif %}>{{ icon("supplies") }} Supplies</a>
+{% if inventory_manual %}      <a href="/supplies"{% if tab == "supplies" %} aria-current="page"{% endif %}>{{ icon("supplies") }} Supplies</a>{% endif %}
     </nav>
     {% elif group == "comms" %}
     <nav class="subnav" aria-label="Communications sections">
@@ -120,7 +120,7 @@
 <div class="harbor-dock-wrap">
   <nav class="harbor-dock" aria-label="Dashboard">
     <a class="dock-tab" href="/"{% if group == "home" %} aria-current="page"{% endif %}>{{ icon("home") }}<span>Home</span></a>
-    <a class="dock-tab" href="/incident"{% if group == "incident" %} aria-current="page"{% endif %}>{{ icon("incident") }}<span>Incident</span></a>
+    <a class="dock-tab" href="/checklists"{% if group == "incident" %} aria-current="page"{% endif %}>{{ icon("list") }}<span>Guides</span></a>
     <a class="dock-tab" href="/messages"{% if group == "comms" %} aria-current="page"{% endif %}>{{ icon("chat") }}<span>Comms</span>{% if unread %}<b class="nav-pill-badge">{{ unread }}</b>{% endif %}</a>
     <a class="dock-tab" href="/share"{% if group == "share" %} aria-current="page"{% endif %}>{{ icon("share") }}<span>Share</span>{% if net is defined and net and net.guest %}<b class="nav-pill-badge">ON</b>{% endif %}</a>
     <a class="dock-tab" href="/hub"{% if group == "hub" %} aria-current="page"{% endif %}>{{ icon("hub") }}<span>Hub</span></a>

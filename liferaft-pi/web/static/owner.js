@@ -243,20 +243,67 @@ if (add) {
 const start = document.querySelector(".start");
 if (start) start.password.addEventListener("input", () => { start.mode.value = "password"; });
 
-// The share list: tick a whole group, and see how much is chosen.
+// The share list: guide toggles act on exact editions, never on other topics.
 const share = document.getElementById("share");
 if (share) {
-  const boxes = (root) => all("[name=item]", root);
-  const count = () => {
-    for (const g of all("[data-group]", share)) g.querySelector("[data-tally]").textContent = `${boxes(g).filter((b) => b.checked).length} of ${boxes(g).length} shared`;
-    const n = boxes(share).filter((b) => b.checked).length;
-    share.querySelector("[data-count]").textContent = `${n} of ${boxes(share).length} files ticked`;
+  const boxes = root => all("[name=item]", root);
+  const language = share.querySelector("select[data-language]");
+  const scoped = row => boxes(row).filter(b => !row.hasAttribute("data-guide") || !language.value || b.dataset.language === language.value);
+  const set = (row, checked) => {
+    for (const box of scoped(row)) if (!checked || !box.hasAttribute("data-review")) box.checked = checked;
   };
+  const count = () => {
+    for (const g of all("[data-group]", share)) {
+      const rows = all("[data-row]", g);
+      let full = 0, partial = 0;
+      for (const row of rows) {
+        const editions = boxes(row), n = editions.filter(b => b.checked).length;
+        if (n === editions.length) full++;
+        else if (n) partial++;
+        const toggle = row.querySelector("[data-topic-toggle]");
+        if (toggle) {
+          const visible = scoped(row), selected = visible.filter(b => b.checked).length;
+          const eligible = visible.filter(b => !b.hasAttribute("data-review"));
+          const pending = visible.length - eligible.length;
+          const detail = pending ? ` · ${eligible.filter(b => b.checked).length} of ${eligible.length} eligible ticked · ${pending} for individual review` : "";
+          toggle.checked = visible.length > 0 && selected === visible.length;
+          toggle.indeterminate = selected > 0 && selected < visible.length;
+          toggle.disabled = !eligible.length;
+          row.querySelector("[data-topic-status]").textContent = visible.length
+            ? `${selected} of ${visible.length} in chosen languages${detail} · ${n} of ${editions.length} total ticked`
+            : `No edition in chosen language · ${n} of ${editions.length} total ticked`;
+          row.querySelector("[data-edition-status]").textContent = `${n} of ${editions.length} ticked`;
+        }
+      }
+      g.querySelector("[data-tally]").textContent = `${full} fully ticked · ${partial} partial of ${rows.length} ${g.dataset.label}`;
+    }
+    const n = boxes(share).filter(b => b.checked).length;
+    share.querySelector("[data-count]").textContent = `${n} of ${boxes(share).length} files or editions ticked`;
+  };
+  share.querySelector("[data-language-controls]").hidden = !all("[data-guide]", share).length;
   for (const p of all("[data-all]", share)) p.hidden = false;
-  share.addEventListener("click", (e) => {
+  for (const row of all("[data-guide]", share)) {
+    row.querySelector("[data-topic-control]").hidden = false;
+    row.querySelector("[data-fallback-title]").hidden = true;
+    row.querySelector("[data-editions]").open = false;
+  }
+  share.addEventListener("click", e => {
     const b = e.target.closest("[data-set]");
-    if (b) { for (const box of boxes(b.closest("[data-group]"))) box.checked = !!b.dataset.set; count(); }
+    if (b) {
+      for (const row of all("[data-row]", b.closest("[data-group]"))) set(row, !!b.dataset.set);
+      count();
+    }
   });
-  share.addEventListener("change", count);
+  share.addEventListener("change", e => {
+    if (e.target.hasAttribute("data-topic-toggle")) {
+      // A mixed native checkbox becomes checked on click, even when the
+      // only unchecked editions need individual approval.
+      const row = e.target.closest("[data-row]");
+      const eligible = scoped(row).filter(b => !b.hasAttribute("data-review"));
+      const tick = eligible.some(b => !b.checked);
+      for (const box of eligible) box.checked = tick;
+    }
+    count();
+  });
   count();
 }

@@ -1,0 +1,53 @@
+{% extends "owner/base.html" %}
+{% block title %}Prepare offline resources{% endblock %}
+{% block main %}
+<p><a href="/library">Library</a>{% if source %} · <a href="/library/prepare">Choose another resource</a>{% endif %}</p>
+{% if not source %}
+<h1>What do you want to add?</h1>
+<p class="lead">Choose a resource to see how to prepare it. Nothing downloads or changes when you look.</p>
+<ul class="rows">
+<li><a class="row" href="/library/prepare?source=maps"><span><b>Street maps</b><small>Plan an area and check local Protomaps files</small></span></a></li>
+<li><a class="row" href="/library/prepare?source=kiwix"><span><b>Offline websites</b><small>Prepare a Kiwix ZIM archive</small></span></a></li>
+<li><a class="row" href="/library/prepare?source=kolibri"><span><b>Lessons</b><small>Use Kolibri on a separate installation</small></span></a></li>
+<li><a class="row" href="/library/prepare?source=notes"><span><b>Your notes</b><small>Bring a PDF copy to the hub</small></span></a></li>
+</ul>
+{% elif source == "kolibri" %}
+<h1>Kolibri lessons</h1>
+<p>Open Kolibri separately. This hub cannot import or update a Kolibri channel.</p>
+<p>In Kolibri, choose a channel you have permission to use, check the space required and import the lessons. Disconnect from the internet and open a lesson on a learner device.</p>
+{% else %}
+{% if source == "maps" %}
+<h1>Street maps</h1>
+<p><a class="button" href="/setup/plans">Plan an area</a></p>
+<p>Use the approximate bounds to prepare a regional Protomaps PMTiles extract on a computer. Check its size and license. Keep the old copy and build a matching place index before switching files.</p>
+<p>Maps use the hub’s maps folder. The document upload form cannot add them. <a href="/setup">Review map setup</a></p>
+{% elif source == "kiwix" %}
+<h1>Kiwix websites</h1>
+<p>While online, choose a ZIM at library.kiwix.org. Check its language, edition, size and sharing rights. Save it on your device.</p>
+{% else %}
+<h1>Your notes</h1>
+<p>Export a PDF from your notes app. Remove private details, check the pages offline and keep the editable original. Later edits will need a new export.</p>
+{% endif %}
+{% if source != "notes" %}
+<h2>Last library scan</h2>
+{% if rows %}
+<ul class="rows">
+{% for row in rows %}
+<li><span class="row"><span><bdi>{{ row.file }}</bdi><small>{{ row.size }} · {% if row.selected %}Selected for guests{% else %}Outside guest selection{% endif %}</small>{% if row.note %}<small>{{ row.note }}</small>{% endif %}</span></span></li>
+{% endfor %}
+</ul>
+{% elif source == "maps" %}<p>No maps listed.</p>
+{% else %}<p>No ZIM archives listed.</p>{% endif %}
+{% endif %}
+{% if source != "maps" %}
+<p><a class="button" href="/library/own">Check space and add privately</a></p>
+<p>Compare the size with free space. Enter the publisher’s SHA-256 if available. Without it, the source copy remains unverified.</p>
+{% endif %}
+<h2>Check before relying on it</h2>
+<p>Review all choices in <a href="/share">What Guests See</a> before saving. Test on guest Wi-Fi with internet access off.</p>
+{% if source == "maps" %}<p>Try a street near each edge of your area. File bounds alone cannot confirm coverage.</p>
+{% elif source == "kiwix" %}<p>A listing cannot confirm reader availability. In guest Books, follow the archive link and open an article. If there is no link, check the hub’s Kiwix reader.</p>
+{% else %}<p>Open the PDF and check that all pages are readable.</p>{% endif %}
+{% endif %}
+<p class="fine"><b>Updates are manual.</b> Keep the working edition until you have tested its replacement. Library file checks do not fetch new editions.</p>
+{% endblock %}

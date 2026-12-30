@@ -945,3 +945,217 @@ async fn plan_file_links_are_private_digest_bound_and_counted_once() {
     let guest = raft.page("/en/").await;
     assert!(!guest.contains("Aster Loop") && !guest.contains(&digest));
 }
+
+#[tokio::test]
+async fn share_keeps_individual_editions_and_explicit_save() {
+    let raft = raft_by(
+        1,
+        radios,
+        |device| {
+            let root = device.parent().unwrap();
+            write(&root.join("docs/water-vi.pdf"), "%PDF-1.7 fictional water guide");
+            write(&root.join("text/water-vi.txt"), "Fictional translated guide");
+            Setup::without_updates(device)
+        },
+        nowhere,
+    );
+    let (cookie, key) = raft.sign_in(PASSWORD).await.unwrap();
+    let selected: shelf::Selection = ["water-es".into()].into();
+    raft.hub.publish(selected.clone()).unwrap();
+    let page = see(&raft, "/share", &cookie).await;
+    let row = page
+        .split("<li data-row data-guide>")
+        .filter_map(|part| part.split_once("</li>").map(|(row, _)| row))
+        .find(|row| row.contains("value=\"water-en\""))
+        .unwrap();
+    assert!(row.contains("name=\"item\" value=\"water-en\" data-language=\"en\""));
+    assert!(!row.contains("name=\"item\" value=\"water-en\" data-language=\"en\" checked"));
+    assert!(row.contains("name=\"item\" value=\"water-es\" data-language=\"es\" checked"));
+    assert!(row.contains("name=\"item\" value=\"water-vi\" data-language=\"vi\""));
+    assert!(!page.contains("<b>Other languages</b>"));
+    assert!(page.contains("data-topic-toggle") && page.contains("data-language-controls"));
+    assert_eq!(page.matches("id=\"share-language\"").count(), 1);
+    assert!(page.contains("<div hidden data-language-controls>"));
+    assert!(row.contains("<details open data-editions>") && row.contains("hidden data-topic-control"));
+    let checked: Vec<_> = page
+        .split("<input ")
+        .skip(1)
+        .filter_map(|i| i.split_once('>').map(|(i, _)| i))
+        .filter(|i| i.contains("name=\"item\"") && i.contains(" checked"))
+        .collect();
+    assert_eq!(checked.len(), 1);
+    assert!(checked[0].contains("value=\"water-es\""));
+    assert!(!page.contains("value=\"food-es\""));
+    assert_eq!(raft.get("/file/water-en").await.status(), StatusCode::NOT_FOUND);
+    assert_eq!(raft.get("/file/water-es").await.status(), StatusCode::OK);
+    assert!(page.contains("partial") && page.contains("data-editions"));
+    assert_eq!(raft.hub.lock().saved.selection, selected);
+    let k = ("key", key.as_str());
+    assert_eq!(
+        location(&raft.send("/share", &cookie, &[k, ("rev", revision(&page)), ("item", "water-es")]).await),
+        "/share?done=shared"
+    );
+    assert_eq!(raft.hub.lock().saved.selection, selected);
+    let page = see(&raft, "/share", &cookie).await;
+    assert_eq!(location(&raft.send("/share", &cookie, &[k, ("rev", revision(&page))]).await), "/share?done=shared");
+    assert!(raft.hub.lock().saved.selection.is_empty());
+
+    raft.hub.publish(["water-es".to_string()].into()).unwrap();
+    raft.hub.lock().saved.selection.insert("fictional-unavailable".into());
+    let page = see(&raft, "/share", &cookie).await;
+    assert!(page.contains("Some saved choices are unavailable."));
+    assert!(page.contains("name=\"withdraw\" value=\"fictional-unavailable\" required"));
+    assert!(page.contains("<button>Save what guests see</button>"));
+    let fields = [k, ("rev", revision(&page)), ("item", "water-en"), ("withdraw", "fictional-unavailable")];
+    let shelf = || std::fs::read_link(raft.dir.path().join("share/current")).unwrap();
+    let before = shelf();
+    assert_eq!(location(&raft.send("/share", &cookie, &fields[..3]).await), "/share?problem=changed");
+    let mut wrong = fields;
+    wrong[3].1 = "fictional-other";
+    assert_eq!(location(&raft.send("/share", &cookie, &wrong).await), "/share?problem=changed");
+    assert_eq!(shelf(), before);
+    assert_eq!(raft.get("/file/water-es").await.status(), StatusCode::OK);
+    assert!(raft.hub.lock().saved.selection.contains("fictional-unavailable"));
+    assert_eq!(raft.get("/file/water-en").await.status(), StatusCode::NOT_FOUND);
+    assert_eq!(location(&raft.send("/share", &cookie, &fields).await), "/share?done=shared");
+    assert_eq!(raft.hub.lock().saved.selection, ["water-en".to_string()].into());
+    assert_eq!(raft.get("/file/water-en").await.status(), StatusCode::OK);
+    assert_eq!(raft.get("/file/water-es").await.status(), StatusCode::NOT_FOUND);
+    assert_eq!(location(&raft.send("/share", &cookie, &fields).await), "/share?problem=changed");
+    assert!(!raft.page("/en/").await.contains("fictional-unavailable"));
+}
+
+#[tokio::test]
+async fn plan_bridge_preserves_legacy_and_keeps_identified_areas_private() {
+    use sha2::{Digest, Sha256};
+    let raft = new_hub();
+    let (cookie, key) = raft.sign_in(PASSWORD).await.unwrap();
+    let url = "/setup/plans";
+    let k = ("key", key.as_str());
+    let root = raft.dir.path();
+    let path = root.join("state/area-plans.json");
+    let map = root.join("maps/ohio-region.pmtiles");
+    let bytes = std::fs::read(&map).unwrap();
+    let link = serde_json::json!({"file":"ohio-region.pmtiles","bytes":bytes.len(),"digest":liferaft_core::hex(&Sha256::digest(&bytes))});
+    let plan =
+        |name: &str| serde_json::json!({"name":name,"lat":446125,"lon":-323456,"radius":10,"unit":"mi","link":link});
+    let legacy = serde_json::json!({"revision":8,"plans":[plan("NYC fixture"),plan("Arlington fixture")]});
+    keep::save_json(&path, &legacy, true).unwrap();
+    let read = || keep::load_current_json::<serde_json::Value>(&path).unwrap().unwrap();
+    let before = || {
+        (
+            std::fs::read(root.join("state/hub.json")).unwrap(),
+            std::fs::read_link(root.join("share/current")).unwrap(),
+            std::fs::read(&map).unwrap(),
+        )
+    };
+    let other = before();
+    let post = async |fields: &[(&str, &str)]| raft.send(url, &cookie, fields).await;
+    let original = std::fs::read(&path).unwrap();
+    let page = see(&raft, url, &cookie).await;
+    assert!(page.contains("Stable area IDs are unavailable") && !page.contains("Update saved plans"));
+    let upgrade = [k, ("action", "upgrade"), ("rev", "8"), ("slot", "2")];
+    assert!(closed(&raft.send(url, "", &upgrade).await));
+    assert_eq!(location(&post(&upgrade[1..]).await), "/setup?problem=form");
+    assert_eq!(read(), legacy);
+    assert!(text(post(&upgrade).await).await.contains("Plans changed"));
+    let mut edit = [
+        k,
+        ("action", "preview"),
+        ("rev", "8"),
+        ("slot", "0"),
+        ("name", "Revised"),
+        ("center", "44.6125,-32.3456"),
+        ("radius", "10"),
+        ("unit", "mi"),
+    ];
+    assert!(text(post(&edit).await).await.contains("Save private plan"));
+    edit[1].1 = "save";
+    edit[6].1 = "0";
+    assert!(text(post(&edit).await).await.contains("whole radius"));
+    edit[6].1 = "10";
+    edit[2].1 = "7";
+    assert!(text(post(&edit).await).await.contains("Plans changed"));
+    assert_eq!(std::fs::read(&path).unwrap(), original);
+    edit[2].1 = "8";
+    assert_eq!(location(&post(&edit).await), url);
+    let mut expected = legacy.clone();
+    expected["revision"] = 9.into();
+    expected["plans"][0]["name"] = "Revised".into();
+    assert_eq!(read(), expected);
+    // A separate, already upgraded record. This release has no conversion path.
+    let mut one = legacy.clone();
+    one["revision"] = 9.into();
+    one["schema"] = 1.into();
+    for (i, p) in one["plans"].as_array_mut().unwrap().iter_mut().enumerate() {
+        p["id"] = format!("{:032x}", i + 1).into();
+        p["generation"] = 1.into();
+    }
+    keep::save_json(&path, &one, true).unwrap();
+    assert!(!see(&raft, url, &cookie).await.contains("Stable area IDs are unavailable"));
+    let a = &one["plans"][0];
+    let b = &one["plans"][1];
+    assert_ne!(a["id"], b["id"]);
+    for row in [a, b] {
+        assert_eq!(row["id"].as_str().unwrap().len(), 32);
+        assert_eq!(row["generation"], 1);
+        assert_eq!(row["link"], link);
+    }
+    assert!(text(post(&upgrade).await).await.contains("Plans changed"));
+    assert_eq!(read(), one);
+    let mut save = [
+        k,
+        ("action", "save"),
+        ("rev", "9"),
+        ("slot", "0"),
+        ("name", "NYC revised"),
+        ("center", "44.6125,-32.3456"),
+        ("radius", "10"),
+        ("unit", "mi"),
+    ];
+    let mut forged = save.to_vec();
+    forged.push(("jurisdiction", "forged"));
+    assert_eq!(location(&post(&forged).await), "/setup?problem=form");
+    assert_eq!(location(&post(&save).await), url);
+    let renamed = read();
+    let mut expected = a.clone();
+    expected["name"] = "NYC revised".into();
+    assert_eq!(renamed["plans"][0], expected);
+    assert_eq!(&renamed["plans"][1], b);
+    let copy = text(post(&[k, ("action", "clone"), ("rev", "10"), ("slot", "0")]).await).await;
+    assert!(copy.contains("Give this copy a new name") && copy.contains("value=\"44.6125, -32.3456\""));
+    assert_eq!(value(&copy, "slot"), "2");
+    assert_eq!(read(), renamed);
+    save[2].1 = "10";
+    save[3].1 = "2";
+    save[4].1 = "NYC copy";
+    assert_eq!(location(&post(&save).await), url);
+    let copied = read();
+    let c = &copied["plans"][2];
+    assert_ne!(c["id"], a["id"]);
+    assert_ne!(c["id"], b["id"]);
+    assert_eq!(c["generation"], 1);
+    assert!(c.get("link").is_none());
+    save[2].1 = "11";
+    save[3].1 = "0";
+    save[4].1 = "NYC revised";
+    save[6].1 = "15";
+    assert_eq!(location(&post(&save).await), url);
+    let moved = read();
+    assert_eq!(moved["plans"][0]["id"], a["id"]);
+    assert_eq!(moved["plans"][0]["generation"], 2);
+    assert!(moved["plans"][0].get("link").is_none());
+    assert_eq!(&moved["plans"][1], b);
+    assert_eq!(&moved["plans"][2], c);
+    assert_eq!(location(&post(&[k, ("action", "delete"), ("rev", "12"), ("slot", "0")]).await), url);
+    assert!(text(post(&save).await).await.contains("Plans changed"));
+    assert_eq!(read()["plans"], serde_json::json!([b, c]));
+    for path in [url, "/state/area-plans.json"] {
+        assert_eq!(raft.get(path).await.status(), StatusCode::NOT_FOUND);
+    }
+    for path in ["/en/", "/en/map", "/en/search?q=Arlington"] {
+        let page = raft.page(path).await;
+        assert!(!page.contains("Arlington fixture") && !page.contains(b["id"].as_str().unwrap()));
+    }
+    assert_eq!(before(), other);
+}

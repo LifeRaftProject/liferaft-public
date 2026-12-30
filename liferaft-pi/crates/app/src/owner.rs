@@ -252,7 +252,14 @@ impl Owner {
             table.iter().find(|(c, _)| c == code).map(|(_, t)| *t)
         };
         let site = self.hub.site();
+        let (inventory_source, inventory_revision) = self.hub.inventory.view();
+        let (incident_enabled, incident_revision) = self.hub.incident.view();
         let base = context! {
+            incident_enabled,
+            incident_revision,
+            inventory_manual => inventory_source == crate::hub::supply_module::Source::Manual,
+            inventory_external => inventory_source == crate::hub::supply_module::Source::External,
+            inventory_revision,
             static => web::static_base(),
             key => who.map(|w| w.form_key.clone()),
             must_change => who.is_some_and(|w| w.must_change),
@@ -630,34 +637,57 @@ fn selection_mark(selection: &Selection) -> String {
 }
 
 async fn share(State(owner): App, axum::Extension(who): Who, Query(q): Query<Fields>) -> Response {
-    let hub = &owner.hub;
-    let (library, site) = (hub.library(), hub.site());
-    let (selection, pending) = {
-        let inner = hub.lock();
-        (inner.saved.selection.clone(), inner.saved.pending_selection.clone())
+    let hub = Arc::clone(&owner.hub);
+    let Ok((library, site, selection, pending)) = tokio::task::spawn_blocking(move || hub.share_snapshot()).await else {
+        return web::redirect("/");
     };
+    // A document's id is shared across its language editions. The catalog's
+    // Other languages group is a display choice, not a different document.
+    let guide_group = |i: &Item| {
+        if i.kind == Kind::Document {
+            site.content.document(&i.id).map_or(i.group, |d| d.group)
+        } else {
+            i.group
+        }
+    };
+    let mut languages = BTreeMap::new();
+    for i in library.catalog.iter().filter(|i| i.kind == Kind::Document) {
+        languages.insert(i.language.as_str(), edition(i));
+    }
+    let has_other_languages = languages.keys().any(|code| !matches!(*code, "en" | "es"));
+    let languages: Vec<Value> = languages.into_iter().map(|(code, name)| context! { code, name, primary => matches!(code, "en" | "es") }).collect();
+    // An unavailable active choice is not silently dropped by a form that
+    // cannot represent it. Pending choices remain separate from selections.
+    let unlisted: Vec<_> = selection.iter().filter(|key| library.catalog.get(key).is_none()).cloned().collect();
     let groups: Vec<Value> = Group::ALL
         .into_iter()
         .filter_map(|group| {
-            let items: Vec<&Item> = library.catalog.iter().filter(|i| i.group == group).collect();
-            let mut docs: BTreeMap<&str, (&str, Vec<Value>)> = BTreeMap::new();
+            let items: Vec<&Item> = library.catalog.iter().filter(|i| guide_group(i) == group).collect();
+            let mut docs: BTreeMap<(bool, &str), (&str, Vec<Value>, usize)> = BTreeMap::new();
             for i in &items {
                 let on = selection.contains(&i.key);
-                let row = docs.entry(&i.id).or_insert((&i.title.en, vec![]));
-                row.1.push(context! { key => &i.key, name => edition(i), size => web::size(i.bytes), on, review => pending.contains(liferaft_core::catalog::app_family(&i.key)) });
+                let row = docs.entry((i.kind == Kind::Document, i.id.as_str())).or_insert((&i.title.en, vec![], 0));
+                row.1.push(context! { key => &i.key, name => edition(i), language => &i.language, size => web::size(i.bytes), on, review => pending.contains(liferaft_core::catalog::app_family(&i.key)) });
+                if on { row.2 += 1; }
             }
             let mut docs: Vec<_> = docs.into_iter().collect();
             // In the order of the library file, which puts the main guides first.
             // The street maps aren't in there, and come before the others.
             let place = |id: &str| site.content.library.documents.iter().position(|d| d.id == id);
-            docs.sort_by_key(|(id, _)| place(id).map_or(0, |n| n + 1));
+            docs.sort_by_key(|((_, id), _)| place(id).map_or(0, |n| n + 1));
             let note = |id: &str| site.content.app(id).filter(|_| group == Group::Apps).map(|a| &a.owner);
+            let full = docs.iter().filter(|(_, (_, editions, on))| *on == editions.len()).count();
+            let partial = docs.iter().filter(|(_, (_, editions, on))| *on > 0 && *on < editions.len()).count();
+            let total = docs.len();
+            let label = if docs.iter().all(|((guide, _), _)| *guide) { "topics" } else { "entries" };
             let docs: Vec<Value> = docs
                 .into_iter()
-                .map(|(id, (title, editions))| context! { title, note => note(id), editions })
+                .map(|((guide, id), (title, editions, on))| {
+                    let total = editions.len();
+                    context! { title, note => note(id), guide, editions, on, total }
+                })
                 .collect();
-            let on = items.iter().filter(|i| selection.contains(&i.key)).count();
-            (!items.is_empty()).then(|| context! { name => group_name(group), apps => group == Group::Apps, docs, on, total => items.len() })
+            (!items.is_empty()).then(|| context! { name => group_name(group), apps => group == Group::Apps, docs, full, partial, total, label })
         })
         .collect();
     owner.page(
@@ -665,7 +695,7 @@ async fn share(State(owner): App, axum::Extension(who): Who, Query(q): Query<Fie
         "share",
         "owner/share.html",
         Some(&q),
-        context! { groups, rev => selection_mark(&selection), guest_link => &owner.guest_link, pending => pending.len() },
+        context! { groups, languages, has_other_languages, unlisted, rev => selection_mark(&selection), guest_link => &owner.guest_link, pending => pending.len() },
     )
 }
 
@@ -676,8 +706,17 @@ async fn save_share(State(owner): App, axum::Extension(who): Who, Form(fields): 
     let hub = Arc::clone(&owner.hub);
     let rev = field(&fields, "rev").to_owned();
     let selection: Selection = fields.iter().filter(|(k, _)| k == "item").map(|(_, v)| v.clone()).collect();
+    let withdraw: Selection = fields.iter().filter(|(k, _)| k == "withdraw").map(|(_, v)| v.clone()).collect();
+    if !selection.is_disjoint(&withdraw) {
+        return web::redirect("/share?problem=changed");
+    }
     let saved = tokio::task::spawn_blocking(move || {
-        hub.publish_if_current(selection, |current| selection_mark(current) == rev)
+        hub.publish_if_current(selection, |current| {
+            // Recheck the exact unavailable set after acquiring the publication lock.
+            let library = hub.library();
+            selection_mark(current) == rev
+                && current.iter().filter(|key| library.catalog.get(key).is_none()).eq(withdraw.iter())
+        })
     });
     match saved.await {
         Ok(Ok(true)) => web::redirect("/share?done=shared"),

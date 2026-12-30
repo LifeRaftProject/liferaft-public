@@ -171,7 +171,11 @@ impl Library {
     }
 }
 
+pub(crate) mod incident_module;
+pub(crate) mod supply_module;
+
 pub struct Hub {
+    pub(crate) incident: incident_module::Gate,
     texts: Texts,
     folders: Folders,
     library: RwLock<Arc<Library>>,
@@ -181,6 +185,7 @@ pub struct Hub {
     pub line: Line,
     store: Store,
     /// What the owner keeps at home.
+    pub(crate) inventory: supply_module::Gate,
     supplies: Mutex<Supplies>,
     /// Whether the card still has everything as it was.
     pub check: Checker,
@@ -445,6 +450,8 @@ impl Hub {
             library: RwLock::new(Arc::new(library)),
             own: own.map(Mutex::new),
             folders,
+            incident: incident_module::Gate::open(&places.state),
+            inventory: supply_module::Gate::open(&places.state),
             places,
             line,
             store,
@@ -806,6 +813,16 @@ impl Hub {
         self.require_readable_state()?;
         let _one = self.publishing.lock();
         self.publish_locked(selection)
+    }
+
+    /// A rescan can replace the catalog and move choices to pending review.
+    /// Take the form's complete snapshot on one side of that change.
+    pub fn share_snapshot(&self) -> (Arc<Library>, Arc<Site>, Selection, Selection) {
+        let _one = self.publishing.lock();
+        let library = self.library();
+        let site = self.site();
+        let inner = self.lock();
+        (library, site, inner.saved.selection.clone(), inner.saved.pending_selection.clone())
     }
 
     /// Check the Share form after its worker acquires the same lock as setup.

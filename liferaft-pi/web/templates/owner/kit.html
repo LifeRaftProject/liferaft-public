@@ -1,0 +1,11 @@
+{% extends "owner/base.html" %}
+{% block title %}Plan offline resources{% endblock %}
+{% block head %}<link rel="stylesheet" href="{{ static }}/kit.css">{% endblock %}
+{% block main %}
+<h1>Plan offline resources</h1>
+<p>Private draft for this Hub. Leaving the page clears your choices. Nothing downloads, updates or changes guest access.</p>
+<div id="kit"><p role="status">Planning needs local resource information and JavaScript.</p></div>
+<p class="fine">To change saved areas, open <a href="/setup/plans">Private map plans</a>. Review guest access separately.</p>
+<script type="application/json" id="kit-data">{{ kit | tojson }}</script>
+<script src="{{ static }}/kit.js" defer></script>
+{% endblock %}

@@ -23,7 +23,7 @@
 <dt>Dates</dt><dd{% if past %} class="look"{% endif %}>{% if past %}{{ past }} past {% if past == 1 %}its{% else %}their{% endif %} date{% if soon %}, and {{ soon }} within 60 days{% endif %}.{% elif soon %}{{ soon }} within 60 days.{% else %}Nothing runs out within 60 days.{% endif %}</dd>
 </dl>
 {% endif %}
-<form method="post" action="/supplies/people" class="find"><input type="hidden" name="key" value="{{ key }}">
+<form method="post" action="/supplies/people" class="find"><input type="hidden" name="key" value="{{ key }}"><input type="hidden" name="inventory_revision" value="{{ inventory_revision }}">
 <label for="people">For how many people</label>
 <div><input id="people" name="people" type="number" min="1" max="999" value="{% if people %}{{ people }}{% endif %}" required><button class="quiet">Save</button></div></form>
 <p class="fine">Counted with {% if metric %}4 liters (about one gallon){% else %}one gallon{% endif %} of water for each person and day, {{ cited(advice.water) }}, and with three meals a day.</p>
@@ -34,16 +34,16 @@
 {% for i in g["items"] %}<li id="i{{ i.id }}"><b>{{ i.name }}</b><br>
 {% if i.amount == "0" %}None left{% else %}{{ i.amount }}{% if i.unit %} {{ i.unit }}{% endif %}{% endif %}{% if i.place %}, {{ i.place }}{% endif %}{% if i.until %}, {% if i.past %}<strong>past its date, {{ i.until }}</strong>{% elif i.soon %}<strong>good until {{ i.until }}</strong>{% else %}good until {{ i.until }}{% endif %}{% endif %}
 <details><summary>Change</summary>
-<form class="buttons small" method="post" action="/supplies/count"><input type="hidden" name="key" value="{{ key }}"><input type="hidden" name="id" value="{{ i.id }}"><button class="quiet" name="by" value="-1">One less</button> <button class="quiet" name="by" value="1">One more</button></form>
-<form method="post" action="/supplies/change"><input type="hidden" name="key" value="{{ key }}"><input type="hidden" name="id" value="{{ i.id }}">
+<form class="buttons small" method="post" action="/supplies/count"><input type="hidden" name="key" value="{{ key }}"><input type="hidden" name="inventory_revision" value="{{ inventory_revision }}"><input type="hidden" name="id" value="{{ i.id }}"><button class="quiet" name="by" value="-1">One less</button> <button class="quiet" name="by" value="1">One more</button></form>
+<form method="post" action="/supplies/change"><input type="hidden" name="key" value="{{ key }}"><input type="hidden" name="inventory_revision" value="{{ inventory_revision }}"><input type="hidden" name="id" value="{{ i.id }}">
 {{ fields({"name": i.name, "amount": i.amount, "unit": i.unit, "until": i.day or "", "kind": i.kind, "place": i.place}) }}
 <button>Save</button></form>
-<form method="post" action="/supplies/remove"><input type="hidden" name="key" value="{{ key }}"><input type="hidden" name="id" value="{{ i.id }}"><button class="quiet">Take it off the list</button></form>
+<form method="post" action="/supplies/remove"><input type="hidden" name="key" value="{{ key }}"><input type="hidden" name="inventory_revision" value="{{ inventory_revision }}"><input type="hidden" name="id" value="{{ i.id }}"><button class="quiet">Take it off the list</button></form>
 </details></li>
 {% endfor %}</ul>
 {% endfor %}
 
-<form class="card" id="new" method="post" action="/supplies"><input type="hidden" name="key" value="{{ key }}">
+<form class="card" id="new" method="post" action="/supplies"><input type="hidden" name="key" value="{{ key }}"><input type="hidden" name="inventory_revision" value="{{ inventory_revision }}">
 <h2>Add something</h2>
 {{ fields(f if typed else {"name": "", "amount": "", "unit": "", "until": "", "kind": "food", "place": ""}) }}
 <button>Add it</button>
@@ -56,7 +56,7 @@
 {% if groups %}
 <h2>Going through it</h2>
 <p>{% if looked %}You last went through the list on {{ looked }}.{% if look %} <b>That is more than half a year ago.</b>{% endif %}{% endif %} {{ advice.dates }}</p>
-<div class="buttons"><form method="post" action="/supplies/looked"><input type="hidden" name="key" value="{{ key }}"><button class="quiet">I went through it today</button></form> <button type="button" class="quiet" data-print>Print the list</button></div>
+<div class="buttons"><form method="post" action="/supplies/looked"><input type="hidden" name="key" value="{{ key }}"><input type="hidden" name="inventory_revision" value="{{ inventory_revision }}"><button class="quiet">I went through it today</button></form> <button type="button" class="quiet" data-print>Print the list</button></div>
 <section class="paper only-paper">
 <h1>Supplies, {{ today }}</h1>
 {% for g in groups %}<h2>{{ g.name }}</h2><table>{% for i in g["items"] %}<tr><td class="tick"></td><td>{{ i.name }}</td><td>{{ i.amount }} {{ i.unit }}</td><td>{{ i.place }}</td><td>{% if i.until %}{{ i.until }}{% endif %}</td></tr>{% endfor %}</table>{% endfor %}
