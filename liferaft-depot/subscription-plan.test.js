@@ -196,6 +196,17 @@ test('pause, restore, rollback and revision conflicts never authorize stale work
   assert.equal(accepted.plan(env(due + hour), observation(kiwix, 1, due + hour)).state, 'rollback');
 });
 
+test('staging timeout takes precedence when offline at the deadline', () => {
+  for (const [offset, state, failures] of [[-1, 'offline', 0], [0, 'timeout', 1]]) {
+    const s = enabled(map);
+    const { pending } = s.plan(env(), observation(map));
+    const result = s.plan({ ...env(pending.deadline + offset), online: false });
+    assert.equal(result.state, state);
+    assert.equal(result.pending, null);
+    assert.equal(result.failures, failures);
+  }
+});
+
 test('no blanket license approval, no floating editions and no busy poll while staging', () => {
   const s = enabled(map);
   assert.throws(() => s.configure({ ...policy, license: 'unknown' }, now), /policy/);

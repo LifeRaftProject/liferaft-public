@@ -218,3 +218,41 @@ test("independent map picks keep place-index notes, sizes and Share choices with
   assert.ok(!find("Red · 10 mi · Sample region"));
   assert.ok(!root.all().some(n => n.type === "checkbox" && n.checked));
 });
+
+test("reading checklist distinguishes saved choices, offline reader checks and guest access", () => {
+  for (const guest of ["selected", "outside", "review"]) {
+    for (const archive of [true, false]) {
+      const data = installedSnapshot();
+      data.areas = [];
+      data.mapsIncluded = false;
+      data.resources = [data.resources[0]];
+      const row = data.resources[0];
+      row.guest = guest;
+      if (!archive) Object.assign(row, { provider: "local", goal: "files" });
+      const {root} = start(JSON.stringify(data));
+      const find = t => root.all().find(n => n.textContent === t);
+      find("Continue to Areas").onclick();
+      find("Continue to Resources").onclick();
+      const input = root.all().find(n => n.type === "checkbox");
+      input.checked = true;
+      input.onchange();
+      find("Continue to Review").onclick();
+      const text = root.all().map(n => n.textContent).join(" ");
+      assert.match(text, /Reader compatibility unverified/);
+      assert.equal(text.includes(archive ? "From guest Books" : "From the guest page"), guest === "selected");
+      assert.equal(text.includes("check sharing and the Kiwix reader"), archive && guest === "selected");
+      assert.equal(text.includes("Check your saved choice first"), guest === "review");
+      assert.equal(text.includes("Test your own copy privately"), guest === "outside");
+      assert.equal(find("Review guest choices").href, "/share");
+      assert.equal(find("Check reading files").href, "/library");
+      assert.equal(find("Check Kiwix archives")?.href, archive ? "/library/prepare?source=kiwix" : undefined);
+      find("Back").onclick();
+      const again = root.all().find(n => n.type === "checkbox");
+      again.checked = false;
+      again.onchange();
+      find("Continue to Review").onclick();
+      assert.ok(find("Nothing selected."));
+      assert.ok(!find("Check reading files") && !find("Check Kiwix archives"));
+    }
+  }
+});
