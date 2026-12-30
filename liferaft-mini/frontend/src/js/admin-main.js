@@ -30,9 +30,17 @@ function begin() {
   call('GET', '/api/v1/admin/session', { answer: 'session.json' }).then(function (session) {
     if (session.signed_in) { signedIn(session); } else { showSignIn(); }
   }, function (problem) {
-    var fresh = problem.kind === 'refused' && problem.code === 'not_found';
-    showOutside([el('h1', { 'data-i18n': fresh ? 'admin.no_owner' : null, text: t(fresh ? 'admin.no_owner' : 'admin.unreachable') }), el('p', { role: 'status', 'data-i18n': fresh ? 'admin.no_owner.text' : null, text: fresh ? t('admin.no_owner.text') : explain(problem) }),
-      fresh ? el('a', { 'class': 'btn', href: CONFIG.pages.setup, 'data-i18n': 'admin.to_setup', text: t('admin.to_setup') }) : el('button', { type: 'button', 'class': 'btn', text: t('again'), on: { click: begin } })]);
+    /* Guest Wi-Fi and first setup both hide the owner session endpoint. */
+    var missing = problem.kind === 'refused' && problem.code === 'not_found';
+    var reconnect = missing || problem.kind === 'offline' || problem.kind === 'timeout';
+    var heading = missing ? 'admin.unavailable' : problem.kind === 'timeout' ? 'problem.timeout' : 'admin.unreachable';
+    showOutside([
+      el('h1', { 'data-i18n': heading, text: t(heading) }),
+      reconnect ? el('p', { role: 'status', 'data-i18n': 'admin.owner_wifi', text: t('admin.owner_wifi') })
+        : el('p', { role: 'status', text: explain(problem) }),
+      missing ? el('p', { 'data-i18n': 'admin.first_setup', text: t('admin.first_setup') }) : null,
+      el('button', { type: 'button', 'class': 'btn', 'data-i18n': 'again', text: t('again'), on: { click: begin } })
+    ]);
   });
 }
 
