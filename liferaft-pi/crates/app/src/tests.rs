@@ -541,7 +541,7 @@ async fn street_links_require_a_readable_map() {
 
 #[tokio::test]
 async fn street_map_search_requires_rows_but_tiles_do_not() {
-    for index in ["Life Raft places 1\n", "", "Life Raft places 1\nunfinished", PLACES] {
+    for index in ["Life Raft places 1\nunfinished\n", "Life Raft places 1\n", "", "Life Raft places 1\nunfinished", PLACES] {
         let raft = raft(1);
         std::fs::write(raft.dir.path().join("share/current/text/map-ohio-region.txt"), index).unwrap();
         let html = raft.page("/en/map").await;

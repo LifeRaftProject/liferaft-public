@@ -164,18 +164,59 @@ pub struct Place {
     pub way: usize,
 }
 
-/// A quick check for setup. A header alone means the indexer found no
-/// places. Checking the ends cannot verify every row or which map made it.
+/// Setup and guest search sample complete rows at both ends. This cannot
+/// establish coverage, validate an unsampled middle or identify the source map.
 pub fn list_has_rows(file: &File) -> io::Result<bool> {
+    let damaged = || io::Error::new(ErrorKind::InvalidData, "the list of places is damaged");
     let mut header = [0; FIRST.len()];
     file.read_exact_at(&mut header, 0)?;
-    let size = file.metadata()?.len();
-    let mut last = [0];
-    file.read_exact_at(&mut last, size.saturating_sub(1))?;
-    if header != FIRST.as_bytes() || last != [b'\n'] {
-        return Err(io::Error::new(ErrorKind::InvalidData, "the list of places is damaged"));
+    if header != FIRST.as_bytes() {
+        return Err(damaged());
     }
-    Ok(size > FIRST.len() as u64)
+    let size = file.metadata()?.len();
+    let body = size.checked_sub(FIRST.len() as u64).ok_or_else(damaged)?;
+    if body == 0 {
+        return Ok(false);
+    }
+
+    // Usually two small reads. Allow a long boundary row up to the search
+    // reader's own limit. Don't split UTF-8 characters at a sample boundary.
+    for limit in [4096, PIECE + 1] {
+        let len = body.min(limit as u64) as usize;
+        let mut buf = vec![0; len];
+        file.read_exact_at(&mut buf, FIRST.len() as u64)?;
+        if len as u64 == body {
+            return if valid_rows(&buf) { Ok(true) } else { Err(damaged()) };
+        }
+        if let Some(end) = buf.iter().rposition(|&b| b == b'\n') {
+            if !valid_rows(&buf[..=end]) {
+                return Err(damaged());
+            }
+            file.read_exact_at(&mut buf, size - len as u64)?;
+            if let Some(start) = buf[..len - 1].iter().position(|&b| b == b'\n') {
+                return if valid_rows(&buf[start + 1..]) { Ok(true) } else { Err(damaged()) };
+            }
+        }
+    }
+    Err(damaged())
+}
+
+fn valid_rows(bytes: &[u8]) -> bool {
+    let Ok(text) = std::str::from_utf8(bytes) else { return false };
+    let Some(rows) = text.strip_suffix('\n') else { return false };
+    rows.split('\n').all(|line| {
+        let mut fields = line.split('\t');
+        let (Some(typed), Some(_), Some(kind), Some(lat), Some(lon), Some(name), Some(_)) =
+            (fields.next(), fields.next(), fields.next(), fields.next(), fields.next(), fields.next(), fields.next())
+        else {
+            return false;
+        };
+        line.len() < PIECE
+            && fields.next().is_none()
+            && (matches!(kind, "town" | "street") || KINDS.iter().any(|&(k, _)| k == kind && k != "corner"))
+            && (NAMELESS.contains(&kind) || (!typed.trim().is_empty() && !name.trim().is_empty()))
+            && lat.parse().ok().zip(lon.parse().ok()).and_then(|(lat, lon)| Spot::new(lat, lon)).is_some()
+    })
 }
 
 /// Reads the list piece by piece. Every piece is made of whole lines.
@@ -1107,6 +1148,46 @@ mod tests {
             "44.5 W 32.3 N",
         ] {
             assert_eq!(Spot::typed(name), None, "{name}");
+        }
+    }
+
+    #[test]
+    fn readiness_checks_complete_rows_without_moving_the_cursor() {
+        use std::io::{Seek, SeekFrom};
+
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("places.txt");
+        let inspect = |body: &[u8]| {
+            let bytes = [FIRST.as_bytes(), body].concat();
+            std::fs::write(&path, &bytes).unwrap();
+            let mut file = File::open(&path).unwrap();
+            file.seek(SeekFrom::Start(3)).unwrap();
+            let result = list_has_rows(&file);
+            assert_eq!(file.stream_position().unwrap(), 3);
+            assert_eq!(std::fs::read(&path).unwrap(), bytes);
+            result
+        };
+        let row = " bay\t\ttown\t44.61250\t-32.34560\tBay\t\n";
+        assert!(!inspect(b"").unwrap());
+        assert!(inspect(row.as_bytes()).unwrap());
+        assert!(inspect(b"\t\twater\t44.61250\t-32.34560\t\t\n").unwrap());
+        for bad in [
+            "\n",
+            "unfinished\n",
+            " bay\t\ttown\tNaN\t0\tBay\t\n",
+            " bay\t\ttown\t0\t181\tBay\t\n",
+            " bay\t\ttown\t0\t0\tBay\n",
+            " bay\t\t\t0\t0\tBay\t\n",
+        ] {
+            assert!(inspect(bad.as_bytes()).is_err(), "{bad:?}");
+        }
+        assert!(inspect(b"\xff\n").is_err());
+        let long = format!(" bay\t\ttown\t0\t0\t{}\t\n", "a".repeat(5000));
+        assert!(inspect(format!("{long}{row}{long}").as_bytes()).unwrap());
+        let many = row.repeat(500);
+        assert!(inspect(many.as_bytes()).unwrap());
+        for damaged in [format!("{many}unfinished\n"), format!("unfinished\n{many}"), format!("{row}\n{row}")] {
+            assert!(inspect(damaged.as_bytes()).is_err());
         }
     }
 
