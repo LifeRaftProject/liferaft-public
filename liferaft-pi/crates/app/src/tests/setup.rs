@@ -445,6 +445,76 @@ fn queued_share_cannot_undo_a_completed_setup() {
 }
 
 #[tokio::test]
+async fn distinct_area_choices_stay_private_and_require_a_current_list() {
+    let raft = new_hub();
+    let (cookie, key) = raft.sign_in(PASSWORD).await.unwrap();
+    let k = ("key", key.as_str());
+    let us = ("country", "US");
+    raft.hub.publish(["water-en".into()].into()).unwrap();
+    let root = raft.dir.path();
+    let file = root.join("state/areas-US.tsv");
+    let rows = concat!(
+        "US\tZ0Z 0Z0\tGlass Bay\tNorth Reach\tNR\t\t\t\t\t44.6129\t-32.3459\t4\n",
+        "US\tZ0Z 0Z0\tGlass Bay\tNorth Reach\tNR\t\t\t\t\t12.3\t-24.5\t4\n",
+    );
+    std::fs::write(&file, rows).unwrap();
+    let snapshot = || (std::fs::read(root.join("state/hub.json")).unwrap(), std::fs::read_link(root.join("share/current")).unwrap());
+    let before = snapshot();
+    let raw = "z0z0z0";
+    let label = ("words", "Glass Bay, North Reach");
+    let page = text(raft.send("/setup", &cookie, &[k, us, ("lookup", raw)]).await).await;
+    assert_eq!(page.matches("Confirm this area").count(), 2);
+    let ids: Vec<_> = page.split("name=\"area\" value=\"").skip(1).map(|s| s.split('"').next().unwrap()).collect();
+    assert_eq!(ids.len(), 2);
+    assert_ne!(ids[0], ids[1]);
+    let a = ("area", ids[0]);
+    let b = ("area", ids[1]);
+    let review = text(raft.send("/setup", &cookie, &[k, us, label, a]).await).await;
+    let other = text(raft.send("/setup", &cookie, &[k, us, label, b]).await).await;
+    assert!(review.contains("44.6129, -32.3459") && review.contains("Suggested by bounds"));
+    assert!(other.contains("12.3000, -24.5000") && !other.contains("Suggested by bounds"));
+    for html in [&review, &other] {
+        assert!(!html.contains("value=\"map-ohio-region\" checked") && !html.contains(raw));
+    }
+    let form = [k, us, label, a, ("rev", revision(&review)), ("zone", "America/New_York"), ("minutes", "60")];
+    let mut switched = form;
+    switched[3] = b;
+    assert_eq!(location(&raft.send("/setup/save", &cookie, &switched).await), "/setup?problem=changed");
+    switched[3] = ("area", "invalid");
+    assert_eq!(location(&raft.send("/setup/save", &cookie, &switched).await), "/setup?problem=area");
+    let mut bad = form.to_vec();
+    bad.push(("police", "invalid"));
+    let again = text(raft.send("/setup/save", &cookie, &bad).await).await;
+    assert!(again.contains(ids[0]) && again.contains("Suggested by bounds"));
+    assert!(see(&raft, "/setup", &cookie).await.contains("ZIP, postal code"));
+    for invalid in [vec![k, us, label, ("area", "")], vec![k, us, label, ("area", "unknown")],
+                    vec![k, us, label, a, b], vec![k, us, ("words", "Other"), a], vec![k, ("country", "DE"), label, a]] {
+        assert_eq!(location(&raft.send("/setup", &cookie, &invalid).await), "/setup?problem=area");
+    }
+    assert_eq!(location(&raft.send("/setup", &cookie, &[us, label, a]).await), "/setup?problem=form");
+    let (second, new_key) = raft.sign_in(PASSWORD).await.unwrap();
+    let new = [("key", new_key.as_str()), us, label, a];
+    assert_eq!(location(&raft.send("/setup", &second, &new).await), "/setup?problem=area");
+    std::fs::write(&file, rows.replace("12.3", "12.4")).unwrap();
+    assert_eq!(location(&raft.send("/setup", &cookie, &[k, us, label, a]).await), "/setup?problem=area");
+    assert_eq!(location(&raft.send("/setup/save", &cookie, &form).await), "/setup?problem=area");
+    assert_eq!(snapshot(), before);
+
+    std::fs::write(&file, rows).unwrap();
+    let saved = raft.send("/setup/save", &cookie, &form).await;
+    assert_eq!(location(&saved), "/?done=setup");
+    assert_eq!(raft.hub.lock().saved.selection, ["water-en".into()].into());
+    let persisted = std::fs::read_to_string(root.join("state/hub.json")).unwrap();
+    let guest = raft.page("/en/").await;
+    for value in [raw, "Z0Z 0Z0", ids[0], ids[1], "44.6129", "-32.3459"] {
+        assert!(!persisted.contains(value) && !guest.contains(value));
+    }
+    assert!(persisted.contains(label.1) && !guest.contains(label.1));
+    raft.hub.lock().sessions.end_all();
+    assert!(closed(&raft.send("/setup/save", &cookie, &form).await));
+}
+
+#[tokio::test]
 async fn setup_distinguishes_catalog_counts_from_saved_sharing() {
     let raft = new_hub();
     let (cookie, key) = raft.sign_in(PASSWORD).await.unwrap();
@@ -529,4 +599,145 @@ async fn offline_area_review_uses_local_candidates_without_sharing_or_saving_the
     assert_eq!(raft.hub.lock().saved.selection, ["water-en".into()].into());
     assert!(!raft.page("/en/").await.contains("North Reach"));
     assert!(!raft.page("/en/books").await.contains("North Reach"));
+}
+
+#[tokio::test]
+async fn area_lookup_keeps_the_query_private_and_waits_for_an_explicit_save() {
+    let raft = new_hub();
+    let (cookie, key) = raft.sign_in(PASSWORD).await.unwrap();
+    raft.hub.publish(["water-en".into()].into()).unwrap();
+    let root = raft.dir.path();
+    let row = "US\tZ0Z 0Z0\tViolet Cove\tNorth Reach\tNR\t\t\t\t\t44.6125\t-32.3456\t4\n";
+    std::fs::write(root.join("state/areas-US.tsv"), row).unwrap();
+    let settings = root.join("state/hub.json");
+    let snapshot = || {
+        (
+            std::fs::read(&settings).unwrap(),
+            std::fs::read(root.join("state/selection-authority.json")).unwrap(),
+            std::fs::read_link(root.join("share/current")).unwrap(),
+        )
+    };
+    let before = snapshot();
+    let raw = "z0z0z0";
+    let label = "Violet Cove, North Reach";
+    let lookup = async |session: &str, form_key: &str, query: &str| {
+        let fields = [("key", form_key), ("country", "US"), ("language", "en"), ("lookup", query)];
+        raft.send("/setup", session, &fields).await
+    };
+    assert!(closed(&lookup("", &key, raw).await));
+    assert_eq!(location(&lookup(&cookie, "wrong", raw).await), "/setup?problem=form");
+    assert!(closed(&raft.see("/setup", "").await));
+    assert_ne!(raft.get("/setup").await.status(), StatusCode::OK);
+    assert_eq!(snapshot(), before);
+
+    let choices = text(lookup(&cookie, &key, raw).await).await;
+    assert!(choices.contains(&format!("name=\"words\" value=\"{label}\"")));
+    assert!(!choices.contains(raw) && !choices.contains("Z0Z 0Z0"));
+    assert_eq!(snapshot(), before);
+    let first = [("key", key.as_str()), ("country", "US"), ("language", "en"), ("words", label)];
+    let review = text(raft.send("/setup", &cookie, &first).await).await;
+    assert!(review.contains(&format!("Review {label}")));
+    assert!(!review.contains(raw) && !review.contains("44.6125, -32.3456"));
+    assert_eq!(snapshot(), before);
+    assert!(raft.hub.lock().saved.region.is_empty());
+    assert!(!raft.page("/en/").await.contains("href=\"/en/map\""));
+
+    let mut form = first.to_vec();
+    form.extend([
+        ("zone", "America/New_York"),
+        ("minutes", "60"),
+        ("rev", revision(&review)),
+        ("map", "map-ohio-region"),
+    ]);
+    let saved = raft.send("/setup/save", &cookie, &form).await;
+    assert_eq!(location(&saved), "/?done=setup");
+    let kept = keep::load_json::<crate::hub::Saved>(&settings).unwrap().into_option().unwrap();
+    assert_eq!(kept.region, label);
+    assert_eq!(kept.selection, ["water-en".into(), "map-ohio-region".into()].into());
+    let persisted = std::fs::read_to_string(&settings).unwrap();
+    assert!(!persisted.contains(raw) && !persisted.contains("Z0Z 0Z0"));
+    let guest = raft.page("/en/").await;
+    assert!(guest.contains("href=\"/en/map\""));
+    assert!(!guest.contains(raw) && !guest.contains("North Reach"));
+
+    let after = snapshot();
+    let padded = format!("{raw}{}", " ".repeat(120));
+    for query in ["x".repeat(121), "z0\nz0z0".into(), padded, format!("\t{raw}"), format!("{raw}\r")] {
+        let refused = lookup(&cookie, &key, &query).await;
+        assert_eq!(refused.status(), StatusCode::SEE_OTHER);
+        assert_eq!(location(&refused), "/setup?problem=form");
+    }
+    assert_eq!(snapshot(), after);
+}
+
+#[tokio::test]
+async fn check_a_local_prefix_only_when_requested_and_confirm_even_one_match() {
+    let raft = new_hub();
+    let (cookie, key) = raft.sign_in(PASSWORD).await.unwrap();
+    let state = raft.dir.path().join("state");
+    let row = |code: &str, postal: &str, town: &str| format!("{code}\t{postal}\t{town}\tNorth Reach\tNR\t\t\t\t\t44.61\t-32.34\t4\n");
+    let ca = state.join("areas-CA.tsv");
+    std::fs::write(&ca, row("CA", "Z0Z", "Lake Violet")).unwrap();
+    std::fs::write(state.join("areas-DE.tsv"), row("DE", "00000", "Lac Étoile")).unwrap();
+    std::fs::write(state.join("areas-GB.tsv"), row("GB", "Z0Z 1ZZ", "Glass Bay")).unwrap();
+    let snapshot = || (std::fs::read(state.join("hub.json")).unwrap(), std::fs::read_link(raft.dir.path().join("share/current")).unwrap());
+    let before = snapshot();
+    let search = async |country: &str, query: &str, mode: &str| {
+        let fields = [("key", key.as_str()), ("country", country), ("lookup", query), ("prefix", mode)];
+        text(raft.send("/setup", &cookie, &fields).await).await
+    };
+    let empty = search("DE", "0 0", "1").await;
+    assert!(empty.contains("at least three letters or digits") && empty.contains("Enter a locality manually"));
+    assert!(search("DE", "000", "1").await.contains("Lac Étoile"));
+    assert!(search("DE", "lac é", "1").await.contains("Lac Étoile"));
+    assert!(search("DE", "000", "").await.contains("No exact match"));
+    let british = search("GB", "z0z 1", "1").await;
+    assert!(british.contains("Glass Bay") && !british.contains("Lake Violet"));
+    let full = search("CA", "Z0Z 1Z1", "1").await;
+    assert!(full.contains("No prefix match") && !full.contains("Confirm this area"));
+    let canadian = search("CA", "z 0 z", "1").await;
+    assert!(canadian.contains("Lake Violet") && !canadian.contains("Glass Bay"));
+    assert!(canadian.contains("Local list for Canada") && canadian.contains("Confirm this area"));
+    assert!(!canadian.contains("z 0 z") && !canadian.contains("/setup/save"));
+    let many: String = (0..9).map(|n| row("CA", "Z0Z", &format!("Lake {n}"))).collect();
+    std::fs::write(&ca, many).unwrap();
+    let broad = search("CA", "Z0Z", "1").await;
+    assert!(broad.contains("Too many matches") && !broad.contains("Confirm this area"));
+    assert_eq!(snapshot(), before);
+}
+
+#[tokio::test]
+async fn previous_country_cannot_be_confirmed_after_a_new_search() {
+    let raft = new_hub();
+    let (cookie, key) = raft.sign_in(PASSWORD).await.unwrap();
+    let k = ("key", key.as_str());
+    let de = ("country", "DE");
+    let ca = ("country", "CA");
+    let state = raft.dir.path().join("state");
+    let before = std::fs::read(state.join("hub.json")).unwrap();
+    let row = |code: &str, postal: &str, town: &str| format!("{code}\t{postal}\t{town}\tNorth Reach\tNR\t\t\t\t\t44.61\t-32.34\t4\n");
+    std::fs::write(state.join("areas-DE.tsv"), row("DE", "00000", "Elm Reef") + &row("DE", "00000", "Elm Lake")).unwrap();
+    std::fs::write(state.join("areas-CA.tsv"), row("CA", "Z0Z", "Lake Violet")).unwrap();
+    // Hold the previous response body until after the new country search.
+    let held = raft.send("/setup", &cookie, &[k, de, ("lookup", "00000")]).await;
+    let miss = text(raft.send("/setup", &cookie, &[k, ca, ("lookup", "Z0Z 1Z1")]).await).await;
+    assert!(miss.contains("No exact match") && !miss.contains("Elm Reef") && miss.contains("Enter a locality manually"));
+    let old = text(held).await;
+    assert_eq!(old.matches("Confirm this area").count(), 2);
+    fn reference(html: &str) -> &str {
+        html.split_once("name=\"area\" value=\"").unwrap().1.split('"').next().unwrap()
+    }
+    for country in [de, ca] {
+        let fields = [k, country, ("words", "Elm Reef, North Reach"), ("area", reference(&old))];
+        let reply = raft.send("/setup", &cookie, &fields).await;
+        assert!(reply.headers().get("location").is_some_and(|s| s == "/setup?problem=area"));
+    }
+    let current = text(raft.send("/setup", &cookie, &[k, ca, ("lookup", "Z0Z")]).await).await;
+    assert!(current.contains("Approximate postal prefix") && current.contains("Lake Violet"));
+    assert!(current.contains("aria-describedby=\"label-1 point-1\"") && !current.contains("/setup/save"));
+    assert!(!current.contains("Elm Reef") && !current.contains("Elm Lake") && current.contains("Enter a locality manually"));
+    let fields = [k, ca, ("words", "Lake Violet, North Reach"), ("area", reference(&current))];
+    let review = text(raft.send("/setup", &cookie, &fields).await).await;
+    assert!(review.contains("Review Lake Violet") && review.contains("Approximate postal prefix"));
+    assert_eq!(std::fs::read(state.join("hub.json")).unwrap(), before);
 }

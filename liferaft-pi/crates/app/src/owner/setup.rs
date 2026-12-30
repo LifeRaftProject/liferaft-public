@@ -33,6 +33,7 @@ pub fn routes() -> Router<Arc<Owner>> {
         .route("/setup", get(first).post(second))
         .route("/setup/save", post(save))
         .route("/setup/later", post(later))
+        .layer(axum::Extension(area::Latest::default()))
 }
 
 /// The five numbers, by the names of their fields.
@@ -52,6 +53,7 @@ struct Said {
     country: Country,
     /// Where it is, in the owner's words.
     words: String,
+    area: Option<area::Choice>,
     zone: String,
     twelve_hours: bool,
     units: Units,
@@ -66,6 +68,15 @@ struct Said {
     open: bool,
     minutes: u32,
     welcome: bool,
+}
+
+fn review_mark(selection: &Selection, area: Option<&area::Choice>) -> String {
+    let mut mark = super::selection_mark(selection);
+    if let Some(choice) = area {
+        mark.push('.');
+        mark.push_str(&choice.reference);
+    }
+    mark
 }
 
 /// Only a hub whose texts aren't about one place asks.
@@ -98,6 +109,7 @@ async fn first(State(owner): App, axum::Extension(who): Who, headers: HeaderMap,
     let countries: Vec<Value> = Country::all().map(|c| context! { code => c.code, name => c.name }).collect();
     let more = context! {
         step => 1,
+        area_changed => q.get("problem").is_some_and(|p| p == "area"),
         countries,
         words,
         language => language.code(),
@@ -107,7 +119,12 @@ async fn first(State(owner): App, axum::Extension(who): Who, headers: HeaderMap,
 }
 
 /// The second page, with what is usual in the chosen country to look over.
-async fn second(State(owner): App, axum::Extension(who): Who, Form(fields): Posted) -> Response {
+async fn second(
+    axum::Extension(latest): axum::Extension<area::Latest>,
+    State(owner): App,
+    axum::Extension(who): Who,
+    Form(fields): Posted,
+) -> Response {
     if !genuine(&who, &fields) {
         return web::redirect("/setup?problem=form");
     }
@@ -117,13 +134,21 @@ async fn second(State(owner): App, axum::Extension(who): Who, Form(fields): Post
     let Some(country) = Country::get(field(&fields, "country")) else {
         return web::redirect("/setup?problem=country");
     };
-    let lookup = field(&fields, "lookup").trim();
-    if !lookup.is_empty() {
-        if lookup.chars().count() > 120 || lookup.chars().any(char::is_control) {
-            return web::redirect("/setup?problem=form");
-        }
+    let raw = field(&fields, "lookup");
+    if raw.chars().count() > 120 || raw.chars().any(char::is_control) {
+        return web::redirect("/setup?problem=form");
+    }
+    let lookup = raw.trim();
+    let prefix = field(&fields, "prefix") == "1";
+    if prefix || !lookup.is_empty() {
         let language = Lang::from_code(field(&fields, "language")).unwrap_or_default();
-        return area::review(&owner, &who, country, language, lookup).await;
+        return area::review(&latest, &owner, &who, country, language, lookup, prefix).await;
+    }
+    let Ok(area) = area::confirm(&latest, &owner, &who, country, &fields).await else {
+        return web::redirect("/setup?problem=area");
+    };
+    if area.is_none() {
+        latest.begin(&who);
     }
     let status = status(&owner).await;
     let (locale, maps, open) = {
@@ -142,7 +167,8 @@ async fn second(State(owner): App, axum::Extension(who): Who, Form(fields): Post
         units: l.units,
         numbers: l.numbers.all().map(|(_, number)| number.to_string()),
         packs: l.packs,
-        rev: super::selection_mark(&maps),
+        rev: review_mark(&maps, area.as_ref()),
+        area,
         maps,
         band: l.band,
         open,
@@ -154,18 +180,22 @@ async fn second(State(owner): App, axum::Extension(who): Who, Form(fields): Post
 
 /// Only inspect paths from the owner's catalog. A readable archive does
 /// not establish coverage, nor does a matching name prove the index is current.
-fn map_status(path: &Path, index: &Path) -> (bool, &'static str) {
+fn map_status(path: &Path, index: &Path) -> (Option<[f64; 4]>, &'static str) {
     use std::io::ErrorKind::NotFound;
     let map = match path.symlink_metadata() {
-        Err(e) if e.kind() == NotFound => return (false, "Map file missing. Restore the local copy."),
-        Ok(m) if m.is_file() && liferaft_core::tiles::Map::open(path).is_ok() => m,
-        _ => return (false, "Cannot open this map. Check the format and copy the complete file again."),
+        Err(e) if e.kind() == NotFound => return (None, "Map file missing. Restore the local copy."),
+        Ok(m) if m.is_file() => m,
+        _ => return (None, "Cannot open this map. Check the format and copy the complete file again."),
     };
+    let Ok(archive) = liferaft_core::tiles::Map::open(path) else {
+        return (None, "Cannot open this map. Check the format and copy the complete file again.");
+    };
+    let bounds = Some(archive.bounds);
     let unreadable = "Cannot read the place index. Rebuild it on your computer.";
     let list = match index.symlink_metadata() {
-        Err(e) if e.kind() == NotFound => return (true, "Place index missing. Build it to search by name."),
+        Err(e) if e.kind() == NotFound => return (bounds, "Place index missing. Build it to search by name."),
         Ok(m) if m.is_file() => m,
-        _ => return (true, unreadable),
+        _ => return (bounds, unreadable),
     };
     let older = matches!((list.modified(), map.modified()), (Ok(t), Ok(m)) if t < m);
     let note = match std::fs::File::open(index).and_then(|f| liferaft_core::places::list_has_rows(&f)) {
@@ -174,7 +204,7 @@ fn map_status(path: &Path, index: &Path) -> (bool, &'static str) {
         Ok(true) if older => "Place index is older than the map. Rebuild it before searching.",
         Ok(true) => "Place index detected. Test a local name.",
     };
-    (true, note)
+    (bounds, note)
 }
 
 async fn details(owner: &Owner, who: &SignedIn, said: &Said, problems: Vec<String>) -> Response {
@@ -248,6 +278,8 @@ async fn details(owner: &Owner, who: &SignedIn, said: &Said, problems: Vec<Strin
             let (title, size) = (i.title.get(Lang::En), web::size(i.bytes));
             context! {
                 key => i.key.as_str(), title => (title != i.id).then_some(title), size, file => i.file.as_str(),
+                suggested => checks.get(&i.key).and_then(|c| c.0).is_some_and(|bounds|
+                    said.area.as_ref().is_some_and(|choice| area::includes(bounds, choice.point))),
                 note => checks.get(&i.key).map_or("Map check unavailable. Try again.", |c| c.1),
                 on => said.maps.contains(&i.key), review => pending.contains(&i.key),
             }
@@ -265,6 +297,9 @@ async fn details(owner: &Owner, who: &SignedIn, said: &Said, problems: Vec<Strin
         country => said.country.code,
         country_name => said.country.name,
         words => said.words.as_str(),
+        area => said.area.as_ref().map(|a| context! {
+            reference => &a.reference, coarse => a.coarse, point => format!("{:.4}, {:.4}", a.point.lat, a.point.lon),
+        }),
         zone => said.zone.as_str(),
         near,
         elsewhere,
@@ -274,7 +309,7 @@ async fn details(owner: &Owner, who: &SignedIn, said: &Said, problems: Vec<Strin
         packs,
         local_pack => site.content.packs.contains(said.country.code),
         maps,
-        preview_map => checks.values().any(|c| c.0),
+        preview_map => checks.values().any(|c| c.0.is_some()),
         groups,
         total,
         shared,
@@ -297,12 +332,13 @@ async fn details(owner: &Owner, who: &SignedIn, said: &Said, problems: Vec<Strin
 }
 
 /// The answers as the second page sends them.
-fn typed(country: Country, fields: &[(String, String)]) -> Said {
+fn typed(country: Country, area: Option<area::Choice>, fields: &[(String, String)]) -> Said {
     let all = |name: &'static str| fields.iter().filter(move |(k, _)| k == name).map(|(_, v)| v.clone());
     Said {
         language: Lang::from_code(field(fields, "language")).unwrap_or_default(),
         country,
         words: words_of(fields),
+        area,
         zone: field(fields, "zone").to_string(),
         twelve_hours: field(fields, "clock") == "12",
         units: if field(fields, "units") == "us" { Units::Us } else { Units::Metric },
@@ -347,7 +383,12 @@ fn locale(said: &Said) -> Result<Locale, Vec<String>> {
     Ok(locale.checked())
 }
 
-async fn save(State(owner): App, axum::Extension(who): Who, Form(fields): Posted) -> Response {
+async fn save(
+    axum::Extension(latest): axum::Extension<area::Latest>,
+    State(owner): App,
+    axum::Extension(who): Who,
+    Form(fields): Posted,
+) -> Response {
     if !genuine(&who, &fields) {
         return web::redirect("/setup?problem=form");
     }
@@ -357,7 +398,10 @@ async fn save(State(owner): App, axum::Extension(who): Who, Form(fields): Posted
     let Some(country) = Country::get(field(&fields, "country")) else {
         return web::redirect("/setup?problem=country");
     };
-    let said = typed(country, &fields);
+    let Ok(area) = area::confirm(&latest, &owner, &who, country, &fields).await else {
+        return web::redirect("/setup?problem=area");
+    };
+    let said = typed(country, area, &fields);
     let locale = match locale(&said) {
         Ok(locale) => locale,
         Err(wrong) => return details(&owner, &who, &said, wrong).await,
@@ -366,7 +410,7 @@ async fn save(State(owner): App, axum::Extension(who): Who, Form(fields): Posted
     let hub = Arc::clone(&owner.hub);
     let kept = tokio::task::spawn_blocking(move || {
         hub.save_setup(
-            |selection| super::selection_mark(selection) == said.rev,
+            |selection| review_mark(selection, said.area.as_ref()) == said.rev,
             said.maps,
             |saved| {
                 saved.locale = Some(locale);

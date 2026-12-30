@@ -725,3 +725,96 @@ for (const valid of [true, false]) {
     assert.deepEqual(f.requests, []);
   });
 }
+
+// Model focus leaving the document subtree when clear() removes its controls.
+function keyboardPanel(received) {
+  const f = panelFixture(received), ui = f.context, panel = f.find('incoming');
+  const doc = { activeElement: null };
+  panel.ownerDocument = doc;
+  panel.contains = target => !!target && !!target.id && find(panel.children, target.id) === target;
+  const clear = ui.clear;
+  ui.clear = el => {
+    if (el === panel && panel.contains(doc.activeElement)) doc.activeElement = null;
+    return clear(el);
+  };
+  ui.el = (...args) => {
+    const el = node(...args);
+    el.getAttribute = key => el[key];
+    el.focus = () => {
+      assert.ok(panel.contains(el), 'focus only after insertion');
+      assert.ok(!el.disabled && (['button', 'input'].includes(el.tag) || el.tabindex === '-1'));
+      doc.activeElement = el;
+    };
+    return el;
+  };
+  ui.fillIncoming();
+  return { ...f, doc, activate(id) { const el = f.find(id); el.focus(); el.on.click(); } };
+}
+
+test('keyboard: send, pause and resume follow the retained selection and report progress', async () => {
+  const f = keyboardPanel(400), pack = f.context.toSend;
+  f.activate('upload-send');
+  assert.equal(f.doc.activeElement, f.find('upload-pause'));
+  f.activate('upload-pause');
+  f.fire(500);
+  f.content.incoming = partial(450);
+  f.pending[0].resolve(); await settle();
+  assert.equal(f.context.toSend, pack);
+  assert.equal(f.doc.activeElement, f.find('upload-send'));
+  assert.equal(f.doc.activeElement.textContent, 'upload.go_on');
+  assert.equal(f.find('upload-message').textContent, 'upload.paused');
+  assert.equal(f.find('upload-message').role, 'status');
+  assert.equal(f.pieces.length, 1);
+  f.activate('upload-send');
+  assert.deepEqual(f.pieces.map(piece => piece.offset), [400, 450]);
+  f.content.incoming = checking();
+  f.pieces[1].resolve(); await settle();
+  assert.equal(f.doc.activeElement, f.find('upload-checking'));
+  f.content.incoming = null;
+  f.content.packages = [installed];
+  f.context.fillIncoming();
+  assert.equal(f.doc.activeElement, f.find('upload-added'));
+  assert.deepEqual(f.requests, [['GET', 'state']]);
+});
+
+test('keyboard: failed scan returns to explicit retry and never steals focus after moving on', async () => {
+  const f = keyboardPanel(SIZE), pack = f.context.toSend;
+  f.activate('upload-send');
+  assert.equal(f.doc.activeElement, f.find('upload-reconcile'));
+  f.pending[0].reject({ kind: 'offline' }); await settle();
+  assert.equal(f.find('upload-message').role, 'alert');
+  assert.equal(f.find('upload-message').hidden, false);
+  assert.equal(f.doc.activeElement, f.find('upload-reconcile-scan'));
+  f.activate('upload-reconcile-scan');
+  const other = node('input', { id: 'another-field', value: 'draft' });
+  f.doc.activeElement = other;
+  f.pending[1].reject({ kind: 'offline' }); await settle();
+  assert.equal(f.doc.activeElement, other);
+  assert.equal(f.context.toSend, pack);
+  assert.deepEqual(f.requests, Array(2).fill(['POST', 'packages/scan']));
+  assert.equal(f.pieces.length, 0);
+});
+
+test('keyboard: a refreshed chooser stays on the file control without starting an upload', () => {
+  const f = keyboardPanel(400);
+  f.find('upload-file').focus();
+  f.context.fillIncoming();
+  assert.equal(f.doc.activeElement, f.find('upload-file'));
+  assert.equal(f.pieces.length, 0);
+  assert.deepEqual(f.requests, []);
+});
+
+test('keyboard: a failed status read leaves the error visible and retry ready without a resend', async () => {
+  const f = keyboardPanel(400), pack = f.context.toSend;
+  f.activate('upload-send');
+  f.pieces[0].reject({ kind: 'timeout' }); await settle();
+  f.fire(2000);
+  f.pending[0].reject({ kind: 'offline' }); await settle();
+  assert.equal(f.context.toSend, pack);
+  assert.equal(f.doc.activeElement, f.find('upload-send'));
+  assert.equal(f.find('upload-message').textContent, 'offline');
+  assert.equal(f.find('upload-message').role, 'alert');
+  assert.equal(f.find('upload-message').hidden, false);
+  assert.equal(f.pieces.length, 1);
+  assert.deepEqual(f.requests, [['GET', 'state']]);
+});
