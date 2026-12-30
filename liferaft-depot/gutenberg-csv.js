@@ -31,7 +31,7 @@ function* records(text) {
       row.push(closed ? text.slice(start + 1, i - 1).replace(/""/g, '"') : text.slice(start, i));
       closed = false;
       if (c !== ',') {
-        if (row.length > 1 || row[0]) yield row;
+        if (row.length > 1 || i > start) yield row;
         row = [];
         if (c === '\r' && text[i + 1] === '\n') i++;
       }
