@@ -226,7 +226,29 @@ function subscription(input, checkpoint = null) {
     failures = 0;
     return stop('current', Math.min(item.observedAt + policy.cadenceMs, item.expiresAt));
   }
-  return freeze({ snapshot, configure, plan, verify, finish });
+  // Read only. lastTime also advances on skipped checks and configuration.
+  function review(now) {
+    check(positive(now) && now >= lastTime, 'clock');
+    let source = null, comparison = 'unknown';
+    if (pending && now < pending.deadline) {
+      source = pending.item;
+      comparison = current ? 'newer-revision' : 'first-candidate';
+    } else if (state === 'current' && fresh(current, now)) {
+      source = current;
+      comparison = 'matches';
+    } else if (state === 'current' || state === 'check-due') {
+      comparison = 'due';
+    } else if (state === 'check-failed') {
+      comparison = 'check-failed';
+    }
+    return freeze({
+      provider: target.provider, edition: target.edition,
+      privateVersion: current?.version ?? null, privateObservedAt: current?.observedAt ?? null,
+      sourceVersion: source?.version ?? null, sourceObservedAt: source?.observedAt ?? null,
+      comparison, state, nextCheckAt: pending ? null : nextCheckAt, stageDeadline: pending?.deadline ?? null,
+    });
+  }
+  return freeze({ snapshot, configure, plan, verify, finish, review });
 }
 
 module.exports = { subscription };

@@ -121,3 +121,47 @@ class Metadata(unittest.TestCase):
         rows[0]["title"] += "x"
         with self.assertRaisesRegex(ValueError, "preview batch"):
             preview_bytes(rows)
+
+
+class SavedPage(unittest.TestCase):
+    first = ENTRY.replace("<author>", "<language>eng, spa</language><author>").replace('length="1234"', 'length="1048576"')
+    second = ENTRY.replace("12345678-", "87654321-").replace("2025-01.zim", "2024-11a.zim").replace(
+        'length="1234"', '').replace("Fictional math &amp; puzzles", "Fictional rocks")
+    cli = Path(__file__).with_name("kiwix_metadata.py")
+
+    def invoke(self, *args, page=None):
+        import sys
+        return subprocess.run([sys.executable, "-B", str(self.cli), *args], capture_output=True,
+                              input=page if page is not None else FEED.replace(ENTRY, self.first + self.second).encode())
+
+    def test_owner_example(self):
+        result = self.invoke("--topic", "puzzles", "--language", "eng", "--max-mib", "500", "--since", "2025-01")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn(b"1,048,576 bytes declared", result.stdout)
+        self.assertIn(b"unverified", result.stdout)
+        self.assertNotIn(b"rocks", result.stdout)
+        self.assertNotIn(b"https:", result.stdout)
+
+    def test_filters_and_unknowns(self):
+        from kiwix_metadata import search_page
+        data = FEED.replace(ENTRY, self.first + self.second).encode()
+        rows = search_page(data, topic="EXAMPLE")
+        self.assertEqual(len(rows), 2)
+        self.assertEqual(rows[1][2:5], ([], "2024-11", None))
+        for filters in (dict(language="SPA"), dict(max_mib=1), dict(since="2025-01")):
+            self.assertEqual(search_page(data, **filters), rows[:1])
+        self.assertFalse(search_page(data.replace(b"1048576", b"1048577"), max_mib=1))
+        self.assertIn(b"size unknown", self.invoke().stdout)
+        self.assertIn(b"0 matches", self.invoke("--topic", "ocean").stdout)
+        with self.assertRaisesRegex(ValueError, "edition size"):
+            kiwix_rows(FEED.replace(ENTRY, self.second).encode(), {})
+
+    def test_invalid_is_not_zero_matches(self):
+        for args in (("--topic", "  "), ("--language", "e"), ("--since", "2025-13"), ("--max-mib", "0")):
+            result = self.invoke(*args)
+            self.assertEqual((result.returncode, result.stdout), (2, b""))
+        for invalid in (self.second.replace("example</category>", "x&#x202e;</category>"),
+                        self.second.replace("<author>", "<language>!</language><author>"), self.first):
+            result = self.invoke("--topic", "puzzles", page=FEED.replace(ENTRY, self.first + invalid).encode())
+            self.assertEqual((result.returncode, result.stdout), (2, b""))
+        self.assertEqual(self.invoke(page=b" " * 262145).returncode, 2)

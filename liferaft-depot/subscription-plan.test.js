@@ -258,3 +258,53 @@ test('old proof cannot authorize a new attempt after restart',async()=>{
  assert.equal(state.current.revision,1);
  assert.equal(state.guestPublish,false);
 });
+
+test('owner review distinguishes observation time, failed checks and an expired match without planning', async () => {
+  const s = await seeded();
+  const before = s.snapshot();
+  assert.deepEqual(s.review(now + 10), {
+    provider: 'kiwix', edition: kiwix.edition, privateVersion: '2026-01', privateObservedAt: now,
+    sourceVersion: '2026-01', sourceObservedAt: now, comparison: 'matches',
+    state: 'current', nextCheckAt: now + hour, stageDeadline: null,
+  });
+  assert.equal(s.review(now + hour).comparison, 'due');
+  assert.equal(s.review(now + hour).sourceVersion, null);
+  assert.throws(() => s.review(now), /clock/);
+  assert.deepEqual(s.snapshot(), before);
+  s.plan(env(now + hour), null);
+  const failed = s.review(now + hour + 1);
+  assert.equal(failed.comparison, 'check-failed');
+  assert.equal(failed.privateVersion, '2026-01');
+  assert.equal(failed.privateObservedAt, now);
+  assert.equal(failed.sourceObservedAt, null);
+  assert.equal(failed.nextCheckAt, now + hour + 300000);
+  const restored = subscription(kiwix, s.snapshot()).review(now + 2 * hour);
+  assert.equal(restored.comparison, 'unknown');
+  assert.equal(restored.privateVersion, '2026-01');
+  assert.equal(restored.nextCheckAt, null);
+});
+
+test('owner review separates first candidate, newer revision and retained private copy', async () => {
+  const first = enabled();
+  first.plan(env(), observation());
+  assert.equal(first.review(now).comparison, 'first-candidate');
+  assert.equal(first.review(now).privateVersion, null);
+  const s = await seeded();
+  const time = now + hour;
+  const { pending } = s.plan(env(time), observation(kiwix, 2, time));
+  const review = s.review(time);
+  assert.equal(review.comparison, 'newer-revision');
+  assert.equal(review.privateVersion, '2026-01');
+  assert.equal(review.sourceVersion, '2026-02');
+  assert.equal(review.sourceObservedAt, time);
+  assert.equal(review.nextCheckAt, null);
+  assert.equal(review.stageDeadline, pending.deadline);
+  assert.ok(Object.isFrozen(review));
+  assert.doesNotMatch(JSON.stringify(review), /https|hash|directory|terms|region/i);
+  assert.equal(s.review(pending.deadline).comparison, 'unknown');
+  assert.equal(s.review(pending.deadline).sourceVersion, null);
+  s.finish(pending, time + 1, null);
+  assert.equal(s.review(time + 1).comparison, 'unknown');
+  assert.equal(s.review(time + 1).state, 'verification-failed');
+  assert.equal(s.review(time + 1).privateVersion, '2026-01');
+});

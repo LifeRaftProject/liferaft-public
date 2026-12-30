@@ -117,3 +117,44 @@ test('late page cannot replace another page or undo clear or pagehide', async ()
     else assert.equal(output().trim(), '');
   }
 });
+
+test('words intersect within each field across titles, authors, subjects and shelves', async () => {
+  const { load, field, filter, output } = setup();
+  await load(page(book, other));
+  filter('title', ' WRITER   shells ');
+  filter('subject', 'education fractions');
+  filter('lang', 'en');
+  filter('format', 'PDF');
+  assert.match(output(), /Counting/);
+  assert.doesNotMatch(output(), /Shapes/);
+  filter('title', 'writer fractions');
+  assert.match(field('status').text, /No matches/);
+  field('reset').listeners.click();
+  filter('lang', 'es');
+  filter('subject', 'geometry education');
+  assert.match(output(), /Shapes/);
+  assert.doesNotMatch(output(), /Counting/);
+});
+
+test('CSV handoff clears old matches and invalidates a late JSON page without reading CSV', async () => {
+  const { load, field, output } = setup();
+  const data = page(book);
+  await load(data);
+  assert.match(output(), /Counting/);
+  let reads = 0;
+  const csv = name => ({ name, size: 100, arrayBuffer() { reads++; } });
+  await load(csv('pg_catalog.csv'));
+  assert.equal(output().trim(), '');
+  assert.equal(field('csv').open, true);
+  const { promise, resolve } = Promise.withResolvers();
+  const pending = load({ size: data.size, arrayBuffer: () => promise });
+  await load(csv('pg_catalog.CSV.GZ'));
+  resolve(await data.arrayBuffer());
+  await pending;
+  assert.equal(reads, 0);
+  assert.equal(output().trim(), '');
+  assert.equal(field('filters').hidden, true);
+  assert.match(field('status').text, /computer instructions/);
+  await load(data);
+  assert.match(output(), /Counting/);
+});
