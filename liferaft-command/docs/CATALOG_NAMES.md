@@ -14,6 +14,8 @@ Each copy has its own file ID. Even copies with matching checksums can come from
 2. Choose **Look first** and expand **Show names** where available. This preview lists proposed changes. Unchanged files may be absent, and each list shows at most 200 names.
 3. For new material, use distinct names or subfolders inside the source, such as `north/guide.pdf` and `south/guide.pdf`. Changing the source label alone will leave the picker rows looking the same.
 
+For example, distinguish two editions of the fictional app Trail Cards with subfolders such as `Trail Cards/Android/Basic` and `Trail Cards/Windows/Field`. Use only platform and edition labels you have confirmed.
+
 For files already in the library, use **Find a file** to search for the distinctive part of the path. If two rows still look identical, avoid guessing by row order. Never mark one **Everyone** just to distinguish it.
 
 ## What Other means

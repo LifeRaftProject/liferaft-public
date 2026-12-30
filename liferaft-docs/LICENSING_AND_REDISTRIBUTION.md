@@ -20,6 +20,12 @@ documents and libraries.
   metadata alone grants permission to redistribute the exact content file.
   Confirm the provider's terms for offline downloads, attribution,
   derived databases and redistribution.
+- Check each lesson or simulation for noncommercial (NC) restrictions.
+  Free access or offline support does not establish permission for commercial
+  use. If the intended use falls outside the item's license, obtain separate
+  permission or choose another resource. See the terms for
+  [PhET](https://phet.colorado.edu/en/licensing/) and
+  [Concord Consortium](https://concord.org/licensing/).
 - Exclude unresolved content from public or gift distributions. Review
   government-produced documents individually for third-party material.
 
