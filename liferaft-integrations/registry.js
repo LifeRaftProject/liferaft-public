@@ -5,6 +5,7 @@ const names=['kiwix','kolibri','moodle','calibre-web','nextcloud','mediawiki','w
 const registry=names.map(id=>({id,state:'planned',enabled:false,requirements:'unverified',access:'owner',data_access:'none'}));
 function readiness(id,capability,descriptor){
  if(!registry.some(v=>v.id===id)||!descriptor||descriptor.id!==id)return 'unconfigured';
+ if(capability===null||typeof capability!=='object'||Array.isArray(capability))return 'unknown';
  if(capability.product==='mini')return 'unsupported';
  const {architecture}=descriptor;
  if(!Array.isArray(architecture)||!architecture.length)return 'unconfigured';

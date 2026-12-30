@@ -64,3 +64,9 @@ test('descriptor checks preserve earlier planning decisions',()=>{
  a.equal(readiness('kiwix',{...cap,power:'emergency'},incomplete),'power');
  a.equal(readiness('kiwix',{...cap,ram_total:null},incomplete),'unknown');
 });
+test('missing or malformed capability leaves readiness unknown',()=>{
+ for(const value of [undefined,null,false,0,'pi',[]]){
+  a.equal(readiness('kiwix',value,d),'unknown');
+  a.equal(readiness('kiwix',value,{...d,id:'other'}),'unconfigured');
+ }
+});
