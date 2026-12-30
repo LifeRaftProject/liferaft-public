@@ -47,7 +47,7 @@ async fn page(State(owner): App, axum::Extension(who): Who, Query(q): Query<Fiel
             items
                 .map(|i| {
                     context! {
-                        id => &i.key, title => &i.title.en, size => web::size(i.bytes),
+                        id => &i.key, title => &i.title.en, size => web::size(i.bytes), format => i.extension().to_ascii_uppercase(),
                         src => format!("/file/{}", i.key), shared => selection.contains(&i.key),
                     }
                 })

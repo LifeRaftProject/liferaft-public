@@ -2618,7 +2618,9 @@ async fn owner_library_distinguishes_title_search_from_indexed_pages_and_sharing
     assert!(!raft.page("/en/search?q=lantern").await.contains("Lantern notebook"));
     raft.share_also("own-lantern", &cookie, &key).await;
     let shared = owner("/library?q=lantern").await;
-    assert!(shared.contains("Title only") && shared.contains("shared with guests"));
+    assert!(shared.contains("Title only") && shared.contains("selected for guests"));
+    assert!(!shared.contains("shared with guests"));
+    assert!(shared.contains("Check the guest page to confirm access"));
     assert_eq!(raft.get(file).await.status(), StatusCode::OK);
     assert!(!owner("/library?q=quartzwind").await.contains(file));
 }
@@ -3983,4 +3985,82 @@ async fn inventory_manual_disable_failure_closes_and_reports_uncertainty() {
     let restarted = reopen_settings(&raft, &raft.dir.path().join("share"));
     assert_eq!(restarted.inventory.view(), (Source::Disabled, None));
     assert!(restarted.inventory.change(0, Source::Manual).is_err());
+}
+
+#[tokio::test]
+async fn owner_reading_status_separates_the_local_copy_from_reader_availability() {
+    let raft = raft(1);
+    let (cookie, key) = raft.sign_in(PASSWORD).await.unwrap();
+    let mut zim = vec![7_u8; 9000];
+    zim[..4].copy_from_slice(b"ZIM\x04");
+    zim[72..80].copy_from_slice(&8984_u64.to_le_bytes());
+    let epub = b"PK\x03\x04 ... META-INF/container.xml ...";
+    for file in [("hollow.epub", &epub[..]), ("lessons.zim", &zim[..]), ("workbook.pdf", b"%PDF-1.7 Test")] {
+        let added = raft.upload_named("/library/own", &cookie, &[("key", &key)], file).await;
+        assert_eq!(location(&added), "/library/own?done=own-added");
+    }
+    let shelf = raft.dir.path().join("share/current/shelf.json");
+    let snapshot = || (raft.hub.lock().saved.selection.clone(), std::fs::read(&shelf).unwrap());
+    let before = snapshot();
+    let view = async |path: &str| {
+        let response = raft.see(path, &cookie).await;
+        assert_eq!(response.headers()[header::CACHE_CONTROL], "no-store");
+        text(response).await
+    };
+    let link = "href=\"/file/own-hollow\"";
+    let listing = view("/library").await;
+    assert!(listing.contains(link));
+    let book = raft.hub.library().catalog.get("own-hollow").unwrap().path.clone();
+    let backup = book.with_extension("tmp");
+    std::fs::rename(&book, &backup).unwrap();
+    for path in ["/library", "/library?q=hollow"] {
+        let missing = view(path).await;
+        assert!(!missing.contains(link), "stale link on {path}");
+        assert!(missing.contains("Local file unavailable") && missing.contains("hollow"));
+    }
+    std::fs::rename(&backup, &book).unwrap();
+    assert!(view("/library?q=hollow").await.contains(link));
+    std::fs::write(&book, b"short").unwrap();
+    let changed = view("/library").await;
+    assert!(!changed.contains(link) && changed.contains("Size differs from the last scan"));
+    assert!(listing.contains("EPUB") && listing.contains("offline EPUB reader"));
+    assert!(listing.contains("PDF") && listing.contains("offline PDF reader"));
+    assert!(listing.contains("ZIM") && listing.contains("Kiwix reader status unknown"));
+    assert!(!listing.contains("/viewer") && !listing.contains("/file/archive-lessons"));
+    assert_eq!(snapshot(), before);
+    let guest = raft.page("/en/books").await;
+    assert!(!guest.contains("hollow") && !guest.contains("lessons") && !guest.contains("workbook"));
+    assert_eq!(raft.get("/file/own-hollow").await.status(), StatusCode::NOT_FOUND);
+}
+
+#[tokio::test]
+async fn owner_reading_status_respects_card_warnings_and_guest_reader_is_separate() {
+    let raft = raft(1);
+    let (cookie, key) = raft.sign_in(PASSWORD).await.unwrap();
+    let mut zim = vec![7_u8; 9000];
+    zim[..4].copy_from_slice(b"ZIM\x04");
+    zim[72..80].copy_from_slice(&8984_u64.to_le_bytes());
+    for file in [("lesson.zim", &zim[..]), ("primer.pdf", b"%PDF-1.7 Test")] {
+        let added = raft.upload_named("/library/own", &cookie, &[("key", &key)], file).await;
+        assert_eq!(location(&added), "/library/own?done=own-added");
+    }
+    raft.share_also("archive-lesson", &cookie, &key).await;
+    let selection = raft.hub.lock().saved.selection.clone();
+    assert!(raft.hub.look_at_the_library(false).is_empty());
+    let view = async || text(raft.see("/library", &cookie).await).await;
+    let page = view().await;
+    assert!(page.contains("selected for guests") && !page.contains("shared with guests"));
+    assert!(page.contains("If listed, open an article offline from guest Books"));
+    assert!(page.contains("If there is no link, check guest sharing and the Kiwix reader"));
+    assert!(!page.contains("A missing guest link means the reader is unavailable"));
+    assert!(raft.page("/en/books").await.contains("Archives without a link"));
+    let file = raft.hub.library().catalog.get("own-primer").unwrap().path.clone();
+    let modified = file.metadata().unwrap().modified().unwrap();
+    std::fs::write(&file, b"%PDF-1.7 Diff").unwrap();
+    std::fs::File::options().write(true).open(&file).unwrap().set_modified(modified).unwrap();
+    raft.hub.check.ask();
+    assert_eq!(raft.hub.look_at_the_library(true), ["own/primer.pdf"]);
+    let bad = view().await;
+    assert!(bad.contains("Last file check reported damage or loss") && !bad.contains("/file/own-primer"));
+    assert_eq!(raft.hub.lock().saved.selection, selection);
 }
