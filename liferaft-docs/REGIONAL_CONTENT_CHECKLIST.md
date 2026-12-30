@@ -16,6 +16,8 @@ convert or publish resources. [Depot](../liferaft-depot/README.md) checks
 approved packages and dependencies against its catalog. A plan can skip
 optional items. It does not download or install files or fill the preview library.
 
+For a configured Full Hub, [troubleshoot regional packs, map coverage and offline storage](REGIONAL_PACK_TROUBLESHOOTING.md).
+
 ## While you have internet
 
 - [ ] Choose the area, language and topic. Use the [regional source list](REGIONAL_RESOURCE_SOURCES.md)

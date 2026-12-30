@@ -9,6 +9,20 @@ access, confirms a download or establishes current conditions.
 - **Hold** means a requirement remains unresolved. Do not copy or publish
   material with unknown rights. Check the exact edition and credit its source.
 
+## Check coverage for each area
+
+Start with US sources. Wider international coverage is planned. The
+European and global links below are leads to check individually.
+A worldwide event feed cannot confirm local services.
+
+For example, keep these fictional areas separate.
+
+- **North Bay** — A county bulletin dated 6 May expired on 7 May.
+  A copy saved on 8 May is still expired.
+- **South Ridge** — A facility list covers only the eastern district.
+  Its source date is unknown. Mark the west **coverage unknown** and
+  each facility’s opening status **unconfirmed**.
+
 ## United States
 
 Choose New York City and Arlington County, Virginia independently. Neither

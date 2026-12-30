@@ -4,6 +4,23 @@ Start with one thing you want to open without internet access. On a configured
 Full Hub, choose a file the reader can use. For a Mini, check the
 [board and package limits](WHERE_TO_LOAD_CONTENT.md#mini) first.
 
+## Check one edition before copying
+
+Pick one area and an item you can test there. Check [regional sources](REGIONAL_RESOURCE_SOURCES.md)
+for the publisher, actual coverage and source date. A catalog entry or area
+selection alone does not download a file or send it to a device.
+
+For a public-domain book, check that status where you will use and share
+it, including the translation and artwork. **DRM-free** means the copy has
+no digital lock. You still need permission to redistribute it. Keep the
+license and required credits. If copying rights are unclear, stop.
+
+Check [space on both devices](CONTENT_STORAGE.md). While online, save an
+authorized edition from the publisher. Compare the byte count
+and SHA-256 with trusted values for that edition. Stop on a mismatch.
+Without a trusted checksum, mark the copy unverified. Even a match cannot
+establish sharing rights or show that a reader can open the file.
+
 ## What do you want to open?
 
 - **An encyclopedia article.** Choose a dated [Kiwix ZIM archive](OFFLINE_LEARNING.md#read-a-book-on-a-configured-full-hub).
