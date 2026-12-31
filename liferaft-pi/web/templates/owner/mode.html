@@ -4,6 +4,9 @@
 {% block main %}
 <h1 class="plate">{{ icon("mode") }}What is the hub for right now?</h1>
 <p class="lead">Each mode changes a few fixed things, and they all stand here. Another mode undoes them. The hub may suggest one, but only you can change it.</p>
+<p><a href="#connection">Internet check</a> · <a href="#news">Automatic news</a> · <a href="#briefing">Saved news and alerts</a> · <a href="/library/check#rehearsal-title">Rehearse an outage</a></p>
+{% if result == "failed" %}<p role="alert" class="flash bad">Change not confirmed. Check the current list and settings below. Review the dates, format and confirmation before trying again.</p>
+{% elif result == "saved" %}<p role="status" class="flash">Review the current setting and saved items below.</p>{% endif %}
 {% if not there %}
 <section class="card"><p>The part of the hub that knows this isn't answering. It starts again by itself. <a href="/mode">Try again</a> in a minute.</p></section>
 {% else %}
@@ -44,4 +47,20 @@
 <li>No mode is chosen by the hub itself. After a power cut it goes on with the one that you chose.</li>
 </ul>
 {% endif %}
+<section class="card" id="connection">
+<h2>Internet check</h2>
+{% set lang = "en" %}
+{% include "connection.html" %}
+<p>When enabled, the Hub checks www.gstatic.com every two minutes. Google can see your public IP address. No book, area or personal details are sent. Guests can see the result. A check already in progress may finish after you switch it off. Two failed checks show offline mode. Two successful checks restore online status.</p>
+<p class="fine">A blocked site can look like an outage. This indicator never changes your chosen Hub mode, local resources or network settings.</p>
+{% if connection.revision %}
+<form method="post" action="/mode/connectivity">
+<input type="hidden" name="key" value="{{ key }}">
+<input type="hidden" name="revision" value="{{ connection.revision }}">
+<button name="enabled" value="{{ 0 if connection.enabled else 1 }}">{{ "Stop internet checks" if connection.enabled else "Enable internet checks" }}</button>
+</form>
+{% else %}<p>Check settings unavailable.</p>{% endif %}
+</section>
+{% include "owner/news.html" %}
+{% include "owner/briefing.html" %}
 {% endblock %}

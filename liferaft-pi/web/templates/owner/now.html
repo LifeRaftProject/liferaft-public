@@ -29,6 +29,9 @@
 </div>
 {% endif %}
 
+{% if mode.connection is defined and mode.connection.enabled %}
+{% with connection = mode.connection, lang = "en" %}{% include "connection.html" %}{% endwith %}
+{% endif %}
 {{ hint(key, mode) }}
 {% if mode.code == "normal" %}
 {% if incident_enabled %}<a class="desk-link" href="/incident">{{ icon("incident") }}<span><b>Something happening?</b> Open the Incident Desk: who is safe, what lasts, what to do first</span></a>{% endif %}

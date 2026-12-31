@@ -19,7 +19,12 @@ use std::sync::Arc;
 use std::time::Duration;
 
 pub fn routes() -> Router<Arc<Owner>> {
-    Router::new().route("/mode", get(page).post(change)).route("/mode/choice", post(tune))
+    Router::new()
+        .route("/mode", get(page).post(change))
+        .route("/mode/choice", post(tune))
+        .route("/mode/connectivity", post(connectivity))
+        .route("/mode/briefing", post(briefing))
+        .route("/mode/news", post(news))
 }
 
 fn shown(mode: Mode, modes: &Modes) -> Value {
@@ -195,6 +200,7 @@ pub(super) fn present(owner: &Owner, status: &Status, view: Option<&View>) -> Va
     let open = left.iter().filter(|l| l.good == Some(false)).count();
     let since = Some(status.modes.since).filter(|s| *s > 0).and_then(|s| Timestamp::from_second(s).ok());
     context! {
+        connection => crate::connectivity::view(&owner.hub.places.share),
         since => since.map(|t| web::moment(t, Lang::En)),
         hint => status.hint.map(|m| context! { code => m.code(), name => m.name() }),
         ways => ways(now).iter().filter(|w| desk || w.1 != "/incident").copied().map(way).collect::<Vec<_>>(),
@@ -214,6 +220,10 @@ async fn page(State(owner): App, axum::Extension(who): Who, Query(q): Query<Fiel
         mode => status.as_ref().map(|s| present(&owner, s, view.as_ref())),
         modes => status.as_ref().map(|s| Mode::ALL.iter().map(|m| shown(*m, &s.modes)).collect::<Vec<_>>()),
         minutes => MINUTES,
+        connection => crate::connectivity::view(&owner.hub.places.share),
+        briefing => crate::briefing::view(&owner.hub.places.share),
+        news => crate::news::view(&owner.hub.places.share, false),
+        result => q.get("result"),
     };
     owner.page(Some(&who), "mode", "owner/mode.html", Some(&q), more)
 }
@@ -242,4 +252,64 @@ async fn tune(State(owner): App, axum::Extension(who): Who, Form(fields): Posted
     let hub = Arc::clone(&owner.hub);
     let _ = tokio::task::spawn_blocking(move || hub.tick()).await;
     after("/mode", &answer, "saved")
+}
+
+fn receipt(saved: bool) -> Response {
+    web::redirect(if saved { "/mode?result=saved" } else { "/mode?result=failed" })
+}
+
+async fn connectivity(State(owner): App, axum::Extension(who): Who, Form(fields): Posted) -> Response {
+    if !genuine(&who, &fields) {
+        return web::redirect("/mode?problem=form");
+    }
+    let enabled = match field(&fields, "enabled") {
+        "1" if !owner.hub.state_unreadable() => true,
+        "0" => false,
+        _ => return receipt(false),
+    };
+    let save = move || crate::connectivity::enable(&owner.hub.places.share, field(&fields, "revision"), enabled);
+    receipt(tokio::task::spawn_blocking(save).await.unwrap_or(false))
+}
+
+async fn briefing(State(owner): App, axum::Extension(who): Who, Form(fields): Posted) -> Response {
+    if !genuine(&who, &fields) {
+        return web::redirect("/mode?problem=form");
+    }
+    if owner.hub.state_unreadable()
+        || liferaft_core::shelf::state_reads_restricted(&owner.hub.places.share)
+        || field(&fields, "confirm") != "1"
+    {
+        return receipt(false);
+    }
+    let value = |name| field(&fields, name).trim();
+    let records = match value("action") {
+        "clear" => "[]".to_owned(),
+        "replace" if value("records").strip_prefix('[').is_some_and(|tail| tail.trim_start().starts_with('{')) => {
+            value("records").to_owned()
+        }
+        "single" => serde_json::json!([{
+            "source": value("source"), "kind": value("kind"), "title": value("title"),
+            "id": format!("manual-{}", Timestamp::now().as_second()),
+            "published": value("published"), "expires": value("expires")
+        }])
+        .to_string(),
+        _ => return receipt(false),
+    };
+    let save = move || crate::briefing::replace(&owner.hub.places.share, field(&fields, "revision"), &records);
+    receipt(tokio::task::spawn_blocking(save).await.unwrap_or(false))
+}
+
+async fn news(State(owner): App, axum::Extension(who): Who, Form(fields): Posted) -> Response {
+    if !genuine(&who, &fields) {
+        return web::redirect("/mode?problem=form");
+    }
+    let enabled = match field(&fields, "enabled") {
+        "1" if !owner.hub.state_unreadable() => true,
+        "0" => false,
+        _ => return receipt(false),
+    };
+    let save = move || {
+        crate::news::enable(&owner.hub.places.share, field(&fields, "source"), field(&fields, "revision"), enabled)
+    };
+    receipt(tokio::task::spawn_blocking(save).await.unwrap_or(false))
 }

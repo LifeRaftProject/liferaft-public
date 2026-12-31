@@ -58,13 +58,15 @@
 
 <div class="pair cards">
 <form class="card" method="post" action="/hub/saver">
-<h2>{{ icon("power") }} Saving power</h2>
+<h2>{{ icon("power") }} Hub power</h2>
 <input type="hidden" name="key" value="{{ key }}">
-<p class="fine">{% if saving %}<b>The hub is saving power now.</b> {% endif %}It runs slower and closes books sooner, so a battery lasts longer. This is for every day. In the modes Outage and Power saver the hub <a href="/mode">saves power anyway</a>.</p>
-<fieldset><legend>When to save power</legend>
-<label class="pick"><input type="radio" name="saver" value="auto"{% if saver == "auto" %} checked{% endif %}>Automatically when {% if battery %}battery runs low{% else %}input power is weak{% endif %}</label>
-<label class="pick"><input type="radio" name="saver" value="on"{% if saver == "on" %} checked{% endif %}>Always save power</label>
-<label class="pick"><input type="radio" name="saver" value="off"{% if saver == "off" %} checked{% endif %}>Never (maximum speed)</label></fieldset>
+<p><strong>Last reported power saving: {% if saving %}On{% else %}Off{% endif %}</strong></p>
+<fieldset><legend>Everyday preference</legend>
+<label class="pick"><input type="radio" name="saver" value="off"{% if saver == "off" %} checked{% endif %}>Normal</label>
+<label class="pick"><input type="radio" name="saver" value="on"{% if saver == "on" %} checked{% endif %}>Power Saver — runs slower and closes books sooner</label>
+<label class="pick"><input type="radio" name="saver" value="auto"{% if saver == "auto" %} checked{% endif %} aria-describedby="automatic-power">Automatic</label></fieldset>
+<p class="fine" id="automatic-power">{% if battery %}When the battery isn't charging, Automatic starts saving below 40% and keeps saving until 50%.{% else %}Battery level unknown. Automatic can't use a battery threshold without a reading.{% endif %} Automatic also saves power while the Hub reports a weak supply, even if the battery is charging. Internet status has no effect.</p>
+<p class="fine"><a href="/mode">Power Saver mode</a> overrides this preference. Outage mode also overrides it unless the Hub reports a charging battery.</p>
 <button>Save power preference</button>
 </form>
 

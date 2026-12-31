@@ -1,0 +1,37 @@
+<section class="card" id="news">
+<h2>Automatic news for guests</h2>
+<p>Both sources start off. For each source you enable, the hub checks hourly over HTTPS using the Hub’s internet connection. The source operator can see your public IP address.</p>
+<p>Guests see the last successful check, even if a later check fails. Stopping hides the list. Turning checks back on shows the saved list again. A pending request may finish, but the hub discards its result.</p>
+{% for feed in news %}
+{% if feed.code == 'nasa' or feed.code == 'quakes' %}
+{% set name = 'NASA' if feed.code == 'nasa' else 'USGS' %}
+{% if feed.code == 'nasa' %}
+<h3>NASA press releases</h3>
+<p>Up to 3 latest headlines from <code>www.nasa.gov</code>.</p>
+{% else %}
+<h3>USGS earthquakes</h3>
+<p>Up to 5 most recent earthquakes of magnitude 4.5 or greater worldwide in the previous 24 hours from <code>earthquake.usgs.gov</code>. Preliminary reports only. No emergency alerts.</p>
+{% endif %}
+{% if not feed.revision %}
+<p role="alert">Could not read the settings for {{ name }}. Reload before making changes.</p>
+{% else %}
+<p><strong>{% if feed.enabled %}On{% else %}Off{% endif %}</strong>
+{% if feed.checked %} · Last successful check (UTC) {{ feed.checked }} · {{ feed.rows|length }} saved{% if feed.stale %} · <strong>May be out of date</strong>{% endif %}
+{% elif feed.enabled %} · Waiting for the first successful check. Nothing visible to guests yet.{% endif %}</p>
+{% if feed.clock_problem %}<p role="alert">A saved check is in the future. Check the Hub clock. Updates pause until an hour after the recorded attempt.</p>{% endif %}
+{% if feed.failed %}<p role="status">Latest check failed{% if feed.attempted %} (UTC {{ feed.attempted }}){% endif %}.{% if feed.checked %} Previous list retained.{% endif %}</p>{% endif %}
+<form action="/mode/news" method="post">
+<input type="hidden" name="key" value="{{ key }}">
+<input type="hidden" name="revision" value="{{ feed.revision }}">
+<input type="hidden" name="source" value="{{ feed.code }}">
+<input type="hidden" name="enabled" value="{% if feed.enabled %}0{% else %}1{% endif %}">
+{% if feed.enabled %}
+<button class="quiet" type="submit">Stop {{ name }} checks and hide from guests</button>
+{% else %}
+<button type="submit">Enable {{ name }} checks and show to guests</button>
+{% endif %}
+</form>
+{% endif %}
+{% endif %}
+{% endfor %}
+</section>

@@ -1,0 +1,61 @@
+<section class="card" id="briefing">
+<h2>Saved news and alerts</h2>
+<p>Guests see the last list you save here. These are unverified snapshots with no live updates. Expired items stay visible with an expiry warning.</p>
+{% if briefing.problem %}
+<p role="alert">The saved list could not be read. Reload this page before making changes.</p>
+{% else %}
+{% if briefing.rows %}
+<details>
+<summary>Review saved items ({{ briefing.rows|length }}){% if briefing.checked %} · Last checked on this hub: {{ briefing.checked }}{% endif %}</summary>
+<ul class="entries">
+{% for item in briefing.rows %}
+<li><strong>{% if item.kind == 'alert' %}Alert{% else %}News{% endif %}{% if item.expired %} · Expired{% endif %}</strong> · <bdi>{{ item.title }}</bdi>
+<br><bdi>{{ item.source }}</bdi> · Published {{ item.published }} · {% if item.expires %}Expiry {{ item.expires }}{% else %}No expiry supplied{% endif %}</li>
+{% endfor %}
+</ul>
+</details>
+{% else %}
+<p>No items saved. This section stays hidden from guests until you save a list.</p>
+{% endif %}
+<p class="fine">Use only text you have permission to share. Leave out personal details and links. Enter times in UTC, for example <code>2030-05-01T14:00:00Z</code>.</p>
+<details>
+<summary>Replace the entire list with one item</summary>
+<form action="/mode/briefing" method="post">
+<input type="hidden" name="key" value="{{ key }}">
+<input type="hidden" name="revision" value="{{ briefing.revision }}">
+<input type="hidden" name="action" value="single">
+<label>Type<select name="kind"><option value="news">News</option><option value="alert">Alert</option></select></label>
+<label>Headline<input name="title" maxlength="240" required></label>
+<label>Source name<input name="source" maxlength="100" required></label>
+<label>Published (UTC)<input name="published" required></label>
+<label>Expires (UTC, optional)<input name="expires"></label>
+<label class="pick"><input type="checkbox" name="confirm" value="1" required>Replace all guest items in this list with this one.</label>
+<button>Save one item for guests</button>
+</form>
+</details>
+<details>
+<summary>Replace the entire list with pasted JSON</summary>
+<form action="/mode/briefing" method="post">
+<input type="hidden" name="key" value="{{ key }}">
+<input type="hidden" name="revision" value="{{ briefing.revision }}">
+<input type="hidden" name="action" value="replace">
+<p id="briefing-format">Paste a JSON array of 1 to 20 items, up to 32 KiB. Give each item a distinct ID. Use <code>news</code> or <code>alert</code> for kind and RFC 3339 UTC times. Use <code>null</code> for an unknown expiry.</p>
+<label>Whole list<textarea name="records" rows="6" required aria-describedby="briefing-format" spellcheck="false" placeholder='[{"source":"Example","id":"a1","kind":"news","title":"Sample headline","published":"2030-05-01T14:00:00Z","expires":null}]'></textarea></label>
+<label class="pick"><input type="checkbox" name="confirm" value="1" required>Replace all guest items in this list with the pasted items.</label>
+<button>Save list for guests</button>
+</form>
+</details>
+{% if briefing.rows %}
+<details>
+<summary>Clear saved news and alerts</summary>
+<form action="/mode/briefing" method="post">
+<input type="hidden" name="key" value="{{ key }}">
+<input type="hidden" name="revision" value="{{ briefing.revision }}">
+<input type="hidden" name="action" value="clear">
+<label class="pick"><input type="checkbox" name="confirm" value="1" required>Remove all saved news and alerts from this hub.</label>
+<button class="quiet">Clear the entire list</button>
+</form>
+</details>
+{% endif %}
+{% endif %}
+</section>

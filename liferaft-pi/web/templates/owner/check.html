@@ -35,5 +35,6 @@
 {% if mended %}<h2>Put right</h2>
 <p>The most important guides are on the card twice. These were damaged, and the hub took the second copy:</p>
 <ul class="picklist">{% for m in mended %}<li>{{ m.title }}, {{ m.day }}</li>{% endfor %}</ul>{% endif %}
+{% include "owner/rehearsal.html" %}
 <script src="{{ static }}/owner.js" defer></script>
 {% endblock %}
