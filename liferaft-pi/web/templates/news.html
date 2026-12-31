@@ -1,0 +1,25 @@
+{% for feed in news %}
+{% if feed.enabled and feed.checked and (feed.code == 'nasa' or feed.code == 'quakes') %}
+<details class="notice">
+<summary><strong>{% if lang == 'es' %}{% if feed.code == 'nasa' %}Comunicados de la NASA{% else %}Sismos del USGS{% endif %} · Lista guardada, sin datos en vivo{% else %}{% if feed.code == 'nasa' %}NASA press releases{% else %}USGS earthquakes{% endif %} · Saved list, no live updates{% endif %}</strong>
+{% if feed.failed or feed.stale %} · {% if lang == 'es' %}Puede estar desactualizada{% else %}May be out of date{% endif %}{% endif %}</summary>
+{% if lang == 'es' %}
+<p>Última consulta exitosa (UTC) {{ feed.checked }}.{% if feed.failed %} Falló la consulta más reciente.{% endif %}</p>
+{% if feed.code == 'quakes' %}<p>Hasta 5 sismos de magnitud 4,5 o superior en todo el mundo durante las 24 horas anteriores a la emisión del informe (UTC {{ feed.generated }}). Datos preliminares. No son alertas de emergencia.</p>{% endif %}
+{% else %}
+<p>Last successful check (UTC) {{ feed.checked }}.{% if feed.failed %} The latest check failed.{% endif %}</p>
+{% if feed.code == 'quakes' %}<p>Up to 5 earthquakes of magnitude 4.5 or greater worldwide in the 24 hours before the report was issued (UTC {{ feed.generated }}). Preliminary reports only. No emergency alerts.</p>{% endif %}
+{% endif %}
+{% if feed.rows %}
+<ul>
+{% for item in feed.rows %}
+<li><bdi>{{ item.title }}</bdi><br><small>{% if lang == 'es' %}{{ "Hora del sismo" if feed.code == "quakes" else "Publicación" }}{% else %}{{ "Event time" if feed.code == "quakes" else "Published" }}{% endif %} (UTC) {{ item.published }}</small></li>
+{% endfor %}
+</ul>
+{% else %}
+<p>{% if lang == 'es' %}La consulta no devolvió resultados.{% else %}That check returned no items.{% endif %}</p>
+{% endif %}
+<p class="fine">{% if lang == 'es' %}Fuente{% else %}Source{% endif %} · {% if feed.code == 'nasa' %}NASA{% else %}U.S. Geological Survey Earthquake Hazards Program{% endif %}. {% if lang == 'es' %}La mención de la fuente no implica su respaldo.{% else %}No endorsement implied.{% endif %}</p>
+</details>
+{% endif %}
+{% endfor %}

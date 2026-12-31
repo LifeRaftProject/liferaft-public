@@ -618,6 +618,14 @@ async fn home(State(guest): App, Path(code): Path<String>) -> Response {
         let items = &loaded.shelf.manifest.items;
         let more = context! {
             notices,
+            connection => crate::connectivity::view(&g.share),
+            news => crate::news::view(&g.share, true),
+            briefing => if liferaft_core::shelf::state_reads_restricted(&g.share) {
+                Value::from(())
+            } else {
+                let latest = crate::briefing::view(&g.share);
+                if liferaft_core::shelf::state_reads_restricted(&g.share) { Value::from(()) } else { latest }
+            },
             tiles => tiles(&loaded.site, lang, posted.mode, loaded.has_map()),
             further,
             clock_checked => posted.clock.checked(),

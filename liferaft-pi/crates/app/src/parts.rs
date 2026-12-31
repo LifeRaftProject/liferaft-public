@@ -246,6 +246,8 @@ pub fn owner(args: &Args) -> Outcome {
 /// Lets the dashboard notice when the clock is set, when guest Wi-Fi ends, and
 /// which radios answer people.
 async fn watch_the_clock(hub: Arc<hub::Hub>, certificates: Option<Arc<Certificates>>, radios: radio::Line) {
+    tokio::spawn(crate::connectivity::monitor(Arc::clone(&hub)));
+    tokio::spawn(crate::news::monitor(Arc::clone(&hub)));
     let mut round = 0u32;
     loop {
         let (hub, certificates, radios) = (Arc::clone(&hub), certificates.clone(), radios.clone());

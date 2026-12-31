@@ -15,6 +15,9 @@
 {% endif %}
 {% for n in notices if n.urgent %}{% include "posted.html" %}{% endfor %}
 <h1>{{ t.home_title }}</h1>
+{% include "connection.html" %}
+{% include "briefing.html" %}
+{% include "news.html" %}
 <p class="fine return">{{ t.come_back }} <b>{{ short }}</b> {{ t.or }} <b>http://{{ address }}</b>. <a href="/{{ lang }}/about#back">{{ t.come_back_more }}</a></p>
 <form class="find" action="/{{ lang }}/search" role="search">
 <label for="q">{{ t.search_label }}</label>

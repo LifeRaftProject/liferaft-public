@@ -1,0 +1,24 @@
+<section aria-labelledby="rehearsal-title">
+<h2 id="rehearsal-title">Rehearse an internet outage</h2>
+{% if progress or waiting %}
+<p>Come back when the file check finishes. This page refreshes during the check.</p>
+{% else %}
+<p>Use a guest device that’s already offline and connected to the hub. Keep this page open on the owner device. Check in order. Changing a step clears all later checks.</p>
+<p class="fine">These are your observations. They expire after one hour and clear on reload. Repeat the checks if the device, files or connection change.</p>
+<div id="rehearsal" hidden data-files="{% if damaged or missing %}warning{% elif files and read %}checked{% else %}unknown{% endif %}">
+{% for label in ["Internet access is unavailable on the guest device", "The guest home page opens from the hub", "An essential guide opens and you can read its last section"] %}
+<p><label>{{ loop.index }}. {{ label }}<br>
+<select autocomplete="off">
+<option value="none">Not run</option>
+<option value="pass">Yes, I checked</option>
+<option value="fail">No, check failed</option>
+<option value="unknown">Couldn’t confirm</option>
+</select></label> <span class="fine" data-age></span></p>
+{% endfor %}
+<p role="status"></p>
+<button type="button" class="quiet">Clear observations</button>
+</div>
+<noscript><p>Check that internet access is unavailable, open the guest home page and read the last section of an essential guide. Enable JavaScript to mark each result here.</p></noscript>
+{% endif %}
+</section>
+<script src="{{ static }}/rehearsal.js" defer></script>

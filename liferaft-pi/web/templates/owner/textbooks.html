@@ -1,0 +1,25 @@
+<section id="textbook-discovery" aria-labelledby="textbook-heading">
+  <h2 id="textbook-heading">Find open textbooks</h2>
+  <p>Search a local Open Textbook Library CSV in this tab. Reloading clears the list. Books are never downloaded or shared here.</p>
+  <details>
+    <summary>Which CSV can I use?</summary>
+    <p>Use UTF-8, up to 8 MiB, 10,000 books and 64 columns. Include a unique <code>id</code> or <code>book_id</code> and a <code>title</code> for every book. Rename columns if needed.</p>
+    <p>Optional columns are <code>authors</code>, <code>subjects</code>, <code>language</code>, <code>license</code> (book terms) and <code>formats</code> (for example PDF; EPUB). Other columns are ignored. Keep each displayed field at 1,024 characters or fewer. A header alone replaces the list with zero books.</p>
+  </details>
+  <p><label>Local textbook CSV <input type="file" accept=".csv,text/csv" data-tb="file"></label></p>
+  <p><label><input type="checkbox" data-tb="complete" autocomplete="off" disabled> This is the complete list I want to use. Replace the current results.</label></p>
+  <button type="button" data-tb="load" disabled>Load list</button>
+  <noscript><p>Turn on JavaScript to read a CSV locally.</p></noscript>
+  <p role="status" data-tb="status">No list loaded yet.</p>
+  <div data-tb="results" hidden>
+    <p data-tb="origin"></p>
+    <p>The library’s CC0 terms cover catalog metadata only. Check each book’s license before use. Listed formats do not confirm a download or a working offline copy.</p>
+    <label>Search title, ID, author, subject, language or format
+      <input type="search" data-tb="search" autocomplete="off" maxlength="160">
+    </label>
+    <p role="status" data-tb="count"></p>
+    <ul data-tb="list"></ul>
+    <button type="button" data-tb="more" hidden>Show more books</button>
+  </div>
+</section>
+<script src="{{ static }}/textbooks.js" defer></script>

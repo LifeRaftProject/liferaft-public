@@ -1,0 +1,14 @@
+{% if connection.enabled %}
+<section class="notice{% if connection.mode in ['offline','recovering'] %} urgent{% endif %}" aria-label="{{ 'Internet del centro' if lang == 'es' else 'Hub internet' }}">
+{% if lang == 'es' %}
+<strong>{% if connection.mode == 'offline' %}Modo sin conexión · No se pudo confirmar la conexión{% elif connection.mode == 'recovering' %}Modo sin conexión · Comprobando la recuperación{% elif connection.mode == 'online' %}El centro pudo contactar con el sitio de prueba{% elif connection.mode == 'degraded' %}Conexión incierta{% else %}Sin comprobación reciente{% endif %}</strong>
+<p>Los recursos locales siguen disponibles. Esta prueba no comprueba la conexión de tu dispositivo.</p>
+{% if connection.last_online %}<small>Última conexión confirmada del centro · {{ connection.last_online }}</small>{% endif %}
+{% else %}
+<strong>{% if connection.mode == 'offline' %}Offline mode · Hub could not confirm internet access{% elif connection.mode == 'recovering' %}Offline mode · Checking recovery{% elif connection.mode == 'online' %}Hub reached the internet check site{% elif connection.mode == 'degraded' %}Hub internet uncertain{% else %}No recent internet check{% endif %}</strong>
+<p>Local resources remain available. This checks the Hub’s connection only.</p>
+{% if connection.last_online %}<small>Last confirmed Hub connection · {{ connection.last_online }}</small>{% endif %}
+{% endif %}
+<p class="fine">{{ 'Recarga para ver los cambios.' if lang == 'es' else 'Reload for changes.' }}{% if connection.checked %} {{ 'Última prueba' if lang == 'es' else 'Last check' }} · {{ connection.checked }}{% endif %}</p>
+</section>
+{% endif %}

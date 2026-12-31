@@ -201,3 +201,145 @@ async fn the_hub_only_suggests_another_mode() {
     let report = text(raft.see("/hub/report", &cookie).await).await;
     assert!(report.contains("Mode: Outage\n"), "{report}");
 }
+
+#[tokio::test]
+async fn saved_briefing_and_connectivity_require_deliberate_owner_choices() {
+    let raft = raft(1);
+    let (cookie, key) = raft.sign_in(PASSWORD).await.unwrap();
+    for (path, label) in [
+        ("/mode", "Saved news and alerts"),
+        ("/library/check", "Rehearse an internet outage"),
+        ("/library/prepare?source=books", "Find open textbooks"),
+        ("/hub", "Everyday preference"),
+    ] {
+        let response = raft.see(path, &cookie).await;
+        assert_eq!(response.status(), StatusCode::OK, "{path}");
+        assert!(words(&text(response).await).contains(label), "{path} missing {label}");
+    }
+
+    let share = &raft.hub.places.share;
+    let revision = || crate::briefing::view(share).get_attr("revision").unwrap().as_str().unwrap().to_owned();
+    for path in ["/mode/briefing", "/mode/connectivity"] {
+        assert!(closed(&raft.send(path, "", &[]).await));
+        assert_eq!(raft.get(path).await.status(), StatusCode::NOT_FOUND);
+    }
+    let first = revision();
+    let path = "/mode/briefing";
+    let records = r#"[{"source":"Practice desk","id":"sample","kind":"news","title":"Practice <update> & notes","published":"2001-01-01T00:00:00Z","expires":null}]"#;
+    let fields = [
+        ("key", key.as_str()),
+        ("revision", first.as_str()),
+        ("action", "replace"),
+        ("records", records),
+        ("confirm", "1"),
+    ];
+    assert_eq!(location(&raft.send(path, &cookie, &fields[1..]).await), "/mode?problem=form");
+    assert_eq!(location(&raft.send(path, &cookie, &fields[..4]).await), "/mode?result=failed");
+    assert_eq!(revision(), first, "no consent");
+    assert_eq!(location(&raft.send(path, &cookie, &fields).await), "/mode?result=saved");
+    let saved = revision();
+    assert_ne!(saved, first);
+    for lang in ["/en/", "/es/"] {
+        let page = raft.page(lang).await;
+        assert!(page.contains("Practice &lt;update&gt; &amp; notes"), "{lang}");
+        assert!(!page.contains("Practice <update>"));
+    }
+
+    let mut clear = [fields[0], fields[1], ("action", "clear"), fields[4]];
+    assert_eq!(location(&raft.send(path, &cookie, &clear).await), "/mode?result=failed");
+    assert_eq!(revision(), saved, "stale clear");
+    let mut bad = fields;
+    bad[1] = ("revision", &saved);
+    bad[3] = ("records", "[{}]");
+    assert_eq!(location(&raft.send(path, &cookie, &bad).await), "/mode?result=failed");
+    assert_eq!(revision(), saved, "invalid replacement");
+    bad[3] = ("records", "[]");
+    assert_eq!(location(&raft.send(path, &cookie, &bad).await), "/mode?result=failed");
+    assert_eq!(revision(), saved, "clearing must be explicit");
+    assert!(raft.page("/en/").await.contains("Practice &lt;update&gt;"));
+    clear[1] = ("revision", &saved);
+    assert_eq!(location(&raft.send(path, &cookie, &clear).await), "/mode?result=saved");
+    assert_ne!(revision(), saved);
+    for lang in ["/en/", "/es/"] {
+        assert!(!raft.page(lang).await.contains("Practice &lt;update&gt;"));
+    }
+
+    let state = || crate::connectivity::view(share);
+    let enabled = || state().get_attr("enabled").unwrap().is_true();
+    assert!(!enabled());
+    let rev = state().get_attr("revision").unwrap().as_str().unwrap().to_owned();
+    let wrong = format!("{key}-wrong");
+    let mut choice = [("key", wrong.as_str()), ("revision", rev.as_str()), ("enabled", "1")];
+    assert_eq!(location(&raft.send("/mode/connectivity", &cookie, &choice).await), "/mode?problem=form");
+    assert!(!enabled());
+    choice[0] = ("key", &key);
+    assert_eq!(location(&raft.send("/mode/connectivity", &cookie, &choice).await), "/mode?result=saved");
+    assert!(enabled());
+    assert!(raft.page("/en/").await.contains("No recent internet check"));
+    let rev = state().get_attr("revision").unwrap().as_str().unwrap().to_owned();
+    let off = [("key", key.as_str()), ("revision", rev.as_str()), ("enabled", "0")];
+    assert_eq!(location(&raft.send("/mode/connectivity", &cookie, &off).await), "/mode?result=saved");
+    assert!(!enabled());
+    assert!(!raft.page("/en/").await.contains("No recent internet check"));
+    let current = revision();
+    let single = [
+        ("key", key.as_str()),
+        ("revision", current.as_str()),
+        ("action", "single"),
+        ("confirm", "1"),
+        ("kind", "alert"),
+        ("source", "Practice desk"),
+        ("title", "Fictional exercise"),
+        ("published", "2001-01-02T00:00:00Z"),
+        ("expires", "2001-01-03T00:00:00Z"),
+    ];
+    assert_eq!(location(&raft.send(path, &cookie, &single).await), "/mode?result=saved");
+    let guest = raft.page("/en/").await;
+    assert!(guest.contains("Fictional exercise") && guest.contains("Expired"));
+}
+
+#[tokio::test]
+async fn automatic_news() {
+    use crate::news::{Feed, finish};
+
+    let raft = raft(1);
+    let (cookie, key) = raft.sign_in(PASSWORD).await.unwrap();
+    let path = "/mode/news";
+    let dir = &raft.hub.places.share;
+    let owner = text(raft.see("/mode", &cookie).await).await;
+    assert!(owner.contains("Enable USGS checks and show to guests"));
+    assert!(owner.contains("name=\"source\" value=\"quakes\""));
+    let mut fields = [("key", key.as_str()), ("revision", "0"), ("source", "quakes"), ("enabled", "1")];
+    assert_eq!(raft.get(path).await.status(), StatusCode::NOT_FOUND);
+    assert!(closed(&raft.send(path, "", &fields).await));
+    fields[0] = ("key", "wrong");
+    assert_eq!(location(&raft.send(path, &cookie, &fields).await), "/mode?problem=form");
+    fields[0] = ("key", &key);
+    assert_eq!(location(&raft.send(path, &cookie, &fields).await), "/mode?result=saved");
+    assert!(!raft.page("/en/").await.contains("USGS earthquakes"));
+    let owner = text(raft.see("/mode", &cookie).await).await;
+    assert!(owner.contains("Stop USGS checks and hide from guests"));
+    assert!(owner.contains("Enable NASA checks and show to guests"));
+
+    let body = br#"{"type":"FeatureCollection","metadata":{"generated":10000,"status":200,"count":1},
+        "features":[{"type":"Feature","id":"practice","properties":{"time":9000,"mag":4.6,"place":"Practice Ridge"}}]}"#;
+    assert!(finish(dir, Feed::Quakes, 1, 10, Some(body)));
+    let title = "M4.6 · Practice Ridge";
+    for lang in ["/en/", "/es/"] {
+        assert!(raft.page(lang).await.contains(title));
+    }
+    fields[3] = ("enabled", "0");
+    assert_eq!(location(&raft.send(path, &cookie, &fields).await), "/mode?result=failed", "stale stop");
+    assert!(finish(dir, Feed::Quakes, 1, 3610, None));
+    let guest = raft.page("/en/").await;
+    assert!(guest.contains(title) && guest.contains("The latest check failed."));
+    assert!(guest.contains("Last successful check (UTC) 1970-01-01T00:00:10Z"));
+    assert!(text(raft.see("/mode", &cookie).await).await.contains("Previous list retained."));
+
+    fields[1] = ("revision", "1");
+    assert_eq!(location(&raft.send(path, &cookie, &fields).await), "/mode?result=saved");
+    assert!(!finish(dir, Feed::Quakes, 1, 7210, Some(body)), "late result after stop");
+    for lang in ["/en/", "/es/"] {
+        assert!(!raft.page(lang).await.contains(title));
+    }
+}

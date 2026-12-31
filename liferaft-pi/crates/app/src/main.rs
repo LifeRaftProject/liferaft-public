@@ -3,6 +3,9 @@
 mod apps;
 mod books;
 mod brand;
+mod briefing;
+mod connectivity;
+mod news;
 mod check;
 mod facts;
 mod fair;

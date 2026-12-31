@@ -1,0 +1,22 @@
+{% if briefing and briefing.rows %}
+<details class="notice">
+<summary><strong>{% if lang == 'es' %}Noticias y alertas guardadas{% else %}Saved news and alerts{% endif %} ({{ briefing.rows|length }})</strong> · {% if lang == 'es' %}Sin actualizaciones en vivo{% else %}No live updates{% endif %}</summary>
+{% if lang == 'es' %}
+<p>Última información guardada a mano, sin verificar. Puede estar desactualizada. Recarga para revisar las fechas de vencimiento. Confirma las alertas con las autoridades locales.</p>
+{% if briefing.checked %}<p class="fine">Última revisión en el equipo: {{ briefing.checked }}</p>{% endif %}
+{% else %}
+<p>Last known information, saved manually and unverified. It may be out of date. Reload to check expiry times. Check alerts with local authorities.</p>
+{% if briefing.checked %}<p class="fine">Last checked on this hub: {{ briefing.checked }}</p>{% endif %}
+{% endif %}
+<ul>
+{% for item in briefing.rows %}
+<li>
+<strong>{% if lang == 'es' %}{% if item.kind == 'alert' %}Alerta{% else %}Noticia{% endif %}{% else %}{% if item.kind == 'alert' %}Alert{% else %}News{% endif %}{% endif %}{% if item.expired %} · {% if lang == 'es' %}Vencida{% else %}Expired{% endif %}{% endif %}</strong>
+<br><bdi>{{ item.title }}</bdi>
+<br><small><bdi>{{ item.source }}</bdi> · {% if lang == 'es' %}Publicación{% else %}Published{% endif %} {{ item.published }}
+<br>{% if item.expires %}{% if lang == 'es' %}Vencimiento{% else %}Expiry{% endif %} {{ item.expires }}{% else %}{% if lang == 'es' %}Sin fecha de vencimiento indicada{% else %}No expiry supplied{% endif %}{% endif %}</small>
+</li>
+{% endfor %}
+</ul>
+</details>
+{% endif %}
