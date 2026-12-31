@@ -1195,6 +1195,7 @@ version = "2.0.0-beta.8"
 dependencies = [
  "axum",
  "crc32fast",
+ "csv",
  "ed25519-dalek",
  "espflash",
  "http-body-util",

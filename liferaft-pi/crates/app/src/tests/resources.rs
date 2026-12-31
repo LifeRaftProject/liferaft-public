@@ -98,6 +98,7 @@ async fn free_books_are_private_and_reject_unknown_downloads_before_network_acce
     assert!(catalog["available"].is_u64());
     assert_eq!(catalog["reserve"], liferaft_core::own::HEADROOM);
     let check = "/library/free-books/check";
+    assert_eq!(raft.send("/library/free-books/index", &cookie, &[]).await.status(), StatusCode::FORBIDDEN);
     let save = "/library/free-books/save";
     for route in [check, save] {
         assert_eq!(raft.send(route, &cookie, &[]).await.status(), StatusCode::FORBIDDEN);

@@ -16,25 +16,40 @@
 <h1>Books and textbooks</h1>
 <section id="free-books" data-key="{{ key }}" hidden>
 <h2>Pick free books</h2>
-<p>Choose from a starter shelf of US public domain editions. Check local rights for the text, translation and artwork. Files stay private until you choose to share them.</p>
+<p>Start with eight picks or search the catalogs below. Check local rights for the text, translation and artwork. Files stay private until you choose to share them.</p>
 <p id="fb-space" class="fine"></p>
 <fieldset id="fb-controls">
 <legend>Find books</legend>
+<p><button type="button" id="fb-index">Load Gutenberg’s full text catalog</button></p>
+<p class="fine" id="fb-indexinfo" role="status">Requires internet. Loads about 21 MB of book listings for this page. EPUB availability and sizes are checked separately.</p>
+<details>
+<summary>Search all of Standard Ebooks</summary>
+<p>Search the publisher’s free site in a new tab. Its full feed and bulk downloads require special access. Bring back individual free EPUBs to review together here.</p>
+<label>Title or author at Standard Ebooks<input type="search" maxlength="120" id="fb-query"></label>
+<label>Genre at Standard Ebooks<select id="fb-tag"><option value="">All genres</option></select></label>
+<p><button type="button" id="fb-external">Search Standard Ebooks (new tab)</button></p>
+<label>Choose downloaded EPUBs<input type="file" multiple accept=".epub,application/epub+zip" id="fb-files"></label>
+<p id="fb-imported" role="status"></p>
+</details>
+<h3>Search loaded titles</h3>
 <div class="pair">
 <label>Title or author<input id="fb-search" type="search" autocomplete="off" maxlength="120"></label>
-<label>Source<select id="fb-source"><option value="">Both libraries</option><option>Standard Ebooks</option><option>Project Gutenberg</option></select></label>
+<label>Source<select id="fb-source"><option value="">All loaded sources</option><option value="Standard Ebooks">Standard Ebooks starter picks</option><option>Project Gutenberg</option></select></label>
 <label>Genre<select id="fb-genre"><option value="">All genres</option></select></label>
 <label>Format<select id="fb-format"><option value="">All EPUBs</option><option value="epub">Standard EPUB</option><option value="images">EPUB with images</option></select></label>
 </div>
 <p class="buttons"><button id="fb-all" type="button" class="quiet">Select all results</button>
 <button id="fb-reset" type="button" class="quiet">Clear filters</button></p>
-<p id="fb-count" role="status"></p>
+<p id="fb-count" tabindex="-1" role="status"></p>
 <div id="fb-jump" class="save" hidden><strong id="fb-picked"></strong><a href="#fb-heading">Review selection</a></div>
 <ul id="fb-list" class="entries"></ul>
+<p class="buttons"><button type="button" id="fb-prev">Previous results</button><button type="button" id="fb-next">Next results</button></p>
 </fieldset>
 <h3 id="fb-heading" tabindex="-1">Your selection</h3>
 <p class="fine">One format per title, up to 24 MiB per file. Filtering keeps your picks. Checking sizes contacts the selected sources and reveals which editions you chose. If a publisher asks for a human check, get the free EPUB on its site and choose it below.</p>
 <ul id="fb-picks" class="entries"></ul>
+<p class="buttons"><button type="button" id="fb-earlier">Previous picks</button><button type="button" id="fb-later">Next picks</button><span id="fb-range"></span></p>
+<button type="button" id="fb-skip" hidden>Remove titles with unknown sizes</button>
 <p id="fb-total" role="status"></p>
 <p class="buttons"><button id="fb-check" type="button">Check sizes and space</button>
 <button id="fb-clear" type="button" class="quiet">Clear selection</button></p>
