@@ -5,6 +5,8 @@ example, read a worked fraction problem, follow a history timeline or
 identify the labels on a science diagram. These are examples to look for.
 Life Raft does not include a complete school course.
 
+For iFixit and OpenStax, [check credits and offline access](MANUAL_PACK_CHECKS.md) for the exact edition.
+
 ## Choose the reader first
 
 | Resource | Where guests use it | What to try offline |
