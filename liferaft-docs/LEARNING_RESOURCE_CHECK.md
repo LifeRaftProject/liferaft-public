@@ -26,7 +26,8 @@ are fictional.
    license. Check offline use and [guest redistribution](LICENSING_AND_REDISTRIBUTION.md)
    for the exact item, including images and video. Keep credits visible.
    A public listing alone grants no permission. If terms are unclear,
-   leave the item out.
+   leave the item out. Use the [source and format checks](EDUCATION_RIGHTS.md)
+   for Library of Congress, NASA and US National Archives material.
 2. **Check the copy.** While connected, obtain only permitted material.
    Check storage on both devices. For a file, open its properties or
    details and compare its size in bytes with the publisher's figure
@@ -48,10 +49,16 @@ are fictional.
    title has no link, ask the host to check the reader. If an illustration
    or exercise needs internet, mark that task incomplete.
 
-## Keep one record per edition
+## Keep one record per copy and use
+
+Repeat this record for each file and intended use. If the copy, use or
+terms change, review that decision again before sharing.
 
 - Title, publisher, source URL and edition date ____
-- License, permitted use and required credits ____
+- Exact file, version, format and intended use ____
+- License, evidence reference, restrictions and required credits ____
+- [Decision](EDUCATION_RIGHTS.md#review-each-copy-and-use), reason, review date and reviewer role ____
+- Retrieval date, if applicable ____
 - Reader, file size or channel version and checksum status ____
 - Task tested, result, missing material and next review date ____
 
