@@ -1,0 +1,14 @@
+<details class="card" id="report-review">
+<summary><strong>Review a service or weather snapshot</strong></summary>
+<p>Optional. Choose a prepared Life Raft report file on this device. Only this page reads the file. Nothing is sent or posted. Close this panel to clear the review.</p>
+<p>These are unverified offline reports. A cancelled, expired or missing message is never an all-clear. Check the original source independently before sharing a summary.</p>
+<p class="fine">Times are UTC. Age uses this device’s clock. Reopen the file for a new age check.</p>
+<div hidden id="review-controls">
+<label>Snapshot JSON (maximum 64 KiB)<input type="file" accept=".json,application/json" id="report-file"></label>
+<p role="status" id="report-status"></p>
+<div id="report-results"></div>
+</div>
+<noscript>Local file review needs JavaScript. You can still enter notices below.</noscript>
+<p>To share a report, write a separate notice below. Include the original report time, area, uncertainty and any missing history. Start the source field with <code>[Service] </code> or <code>[Weather] </code> followed by a space and the source. The notice end time only controls how long the post is shown.</p>
+</details>
+<script defer src="{{ static }}/report-review.js"></script>

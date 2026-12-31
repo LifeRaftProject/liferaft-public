@@ -31,8 +31,10 @@
 {% for p in tiles %}<a class="tile{% if p.first %} first{% elif p.id == 'save' %} takeaway{% endif %}" href="{{ p.href }}">{{ icon(p.icon) }}<b>{{ p.title }}</b><span>{{ p.note }}</span></a>
 {% endfor %}
 </nav>
+{% include "everyday.html" %}
 {% if calm %}<section id="notices">
 <h2>{{ t.notices }}</h2>
+<p class="fine">{% if lang == "es" %}Los avisos son informes locales. Vuelve a abrir la página para ver cambios. La ausencia de un aviso no indica que haya terminado un problema.{% else %}These are local reports. Reopen this page for changes. A missing notice does not mean a problem has ended.{% endif %}</p>
 {% for n in calm %}{% include "posted.html" %}{% endfor %}
 </section>
 {% endif %}
@@ -50,6 +52,7 @@
 </ul>
 {% if not notices %}<section class="notice">
 <h2>{{ t.notices }}</h2>
+<p class="fine">{% if lang == "es" %}Los avisos son informes locales. Vuelve a abrir la página para ver cambios. La ausencia de un aviso no indica que haya terminado un problema.{% else %}These are local reports. Reopen this page for changes. A missing notice does not mean a problem has ended.{% endif %}</p>
 <p class="fine">{{ t.notices_none }}</p>
 </section>{% endif %}
 {% endblock %}
