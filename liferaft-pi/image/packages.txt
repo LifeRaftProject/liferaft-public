@@ -10,6 +10,8 @@ base-files base-passwd passwd login util-linux mount
 dash debianutils
 
 # Networks
+# Owner-requested, HTTPS-only public domain book downloads
+curl ca-certificates
 network-manager wpasupplicant iw rfkill wireless-regdb nftables dnsmasq-base iproute2 iputils-ping
 firmware-brcm80211 firmware-realtek firmware-atheros firmware-mediatek
 # NetworkManager can run without it, and it would bring Python along.

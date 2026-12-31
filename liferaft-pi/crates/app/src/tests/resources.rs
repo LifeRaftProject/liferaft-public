@@ -76,3 +76,67 @@ async fn book_picker_is_an_owner_only_local_preview_with_no_change_to_sharing() 
     assert_eq!(raft.hub.lock().saved.selection, saved);
     assert_eq!(std::fs::read(shelf).unwrap(), before);
 }
+
+#[tokio::test]
+async fn free_books_are_private_and_reject_unknown_downloads_before_network_access() {
+    let raft = raft(1);
+    let path = "/library/free-books";
+    assert!(closed(&raft.see(path, "").await));
+    assert_eq!(raft.get(path).await.status(), StatusCode::NOT_FOUND);
+    let (cookie, key) = raft.sign_in(PASSWORD).await.unwrap();
+    let page = text(raft.see("/library/prepare?source=books", &cookie).await).await;
+    let asset = format!("{}/free-books.js", crate::web::static_base());
+    assert!(page.contains(&asset) && page.contains("Check sizes and space"));
+    assert_eq!(raft.get(&asset).await.status(), StatusCode::NOT_FOUND);
+    assert_eq!(raft.see(&asset, &cookie).await.status(), StatusCode::OK);
+    let get = raft.see(path, &cookie).await;
+    assert_eq!(get.headers()[header::CACHE_CONTROL], "no-store");
+    let catalog: serde_json::Value = serde_json::from_str(&text(get).await).unwrap();
+    let books = catalog["books"].as_array().unwrap();
+    assert!(books.iter().any(|b| b["source"] == "Standard Ebooks"));
+    assert!(books.iter().any(|b| b["source"] == "Project Gutenberg"));
+    assert!(catalog["available"].is_u64());
+    assert_eq!(catalog["reserve"], liferaft_core::own::HEADROOM);
+    let check = "/library/free-books/check";
+    let save = "/library/free-books/save";
+    for route in [check, save] {
+        assert_eq!(raft.send(route, &cookie, &[]).await.status(), StatusCode::FORBIDDEN);
+        for (id, format) in [("unknown", "epub"), ("pg-84", "invalid"), ("se-pride", "images")] {
+            let r = raft.send(route, &cookie, &[("key", &key), ("id", id), ("format", format)]).await;
+            assert_eq!(r.status(), StatusCode::BAD_REQUEST);
+            assert!(text(r).await.contains("Choose a listed"));
+        }
+    }
+    let mut fields =
+        vec![("key", key.as_str()), ("id", "pg-84"), ("format", "epub"), ("bytes", "42"), ("remaining", "42")];
+    assert!(text(raft.send(save, &cookie, &fields).await).await.contains("Confirm local rights"));
+    fields[4] = ("remaining", "18446744073709551615");
+    fields.push(("rights", "yes"));
+    assert!(text(raft.send(save, &cookie, &fields).await).await.contains("storage"));
+    assert!(!raft.hub.has_file("pg-84-epub.epub"));
+}
+
+#[tokio::test]
+async fn free_books_recognize_an_owner_supplied_epub_without_selecting_it_for_guests() {
+    let raft = raft(1);
+    let (cookie, key) = raft.sign_in(PASSWORD).await.unwrap();
+    let before = raft.hub.lock().saved.selection.clone();
+    let name = "se-garden-epub.epub";
+    let fields = [("key", key.as_str()), ("title", "Test garden"), ("language", "en")];
+    let upload = raft
+        .upload_named(
+            "/library/own",
+            &cookie,
+            &fields,
+            (name, b"PK\x03\x04fixture application/epub+zip META-INF/container.xml"),
+        )
+        .await;
+    assert_eq!(location(&upload), "/library/own?done=own-added");
+    let json = text(raft.see("/library/free-books", &cookie).await).await;
+    let catalog: serde_json::Value = serde_json::from_str(&json).unwrap();
+    let book = catalog["books"].as_array().unwrap().iter().find(|book| book["id"] == "se-garden").unwrap();
+    assert_eq!(book["formats"][0]["exists"], true);
+    assert_eq!(book["formats"][0]["name"], name);
+    assert_eq!(raft.hub.lock().saved.selection, before);
+    assert!(!raft.page("/en/books").await.contains("Test garden"));
+}
