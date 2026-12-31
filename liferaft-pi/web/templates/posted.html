@@ -1,6 +1,8 @@
 {%- from "icons.html" import icon -%}
 <article class="notice{% if n.urgent %} urgent{% endif %}">
 <h2>{% if n.urgent %}{{ icon("alert") }} {{ t.notice_urgent }}: {% else %}{{ icon("notice") }} {% endif %}{{ n.area }}</h2>
+{% if n.source[:10] == "[Service] " %}<p><strong>{% if lang == "es" %}Servicio informado · No confirma la conexión local{% else %}Service report · Local connectivity unknown{% endif %}</strong></p>
+{% elif n.source[:10] == "[Weather] " %}<p><strong>{% if lang == "es" %}Informe del tiempo · No es una actualización en vivo{% else %}Weather report · No live updates{% endif %}</strong></p>{% endif %}
 <p>{{ n.message }}</p>
-<p class="fine">{{ n.source }}. {{ t.notice_seen }} {{ n.observed|trim(".") }}. {{ t.notice_until }} {{ n.expires|trim(".") }}.{% if not clock_checked %} <strong>{{ t.notice_clock }}</strong>{% endif %}</p>
+<p class="fine">{{ n.source }}. {{ t.notice_seen }} {{ n.observed|trim(".") }}. {% if lang == "es" %}Publicado{% else %}Posted{% endif %} {{ n.published|trim(".") }}. {{ t.notice_until }} {{ n.expires|trim(".") }}.{% if not clock_checked or not n.time_checked %} <strong>{{ t.notice_clock }}</strong>{% endif %}</p>
 </article>

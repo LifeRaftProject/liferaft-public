@@ -2,7 +2,8 @@
 {% block title %}Local Notices{% endblock %}
 {% block main %}
 <h1 class="plate">{{ icon("notice") }}Local notices</h1>
-<p class="lead">A notice appears at the top of the guest page in both English and Spanish, and expires automatically when its time is up.</p>
+<p class="lead">Urgent notices appear first. Other notices appear on the guest board in English and Spanish. Expired notices drop off when guests reload the page.</p>
+{% include "owner/report-review.html" %}
 {% for n in showing %}
 <article class="notice{% if n.urgent %} urgent{% endif %}">
 <h2>{% if n.urgent %}{{ icon("alert") }} Urgent: {% else %}{{ icon("notice") }} {% endif %}{{ n.area }}</h2>

@@ -1,0 +1,34 @@
+{% set spanish = lang == "es" %}
+<details class="card" id="everyday">
+<summary><strong>{% if spanish %}Para cada día · Lectura, mapas y preparación{% else %}Everyday activities · Reading, maps and preparation{% endif %}</strong></summary>
+<div class="buttons">
+{% if has_books %}<a class="button quiet" href="/{{ lang }}/books">{{ t.books }}</a>{% endif %}
+<a class="button quiet" href="/{{ lang }}/guides">{{ t.all_guides }}</a>
+{% for tile in tiles if tile.id in ["maps", "streets", "save"] %}
+<a class="button quiet" href="{{ tile.href }}">{{ tile.title }}</a>
+{% endfor %}
+</div>
+{% if spanish %}
+<h2>Un cuento corto</h2>
+<p>Cada tarde sonaba una campanita entre las plantas. Un día sin viento sonó dos veces. Un mirlo tiraba del hilo y esperaba que el jardinero llenara el plato de agua para bañarse.</p>
+<h2>Comparte la cosecha</h2>
+<p>Hay 12 fresas. Si apartas un tercio, ¿cuántas quedan?</p>
+<details><summary>Ver la respuesta</summary><p>Forma tres grupos de cuatro. Quedan dos grupos, es decir, ocho fresas.</p></details>
+<h2>Lee un mapa</h2>
+<p>En un mapa imaginario con el norte arriba, la biblioteca está a la derecha del puente. Desde el puente, la biblioteca queda al este.</p>
+<h2>Repaso en casa</h2>
+<ul><li>¿Dónde está la linterna?</li><li>¿Sirven las pilas de repuesto?</li><li>¿Todos conocen el punto de encuentro?</li></ul>
+<p>Para volver aquí, guarda el enlace en los marcadores de tu navegador. Necesitarás conectarte de nuevo al centro. Para llevarte material sin conexión, consulta la opción de guardar arriba.</p>
+{% else %}
+<h2>A short read</h2>
+<p>Every evening a little bell rang in the bean patch. One perfectly still afternoon it rang twice. A blackbird was tugging the string, waiting for the gardener to fill the saucer for its bath.</p>
+<h2>Share the harvest</h2>
+<p>There are 12 strawberries. If you set aside a third, how many remain?</p>
+<details><summary>Show the answer</summary><p>Make three groups of four. Two groups remain, so you have eight berries.</p></details>
+<h2>Read a map</h2>
+<p>On an imaginary map with north at the top, the library is to the right of the bridge. From the bridge, the library is east.</p>
+<h2>Household checklist</h2>
+<ul><li>Where is the flashlight?</li><li>Do the spare batteries fit?</li><li>Does everyone know the meeting place?</li></ul>
+<p>Bookmark this page in your browser to find it again. You will need to reconnect to the hub. For material you can take away, use the save option above.</p>
+{% endif %}
+</details>

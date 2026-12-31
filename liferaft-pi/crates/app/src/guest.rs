@@ -604,6 +604,8 @@ async fn home(State(guest): App, Path(code): Path<String>) -> Response {
                     source => n.source.trim_end_matches('.'),
                     urgent => n.urgent,
                     observed => web::moment(n.observed, lang),
+                    published => web::moment(n.posted, lang),
+                    time_checked => n.clock.checked(),
                     expires => web::moment(n.expires, lang),
                 }
             })
