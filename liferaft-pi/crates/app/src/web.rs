@@ -354,6 +354,9 @@ pub fn for_guests(name: &str) -> bool {
         "media.js",
         "meet.js",
         "print.js",
+        "power.js",
+        "energy.js",
+        "energy.css",
     ];
     own.contains(&name) || name.starts_with("map/") || name.starts_with("brand/") && !name.contains("label")
 }

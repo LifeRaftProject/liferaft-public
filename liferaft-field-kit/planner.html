@@ -1,0 +1,22 @@
+<section class="card stats" aria-live="polite" id="result"></section>
+<div class="row"><button id="save" class="primary">Compare this plan</button><button id="restore">Reset example</button></div><p id="compare"></p>
+<section class="card"><h2>What changes?</h2>
+<p>Each example compares two sample plans. Save a copy first to keep your edits in this tab.</p>
+<div class="row"><select id="case" aria-label="Comparison example"></select><button id="example">Try comparison</button></div>
+<p id="difference" aria-live="polite"></p>
+<div class="row"><button id="keep">Keep a copy</button><select aria-label="Saved plan" id="copies"></select><button id="load">Load copy</button><button id="forget">Delete copy</button></div>
+<p id="feedback" role="status"></p></section>
+<details class="card"><summary>Keep a plan after closing this page</summary>
+<p>Create a plan code and copy it to your own notes. Paste it here later to restore your inputs. No account or browser storage is used.</p>
+<label>Plan code<textarea rows="4" id="code" maxlength="16000" autocomplete="off" spellcheck="false"></textarea></label>
+<div class="row"><button id="export">Create code</button><button id="import">Restore code</button></div>
+<p id="codeStatus" role="status"></p></details>
+<section class="card"><h2>Output limits</h2><p>Enter rated output limits in watts, or zero if unknown. Each device’s startup value includes its running watts. This estimate assumes all overlapping devices can start together. Duty reduces daily energy only.</p>
+<div id="limits" class="grid"></div><p id="peaks" aria-live="polite"></p></section>
+<div class="grid"><section class="card"><h2>Battery bank</h2><p>Include expansion batteries once. Usable capacity excludes inaccessible energy.</p><div id="battery"></div></section>
+<section class="card"><h2>Charging</h2><p>Solar output is centered on noon. Schedule a daily charging window for a generator, vehicle or wall charger. Use zero watts to omit it.</p><div id="solar"></div></section></div>
+<section class="card"><h2>Daily use</h2><p>Schedules repeat every 24 hours. Duty is the fraction of each active hour spent running. Example schedules replace the load list only.</p>
+<div class="row"><select id="schedule" aria-label="Sample schedule"></select><button id="applySchedule">Replace loads</button></div>
+<div id="loads"></div><div class="row"><select id="equipment" aria-label="Example device"></select><button id="add">Add device</button></div></section>
+<details><summary>Hourly battery and unmet demand</summary><div id="hours"></div></details>
+<p>Time is measured from the selected start hour. Solar yield includes shade, weather and conversion losses. Hourly averages cannot predict surge, cloud timing or electrical compatibility. Check equipment limits separately. Plans stay in this tab until reload.</p>

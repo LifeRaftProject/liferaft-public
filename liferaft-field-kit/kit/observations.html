@@ -1,0 +1,26 @@
+<details><summary>Ambient readings</summary>
+<p>Enter a current value from a separate instrument. Device temperature does not measure the room. This is a manual log. Entries expire after 15 minutes and are excluded from downloads.</p>
+<div class="grid"><label>Source<select id="sensorSource"><option>Handheld meter</option><option>Station display</option><option>Home Assistant display</option></select></label>
+<label>Measurement<select id="metric"><option>Air temperature · °C</option><option>Air temperature · °F</option><option>Relative humidity · %</option></select></label>
+<label>Reading<input type="number" step="any" id="reading"></label></div>
+<div class="row"><button id="recordReading">Record now</button><button id="lostSensor">Sensor disconnected</button></div>
+<p role="status" id="valueNow"></p><label><input type="checkbox" id="publishReading" disabled> Include in guest preview</label><p id="guestReading"></p>
+</details>
+<details><summary>Local equipment report</summary>
+<p>Optional manual snapshot. Enter totals only. Leave unknown values empty. This page has no access to hub logs, guest identities or usage histories. Reset or reload clears the report. Unchanged entries expire after 15 minutes of inactivity.</p>
+<div class="grid" id="metrics"></div>
+<div class="row"><button id="previewStats">Preview report</button><button id="clearStats">Reset report</button></div>
+<pre id="receipt" style="white-space:pre-wrap"></pre>
+<button id="saveStats" disabled>Save displayed report</button>
+</details>
+<details><summary>Compare portable setups</summary>
+<p>These are editable examples for planning only. Adding a preset keeps the current loads. Check for duplicates first. Guest permissions, radios and storage never change.</p>
+<label>Deployment<select id="profile"><option>Backpack</option><option>Vehicle</option><option>Household</option><option>Community</option></select></label>
+<p id="profilePreview"></p><div class="row"><button id="applyProfile">Add example loads</button><button id="undoProfile" disabled>Undo added loads</button></div>
+<p id="profileStatus" role="status"></p>
+</details>
+<details><summary>Weather alert practice</summary>
+<p>Simulation only. No receiver is connected. The fictional time begins at noon. Acknowledging a test only changes this exercise.</p>
+<div class="row"><button id="receive">Replay sample</button><button id="advance">Advance 30 min</button><button id="lost">Simulate lost reception</button><button id="ack">Acknowledge test</button><button id="resetWeather">Reset exercise</button></div>
+<p id="weatherState" role="status"></p><ol id="alertLog"></ol>
+</details>
