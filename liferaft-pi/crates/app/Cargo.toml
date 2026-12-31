@@ -18,6 +18,7 @@ path = "src/main.rs"
 [dependencies]
 axum = { version = "0.8.9", default-features = false, features = ["http1", "tokio", "query", "form", "multipart"] }
 crc32fast = "1.5.6"
+csv = "1.4.0"
 ed25519-dalek = "3.0.0"
 # Without its own command line and its search for updates on the internet.
 espflash = { version = "4.7.0", default-features = false, features = ["serialport"] }

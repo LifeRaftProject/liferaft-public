@@ -33,16 +33,17 @@ async function setup(free=100) {
   async function fetch(url,options) {
     const args = Object.fromEntries(options.body || []);
     const route = url.split('/').pop();
-    if (route==='free-books') return response({available:state.free,limit:1000,reserve:100,books:structuredClone(books)});
+    if (route==='free-books') return response({available:state.free,limit:1000,reserve:100,existing:state.existing,books:structuredClone(books)});
     assert.equal(args.key,'fixture');
     state.calls.push({route,...args});
+    if (route==='index') return response(state.rows);
     if (route==='check' && state.challenge===args.id) return response({problem:'Publisher challenge'});
     if (route==='check') return response({bytes:state.sizes[args.id],available:state.free});
     if (route==='own') {
       assert.equal(url,'/library/own');
       assert.equal(options.method,'POST');
       if (state.rejectImport) return {ok:true,redirected:true,url:'https://example.invalid/library/own?done=invalid'};
-      const f = books[0].formats[0];
+      const f = state.localNames ? {name:state.localNames.shift()} : books[0].formats[0];
       assert.equal(args.file.name,f.name);
       f.exists=true;
       state.saved.push(f.name);
@@ -59,7 +60,7 @@ async function setup(free=100) {
   }
   function response(value) {return {ok:!value.problem,json:async()=>value};}
   const Option = class extends Element { constructor(text,value) { super('option',text,value); } };
-  vm.runInNewContext(script,{window:{fetch},fetch,document,URL,URLSearchParams,FormData,Option});
+  vm.runInNewContext(script,{window:{fetch, open:(...args)=>{state.opened=args;}},fetch,document,URL,URLSearchParams,FormData,Option,setTimeout:fn=>fn()});
   await settle();
   const filter = (id,value) => {get(id).value=value;get(id).oninput();};
   const confirm = () => {get('rights').checked=true;get('rights').onchange();};
@@ -240,4 +241,59 @@ test('switching a selected edition requires new size and owner confirmation',asy
   assert.deepEqual(state.saved,[]);
   confirm();await get('save').onclick();
   assert.deepEqual(state.saved,['art.epub']);
+});
+test('Gutenberg genre selection checks every page and excludes existing copies',async()=>{
+  const {get,filter,state}=await setup(200);
+  state.rows=Array.from({length:65},(_,i)=>[100+i,'Novel '+i,'Writer','fr','Category: Drama; Sea']);
+  state.existing=['pg-111-epub.epub'];
+  state.rows.forEach(([n])=>state.sizes['pg-'+n]=n===164?null:2);
+  assert.equal(state.calls.length,0);
+  await get('index').onclick();
+  filter('genre','Drama');
+  assert.equal(get('list').children.length,30);
+  get('next').onclick();
+  assert.match(get('count').textContent,/31–60 of 65/);
+  get('all').onclick();
+  assert.equal(get('picks').children.length,30);
+  assert.match(get('total').textContent,/64 selected/);
+  get('later').onclick();
+  assert.match(get('range').textContent,/31–60 of 64/);
+  filter('search','Novel 64');
+  assert.equal(get('list').children.length,1);
+  await get('check').onclick();
+  assert.equal(state.calls.filter(c=>c.route==='check').length,64);
+  assert.equal(state.calls.some(c=>c.id==='pg-111'),false);
+  assert.equal(state.calls.at(-1).id,'pg-164');
+  assert.equal(get('rights').disabled,true);
+  assert.equal(get('skip').hidden,false);
+  get('skip').onclick();
+  assert.equal(get('rights').disabled,false);
+  assert.equal(state.calls.filter(c=>c.route==='check').length,64);
+  assert.match(get('total').textContent,/63 selected.*126 bytes/);
+  assert.equal(get('save').disabled,true);
+});
+test('Standard Ebooks public search and multiple local EPUBs never trigger a bulk request',async()=>{
+  const {get,filter,state,confirm}=await setup();
+  get('query').value='Blue & Gold';
+  get('tag').value='science-fiction';
+  assert.equal(state.opened,undefined);
+  get('external').onclick();
+  assert.deepEqual([...state.opened.slice(1)],['_blank','noopener,noreferrer']);
+  const url=new URL(state.opened[0]);
+  assert.equal(url.origin+url.pathname,'https://standardebooks.org/ebooks');
+  assert.equal(url.searchParams.get('tags[]'),'science-fiction');
+  assert.equal(url.searchParams.get('query'),'Blue & Gold');
+  const file=get('files');
+  file.files=['Red.epub','Blue.epub','Blue.epub','Other.zip'].map(name=>Object.assign(new Blob([new Uint8Array(30)]),{name}));
+  file.onchange();
+  assert.match(get('imported').textContent,/2 added.*2 skipped/);
+  await get('check').onclick();
+  assert.match(get('total').textContent,/2 selected.*60 bytes.*40 bytes left/);
+  assert.equal(get('save').disabled,true);
+  assert.equal(state.calls.length,0);
+  state.localNames=['Red.epub','Blue.epub'];
+  confirm(); await get('save').onclick();
+  assert.deepEqual(state.saved,['Red.epub','Blue.epub']);
+  assert.deepEqual(state.calls.map(c=>c.route),['own','own']);
+  assert.match(get('notice').textContent,/Saved privately/);
 });
