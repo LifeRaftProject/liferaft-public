@@ -297,6 +297,42 @@ function updateGuideLink() {
   byId('foot-guides').hidden = !guides || !guides.guides.length;
 }
 
+/* Returning from Wi-Fi settings may not produce an online event. Only
+   refresh the public listing. Never repeat a post or a check-in. */
+function watchGuestConnection() {
+  var pending = null;
+  var lastResume = null;
+  function cancel() {
+    clearTimeout(pending);
+    pending = null;
+  }
+  function resume() {
+    cancel();
+    if (!document.hidden && !known.catalogLoading) { lastResume = Date.now(); return refresh(); }
+  }
+  function soon() {
+    if (document.hidden || known.catalogLoading || pending !== null) { return; }
+    var elapsed = Date.now() - lastResume;
+    if (lastResume !== null && elapsed >= 0 && elapsed < 4000) { return; }
+    pending = setTimeout(resume, 300);
+  }
+  function onFocus() {
+    if (known.state !== 'live' || Date.now() - known.receivedAt > 5000) { soon(); }
+  }
+  document.addEventListener('visibilitychange', function () {
+    cancel();
+    if (document.hidden) { clearTimeout(timer); } else { return refresh(); }
+  });
+  window.addEventListener('online', refresh);
+  window.addEventListener('focus', onFocus);
+  window.addEventListener('pageshow', function (event) { if (event.persisted) { return resume(); } });
+  var connection = window.navigator && window.navigator.connection;
+  if (connection && connection.addEventListener) {
+    // Signal estimates can change after each successful request.
+    connection.addEventListener('change', onFocus);
+  }
+}
+
 function start() {
   loadPreferences();
   translatePage();
@@ -346,8 +382,7 @@ function start() {
       return true;
     });
   });
-  document.addEventListener('visibilitychange', function () { if (document.hidden) { clearTimeout(timer); } else { refresh(); } });
-  window.addEventListener('online', refresh);
+  watchGuestConnection();
   renderEmergency();
   renderState();
   render(false);

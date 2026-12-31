@@ -1,6 +1,10 @@
 {% extends "base.html" %}
 {% from "parts.html" import sources %}
 {% block title %}{{ t.tools_title }}{% endblock %}
+{% block head %}
+<script defer src="{{ static }}/power.js"></script>
+<script defer src="{{ static }}/energy.js"></script>
+{% endblock %}
 {% block main %}
 <h1 class="plate">{{ icon("tools") }}{{ t.tools_title }}</h1>
 <section class="steps" id="bleach">
@@ -50,4 +54,5 @@
 {% if not clock_checked %}<p class="fine">{{ t.notice_clock }}</p>{% endif %}
 </section>
 {% endif %}
+<lr-energy></lr-energy>
 {% endblock %}

@@ -76,7 +76,7 @@ function useSavedCatalog() {
 function planRefresh() {
   clearTimeout(timer);
   if (document.hidden) { return; }
-  var wait = failures ? Math.min(REFRESH_MS, 5000 * Math.pow(2, failures - 1)) : REFRESH_MS;
+  var wait = failures ? Math.min(REFRESH_MS, failures <= 3 ? failures * 2000 : 10000 * Math.pow(2, failures - 4)) : REFRESH_MS;
   timer = setTimeout(refresh, wait);
 }
 
