@@ -263,7 +263,7 @@ fn tell(answer: Result<serde_json::Value, Refused>) -> Response {
     web::json(status, &value)
 }
 
-fn old_page() -> Response {
+pub(super) fn old_page() -> Response {
     let mut r = tell(Ok(json!({ "problem": "That page was too old. Open it again, then choose the file once more." })));
     *r.status_mut() = StatusCode::FORBIDDEN;
     r

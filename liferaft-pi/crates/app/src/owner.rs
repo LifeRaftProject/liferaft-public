@@ -10,6 +10,7 @@ mod checklists;
 mod command;
 mod device;
 mod entry;
+mod free_books;
 mod group;
 mod incident;
 pub(crate) mod keyboard;
@@ -116,6 +117,7 @@ pub fn router(owner: Arc<Owner>) -> Router {
         .merge(answers::routes())
         .merge(group::routes())
         .merge(own::routes())
+        .merge(free_books::routes())
         .merge(media::routes())
         .merge(incident::routes())
         .merge(check::routes())
