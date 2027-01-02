@@ -65,3 +65,28 @@ A USB connection alone cannot establish board or firmware compatibility.
 
 The Heltec recognition result applies only to the listed Meshtastic setup.
 It does not establish MeshCore compatibility, radio range or message delivery.
+
+### Android with Heltec radios (bench test only)
+
+Two Heltec V3-class radios reported firmware `2.8.4.87f925f`. The exact
+flashed images were not verified by hash. In a private QA build on a Samsung
+phone, directed messages worked both ways. The peer received the test
+message exactly once. Concurrent local Wi-Fi HTTP requests succeeded in
+both runs (24/24 and 28/28). Bluetooth Low Energy (BLE) reconnected.
+
+**If delivery stops**, check whether another serial client is using the
+radio. In this test, closing the competing test session restored delivery.
+
+**Delivery status:** In a later synthetic test, the radio reported valid
+delivery proof, but Android did not accept it for display.
+A subsequent LR44 test used a separate Android QA build on the Samsung
+with both Heltec radios and Wi-Fi active. The phone displayed a direct
+message and sent a reply, which the peer radio independently received.
+The phone accepted the matching acknowledgment after 3.17 seconds and
+displayed “Your radio reports an acknowledgment. Receipt by the other
+radio is unverified.” All six concurrent requests to the local library
+returned HTTP 200. Reconnecting cleared the prior message, diagnostics
+and reply controls. The public release is still pending.
+A relay or acknowledgement (ACK) alone cannot confirm delivery to a
+particular recipient. Radio delivery proof cannot show that a person read
+the message.
