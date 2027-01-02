@@ -78,8 +78,15 @@ both runs (24/24 and 28/28). Bluetooth Low Energy (BLE) reconnected.
 radio. In this test, closing the competing test session restored delivery.
 
 **Delivery status:** In a later synthetic test, the radio reported valid
-delivery proof, but Android did not accept it for display. The LR44 correction
-is unsigned and in source only. QA validation and release are pending.
+delivery proof, but Android did not accept it for display.
+A subsequent LR44 test used a separate Android QA build on the Samsung
+with both Heltec radios and Wi-Fi active. The phone displayed a direct
+message and sent a reply, which the peer radio independently received.
+The phone accepted the matching acknowledgment after 3.17 seconds and
+displayed “Your radio reports an acknowledgment. Receipt by the other
+radio is unverified.” All six concurrent requests to the local library
+returned HTTP 200. Reconnecting cleared the prior message, diagnostics
+and reply controls. The public release is still pending.
 A relay or acknowledgement (ACK) alone cannot confirm delivery to a
 particular recipient. Radio delivery proof cannot show that a person read
 the message.
