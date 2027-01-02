@@ -21,6 +21,14 @@ Every hub and Mini works on its own. Command is never required.
 
 ## Explore Life Raft
 
+**From book list to offline reading**
+
+These web app screens show the book download and reading workflow. When **Downloads** is available in your build, check a book's size and **Source and rights** before saving it. Open the saved book in **Library**, then check a later chapter offline before relying on it.
+
+<img src="tour/books.png" width="240" alt="Treasure Island and The Secret Garden with file sizes and Source and rights buttons"> <img src="tour/reader.png" width="222" alt="The reader showing the last chapter of Treasure Island">
+
+*Web app screens from local testing.* [Web app](https://liferaft.page/app/) · [Compare editions](liferaft-docs/EDITION_COMPARISON.md) · [Read the guides](https://liferaft.page/docs/) · [Check downloads and requirements](INSTALL.md)
+
 Try the [interactive browser demo](https://liferaft.page/demo/) to see the guest and owner experiences before choosing hardware.
 
 - **Full Hub:** [prepare offline street maps](liferaft-docs/OFFLINE_STREET_MAPS.md) and [load books and learning resources](liferaft-docs/OFFLINE_LEARNING.md).
