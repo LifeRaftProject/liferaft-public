@@ -77,8 +77,8 @@ both runs (24/24 and 28/28). Bluetooth Low Energy (BLE) reconnected.
 **If delivery stops**, check whether another serial client is using the
 radio. In this test, closing the competing test session restored delivery.
 
-**Delivery status:** A later synthetic test captured valid radio-reported
-delivery proof, but Android displayed it incorrectly. The LR44 correction
+**Delivery status:** In a later synthetic test, the radio reported valid
+delivery proof, but Android did not accept it for display. The LR44 correction
 is unsigned and in source only. QA validation and release are pending.
 A relay or acknowledgement (ACK) alone cannot confirm delivery to a
 particular recipient. Radio delivery proof cannot show that a person read
